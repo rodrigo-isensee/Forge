@@ -1,0 +1,174 @@
+{
+  "pedido": "v052-mescla-automatica",
+  "executor": "unittest",
+  "mutantes": [
+    {
+      "id": "M1",
+      "guarda": "o --disparo não combina com lote, corte, limpar nem esperar-rotulo",
+      "arquivo": "bin/forge-fechar",
+      "de": "\"$lote$corte$limpar$esperar\" != 0000",
+      "para": "\"$lote$corte$limpar$esperar\" = nunca",
+      "testes": ["tests.test_fechar_automatico.Automatico.test_nao_combina_com_promocao_lote_laco_corte_limpar_nem_esperar_rotulo"]
+    },
+    {
+      "id": "M2",
+      "guarda": "o --disparo só vale para melhoria/*",
+      "arquivo": "bin/forge-fechar",
+      "de": "0melhoria/*|1laco) ;;",
+      "para": "*) ;;",
+      "testes": ["tests.test_fechar_automatico.Automatico.test_branch_fora_de_melhoria_recusa_antes_de_tudo"]
+    },
+    {
+      "id": "M3",
+      "guarda": "com arquivo em comum com o que a base andou, vai à mão",
+      "arquivo": "bin/forge-fechar",
+      "de": "[ -z \"$comuns\" ] || die \"parou no passo 2b: a base andou em arquivo",
+      "para": "true || die \"parou no passo 2b: a base andou em arquivo",
+      "testes": ["tests.test_fechar_disparo.Disparo.test_base_que_andou_em_arquivo_do_pr_vai_a_mao_sem_enviar_nada"]
+    },
+    {
+      "id": "M4",
+      "guarda": "o --disparo não envia o merge da base à branch",
+      "arquivo": "bin/forge-fechar",
+      "de": "if [ \"$trazida$automatico\" = 00 ]; then",
+      "para": "if [ \"$trazida\" = 0 ]; then",
+      "testes": ["tests.test_fechar_disparo.Disparo.test_base_que_andou_sem_arquivo_em_comum_junta_sem_enviar_nada"]
+    },
+    {
+      "id": "M5",
+      "guarda": "só o texto ligada liga o botão",
+      "arquivo": "bin/forge-fechar",
+      "de": "ligada() { [ \"$(cat \"$INTERRUPTOR\" 2>/dev/null)\" = ligada ]; }",
+      "para": "ligada() { true; }",
+      "testes": ["tests.test_fechar_disparo.Disparo.test_outro_texto_no_arquivo_tambem_desliga"]
+    },
+    {
+      "id": "M6",
+      "guarda": "desligado, o laço não lê nada",
+      "arquivo": "bin/forge-fechar",
+      "de": "if ! ligada; then echo",
+      "para": "if false; then echo",
+      "testes": ["tests.test_fechar_disparo.LacoDoDisparo.test_desligado_o_laco_nao_le_nada_e_sai_com_zero"]
+    },
+    {
+      "id": "M7",
+      "guarda": "o laço do disparo fecha um por vez",
+      "arquivo": "bin/forge-fechar",
+      "de": "[ \"$automatico\" = 0 ] || por_grupo=1",
+      "para": "[ \"$automatico\" = 0 ] || por_grupo=3",
+      "testes": ["tests.test_fechar_disparo.LacoDoDisparo.test_ligado_fecha_um_por_vez_com_o_disparo_e_sem_corte_da_versao"]
+    },
+    {
+      "id": "M8",
+      "guarda": "o item do laço vai com --disparo",
+      "arquivo": "bin/forge-fechar",
+      "de": "[ \"$automatico\" = 0 ] || cmd+=(--disparo)",
+      "para": "[ \"$automatico\" = 0 ] || cmd+=()",
+      "testes": ["tests.test_fechar_disparo.LacoDoDisparo.test_ligado_fecha_um_por_vez_com_o_disparo_e_sem_corte_da_versao"]
+    },
+    {
+      "id": "M9",
+      "guarda": "a base é buscada antes de cada item do laço",
+      "arquivo": "bin/forge-fechar",
+      "de": "[ \"$automatico\" = 0 ] || buscar_a_base",
+      "para": "[ \"$automatico\" = 0 ] || true",
+      "testes": ["tests.test_fechar_disparo.LacoDoDisparo.test_cada_item_do_laco_parte_da_base_do_servidor"]
+    },
+    {
+      "id": "M10",
+      "guarda": "o disparo não corta a versão",
+      "arquivo": "bin/forge-fechar",
+      "de": "[ \"$automatico\" = 0 ] || exit \"$rc_laco\"",
+      "para": "[ \"$automatico\" = 0 ] || true",
+      "testes": ["tests.test_fechar_disparo.LacoDoDisparo.test_ligado_fecha_um_por_vez_com_o_disparo_e_sem_corte_da_versao"]
+    },
+    {
+      "id": "M11",
+      "guarda": "só o status da conta dona conta",
+      "arquivo": "bin/forge-fechar",
+      "de": "NF >= 5 && tolower($4) == tolower(d)",
+      "para": "NF >= 5",
+      "testes": ["tests.test_fechar_disparo.Disparo.test_cada_um_dos_tres_pareceres_publicados_e_obrigatorio"]
+    },
+    {
+      "id": "M12",
+      "guarda": "os três pareceres publicados, e não dois",
+      "arquivo": "bin/forge-fechar",
+      "de": "for c in parecer-review parecer-qa parecer-seguranca; do",
+      "para": "for c in parecer-review parecer-qa; do",
+      "testes": ["tests.test_fechar_disparo.Disparo.test_cada_um_dos_tres_pareceres_publicados_e_obrigatorio"]
+    },
+    {
+      "id": "M13",
+      "guarda": "o empate no segundo com reprovado não aprova",
+      "arquivo": "bin/forge-fechar",
+      "de": "else if ($1 == t[$2] && !ok) v[$2] = 0",
+      "para": "else if (0) v[$2] = 0",
+      "testes": ["tests.test_fechar_disparo.Disparo.test_empate_no_segundo_com_reprovado_nao_aprova"]
+    },
+    {
+      "id": "M14",
+      "guarda": "os pareceres são relidos no instante do merge",
+      "arquivo": "bin/forge-fechar",
+      "de": "exigir_pareceres \"parou no passo 6: não reli os pareceres publicados\"",
+      "para": ":",
+      "testes": ["tests.test_fechar_automatico.Automatico.test_parecer_que_virou_failure_depois_da_elegibilidade_para"]
+    },
+    {
+      "id": "M15",
+      "guarda": "o botão é relido no instante do merge",
+      "arquivo": "bin/forge-fechar",
+      "de": "exigir_ligada 6  # o dono",
+      "para": ":  # o dono",
+      "testes": ["tests.test_fechar_disparo.Disparo.test_desligar_no_meio_da_espera_para_a_juncao"]
+    },
+    {
+      "id": "M16",
+      "guarda": "o botão é conferido na elegibilidade",
+      "arquivo": "bin/forge-fechar",
+      "de": "exigir_ligada \"3c\"",
+      "para": ":",
+      "testes": ["tests.test_fechar_disparo.Disparo.test_sem_o_arquivo_do_dono_o_disparo_esta_desligado"]
+    },
+    {
+      "id": "M17",
+      "guarda": "os pareceres publicados são exigidos na elegibilidade",
+      "arquivo": "bin/forge-fechar",
+      "de": "exigir_pareceres \"parou no passo 3c: não li os pareceres publicados do PR\"",
+      "para": ":",
+      "testes": ["tests.test_fechar_disparo.Disparo.test_cada_um_dos_tres_pareceres_publicados_e_obrigatorio"]
+    },
+    {
+      "id": "M18",
+      "guarda": "só a junção feita pelo disparo grava a linha",
+      "arquivo": "bin/forge-fechar",
+      "de": "if [ \"$automatico\" = 1 ] && [ -z \"$mesclado_por\" ]; then",
+      "para": "if [ -z \"$mesclado_por\" ]; then",
+      "testes": ["tests.test_fechar_disparo.Disparo.test_o_merge_a_mao_nao_grava_linha"]
+    },
+    {
+      "id": "M19",
+      "guarda": "uma junção automática por vez",
+      "arquivo": "bin/forge-fechar",
+      "de": "fcntl.LOCK_EX | fcntl.LOCK_NB)'",
+      "para": "fcntl.LOCK_SH | fcntl.LOCK_NB) if 0 else None'",
+      "testes": ["tests.test_fechar_disparo.Disparo.test_uma_juncao_por_vez"]
+    },
+    {
+      "id": "M20",
+      "guarda": "riscos-aceitos publicado não é aprovado puro",
+      "arquivo": "bin/forge-fechar",
+      "de": "&& $5 == \"aprovado\")",
+      "para": ")",
+      "testes": ["tests.test_fechar_disparo.Disparo.test_cada_um_dos_tres_pareceres_publicados_e_obrigatorio"]
+    },
+    {
+      "id": "M21",
+      "guarda": "o laço com --disparo fecha os itens e não entra em outro caminho",
+      "arquivo": "bin/forge-fechar",
+      "de": "  if [ \"$automatico\" = 1 ]; then\n    if ! ligada",
+      "para": "  if [ \"$automatico\" = 9 ]; then\n    if ! ligada",
+      "testes": ["tests.test_fechar_disparo.LacoDoDisparo.test_desligado_o_laco_nao_le_nada_e_sai_com_zero"]
+    }
+  ]
+}

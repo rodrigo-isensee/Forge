@@ -175,6 +175,20 @@ class LacoDoDisparo(unittest.TestCase):
             self.assertTrue(re.search(r"--disparo$", item), item)
         self.assertNotIn("--corte", "\n".join(self.chamadas()))
 
+    def test_cada_item_do_laco_parte_da_base_do_servidor(self):
+        """A junção anterior anda a develop: antes de cada item a origin/develop local é buscada de novo."""
+        self.ligar()
+        self.lista((1, "melhoria/a", laco.VERDE), (2, "melhoria/b", laco.VERDE))
+        velha, nova = self.git("rev-parse", "origin/develop"), self.git("rev-parse", "melhoria/e")
+        # o item falso anota a base que vê e deixa a local velha, como a junção que andou o servidor deixaria
+        (self.tmp / "item").write_text(f'#!/usr/bin/env bash\necho "base $(git rev-parse origin/develop)" >> "$REGISTRO"\n'
+                                       f'git update-ref refs/remotes/origin/develop {velha}\n', encoding="utf-8")
+        self.git("push", "-q", "origin", f"{nova}:refs/heads/develop")
+        self.git("update-ref", "refs/remotes/origin/develop", velha)
+        r = self.fechar("--laco", "--disparo")
+        self.assertEqual(r.returncode, 0, r.stderr + r.stdout)
+        self.assertEqual([c for c in self.chamadas() if c.startswith("base ")], [f"base {nova}"] * 2)
+
 
 if __name__ == "__main__":
     unittest.main()

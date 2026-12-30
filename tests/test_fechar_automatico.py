@@ -38,6 +38,14 @@ def parecer_texto(tipo, **campos):
     return "---\n" + "".join(f"{k}: {v}\n" for k, v in f.items() if v is not None) + "---\n# parecer\n"
 
 
+CONTEXTOS = ("parecer-review", "parecer-qa", "parecer-seguranca")
+
+
+def publicado(contexto, estado="success", hora="10:00"):
+    """O status que o `parecer publicar` da conta dona grava."""
+    return {"context": contexto, "state": estado, "creator": {"login": "dona"}, "created_at": f"2026-12-18T{hora}:00Z", "description": "aprovado · sha256 x"}
+
+
 class Automatico(unittest.TestCase):
     tearDown, git, fechar = base.Fechar.tearDown, base.Fechar.git, base.Fechar.fechar
     chamadas, merges = base.Fechar.chamadas, base.Fechar.merges
@@ -258,12 +266,12 @@ class Automatico(unittest.TestCase):
         self.assertEqual(len(self.merges()), 1)
 
     def test_parecer_que_virou_failure_depois_da_elegibilidade_para(self):  # CA5
-        (self.estado / "statuses.json").write_text(json.dumps([{"context": "parecer-qa", "state": "success"}, {"context": "parecer-review", "state": "success"}]))
-        self.depois("statuses.json", json.dumps([{"context": "parecer-qa", "state": "failure"}, {"context": "parecer-qa", "state": "success"}, {"context": "parecer-review", "state": "success"}]))
+        (self.estado / "statuses.json").write_text(json.dumps([publicado(c) for c in CONTEXTOS]))
+        self.depois("statuses.json", json.dumps([publicado("parecer-qa", "failure", "11:00"), *(publicado(c) for c in CONTEXTOS)]))
         self.parou6(self.rodar(), "parecer-qa publicado não está aprovado")
 
-    def test_status_velho_atras_do_novo_nao_conta(self):  # o mais novo vem primeiro: um failure antigo atrás do success não muda o estado
-        antigo = [{"context": "parecer-qa", "state": "success"}, {"context": "parecer-qa", "state": "failure"}]
+    def test_status_velho_atras_do_novo_nao_conta(self):  # quem decide é a data: um failure antigo não vence o success mais novo
+        antigo = [*(publicado(c) for c in CONTEXTOS), publicado("parecer-qa", "failure", "09:00")]
         (self.estado / "statuses.json").write_text(json.dumps(antigo))
         r = self.rodar()
         self.assertEqual(r.returncode, 3, r.stderr + r.stdout)
