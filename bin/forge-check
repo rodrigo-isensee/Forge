@@ -12315,9 +12315,12 @@ TESTE_DOS_ACHADOS = "tests.test_forge_mutante.ConferirTodas"  # H3 (a): o AR-12 
 # BRIEF-GERAR-DEFEITOS, corte 1C (v052 E900.755): os dois status do espera.yml que a `FORA_DA_ENTREGA` já não conta, ditos no brief
 STATUS_DE_ESPERA = ("os status `bateria (espera parecer)` e `catraca (espera rótulo)` ficam pendentes até o parecer e o rótulo e "
                     "também não contam")
+# ESPERAR-ESTADO-ESPERA, corte 1 (v052 E900.1222): o autor entrega sem esperar o CI; a `prova_do_ci` e o merge seguem exigindo o verde
+PENDENTE_DO_CI = (" · não espere o CI: relate `pendente: CI em curso`, não `não cumprido`, e entregue; a sessão principal acompanha, "
+                  "o vermelho volta a você; conferência e merge exigem o CI verde")
 PQ_DO_CI = ("- PQ-N (pr, do autor): `gh pr checks <n>` no head entregue · espera: concluídos e verdes "
             f"{FORA_DA_LINHA_DO_CI}; {STATUS_DE_ESPERA} · a prova do pronto é o CI do PR no head, que a conferência da entrega lê "
-            "(G3-ENTREGA-PELO-CI); o D2 e a bateria local não rodam: rode só os testes afetados para se guiar")
+            f"(G3-ENTREGA-PELO-CI); o D2 e a bateria local não rodam: rode só os testes afetados para se guiar{PENDENTE_DO_CI}")
 # BRIEF-SEM-PR-PROVA-PENDENTE (v048 E14.1262): a branch sem PR não cumpre as provas que o leem (o CI do head e a entrega pelo CI)
 PENDENTE_ATE_O_PR = (" · pendente até o PR: a branch ainda não tem PR e esta prova o lê; relate `pendente até o PR`, não "
                      "`não cumprido` (BRIEF-SEM-PR-PROVA-PENDENTE)")
@@ -12340,7 +12343,8 @@ def pq_da_entrega_pelo_ci(numero, comando, pedido_id, branch, fora=" "):
     head, sem os logs `--mutantes` e `--pronto` que a forma antiga cobra e que o `PQ_DO_CI` dispensa. `fora`: o espaço ou
     ` --raiz-pedidos <pasta> `, entre o pedido e o --branch."""
     return (f"- {numero} (cmd, do autor): `{comando} entrega --pedido {caminho_impresso(pedido_id)}{fora}--branch {caminho_impresso(branch)} "
-            "--etapa codigo --so-leitura` · espera: rc=0 · na sua cópia, limpa e no head enviado; não pede log de mutação nem de pronto")
+            "--etapa codigo --so-leitura` · espera: rc=0 · na sua cópia, limpa e no head enviado; não pede log de mutação nem de pronto"
+            f"{PENDENTE_DO_CI}")
 
 
 # PQ-ENTREGA-COM-FORGE-CHECK-VIGENTE (v049 E1.1159): o item que muda o conferente (o script ou um módulo dele) confere a própria entrega
