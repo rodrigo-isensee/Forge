@@ -146,5 +146,61 @@ class PromoverP1(Ambiente, unittest.TestCase):
         self.assertIn("[P6]", r.stdout)
 
 
+class BuscaSemRefspec(Ambiente, unittest.TestCase):
+    """FECHAR-DRYRUN-FETCH-SEM-REFSPEC: o `git fetch` que o ensaio pede resolve a parada também no clone sem o refspec padrão."""
+
+    def setUp(self):
+        super().setUp()
+        self.git("push", "-q", "origin", "develop:refs/heads/homolog")
+        self.git("branch", "-D", "melhoria/x")
+
+    def busca_pedida(self, r):
+        """O comando pedido na última linha com `rode git fetch`, como quem lê a mensagem o copiaria."""
+        linha = [l for l in r.stderr.splitlines() if "rode git fetch " in l][-1]
+        return base.shlex.split(linha.split("rode ", 1)[1].split(" e repita")[0])
+
+    def obedecer(self, *args):
+        """Roda o ensaio e cada busca pedida; devolve o último ensaio e as refs que faltavam, em ordem."""
+        pedidas = []
+        while (r := self.ensaio(*args)).returncode and len(pedidas) < 4:
+            busca = self.busca_pedida(r)
+            self.assertNotIn(busca, pedidas, "a busca pedida não resolveu a parada")
+            pedidas.append(busca)
+            self.git(*busca[1:])
+        return r, [b[-1] for b in pedidas]
+
+    def test_a_busca_pedida_resolve_a_parada_com_e_sem_refspec(self):
+        for refspec in (None, "+refs/heads/develop:refs/remotes/origin/develop", "+refs/heads/*:refs/remotes/origin/*"):
+            with self.subTest(refspec=refspec):
+                for b in ("homolog", "melhoria/x"):
+                    self.git("update-ref", "-d", f"refs/remotes/origin/{b}")
+                subprocess.run(["git", "config", "--unset-all", "remote.origin.fetch"], cwd=self.proj, env=self.env)
+                if refspec:
+                    self.git("config", "remote.origin.fetch", refspec)
+                r, refs = self.obedecer("p1", "--ref", "melhoria/x")
+                self.assertEqual(r.returncode, 0, r.stderr + r.stdout)
+                curto = refspec is not None and "*" in refspec
+                self.assertEqual(refs, [b if curto else f"+refs/heads/{b}:refs/remotes/origin/{b}" for b in ("melhoria/x", "homolog")])
+                self.assertIn(f"git fetch origin {refs[0]} e repita", r.stdout)  # o registro da branch criada
+
+    def test_a_busca_pedida_pela_promocao_resolve_a_parada_sem_refspec(self):
+        (self.proj / ".claude-plugin" / "plugin.json").write_text('{\n  "name": "forge",\n  "version": "0.9.0"\n}\n')
+        self.git("commit", "-q", "-am", "chore(release): 0.9.0")
+        self.git("push", "-q", "origin", "develop")
+        self.git("config", "--unset-all", "remote.origin.fetch")
+        self.git("update-ref", "-d", "refs/remotes/origin/homolog")
+        r, refs = self.obedecer("r", "--promover", self.git("rev-parse", "develop"))
+        self.assertEqual(r.returncode, 0, r.stderr + r.stdout)
+        self.assertEqual(refs, ["+refs/heads/homolog:refs/remotes/origin/homolog"])
+
+    def test_a_recusa_com_a_homolog_velha_pede_a_busca_que_a_atualiza(self):
+        sha = self.git("rev-parse", "develop")
+        self.git("config", "--unset-all", "remote.origin.fetch")
+        for args in (("p1", "--ref", "melhoria/x"), ("r", "--promover", sha)):
+            with self.subTest(args=args):
+                r = self.ensaio(*args, PROMOVER_RC="1")
+                self.assert_parou(r, "se ela estiver velha, rode git fetch origin +refs/heads/homolog:refs/remotes/origin/homolog e repita")
+
+
 if __name__ == "__main__":
     unittest.main()

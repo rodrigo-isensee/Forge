@@ -2608,6 +2608,16 @@ for a in (x for x in saida.split("\0") if x):
   fi
 }
 
+# comando_de_busca <branch>: o git fetch que o ensaio pede para ter a origin/<branch> aqui. No clone sem o refspec padrão, o curto só grava o
+# FETCH_HEAD e a parada se repetiria: vai com o destino (FECHAR-DRYRUN-FETCH-SEM-REFSPEC).
+comando_de_busca() {
+  if git config --get-all remote.origin.fetch 2>/dev/null | grep -xF '+refs/heads/*:refs/remotes/origin/*' >/dev/null; then
+    printf 'git fetch origin %s' "$1"
+  else
+    printf 'git fetch origin %q' "+refs/heads/$1:refs/remotes/origin/$1"
+  fi
+}
+
 if [ "$laco" = 1 ]; then fechar_laco; fi
 if [ "$corte" = 1 ]; then corte_da_versao; exit 0; fi
 if [ "$seco" = 0 ] && [ "$lote" = 1 ]; then fechar_lote; fi
@@ -2630,10 +2640,10 @@ if [ "$seco" = 1 ] && [ -n "$promover_sha" ]; then
   git cat-file -e "$promover_sha^{commit}" 2>/dev/null \
     || die "parou no passo P2 do --dry-run: $promover_sha não é um commit deste clone; rode git fetch origin develop e repita (nada foi aberto nem mesclado)"
   homolog_dry="$(git rev-parse -q --verify "refs/remotes/origin/homolog^{commit}" 2>/dev/null)" \
-    || die "parou no passo P2 do --dry-run: sem a origin/homolog neste clone, o P2 não roda (o --dry-run não busca no servidor); rode git fetch origin homolog e repita (nada foi aberto nem mesclado)"
+    || die "parou no passo P2 do --dry-run: sem a origin/homolog neste clone, o P2 não roda (o --dry-run não busca no servidor); rode $(comando_de_busca homolog) e repita (nada foi aberto nem mesclado)"
   alvo=homolog  # como no promover_marca: a mensagem da recusa fala da homolog
   conferir_1c "$promover_sha" "
---dry-run: conferido contra a origin/homolog local (${homolog_dry:0:12}), sem busca; se ela estiver velha, rode git fetch origin homolog e repita"
+--dry-run: conferido contra a origin/homolog local (${homolog_dry:0:12}), sem busca; se ela estiver velha, rode $(comando_de_busca homolog) e repita"
   echo "P2: promovível (contra a origin/homolog local ${homolog_dry:0:12}, sem busca)."
   # I-175 e I-281: o aviso do --dry-run da branch, sobre a leva que a catraca do PR de promoção mede (desde o merge-base com a homolog).
   avisar_controle "$homolog_dry" "$promover_sha" "a leva develop→homolog (${promover_sha:0:12})" \
@@ -2708,21 +2718,21 @@ if [ "$seco" = 1 ]; then
   # (branch_criada, FECHAR-CRIA-BRANCH): deixada, o passo real seguinte usaria a origin/<branch> velha em vez do servidor.
   if ! sha_dry="$(git rev-parse --verify -q "refs/heads/$ref^{commit}" 2>/dev/null)"; then
     sha_dry="$(git rev-parse --verify -q "refs/remotes/origin/$ref^{commit}" 2>/dev/null)" \
-      || die "parou no --dry-run: sem a branch local $ref e sem a origin/$ref neste clone, o 1c não roda (o --dry-run não busca no servidor); rode git fetch origin $ref e repita"
+      || die "parou no --dry-run: sem a branch local $ref e sem a origin/$ref neste clone, o 1c não roda (o --dry-run não busca no servidor); rode $(comando_de_busca "$ref") e repita"
     git branch --no-track "$ref" "$sha_dry" >/dev/null 2>&1 || die "parou no --dry-run: não consegui criar a branch local $ref na origin/$ref (${sha_dry:0:12}); o 1c não rodou"
     branch_criada="$sha_dry"
-    echo "registro: criei a branch local $ref na origin/$ref (${sha_dry:0:12}, sem rastreio); ela sai no fim do --dry-run e o passo real lê o servidor (para conferir um head mais novo, git fetch origin $ref e repita)"
+    echo "registro: criei a branch local $ref na origin/$ref (${sha_dry:0:12}, sem rastreio); ela sai no fim do --dry-run e o passo real lê o servidor (para conferir um head mais novo, $(comando_de_busca "$ref") e repita)"
   fi
   passo 1 "$check pr $pedido --ref refs/heads/$ref --base $base${raiz_pedidos:+ --raiz-pedidos $(printf '%q' "$raiz_pedidos")}"
   passo "1c" "python3 -I $promover --conferir-ref $sha_dry (a árvore que entra na $alvo é promovível; rc diferente de 0, prazo de 300 s ou script ausente param; o passo real antes busca a origin/homolog)"
   # FECHAR-DRY-RUN-1C (v0478): o --conferir-ref roda de verdade (só leitura), contra a origin/homolog local, sem busca (o --dry-run não fala com o servidor).
   # FECHAR-DRYRUN-HOMOLOG-VELHA (v048 E14.702): sem a origin/homolog local, o --conferir-ref sairia com o fatal do git; para antes, claro.
   homolog_dry="$(git rev-parse -q --verify "refs/remotes/origin/homolog^{commit}" 2>/dev/null)" \
-    || die "parou no passo 1c do --dry-run: sem a origin/homolog neste clone, o 1c não roda (o --dry-run não busca no servidor); rode git fetch origin homolog e repita (nada foi aberto nem mesclado)"
+    || die "parou no passo 1c do --dry-run: sem a origin/homolog neste clone, o 1c não roda (o --dry-run não busca no servidor); rode $(comando_de_busca homolog) e repita (nada foi aberto nem mesclado)"
   merge_para_o_1c "$sha_dry"  # I-216: a mesma árvore do passo real (o merge com a base, se ela não está no head), não só o head
   echo "1c: confiro $arvore_1c."
   conferir_1c "$sha_1c" "
---dry-run: conferido contra a origin/homolog local (${homolog_dry:0:12}), sem busca; se ela estiver velha, rode git fetch origin homolog e repita"
+--dry-run: conferido contra a origin/homolog local (${homolog_dry:0:12}), sem busca; se ela estiver velha, rode $(comando_de_busca homolog) e repita"
   echo "1c: promovível (contra a origin/homolog local ${homolog_dry:0:12}, sem busca)."
   passo 2 "git ls-remote origin refs/heads/$ref (igual ao head local de $ref; ausente com o head já em $alvo, PR MERGED ou na base, segue sem pedir push)"
   ensaio_2b "$sha_dry" || exit 1  # FECHAR-DRYRUN-DIVERGE-DO-REAL: onde o 2b real para pelo rótulo, o ensaio para com a mesma frase
