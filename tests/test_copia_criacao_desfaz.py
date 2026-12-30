@@ -7,6 +7,7 @@ import fcntl
 import io
 import os
 import pty
+import re
 import shutil
 import signal
 import subprocess
@@ -282,6 +283,7 @@ class HookDaCriacao(BaseCriacao):
 
     def gravar(self, qual, fim="exit 0"):
         self.hook.write_text(f'#!/bin/sh\n{{ echo "{qual}"; echo "$@"; pwd -P; ls; readlink /proc/self/fd/0; env | grep -E "^(GIT_|PATH=)" | sort\n'
+                             f'echo "nome ${{0##*/}}"; (cd "${{0%/*}}" && pwd)\n'
                              f'git -C {self.origem} rev-parse --show-toplevel; }} >> {self.visto}\necho fala-do-hook\n{fim}\n')
         self.hook.chmod(0o755)
 
@@ -296,23 +298,56 @@ class HookDaCriacao(BaseCriacao):
         self.git(self.origem, "branch", "-q", "-D", "melhoria/n")
         return self.visto.read_text()
 
+    def dos_dois(self, pasta):
+        """O que o hook gravou na criação do `git worktree add` puro e na do forge-copia, chamados de `pasta`."""
+        return [self.recebido(lambda c=cmd: subprocess.run(c, cwd=pasta, env=self.env, capture_output=True, text=True)) for cmd in (
+            ["git", "worktree", "add", "-b", "melhoria/n", str(self.d), "origin/develop"],
+            ["python3", *proc_legivel.programa(copia.BIN), *self.args("worktree")])]
+
+    def variaveis(self, *linhas):
+        """Só os nomes das variáveis de ambiente em `linhas`: o valor pode ser credencial e não vai à mensagem de falha."""
+        return set(re.findall(r"(?m)^(GIT_\w+|PATH)=", "\n".join(linhas)))
+
+    def iguais(self, puro, forge):
+        diferem = set(puro.splitlines()) ^ set(forge.splitlines())
+        self.assertTrue(forge == puro, f"{len(diferem)} linhas diferem; variáveis: {sorted(self.variaveis(*diferem))}")
+
     def test_recebe_o_mesmo_que_o_git_worktree_add_da(self):
-        """Argumentos, pasta, arquivos já gravados, entrada, ambiente e qual hook roda, também chamado de uma subpasta."""
+        """Argumentos, pasta, arquivos já gravados, entrada, ambiente e qual hook roda, também chamado de uma subpasta, direto ou por um link."""
         sha = self.git(self.origem, "rev-parse", "HEAD").stdout.strip()
-        for pasta in (self.origem, self.origem / "sub"):
+        link = self.home.parent / "link"
+        link.symlink_to(self.origem / "sub")
+        for pasta in (self.origem, self.origem / "sub", link):
             with self.subTest(pasta=pasta.name):
-                puro, forge = (self.recebido(lambda c=cmd: subprocess.run(c, cwd=pasta, env=self.env, capture_output=True, text=True)) for cmd in (
-                    ["git", "worktree", "add", "-b", "melhoria/n", str(self.d), "origin/develop"],
-                    ["python3", *proc_legivel.programa(copia.BIN), *self.args("worktree")]))
+                self.env["PWD"] = str(pasta)
+                puro, forge = self.dos_dois(pasta)
                 self.assertEqual(forge.splitlines()[:3], ["de quem chamou", f"{'0' * 40} {sha} 1", str(self.d.resolve())])
-                self.assertNotRegex(forge, "(?m)^GIT_(DIR|WORK_TREE)=")
-                self.assertEqual(forge, puro)
+                self.assertEqual({"GIT_DIR", "GIT_WORK_TREE"} & self.variaveis(forge), set())
+                self.iguais(puro, forge)
+
+    def test_com_os_hooks_desligados_a_copia_nasce_como_no_git(self):
+        """S1: git config core.hooksPath /dev/null; forge-copia worktree <destino> --branch melhoria/n --instalar"""
+        self.git(self.origem, "config", "core.hooksPath", "/dev/null")
+        r = self.copia(*self.args("worktree"))
+        self.assertEqual((r.returncode, self.visto.exists()), (0, False), r.stderr)
+        self.assertTrue((self.d / "a3.lento").exists())
+
+    def test_o_hook_que_e_um_link_recebe_o_proprio_nome(self):
+        """O despachante escolhe a ação pelo nome em `$0`: `post-checkout`, não o do alvo, com a pasta de hooks relativa ou absoluta."""
+        self.hook.rename(self.hook.with_name("despacho"))
+        self.hook.symlink_to("despacho")
+        for hooks in (".hk", str(self.hook.parent)):
+            with self.subTest(hooks=hooks):
+                self.git(self.origem, "config", "core.hooksPath", hooks)
+                puro, forge = self.dos_dois(self.origem)
+                self.assertEqual([x for x in forge.splitlines() if x.startswith("nome ")], ["nome post-checkout"])
+                self.iguais(puro, forge)
 
     def test_o_git_dir_de_quem_chamou_nao_chega_ao_hook(self):
         self.env.update(GIT_DIR=str(self.origem / ".git"), GIT_WORK_TREE=str(self.origem))
         r = self.copia(*self.args("worktree"))
         self.assertEqual(r.returncode, 0, r.stderr)
-        self.assertNotRegex(self.visto.read_text(), "(?m)^GIT_(DIR|WORK_TREE)=")
+        self.assertEqual({"GIT_DIR", "GIT_WORK_TREE"} & self.variaveis(self.visto.read_text()), set())
 
     def test_o_hook_sem_permissao_de_executar_nao_roda_nem_barra(self):
         self.hook.chmod(0o644)

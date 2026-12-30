@@ -57,6 +57,38 @@
       "de": "cd \"$0\" && exec \"$h\"",
       "para": "exec \"$h\"",
       "testes": ["tests.test_copia_criacao_desfaz.HookDaCriacao.test_recebe_o_mesmo_que_o_git_worktree_add_da"]
+    },
+    {
+      "id": "CD59",
+      "guarda": "com os hooks desligados, a criação funciona",
+      "arquivo": "bin/forge-copia",
+      "de": "h=$(git rev-parse --git-path",
+      "para": "h=$(git rev-parse --path-format=absolute --git-path",
+      "testes": ["tests.test_copia_criacao_desfaz.HookDaCriacao.test_com_os_hooks_desligados_a_copia_nasce_como_no_git"]
+    },
+    {
+      "id": "CD60",
+      "guarda": "o caminho relativo do hook parte da pasta de quem chamou",
+      "arquivo": "bin/forge-copia",
+      "de": "*) h=$(pwd -P)/$h;; esac",
+      "para": "*) ;; esac",
+      "testes": ["tests.test_copia_criacao_desfaz.HookDaCriacao.test_recebe_o_mesmo_que_o_git_worktree_add_da"]
+    },
+    {
+      "id": "CD62",
+      "guarda": "chamado por um link, o hook acha a própria pasta",
+      "arquivo": "bin/forge-copia",
+      "de": "h=$(pwd -P)/$h",
+      "para": "h=$PWD/$h",
+      "testes": ["tests.test_copia_criacao_desfaz.HookDaCriacao.test_recebe_o_mesmo_que_o_git_worktree_add_da"]
+    },
+    {
+      "id": "CD61",
+      "guarda": "o caminho absoluto do hook fica como está",
+      "arquivo": "bin/forge-copia",
+      "de": "case $h in /*) ;; *)",
+      "para": "case $h in *)",
+      "testes": ["tests.test_copia_criacao_desfaz.HookDaCriacao.test_o_hook_que_e_um_link_recebe_o_proprio_nome"]
     }
   ]
 }

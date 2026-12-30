@@ -232,7 +232,7 @@ PROTOCOLOS, SHA40 = "https:ssh", re.compile(r"[0-9a-f]{40}")  # COPIA-APAGA-AO-E
 TETO_BASE_S = 600  # COPIA-BASE-OBJETOS: o clone e o fetch da base, fora do sandbox; o atalho põe o teto dele por fora
 SINAIS = (signal.SIGTERM, signal.SIGHUP, signal.SIGINT)  # COPIA-CRIACAO-INTEIRA: os que param a criação
 # O post-checkout como o `git worktree add` o chama: o hook de quem chamou, na cópia nova, com o ambiente do git e sem o GIT_DIR dele.
-POST_CHECKOUT = """h=$(git rev-parse --path-format=absolute --git-path hooks/post-checkout) || exit 1; [ -x "$h" ] || exit 0
+POST_CHECKOUT = """h=$(git rev-parse --git-path hooks/post-checkout) || exit 1; case $h in /*) ;; *) h=$(pwd -P)/$h;; esac; [ -x "$h" ] || exit 0
 GIT_PREFIX=$(git rev-parse --show-prefix); GIT_EXEC_PATH=$(git --exec-path); PATH=$GIT_EXEC_PATH:$PATH; export GIT_PREFIX GIT_EXEC_PATH
 unset GIT_DIR GIT_WORK_TREE; cd "$0" && exec "$h" "$@" </dev/null >&2"""
 # O que forja linha ou mexe no terminal, escrito como no repr: controles, separadores de linha e troca de direção do texto (PR1290-A1).
