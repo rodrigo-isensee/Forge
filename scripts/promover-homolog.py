@@ -6,6 +6,7 @@ Uso: scripts/promover-homolog.py [--dry-run] [--ref origin/develop] [--base orig
 Passos, em ordem; para no primeiro erro:
   1. refs: só develop -> homolog (qualquer outro par, a main inclusive, é recusado); há commit a promover.
   2. pareceres: cada parecer de docs/{reviews,qa,security,devops}/ que a promoção traz (lido da ref) é `parecer: aprovado`.
+     O cabeçalho com erro pelo critério do forge-check para a promoção.
   3. versão e CHANGELOG (lidos da ref): versão nova é maior que a da homolog; `## [<versão>]` existe; `[Não publicado]`
      vazio; sem fragmento em changelog.d/. Sem versão nova a promoção não é release e o CHANGELOG não é conferido
      (a mesma regra do CI, scripts/conferir-release.py --so-se-versao-mudou). Na release, `bin/forge-check pr
@@ -27,7 +28,10 @@ As refs se leem pelo nome inteiro (`refs/remotes/origin/...`, `show-ref --verify
 release, a conferência recusa o clone com `git replace`, pai enxertado, história rasa ou commit-graph que não confere,
 porque o forge-check não os ignora. Só essas quatro formas: objeto adulterado à mão no clone não é detectado.
 --dry-run: roda só as leituras locais dos passos 1 a 3, o forge-check pr inclusive (nenhum fetch, nenhum gh, nenhum PR, nenhuma escrita) e descreve 4 a 7.
-Sem --dry-run, antes do passo 1 roda `git fetch origin` (atualiza as refs remotas; é a única escrita local).
+Todo git roda pelo `git()` do bin/forge-check ao lado, como as outras ferramentas; param a cópia parcial (clone com --filter)
+e a que define `remotes.origin` (grupo de remotos), `remote.origin.vcs` ou `fetch.bundleURI`, que mudam o que a busca lê.
+Sem --dry-run, antes do passo 1 busca a develop, a homolog e a main do `origin` (atualiza as refs remotas; é a única escrita local),
+e só se o endereço dele, como o git o resolve, é o `repository` do .claude-plugin/plugin.json ao lado (https ou ssh).
 Código de saída: 0 pronta para o merge direto (checks obrigatórios verdes; ou dry-run sem problema); 1 parou (inclui
 check vermelho); 3 preparada, mas o rótulo do dono por vir (rode de novo); 4 checks pendentes ou ainda sem check,
 nada a mesclar (rode de novo).
@@ -37,6 +41,8 @@ repetidas; sem a variável, FORGE_GH é ignorada, com aviso.
 """
 import argparse
 import ast
+import functools
+import importlib.machinery
 import importlib.util
 import json
 import os
@@ -56,11 +62,17 @@ PENDENTES = {"pending", "queued", "in_progress"}
 FORGE_CHECK = Path(__file__).resolve().parent.parent / "bin" / "forge-check"
 FORGE_ERROS = Path(__file__).resolve().parent.parent / "bin" / "forge_erros.py"  # regra 1 dos erros (P1, E14.856)
 FORGE_FECHAR = Path(__file__).resolve().parent.parent / "bin" / "forge-fechar"  # fonte única dos checks obrigatórios
+LIMITE_DO_GIT_S = 120  # os 5 s do `git()` do forge-check são os de um hook
 PENDENTE = 4  # checks pendentes ou ainda sem check: nada a mesclar
 PARECERES_DA_LEVA = ("docs/devops", "docs/security")  # com --base main, os gatilhos leem a leva inteira (P-N3)
 OK = {"pass", "skipping"}
 SEM_SUBSTITUICAO = {"GIT_NO_REPLACE_OBJECTS": "1", "GIT_GRAFT_FILE": os.devnull}  # os objetos como o remoto os tem
 SHA40 = re.compile(r"[0-9a-f]{40}")
+MANIFESTO = Path(__file__).resolve().parent.parent / ".claude-plugin" / "plugin.json"  # o `repository` é o único que a busca lê
+DESVIAM_A_BUSCA = ("remotes.origin", "remote.origin.vcs", "fetch.bundleuri")  # grupo de remotos, outro transporte, outro endereço
+BRANCHES_LIDAS = ("develop", "homolog", "main")  # a main é a base do forge-check pr na release
+CREDENCIAL = r"[A-Za-z0-9._~!$&'()*+,;=:%-]+"  # RFC 3986: no https, o usuário e a senha antes do `@`
+USUARIO_SSH = r"[A-Za-z0-9_][A-Za-z0-9._-]*"  # sem `%`, que o git decodifica, nem delimitador de servidor
 
 
 def parar(msg, codigo=1):
@@ -68,20 +80,68 @@ def parar(msg, codigo=1):
     sys.exit(codigo)
 
 
-def git(*args, ok_vazio=False, cru=False):
-    """`cru`: a saída sem a troca de CR e CRLF por LF do modo texto (o arquivo como o git o guarda; E1.2436).
-    Fora do `fetch` (que usa o proxy e a credencial do ambiente), sem as variáveis GIT_* herdadas, como o forge-check."""
-    herdado = {k: v for k, v in os.environ.items() if args[0] == "fetch" or not k.startswith("GIT_")}
+@functools.cache
+def forge_check():
+    """O bin/forge-check vizinho como módulo próprio daqui (o limite de tempo trocado não alcança outro), para usar o `git()` dele."""
+    carregador = importlib.machinery.SourceFileLoader("forge_check_promover", str(FORGE_CHECK))
+    modulo = importlib.util.module_from_spec(importlib.util.spec_from_loader(carregador.name, carregador))
+    carregador.exec_module(modulo)
+    modulo.GIT_TIMEOUT_S = LIMITE_DO_GIT_S
+    return modulo
+
+
+def git(*args, ok_vazio=False, cru=False, em_bytes=False, ambiente=()):
+    """O `git()` do forge-check na pasta atual (E900.955), com os objetos sem substituição; ele não devolve o stderr do git.
+    `em_bytes`: a saída como veio, para o `nomes_z` do forge-check.
+    `cru`: a saída sem a troca de CR e CRLF por LF do modo texto (o arquivo como o git o guarda; E1.2436). `ambiente`: variáveis a
+    mais, só nesta chamada."""
+    comando = f"git {' '.join(args)}"
     try:
-        r = subprocess.run(["git", "-c", "advice.graftFileDeprecated=false", *args], capture_output=True, text=not cru,
-                           timeout=120, env={**herdado, **SEM_SUBSTITUICAO})
+        codigo, saida = forge_check().git(".", *args, bruto=True, ambiente=SEM_SUBSTITUICAO | dict(ambiente))
     except subprocess.TimeoutExpired:
-        parar(f"git {' '.join(args)} passou de 120 s")
-    if cru:
-        r.stdout, r.stderr = r.stdout.decode("utf-8", "replace"), r.stderr.decode("utf-8", "replace")
-    if r.returncode and not ok_vazio:
-        parar(f"git {' '.join(args)}: {r.stderr.strip() or r.stdout.strip()}")
-    return r
+        parar(f"{comando} passou de {LIMITE_DO_GIT_S} s")
+    except OSError as erro:  # sem o git ou sem o forge-check ao lado: nunca o git direto
+        parar(f"{comando} não rodou: {erro}")
+    if codigo and not ok_vazio:
+        parar(f"{comando} saiu com {codigo}; " + ("confira a rede, a credencial e a configuração desta cópia" if args[0] == "fetch"
+                                                 else "rode esse comando nesta cópia para ver o erro do git"))
+    if em_bytes:
+        return subprocess.CompletedProcess(args, codigo, saida, b"")
+    texto = saida.decode("utf-8", "replace" if cru else "strict")
+    if not cru:
+        texto = texto.replace("\r\n", "\n").replace("\r", "\n")
+    return subprocess.CompletedProcess(args, codigo, texto, "")
+
+
+def recusar_config_da_copia():
+    """Antes de qualquer passo, a config que muda o que a promoção lê para aqui, venha do arquivo que vier ou do ambiente, que a busca
+    também lê. Na cópia parcial, o `git()` não busca o objeto que falta, e a leitura dele pareceria arquivo ausente. As chaves de
+    `DESVIAM_A_BUSCA` fazem a busca ler outra coisa no lugar do endereço do `origin` ou além dele."""
+    do_ambiente = {k: v for k, v in os.environ.items() if forge_check().GIT_CONFIG_DO_AMBIENTE.fullmatch(k)}
+    nomes = git("config", "--list", "--name-only", "-z", cru=True, ambiente=do_ambiente).stdout.split("\0")
+    for chave in DESVIAM_A_BUSCA:
+        if chave in nomes:
+            parar(f"a config desta cópia define {chave}, e a busca não leria só o endereço do origin; ache a chave com "
+                  f"git config --show-origin --get-all {chave}, tire-a e rode de novo")
+    if any(n.endswith((".promisor", ".partialclonefilter", "extensions.partialclone")) for n in nomes):
+        parar("esta cópia é parcial (a config tem partialClone, partialclonefilter ou promisor): pode faltar objeto, e a "
+              "promoção não o busca durante a leitura; rode numa cópia completa (git clone sem --filter)")
+
+
+def buscar():
+    """Atualiza a develop, a homolog e a main do `origin`, só do repositório do manifesto ao lado deste script. O endereço é o que a
+    busca usa, já com o `url.*.insteadOf` e a config do ambiente; a forma aceita é uma lista fechada, sem nada que o git leia de outro
+    jeito. As branches vão por extenso e o `--refmap=` vazio ignora o mapa da config (`remote.origin.fetch`). A recusa não mostra o
+    endereço, que pode trazer credencial."""
+    repositorio = json.loads(MANIFESTO.read_text(encoding="utf-8"))["repository"]
+    servidor, _, caminho = repositorio.removeprefix("https://").partition("/")
+    forma = (rf"(https://({CREDENCIAL}@)?{re.escape(servidor)}/|ssh://({USUARIO_SSH}@)?{re.escape(servidor)}/|"
+             rf"({USUARIO_SSH}@)?{re.escape(servidor)}:){re.escape(caminho)}(\.git)?/?")
+    endereco = git("ls-remote", "--get-url", "origin", cru=True).stdout.removesuffix("\n")
+    if not re.fullmatch(forma, endereco, re.ASCII | re.IGNORECASE):
+        parar(f"o origin desta cópia não leva a {repositorio}, e a busca leria outro repositório; rode git remote set-url origin "
+              f"{repositorio} e, se a recusa seguir, tire a chave que git config --show-origin --get-regexp '^url[.]' mostrar")
+    git("fetch", "--no-tags", "--refmap=", "origin", *(f"+refs/heads/{b}:refs/remotes/origin/{b}" for b in BRANCHES_LIDAS))
 
 
 def sha_da_ref(nome):
@@ -95,6 +155,17 @@ def mostrar(ref, caminho, cru=False):
     """Texto do arquivo na ref; None se não existe lá."""
     r = git("show", f"{ref}:{caminho}", ok_vazio=True, cru=cru)
     return r.stdout if r.returncode == 0 else None
+
+
+def nomes_md(comando, *args):
+    """Os `.md` (`.MD` também) de uma lista de arquivos do git, com o nome como está no disco: sem o `-z`, o git põe entre aspas o nome
+    com acento, aspas ou controle, e o arquivo sairia da conta. O byte fora do UTF-8 fica no nome, que segue abrindo o arquivo."""
+    return [n for n in forge_check().nomes_z(git(comando, "-z", *args, em_bytes=True).stdout) if n.lower().endswith(".md")]
+
+
+def imprimivel(texto):
+    """O texto numa linha só: com quebra de linha, controle ou byte fora do UTF-8 (que o `print` não grava), sai com escape."""
+    return texto if texto.isprintable() else repr(texto)
 
 
 def frontmatter(texto):
@@ -112,8 +183,11 @@ def frontmatter(texto):
 
 
 def frontmatter_limpo(texto):
-    """Sem erro pelo critério do forge-check (ler_frontmatter): cada linha, cortada só no LF, é `chave: valor` em coluna 0 e
-    minúscula, sem chave repetida nem lista malformada; outro separador de linha (CR solto, FF, U+2028...) é erro (E1.2436)."""
+    """Sem erro pelo critério do forge-check (ler_frontmatter): a primeira linha é `---` e cada linha, cortada só no LF, é
+    `chave: valor` em coluna 0 e minúscula, sem chave repetida nem lista malformada; outro separador de linha (CR solto, FF,
+    U+2028...) é erro (E1.2436)."""
+    if texto.split("\n")[0].strip() != "---":
+        return False
     vistas = set()
     for linha in texto.split("\n")[1:]:
         if len(linha.splitlines()) > 1:
@@ -161,14 +235,17 @@ def conferir_refs(ref, base):
 
 
 def conferir_pareceres(ref, base):
-    nomes = git("diff", "--name-only", "--no-renames", "--diff-filter=AM", base, ref, "--", *PASTAS_DE_PARECER).stdout.split("\n")
-    arquivos = [n for n in nomes if n.endswith(".md") and not Path(n).name.startswith("_")
-                and str(Path(n).parent) in PASTAS_DE_PARECER]
+    nomes = nomes_md("diff", "--name-only", "--no-renames", "--diff-filter=AMT", base, ref, "--", *PASTAS_DE_PARECER)
+    arquivos = [n for n in nomes if not Path(n).name.startswith("_") and str(Path(n).parent) in PASTAS_DE_PARECER]
     problemas, outros = [], []
     for arquivo in sorted(arquivos):
-        texto = mostrar(ref, arquivo, cru=True) or ""  # o CR solto chega ao frontmatter_limpo (E1.2436)
-        campos = frontmatter(texto)
-        if str(Path(arquivo).parent) in PASTAS_LIVRES and not texto.startswith("---"):  # documento livre (forge-check)
+        texto = mostrar(ref, arquivo, cru=True)  # o CR solto chega ao frontmatter_limpo (E1.2436)
+        campos = frontmatter(texto or "")
+        if texto is None:  # está na lista, mas não se lê: nunca documento livre
+            problemas.append(f"{arquivo}: não consegui ler o arquivo na ref")
+        elif not git("ls-tree", ref, "--", arquivo, cru=True).stdout.startswith("100"):  # o texto do link é só o destino dele
+            problemas.append(f"{arquivo}: é link ou submódulo; ponha o próprio arquivo no lugar")
+        elif str(Path(arquivo).parent) in PASTAS_LIVRES and not texto.startswith("---"):  # documento livre (forge-check)
             outros.append(arquivo)
         elif campos is not None and campos.get("contrato") == "0" and "parecer" not in campos and frontmatter_limpo(texto):  # anterior ao contrato (E1.1685; E1.2385)
             outros.append(arquivo)
@@ -176,11 +253,13 @@ def conferir_pareceres(ref, base):
             problemas.append(f"{arquivo}: sem frontmatter")
         elif campos.get("parecer") != "aprovado":
             problemas.append(f"{arquivo}: parecer '{campos.get('parecer', '')}' (esperado aprovado)")
+        elif not frontmatter_limpo(texto):  # o aprovado só conta com o cabeçalho que o forge-check lê sem erro (E900.913)
+            problemas.append(f"{arquivo}: cabeçalho malformado (uma `chave: valor` por linha, sem repetir)")
     if problemas:
-        parar("pareceres não aprovados na ref:\n  " + "\n  ".join(problemas))
+        parar("pareceres não aprovados na ref:\n  " + "\n  ".join(map(imprimivel, problemas)))
     print(f"pareceres: {len(arquivos) - len(outros)} arquivo(s) da promoção, todos aprovados")
     if outros:
-        print(f"pareceres: {len(outros)} documento(s) livre(s), fora da conta: {', '.join(outros)}")
+        print(f"pareceres: {len(outros)} documento(s) livre(s), fora da conta: {', '.join(map(imprimivel, outros))}")
 
 
 def conferir_versao(ref, base):
@@ -199,10 +278,12 @@ def conferir_versao(ref, base):
     m = re.search(r"^## \[Não publicado\][^\n]*\n(.*?)(?=^## |\Z)", changelog, re.M | re.S)
     if m and any(linha.strip() for linha in m.group(1).splitlines()):
         problemas.append(f"'## [Não publicado]' com conteúdo na {ref}; converta em '## [{atual}] - data'")
-    ls = git("ls-tree", "--name-only", ref, "changelog.d/", ok_vazio=True).stdout.split("\n")
-    pendentes = [n for n in ls if n.endswith(".md") and Path(n).name.lower() != "readme.md"]
+    pendentes = [n for n in nomes_md("ls-tree", "--name-only", ref, "changelog.d/") if Path(n).name.lower() != "readme.md"]
     if pendentes:
-        problemas.append(f"fragmento(s) pendente(s) na {ref}: {', '.join(pendentes)}; rode bin/forge-changelog release")
+        # o forge-changelog só junta o `.md` minúsculo; a versão já está no manifesto, e o `release` sem `--anexar` a recusaria
+        troca = "" if all(n.endswith(".md") for n in pendentes) else "troque a extensão em maiúsculas para .md (git mv) e depois "
+        problemas.append(f"fragmento(s) pendente(s) na {ref}: {', '.join(map(imprimivel, pendentes))}; {troca}"
+                         f"rode bin/forge-changelog release --anexar {atual}")
     if problemas:
         parar(f"CHANGELOG: {len(problemas)} problema(s):\n  " + "\n  ".join(problemas))
     print(f"CHANGELOG: entrada [{atual}] presente, [Não publicado] vazio, changelog.d/ sem fragmentos")
@@ -376,7 +457,7 @@ def conferir_ref_e_versao(args):
     if args.dry_run:
         print("promover-homolog --dry-run: nada será escrito (sem fetch, sem gh, sem PR); passos 1 a 3 leem as refs locais.")
     else:
-        git("fetch", "origin")
+        buscar()
     ref, base = conferir_refs(ref, base)  # daqui em diante, o sha de cada ref: o mesmo em todas as leituras
     print("[1] refs conferidas")
     conferir_pareceres(ref, base)
@@ -539,6 +620,7 @@ def principal():
         nome = None
     if nome != "forge":
         parar("este não é o repositório do Forge (sem .claude-plugin/plugin.json com name forge); a promoção é do tech-lead no Forge (R-CONTRIB)")
+    recusar_config_da_copia()
     sys.exit(conferir_ref(args.conferir_ref, args.homolog) if args.conferir_ref is not None else promover(args))
 
 
