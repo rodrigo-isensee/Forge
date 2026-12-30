@@ -46,7 +46,7 @@
       "id": "LSR-M5",
       "guarda": "E900.1086 (qa A1): a recusa diz a causa quando o git do terminal responde",
       "arquivo": "bin/forge_pareceres.py",
-      "de": "as variáveis GIT_*, o insteadOf da config global e o \"",
+      "de": "as variáveis GIT_* (menos o proxy), o insteadOf da config global \"",
       "para": "\"",
       "testes": [
         "tests.test_lista_fechada_sem_rede.ListaFechadaSemRede.test_atalho_da_config_global_recusa_e_o_endereco_completo_resolve",
