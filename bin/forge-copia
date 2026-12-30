@@ -30,6 +30,7 @@ saída diz; sem a pasta, com a gravação falhando ou com outro core.hooksPath j
 .githooks, diz que os hooks já rodam. O --revisao não liga: o commit e o envio do revisor rodariam código da branch de outra pessoa.
 CLONE-NOME-UNICO: destino já ocupado (cópia de outra branch ou em uso por outro agente) nunca é reusado; a recusa diz a branch dele
 e sugere um nome livre na mesma pasta, <branch-sem-prefixo>-<papel> (sem --papel, <branch-sem-prefixo>), com -2, -3... se já tomado.
+Com --papel, o nome que o hook do Forge recusaria na primeira escrita ganha um aviso já na criação (COPIA-NOME-DO-PAPEL, v052 E900.957).
 O `forge-check brief gerar` usa o mesmo `nome_unico` e já põe no brief a cópia só do agente destino (branch e papel; E172.7).
 Com --instalar, depois de criar, roda os comandos de stacks/<stack>/instalar.json (lista de argv, sem shell; `por_lockfile` troca
 os do lockfile dado) das stacks cujo arquivo de `detecta` (o lockfile) está na raiz da cópia ou numa subpasta direta (C5: roda
@@ -51,7 +52,8 @@ sem âncora da chave; nenhum dos dois vira âncora (E1.4000).
 P4.1 (E1.3445): a espera recusada pelo conteúdo e a repetida (modelo e âncora da chave no lugar) saem na rodada, pelo fd e sem seguir
 link (`; apagada`; com --seco, `; apagaria`). O nome fora do padrão fica sempre. As outras ficam até vencer (E1.3494): mais de 1 h sem
 registro.json, mais de 7 dias nos outros casos, pela idade da <espera>.vista, que a primeira rodada cria na pasta das âncoras (nunca
-pelo mtime da espera, que o agente muda). A vista sai com a espera; a que não é arquivo comum só avisa, e a espera fica.
+pelo mtime da espera, que o agente muda). A vista sai com a espera; a que não é arquivo comum só avisa, e a espera fica. O tempo
+em escrita não conta nos 7 dias: a espera que ficou completa recomeça o prazo, uma vez só (COPIA-VISTA-ANTIGA, v052 E900.957).
 A espera que sai vai antes para `apagando-<espera>`, fora da promoção: um clone em curso nunca a completa no nome (COPIA-ESPERA-APAGA,
 v052 E900.645); a sobra de uma remoção interrompida sai na rodada seguinte (`sobra <nome>: remoção interrompida; apagada`).
 Disco (MP6): com o disco da pasta liberada acima do limiar de `forge_disco.py` (ou ilegível), recusa e manda limpar, antes de criar.
@@ -299,6 +301,15 @@ def tomado(real, branch, papel):
     de_quem = f" (cópia da branch {dona.strip()})" if rc == 0 and dona.strip() else ""
     return (f"o destino já existe e não está vazio{de_quem}; nunca reuse a cópia de outro agente: "
             f"use o nome único {nome_unico(os.path.dirname(real), branch, papel)}")
+
+
+def avisar_o_nome(real, branch, papel):
+    """COPIA-NOME-DO-PAPEL: avisa, já na criação, do nome que o `fora_da_propria_copia` do hook conformidade recusaria na primeira escrita
+    (a mesma forma, `-<papel>` e, se já tomado, `-<n>`). Só avisa: num projeto o hook não confere o nome, e a cópia serve."""
+    pasta, nome = os.path.split(real)
+    if papel and re.search(r"/\.forge(?:-contrib)?/wt$", pasta) and not re.search(rf"-{papel}(?:-[0-9]+)?$", nome):
+        print(f"forge-copia: aviso: o nome {nome!r} não termina em -{papel} nem em -{papel}-<número>: na sessão do Forge, o hook recusa a "
+              f"escrita de {papel} nesta cópia; use {nome_unico(pasta, branch, papel)!r}", file=sys.stderr)
 
 
 def destino_dentro(destino, branch="", papel=""):
@@ -1054,6 +1065,7 @@ class Fica(str):
 
 EM_ESCRITA = Fica("sem registro.json")  # a espera em escrita fica de fora, sem linha na saída até vencer
 PRAZO_ESCRITA_S, PRAZO_FICA_S = 3600, 7 * 86400  # P4.1 (E1.3494): a idade de vista acima da qual sai a espera que fica
+COMPLETA = b"completa\n"  # COPIA-VISTA-ANTIGA: o texto da .vista de quando a espera ficou já com o registro.json
 
 
 def ler_teto(nome, dir_fd, teto):
@@ -1258,28 +1270,29 @@ def conferir_orfa(chave, deps, ancoras, lista):
     return lista, lida
 
 
-def idade_de_vista(nome, ancoras, seco):
+def idade_de_vista(nome, ancoras, seco, marca):
     """P4.1: há quantos segundos uma rodada viu a espera ficar pela primeira vez: o mtime da <nome>.vista, fora do alcance do agente.
-    Sem ela, 0, e a cria (com `seco`, não). A vista que é link ou FIFO, ou que não grava, sobe OSError."""
+    Sem ela, 0, e a cria com a `marca` (com `seco`, não). A vista que é link ou FIFO, ou que não grava, sobe OSError.
+    COPIA-VISTA-ANTIGA: a vista que não traz a `marca` COMPLETA é de quando a espera estava em escrita: recomeça, uma vez só. A espera
+    em escrita (`marca` vazia) aceita qualquer vista: quem tira o registro.json não ganha prazo novo."""
     if ancoras is None:  # só com `seco`: o open sem fd leria a pasta corrente
         return 0
-    try:
-        fd = abrir_regular(f"{nome}.vista", ancoras)
-    except FileNotFoundError:
+    vista = f"{nome}.vista"
+    with contextlib.suppress(FileNotFoundError), os.fdopen(abrir_regular(vista, ancoras), "rb") as f:
+        if f.read(len(COMPLETA)).startswith(marca):
+            return time.time() - os.fstat(f.fileno()).st_mtime
         if not seco:
-            gravar(f"{nome}.vista", b"", ancoras)
-        return 0
-    try:
-        return time.time() - os.fstat(fd).st_mtime
-    finally:
-        os.close(fd)
+            os.unlink(vista, dir_fd=ancoras)
+    if not seco:
+        gravar(vista, marca, ancoras)
+    return 0
 
 
 def venceu(nome, ancoras, motivo, seco):
     """P4.1: (se a espera que fica por `motivo` já passou do prazo, o aviso). Sem ler a vista, a espera fica."""
-    prazo = PRAZO_ESCRITA_S if motivo == EM_ESCRITA else PRAZO_FICA_S
+    prazo, marca = (PRAZO_ESCRITA_S, b"") if motivo == EM_ESCRITA else (PRAZO_FICA_S, COMPLETA)
     try:
-        return idade_de_vista(nome, ancoras, seco) > prazo, ""
+        return idade_de_vista(nome, ancoras, seco, marca) > prazo, ""
     except OSError as e:
         return False, f"; aviso: não li nem criei a .vista ({type(e).__name__}: {str(e)!r})"
 
@@ -2321,7 +2334,9 @@ def sombra(real, worktree, comum):
             f.write("[core]\n\trepositoryformatversion = 0\n\tbare = false\n")
         url = ler(["/usr/bin/env", "-i", *AMBIENTE, "HOME=/dev/null", "git", "config", "--file", os.path.join(comum, "config"),
                    "--get", "remote.origin.url"])[1]
-        base = base_conferida(url, os.path.dirname(comum))[0]  # COPIA-CLONE-BASE: a base vem antes, pela pasta de estado, nunca pelo alternates da cópia
+        # COPIA-CLONE-BASE: a base vem antes, pela pasta de estado, nunca pelo alternates da cópia; o topo de onde a ferramenta roda também
+        # conta, porque nem sempre é o dirname(comum)
+        base = base_conferida(url, os.path.dirname(comum), os.path.abspath(topo_corrente()))[0]
         with open(os.path.join(s, "objects", "info", "alternates"), "w", encoding="utf-8") as f:
             f.write("".join(f"{os.path.join(d, 'objects')}\n" for d in dict.fromkeys([*([base] if base else []), dados, comum])))
         for n in ("refs", "packed-refs", "logs", "worktrees", "shallow", os.path.join("info", "exclude")):
@@ -2835,10 +2850,18 @@ def objetos_da_url(url):
     return objetos, os.path.join(objetos, hashlib.sha256(url.encode()).hexdigest()[:16] + ".git")
 
 
+def escreve_abaixo(base):
+    """COPIA-CLONE-BASE: o processo escreve em alguma pasta ou arquivo de dentro da `base`. A pasta que não se lista conta como escrita;
+    a `base` que não existe, não (o motivo dela é outro)."""
+    fechadas = []
+    dentro = [os.path.join(p, n) for p, subs, arqs in os.walk(base, onerror=fechadas.append) for n in (*subs, *arqs)]
+    return any(not isinstance(e, FileNotFoundError) for e in fechadas) or any(os.access(p, os.W_OK) for p in dentro)
+
+
 def base_conferida(url, *topos):
     """COPIA-CLONE-BASE: (a base do origin para o --reference-if-able, None) ou (None, por que não). O caminho sai só de estado() e
     da URL; vale a base da lista positiva, com a pasta de estado fora do sandbox visto dos `topos` (como no C1) e, dentro dele,
-    que o processo não escreve (A3: de qualquer pasta corrente), sem link (nem objetos/ nem objects/), sem alternates e com
+    que o processo não escreve em nenhum nível (A3: de qualquer pasta corrente), sem link (nem objetos/ nem objects/), sem alternates e com
     forge.conferida (o fsck do C1 passou nela)."""
     url = url_normal(url)
     if not modo_da_base(url):
@@ -2846,7 +2869,8 @@ def base_conferida(url, *topos):
     if livre := cruza_o_sandbox(*topos):
         return None, f"a pasta de estado e {livre}, que o sandbox deixa o agente escrever, se cruzam"
     objetos, base = objetos_da_url(url)
-    if os.environ.get("SANDBOX_RUNTIME") and any(os.access(p, os.W_OK) for p in (os.path.realpath(estado()), objetos, base)):
+    if os.environ.get("SANDBOX_RUNTIME") and (any(os.access(p, os.W_OK) for p in (os.path.realpath(estado()), objetos, base))
+                                              or escreve_abaixo(base)):
         return None, "o processo escreve na pasta de estado de dentro do sandbox: ela e o sandbox se cruzam"  # A3 (PR 1488)
     if os.path.islink(objetos) or os.path.islink(base):
         return None, f"{base} ou a pasta dela é link"
@@ -2930,13 +2954,15 @@ def main(argv=None):
     p.add_argument("--branch")
     p.add_argument("--base", default="origin/develop")
     p.add_argument("--origem")
-    p.add_argument("--papel", default="", help="papel do agente dono da cópia, para o nome único sugerido")
+    p.add_argument("--papel", default="", help="papel do agente dono da cópia, para o nome único sugerido e o aviso do "
+                   "nome que o hook do Forge recusaria")
     p.add_argument("--instalar", action="store_true", help="instala as dependências da stack na cópia nova")
     p.add_argument("--revisao", action="store_true", help="clone de revisão: a branch no head remoto, sem cair na base")
     p.add_argument("--d2", action="store_true", help="clone D2: destacado na base, sem branch")
     p.add_argument("--seco", action="store_true", help="limpar, varrer e deps --selar: só diz o que faria e por quê, sem mudar nada")
     p.add_argument("--apagar", action="store_true", help="varrer: apaga as cópias que sairiam")
-    p.add_argument("--enviadas", action="store_true", help="varrer: solta também a cópia limpa com tudo num ramo vivo do origin")
+    p.add_argument("--enviadas", action="store_true", help="varrer: no lugar do fim do item, solta a cópia limpa com tudo num ramo vivo do "
+                   "origin e sem PR aberto")
     p.add_argument("--entregues", action="store_true", help="varrer: só as cópias da fila de entregues, sem gh (fora do sandbox)")
     p.add_argument("--atualizar", action="store_true", help="base: cria ou atualiza a base de objetos (fora do sandbox)")
     p.add_argument("--desligar", action="store_true", help="base: apaga a base de objetos (fora do sandbox); recusa "
@@ -2984,6 +3010,7 @@ def main(argv=None):
     real, motivo = destino_dentro(a.destino, a.branch or "d2", a.papel)
     if motivo:
         return recusa(motivo)
+    avisar_o_nome(real, a.branch or "d2", a.papel)
     try:
         uso = uso_do_disco(real)
     except OSError as erro:

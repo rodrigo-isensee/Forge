@@ -20,6 +20,7 @@ from pathlib import Path
 
 sys.path.insert(0, str(Path(__file__).resolve().parent))
 from ambiente_git import sem_git_herdado  # noqa: E402
+from apoio_copia_forge_check import copiar_forge_check  # noqa: E402
 
 RAIZ = Path(__file__).resolve().parent.parent
 AMBIENTE = sem_git_herdado({k: os.environ[k] for k in ("PATH", "LANG", "LC_ALL", "TMPDIR") if k in os.environ},
@@ -41,8 +42,9 @@ class TetoSemAVez(unittest.TestCase):
         self.repo = base / "repo"
         (self.repo / "bin").mkdir(parents=True)
         (self.repo / "tests").mkdir()
-        for nome in ("forge-mutante", "forge_apoio_testes.py", "forge_semaforo.py", "forge-check"):
+        for nome in ("forge-mutante", "forge_apoio_testes.py", "forge_semaforo.py"):
             shutil.copy(RAIZ / "bin" / nome, self.repo / "bin" / nome)
+        copiar_forge_check(self.repo / "bin")
         (self.repo / "hooks").symlink_to(RAIZ / "hooks", target_is_directory=True)
         (base / "arquivo").write_text("")
         self.proc = base / "proc"

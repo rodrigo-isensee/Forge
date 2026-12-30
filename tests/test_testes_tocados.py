@@ -17,6 +17,7 @@ from unittest import mock
 
 sys.path.insert(0, str(Path(__file__).resolve().parent))  # tests/ no caminho também no modo `tests.<módulo>`
 from ambiente_git import ligar_git_neutro, remoto_sem_manutencao, sem_manutencao  # noqa: E402
+from apoio_copia_forge_check import copiar_forge_check  # noqa: E402
 from apoio_sandbox import exigir  # noqa: E402  (ENVIO-DO-SANDBOX: pula só no sandbox fora do CI)
 from guarda_git import setUpModule, tearDownModule  # noqa: E402,F401  (guarda do .git/config comum)
 
@@ -90,7 +91,7 @@ class Mapa(unittest.TestCase):
             "scripts/ci-local": ["test_ci_local", "test_forge", "test_testes_tocados"],
             "bin/forge": ["test_atualizar", "test_atualizar_tropecos", "test_doutor", "test_forge", "test_novo_projeto", "test_salvar_desfazer", "test_sempre_atual"],  # v047 E2.532
             "bin/forge-upgrade": ["test_atualizar", "test_atualizar_git_neutro", "test_atualizar_grava_git_neutro", "test_doutor", "test_forge", "test_migracao_0_50_5", "test_sempre_atual"],  # v0474: review A1
-            "bin/forge-copia": ["test_copia_base_em_uso", "test_copia_limpar_corrida", "test_copia_limpar_trava", "test_forge", "test_forge_copia", "test_forge_copia_base", "test_forge_copia_deps", "test_forge_copia_em_uso", "test_forge_copia_branch_padrao", "test_forge_copia_gc", "test_forge_copia_gerados", "test_forge_copia_interrompida", "test_forge_copia_nome", "test_forge_copia_rele_status", "test_forge_copia_tmp_pack", "test_forge_copia_unir", "test_forge_copia_unir_deps",
+            "bin/forge-copia": ["test_copia_base_em_uso", "test_copia_diz_e_confere", "test_copia_limpar_corrida", "test_copia_limpar_trava", "test_forge", "test_forge_copia", "test_forge_copia_base", "test_forge_copia_deps", "test_forge_copia_em_uso", "test_forge_copia_branch_padrao", "test_forge_copia_gc", "test_forge_copia_gerados", "test_forge_copia_interrompida", "test_forge_copia_nome", "test_forge_copia_rele_status", "test_forge_copia_tmp_pack", "test_forge_copia_unir", "test_forge_copia_unir_deps",
                                 "test_forge_copia_limpar_worktree", "test_forge_copia_varrer", "test_forge_copia_worktree_link", "test_forge_copia_worktree_msg",
                                 "test_fechar_limpar_corrida", "test_jarvis_forge_limpeza", "test_salvar_clone_forge_copia"],  # v049 E1.2949: o _limpar_worktree; v049 E1.1405: o test_salvar_clone_forge_copia roda o forge-copia clone
         }
@@ -2336,8 +2337,9 @@ class TravaDoForgeTestes(unittest.TestCase):
         (self.dir / "tests" / "test_x.py").write_text(
             "import pathlib, unittest\nclass T(unittest.TestCase):\n    def test_a(self):\n"
             "        pathlib.Path('rodou').write_text('x')\n", encoding="utf-8")
-        for nome in ("forge-testes", "forge_apoio_testes.py", "forge_semaforo.py", "forge-check"):
+        for nome in ("forge-testes", "forge_apoio_testes.py", "forge_semaforo.py"):
             shutil.copy(FERRAMENTA.parent / nome, self.dir / "bin" / nome)
+        copiar_forge_check(self.dir / "bin")
         self.hook = self.dir / ".githooks" / "pre-push"
         self.hook.write_text(PRE_PUSH_FALSO, encoding="utf-8")
         self.hook.chmod(0o755)
