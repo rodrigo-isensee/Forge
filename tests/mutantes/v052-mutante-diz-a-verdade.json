@@ -1,0 +1,16 @@
+{
+  "pedido": "v052",
+  "executor": "unittest",
+  "mutantes": [
+    {
+      "id": "DV-M1",
+      "guarda": "a conta de prontos é a de antes de encerrar: o mutante morto pelo sinal não entra",
+      "arquivo": "bin/forge-mutante",
+      "de": "                prontos = sum(f.done() and not f.cancelled() for f in futuros)  # antes: o que o sinal mata não é pronto\n                encerrar_todos()\n",
+      "para": "                encerrar_todos()\n                prontos = sum(f.done() and not f.cancelled() for f in futuros)\n",
+      "testes": [
+        "tests.test_mutante_diz_a_verdade.ParadaPeloSinal.test_o_mutante_morto_pelo_sinal_nao_conta_como_pronto"
+      ]
+    }
+  ]
+}
