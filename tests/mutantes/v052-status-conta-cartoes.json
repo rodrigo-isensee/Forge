@@ -1,0 +1,22 @@
+{
+  "pedido": "v052-status-conta-cartoes",
+  "executor": "unittest",
+  "mutantes": [
+    {
+      "id": "M1",
+      "guarda": "com o quadro na raiz dos pedidos, o status o passa ao contador",
+      "arquivo": "bin/forge_estado.py",
+      "de": "if quadro.is_file() else []",
+      "para": "if False else []",
+      "testes": ["tests.test_status_conta_cartoes.StatusContaCartoes.test_com_quadro_o_numero_e_o_do_contador_que_conta_cartoes"]
+    },
+    {
+      "id": "M2",
+      "guarda": "sem o arquivo do quadro, o contador roda sem --quadro e não falha",
+      "arquivo": "bin/forge_estado.py",
+      "de": "if quadro.is_file() else []",
+      "para": "if True else []",
+      "testes": ["tests.test_status_conta_cartoes.StatusContaCartoes.test_sem_quadro_a_linha_e_a_de_antes"]
+    }
+  ]
+}

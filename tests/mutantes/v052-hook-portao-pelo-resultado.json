@@ -56,7 +56,7 @@
       "id": "M1079F",
       "guarda": "E900.1079 o pedido de quebra CRLF é lido como o Edit o lê",
       "arquivo": "hooks/conformidade.py",
-      "de": "    antes = texto_do_pedido(alvo).replace(\"\\r\\n\", \"\\n\")",
+      "de": "    antes = quebra_simples(texto_do_pedido(alvo))",
       "para": "    antes = texto_do_pedido(alvo)",
       "testes": [
         "tests.test_portao_pelo_resultado.PortaoPeloResultado.test_pedido_com_quebra_dupla_recusa"

@@ -71,6 +71,36 @@
       "testes": [
         "tests.test_decisao_por_juncao.DecisaoPorJuncao.test_o_que_ja_recusava_segue_recusando"
       ]
+    },
+    {
+      "id": "M1181C",
+      "guarda": "E900.1181 a decisão é conferida também com a quebra simples",
+      "arquivo": "hooks/conformidade.py",
+      "de": "else {antes, quebra_simples(antes)}",
+      "para": "else {antes}",
+      "testes": [
+        "tests.test_decisao_por_juncao.DecisaoPorJuncao.test_pedido_com_quebra_dupla_recusa"
+      ]
+    },
+    {
+      "id": "M1181D",
+      "guarda": "E900.1181 a leitura do texto como está segue valendo na decisão",
+      "arquivo": "hooks/conformidade.py",
+      "de": "else {antes, quebra_simples(antes)}",
+      "para": "else {quebra_simples(antes)}",
+      "testes": [
+        "tests.test_decisao_por_juncao.DecisaoPorJuncao.test_pedido_com_quebra_dupla_recusa"
+      ]
+    },
+    {
+      "id": "M1181E",
+      "guarda": "E900.1181 o Write é conferido só no texto do arquivo",
+      "arquivo": "hooks/conformidade.py",
+      "de": "textos = {antes} if \"content\" in entrada else",
+      "para": "textos = {antes} if False else",
+      "testes": [
+        "tests.test_decisao_por_juncao.DecisaoPorJuncao.test_o_write_do_pedido_com_quebra_dupla_segue_como_antes"
+      ]
     }
   ]
 }

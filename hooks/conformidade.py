@@ -1868,7 +1868,7 @@ def acrescenta_linha_de_portao(caminho, entrada, pasta):
     if novas - antigas:
         return True
     # só a leitura que dá o texto que o Edit grava (E900.1075): outra recusaria edição que não forma a linha
-    antes = texto_do_pedido(alvo).replace("\r\n", "\n")  # o Edit casa o trecho com a quebra simples
+    antes = quebra_simples(texto_do_pedido(alvo))
     depois = edicoes_em_ordem(antes, entrada, aspas=True, quebra=True)
     return bool(linhas_de_portao(depois) - linhas_de_portao(antes))
 
@@ -1909,6 +1909,11 @@ def linhas_protegidas(texto):
     dos dois por linha); texto que não é str vale vazio (falha fechada)."""
     return linhas_de_decisao(texto) | (
         collections.Counter(LINHA_PROTEGIDA.findall(texto)) if isinstance(texto, str) else collections.Counter())
+
+
+def quebra_simples(texto):
+    """O `texto` de quebra CRLF com a quebra simples, como o Edit o lê para casar o trecho (v052 E900.1181)."""
+    return texto.replace("\r\n", "\n")
 
 
 def texto_do_pedido(alvo):
@@ -1955,10 +1960,11 @@ def remove_linha_protegida(caminho, entrada, pasta):
     if "content" not in entrada:  # Edit e MultiEdit: as edições em ordem sobre o arquivo de hoje
         # a edição que o hook não lê dá None, sem linha protegida: as de hoje faltam, e recusa (falha fechada)
         # três leituras: a literal, a das aspas do Edit (v052 E900.908) e a dela com a quebra (v052 E900.1075); uma que
-        # tire a linha já recusa, e o conjunto confere uma vez só as que dão o mesmo texto
+        # tire a linha já recusa, e o conjunto confere uma vez só as que dão o mesmo texto; cada uma no texto do arquivo
+        # e nele com a quebra simples (v052 E900.1181)
         leituras = ((False, False), (True, False), (True, True))
-        return any(protegidas - linhas_protegidas(depois) for depois in
-                   {edicoes_em_ordem(antes, entrada, aspas=a, quebra=q) for a, q in leituras})
+        return any(linhas_protegidas(texto) - linhas_protegidas(depois) for texto in {antes, quebra_simples(antes)}
+                   for depois in {edicoes_em_ordem(texto, entrada, aspas=a, quebra=q) for a, q in leituras})
     return bool(protegidas - linhas_protegidas(entrada.get("content")))
 
 
@@ -2054,14 +2060,21 @@ def pedido_por_outro_nome(alvo, raizes):
 def acrescenta_decisao(alvo, entrada, raizes=tuple):
     """DECISAO-A-MAO-RECUSADA-NA-HORA (v049 E1.2657): True se o Write, Edit ou MultiEdit no pedido (`alvo`, o caminho
     real; o link duro com linha protegida e o que um pedido das `raizes()` alcança também) deixa uma decisão do dono que não
-    havia, pelo multiconjunto do arquivo antes e depois das edições em ordem (sem casar literal, com as aspas retas; nem
-    assim, recusa se o pedido cita a frase); arquivo vazio ou ilegível, pelas strings. NotebookEdit: falha fechada. Com
-    `new_string` vazio, soma-se a leitura com a quebra de linha (v052 E900.1076): uma que forme a decisão já recusa."""
+    havia (`forma_decisao`). NotebookEdit: falha fechada. O Edit e o MultiEdit são conferidos no texto do arquivo e nele
+    com a quebra simples (v052 E900.1181): um que forme a decisão já recusa; o Write, só no texto do arquivo."""
     if not (E_PEDIDO.search(alvo) or link_duro_protegido(alvo) or pedido_por_outro_nome(alvo, raizes())):
         return False
     if "notebook_path" in entrada:
         return True
     antes = texto_regular(alvo)
+    textos = {antes} if "content" in entrada else {antes, quebra_simples(antes)}
+    return any(forma_decisao(texto, entrada) for texto in textos)
+
+
+def forma_decisao(antes, entrada):
+    """True se a escrita sobre o texto `antes` deixa uma decisão do dono que não havia, pelo multiconjunto de antes e depois
+    das edições em ordem (sem casar literal, com as aspas retas; nem assim, recusa se o pedido cita a frase); texto vazio,
+    pelas strings. Com `new_string` vazio, soma-se a leitura com a quebra de linha (v052 E900.1076)."""
     edicoes = [e for e in (entrada.get("edits") if isinstance(entrada.get("edits"), list) else [entrada]) if isinstance(e, dict)]
     if any(e.get("new_string") == "" for e in edicoes):
         com_quebra = edicoes_em_ordem(antes, entrada, aspas=True, quebra=True)
