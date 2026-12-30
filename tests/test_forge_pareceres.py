@@ -81,8 +81,10 @@ sys.exit(1)
 '''
 
 
+SEM_RESPOSTA = "o origin não respondeu ao git ls-remote"  # o começo da Recusa da `lista_fechada` (RQ2 da M10.2)
+
 # Um processo com a codificação do sistema do `LC_ALL`: lê com a função e os argumentos do argv e devolve a codificação, o resultado
-# e o último comando do git, em bytes.
+# (ou o texto da Recusa) e o último comando do git, em bytes.
 LEITURA_FILHO = r'''
 import json, os, subprocess, sys
 from pathlib import Path
@@ -91,7 +93,10 @@ from apoio_carregar import carregar
 fp = carregar("forge_pareceres_filho", sys.argv[1])
 chamadas, rodar = [], subprocess.run
 fp.subprocess.run = lambda args, **k: chamadas.append(args) or rodar(args, **k)
-lido = getattr(fp, sys.argv[2])(*sys.argv[3:])
+try:
+    lido = getattr(fp, sys.argv[2])(*sys.argv[3:])
+except fp.Recusa as e:
+    lido = f"Recusa: {e}"
 print(json.dumps([sys.getfilesystemencoding(), lido, [os.fsencode(a).hex() for a in chamadas[-1]]]))
 '''
 
@@ -836,6 +841,14 @@ class GitLidoSemProgramaDaCopia(unittest.TestCase):
                 troca.enter_context(mock.patch.object(fp(), "PROGRAMAS_DA_COPIA", sem_apelido))
             yield
 
+    def lista_recusa(self):
+        """A `lista_fechada` da cópia recusa porque o `origin` não respondeu."""
+        try:
+            fp().lista_fechada(str(self.rep))
+        except fp().Recusa as e:
+            return SEM_RESPOSTA in str(e)
+        return False
+
     def rede_sem_isca(self, nome):
         """O transporte `nome`, pela URL `<nome>::x` e pelo `vcs`, no `ls-remote`, no `fetch` e na `lista_fechada`."""
         for camada, (chave, valor) in itertools.product(("todas", "segunda"), (("remote.origin.url", f"{nome}::x"),
@@ -846,7 +859,7 @@ class GitLidoSemProgramaDaCopia(unittest.TestCase):
                     with self.subTest(chave=chave, args=args):
                         self.assertEqual((self.lido(*args)[0] != 0, self.isca_rodou()), (True, False))
                 with self.subTest(chave=chave, leitura="lista_fechada"):
-                    self.assertEqual((fp().lista_fechada(str(self.rep)), self.isca_rodou()), (None, False))
+                    self.assertEqual((self.lista_recusa(), self.isca_rodou()), (True, False))
 
     def test_apelido_do_transporte_file(self):
         self.apelido("file")
@@ -923,7 +936,7 @@ class GitLidoSemProgramaDaCopia(unittest.TestCase):
         """As três leituras chegam ao 401 e não rodam o apelido da cópia."""
         leituras = (("ls-remote", lambda: self.lido("ls-remote", "origin", "refs/heads/develop")[0] != 0),
                     ("fetch", lambda: self.lido("fetch", "-q", "origin", "develop")[0] != 0),
-                    ("lista_fechada", lambda: fp().lista_fechada(str(self.rep)) is None))
+                    ("lista_fechada", self.lista_recusa))
         for camada, (leitura, ler) in itertools.product(camadas, leituras):
             with self.camada(camada), self.subTest(leitura=leitura):
                 pedidos.clear()
@@ -1028,7 +1041,7 @@ class GitLidoSemProgramaDaCopia(unittest.TestCase):
                 with self.subTest(valor=valor, leitura=leitura):
                     pedidos.clear()
                     lido, _ = self.em_codificacao("ISO-8859-1", *leitura)
-                    falhou = lido is None if leitura == ("lista_fechada",) else lido[0] != 0
+                    falhou = SEM_RESPOSTA in str(lido) if leitura == ("lista_fechada",) else lido[0] != 0
                     self.assertEqual((falhou, bool(pedidos), self.isca_rodou()), (True, True, False))
 
     def test_gancho_da_config(self):
@@ -2206,7 +2219,8 @@ class PrPeloStatus(GhFalso):
 
 class ListaFechada(unittest.TestCase):
     """C2b (M20.1, M10.1): a lista fechada sai da develop do `origin` pelo commit do `git ls-remote`, nunca do head nem de um ref
-    local recuado ou forjado; sem rede, do ref local; fora da forma ou só no ref local com a develop remota fora da cópia: Recusa."""
+    local recuado ou forjado; origin sem resposta, lista fora da forma ou develop remota que não chega à cópia: Recusa. A cópia sem
+    origin fica em `test_lista_fechada_sem_rede`."""
 
     def setUp(self):
         self.tmp = Path(tempfile.mkdtemp())
@@ -2307,13 +2321,14 @@ class ListaFechada(unittest.TestCase):
         self.assertEqual(chamadas.count("fetch"), 1)
 
     def test_sonda_s2_ref_local_recuado_sem_rede_fica_dormente_ate_o_c5a(self):
-        """Sonda S2 da segurança (b816015; A2, cartão C5A-PENDENCIAS-DO-STATUS, fora do E45.48). Hoje dormente (None): sem lista
-        em vigor não há status a ler; o C5a troca a espera para Recusa e este teste muda com ele."""
+        """Sonda S2 da segurança (b816015; A2): o ref local recuado para antes da lista não a esconde com o origin inalcançável. O
+        nome é de quando ficava dormente; desde a E900.1086, Recusa."""
         # S2: mesma cópia, `git update-ref refs/remotes/origin/develop <raiz sem a lista>` e origin inalcançável, `lista_fechada(cópia)`
         self.commitar("[947]")
         self.git(self.repo, "update-ref", "refs/remotes/origin/develop", self.vazio)
         self.git(self.repo, "remote", "set-url", "origin", str(self.tmp / "nao-existe.git"))
-        self.assertIsNone(self.lista())
+        with self.assertRaisesRegex(fp().Recusa, SEM_RESPOSTA):
+            self.lista()
 
     def test_sonda_s3_hook_da_copia_nao_roda_no_fetch(self):
         """Sonda S3 da segurança (2182673, A3): o fetch do hook parecer roda fora do sandbox; hook plantado na cópia não executa."""
@@ -2336,7 +2351,8 @@ class ListaFechada(unittest.TestCase):
         self.git(self.repo, "remote", "set-url", "origin", f"ext::touch {marca}")
         for path in (os.environ["PATH"], f"{falso}{os.pathsep}{os.environ['PATH']}"):
             with self.subTest(path=path), mock.patch.dict(os.environ, {"PATH": path}):
-                self.lista()
+                with self.assertRaisesRegex(fp().Recusa, SEM_RESPOSTA):
+                    self.lista()
                 self.assertFalse(marca.exists())
 
     def test_so_a_linha_exata_da_develop(self):
@@ -2347,9 +2363,11 @@ class ListaFechada(unittest.TestCase):
         self.assertIsNone(self.lista())
 
     def test_sem_rede_vale_o_ref_local(self):
+        """RQ2 da M10.2: com o origin inalcançável, a lista do ref local não vale mais (o nome é de antes): Recusa."""
         self.commitar("[7]")
         self.git(self.repo, "remote", "set-url", "origin", str(self.tmp / "nao-existe.git"))
-        self.assertEqual(self.lista(), frozenset({7}))
+        with self.assertRaisesRegex(fp().Recusa, SEM_RESPOSTA):
+            self.lista()
 
     def test_git_herdado_nao_desvia_a_leitura(self):
         """`GIT_DIR` no ambiente não troca a cópia lida: a lista de outra cópia não vale nesta."""
@@ -2377,10 +2395,11 @@ class ListaFechada(unittest.TestCase):
         self.assertEqual(self.lista(), frozenset({947}))
 
     def test_sem_rede_e_sem_ref_local_dormente(self):
-        """Sem rede e sem `refs/remotes/origin/develop`: None, como antes (o RQ2 da M10.2 espera a D-2 do dono)."""
+        """RQ2 da M10.2: origin inalcançável e sem `refs/remotes/origin/develop`: Recusa, não mais dormente (o nome é de antes)."""
         self.git(self.repo, "remote", "set-url", "origin", str(self.tmp / "nao-existe.git"))
         self.git(self.repo, "update-ref", "-d", "refs/remotes/origin/develop")
-        self.assertIsNone(self.lista())
+        with self.assertRaisesRegex(fp().Recusa, SEM_RESPOSTA):
+            self.lista()
 
     def test_lista_que_nao_e_arquivo_recusa(self):
         """RQ3 da M10.2 (A4): o caminho da lista como pasta, ligação simbólica (alvo `[947]`, que o `cat-file` leria) ou
