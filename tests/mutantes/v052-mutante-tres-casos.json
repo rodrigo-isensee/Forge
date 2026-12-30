@@ -141,6 +141,26 @@
       "testes": [
         "tests.test_mutante_tres_casos.TresCasos.test_avaliacao_nao_e_alvo_de_mutacao_e_o_codigo_ao_lado_e"
       ]
+    },
+    {
+      "id": "TC31",
+      "guarda": "o aviso sai só na dúvida de qual cópia saiu",
+      "arquivo": "bin/forge-mutante",
+      "de": "if incerta and any(i[\"arquivo\"] == arquivo for i in isentas):  # a recusa",
+      "para": "if any(i[\"arquivo\"] == arquivo for i in isentas):  # a recusa",
+      "testes": [
+        "tests.test_mutante_tres_casos.TresCasos.test_na_duvida_de_qual_saiu_a_recusa_diz_o_que_fazer"
+      ]
+    },
+    {
+      "id": "TC32",
+      "guarda": "o aviso sai só com isenta no arquivo",
+      "arquivo": "bin/forge-mutante",
+      "de": "if incerta and any(i[\"arquivo\"] == arquivo for i in isentas):  # a recusa",
+      "para": "if incerta:  # a recusa",
+      "testes": [
+        "tests.test_mutante_tres_casos.TresCasos.test_na_duvida_de_qual_saiu_a_recusa_diz_o_que_fazer"
+      ]
     }
   ]
 }

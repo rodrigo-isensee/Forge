@@ -1064,6 +1064,10 @@ def analisar_com_textos(arquivo, hunks, antes, depois, mutantes, isentas, usadas
         nos = [c[3:] for c in velhas if texto == c[0]]
         incerta = len(nos) > 1 and any(curta(antes.encode("utf-8"), *no) for no in nos) and not (
             copias[texto] == 1 and so_saiu(nos.index((de, ate)), comandos(antes, texto), comandos(depois, texto)))
+        if incerta and any(i["arquivo"] == arquivo for i in isentas):  # a recusa sem trecho que resolva diz o que fazer
+            print(f"forge-mutante: {rotulo}:{ini}(base): condição curta repetida sem como saber qual saiu não aceita isenta: "
+                  "se outra cópia mudou, faça essa mudança em outro PR; se são iguais, diferencie-as num PR antes",
+                  file=sys.stderr)
         # 2+ apagadas: pelo texto não
         motivo = None if incerta else isenta(isentas, usadas, arquivo, antes, de, ate, falta[texto] == 1)
         textos[len(saida)] = (" ".join(texto.split()), falta[texto])  # a isenta não começa com `apagada`: fica

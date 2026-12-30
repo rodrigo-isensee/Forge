@@ -2,6 +2,7 @@
 falha de teste. Cada caso tem o controle da recusa vizinha, que continua. Repositórios descartáveis; `python -I`, ambiente limpo."""
 import json
 import os
+import re
 import subprocess
 import sys
 import tempfile
@@ -86,7 +87,7 @@ class TresCasos(unittest.TestCase):
         self.commit({"curto.py": antes})
         isentas = [{"arquivo": "curto.py", "trecho": t, "motivo": MOTIVO} for t in trechos]
         base = self.commit({"curto.py": depois, "tests/mutantes/x.json": spec(isentas=isentas)})
-        codigo, linhas, _ = self.rodar("--cobertura", "--base", base)
+        codigo, linhas, self.erro = self.rodar("--cobertura", "--base", base)
         return codigo, [" · ".join(x.split(" · ")[:2]) for x in linhas if not x.startswith("spec ")]
 
     def test_condicao_curta_apagada_aceita_a_isenta_com_o_trecho_que_a_contem(self):
@@ -178,6 +179,30 @@ class TresCasos(unittest.TestCase):
             antes, trecho, depois = (x.replace("nega", f"nega_{linha}") for x in (antes, nega, depois))  # a isenta já na base não vale
             with self.subTest(nome):
                 self.assertEqual(self.apagar(antes, trecho, depois=depois), (0, [f"isenta · curto.py:{linha}(base)"]))
+
+    def test_na_duvida_de_qual_saiu_a_recusa_diz_o_que_fazer(self):
+        """Sondas do A3 do QA (E900.1352): nenhum trecho resolve, e só com isenta no arquivo o aviso interessa."""
+        log, nega, meio = "if m:\n    log()\n", "if m:\n    nega()\n", "a = 1\nb = 2\nc = 3\n"
+        aviso = ("(base): condição curta repetida sem como saber qual saiu não aceita isenta: se outra cópia mudou, faça essa "
+                 "mudança em outro PR; se são iguais, diferencie-as num PR antes\n")
+        editada = (log + meio + nega, log.replace("()", "(2)") + meio + "nega()\n")
+        for nome, (antes, depois), trecho in (("sai a 2.ª e o corpo da 1.ª muda", editada, nega),
+                                              ("sai uma de duas iguais", (log + meio + log, log + meio + "log()\n"), meio + log)):
+            with self.subTest(nome):
+                codigo, linhas = self.apagar(antes, trecho, depois=depois)
+                self.assertEqual((codigo, linhas[0].split(":")[0], linhas[1:]),
+                                 (1, "apagada · curto.py", ["isenta velha · tests/mutantes/x.json: curto.py"]))
+                self.assertRegex(self.erro, r"(?m)^forge-mutante: curto\.py:\d+" + re.escape(aviso))
+        with self.subTest("sem dúvida"):
+            self.assertEqual(self.apagar(log + meio + nega, nega, depois=log + meio + "nega()\n")[0], 0)
+            self.assertNotIn(aviso, self.erro)
+        with self.subTest("a isenta é de outro arquivo"):
+            self.commit({"curto.py": editada[0]})
+            isentas = [{"arquivo": "lib.py", "trecho": nega, "motivo": MOTIVO}]
+            base = self.commit({"curto.py": editada[1], "tests/mutantes/x.json": spec(isentas=isentas)})
+            codigo, linhas, erro = self.rodar("--cobertura", "--base", base)
+            self.assertEqual((codigo, linhas[-1].split(":")[0]), (1, "isenta velha · tests/mutantes/x.json"))
+            self.assertNotIn(aviso, erro)
 
     def test_condicao_longa_com_duas_copias_tocadas_segue_aceitando_a_isenta(self):
         self.assertEqual(self.apagar("x = 1 if abcd.efg else 2\ny = 1 if abcd.efg else 9\n", "abcd.efg",
