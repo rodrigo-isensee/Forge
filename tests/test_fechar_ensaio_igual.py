@@ -35,13 +35,7 @@ class Ambiente(base.AmbienteFechar):
         self.assertFalse([c for c in self.chamadas() if c.startswith(("gh pr create", "gh pr merge"))])
 
 
-LOCALE = "en_US.utf8"
-
-
-def faixa_solta():
-    """A máquina tem a localidade em que o `é` casa [A-Za-z]? Sem ela não há defeito a provar."""
-    r = subprocess.run(["bash", "-c", "[[ é =~ ^[A-Za-z]$ ]]"], env={"PATH": "/usr/bin:/bin", "LC_ALL": LOCALE}, capture_output=True)
-    return r.returncode == 0
+LOCALE = "en_US.utf8"  # nela o `é` casa [A-Za-z]; na máquina sem ela a recusa vale do mesmo jeito
 
 
 class FaixaAscii(Ambiente, unittest.TestCase):
@@ -52,7 +46,6 @@ class FaixaAscii(Ambiente, unittest.TestCase):
         for nome in [n for n in self.env if n.startswith("LC_") or n == "LANG"]:
             del self.env[nome]
 
-    @unittest.skipUnless(faixa_solta(), f"sem a localidade {LOCALE} nesta máquina")
     def test_cartao_com_acento_e_recusado_em_qualquer_localidade(self):
         for env in ({"LC_ALL": LOCALE}, {"LANG": LOCALE}, {"LC_COLLATE": LOCALE, "LC_CTYPE": LOCALE}):
             with self.subTest(env=env):
