@@ -56,8 +56,10 @@ class ArquivoEnv(unittest.TestCase):
         return r.returncode, r.stdout, r.stderr
 
     def recusa(self, nome):
-        self.assertEqual(self.conferir(), (1, f"  {nome}: arquivo .env não pode ser versionado\n",
-                                           f"Contribuição barrada: 1 achado(s) no diff contra {self.base}.\n"))
+        """O stderr só pelo fim: com nome fora do UTF-8, o gawk (o awk do CI) avisa nele antes; o mawk não avisa."""
+        codigo, saida, erro = self.conferir()
+        self.assertEqual((codigo, saida), (1, f"  {nome}: arquivo .env não pode ser versionado\n"), erro)
+        self.assertTrue(erro.endswith(f"Contribuição barrada: 1 achado(s) no diff contra {self.base}.\n"), erro)
 
     def passa(self):
         self.assertEqual(self.conferir(), (0, f"ok: nenhum segredo nem caminho pessoal no diff contra {self.base}.\n", ""))
