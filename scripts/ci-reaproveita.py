@@ -1,7 +1,7 @@
 #!/usr/bin/env python3
 """CI-SEM-REPETIR (v048 E14.373): filtros da resposta da API do GitHub que o passo `arvore` do ci.yml usa para decidir se a suíte
 do envio anterior vale. Lê o JSON no stdin e imprime uma linha; qualquer dúvida imprime vazio (falha fechada, quem chama exige o formato).
-  run <repo>          id do último run concluído do ci.yml, do mesmo repositório (vazio se nenhum)
+  run <repo>          id do último run do ci.yml, do mesmo repositório, ainda aberto ou não (vazio se nenhum); quem prova é o `verdes`
   base <base-sha>     `1` se o run tem o artefato `base-<base-sha>-<tentativa>` não expirado (a base que ele mesmo gravou; a API dá a base
                       atual do PR, não a do run); vazio se não
   verdes              quantos dos 11 jobs da suíte (10 partes e teto de pulados) terminaram em success"""
@@ -13,7 +13,7 @@ JOBS = re.compile(r"^suíte \(python 3\.12, parte ([1-9]|10)/10\)$|^teto de pula
 
 
 def run_anterior(dados, repo):
-    ids = [r["id"] for r in dados.get("workflow_runs", []) if r.get("path") == ".github/workflows/ci.yml" and r.get("status") == "completed"
+    ids = [r["id"] for r in dados.get("workflow_runs", []) if r.get("path") == ".github/workflows/ci.yml"
            and (r.get("head_repository") or {}).get("full_name") == repo]
     return max(ids, default="")
 

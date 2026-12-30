@@ -1,0 +1,2 @@
+### Corrigido
+- CI: o envio só de parecer não repete mais a suíte que o mesmo código já passou no PR. O job `arvore` procura a rodada do código também atrás de outros pareceres, aceita a que já tem as 10 partes e o teto verdes mesmo com o run ainda aberto e, se ela ainda roda, espera até 20 min numa máquina só; vermelho, cancelada ou sem prazo, a suíte roda. A base comparada passa a ser a ponta da develop de fato testada, não a do evento, que ficava velha e deixava valer um verde de outra develop (v052 E900.1132)

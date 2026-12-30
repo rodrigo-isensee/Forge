@@ -1,12 +1,12 @@
 {
- "pedido": "v048",
+ "pedido": "v048-ci-sem-repetir",
  "executor": "unittest",
  "mutantes": [
   {
    "id": "M15",
    "guarda": "o envio grava a base que testou, com o sha no nome",
    "arquivo": ".github/workflows/ci.yml",
-   "de": "name: base-${{ github.event.pull_request.base.sha }}-${{ github.run_attempt }}",
+   "de": "name: base-${{ steps.testada.outputs.base }}-${{ github.run_attempt }}",
    "para": "name: base",
    "testes": [
     "tests.test_ci_workflow.ReaproveitaSoDeEnvioSoDeParecer.test_o_envio_grava_a_base_que_testou"
@@ -34,12 +34,12 @@
   },
   {
    "id": "M18",
-   "guarda": "só run concluído vale",
-   "arquivo": "scripts/ci-reaproveita.py",
-   "de": "r.get(\"status\") == \"completed\"",
-   "para": "True",
+   "guarda": "run fechado, ou de estado ilegível, sem os 11 verdes não é esperado nem vale (E900.1132: o run aberto passou a ser esperado)",
+   "arquivo": ".github/workflows/ci.yml",
+   "de": "if ! [[ \"$estado\" =~ ^(queued|in_progress)$ ]] || [ \"$SECONDS\"",
+   "para": "if [ \"$SECONDS\"",
    "testes": [
-    "tests.test_ci_workflow.ReaproveitaSoDeEnvioSoDeParecer.test_o_run_anterior_precisa_servir"
+    "tests.test_ci_workflow.ReaproveitaSoDeEnvioSoDeParecer.test_a_espera_tem_prazo_e_estado_ilegivel_nao_espera"
    ]
   },
   {
@@ -136,7 +136,7 @@
    "id": "M28",
    "guarda": "o git diff que falha deixa a prova falsa mesmo imprimindo um parecer",
    "arquivo": ".github/workflows/ci.yml",
-   "de": "\"$HEAD_SHA\") || so_parecer=false",
+   "de": "\"$HEAD_SHA\") || return 1",
    "para": "\"$HEAD_SHA\") || true",
    "testes": [
     "tests.test_ci_workflow.ReaproveitaSoDeEnvioSoDeParecer.test_git_diff_que_imprime_um_parecer_e_sai_com_1_deixa_a_prova_falsa"

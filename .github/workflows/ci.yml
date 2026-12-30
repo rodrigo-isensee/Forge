@@ -18,7 +18,8 @@ name: CI
 # docs/reviews/, docs/qa/, docs/security/, docs/devops/ ou docs/ux/ (fora modelos _* e docs/security/{ameacas,aceites}/),
 # com a bateria verde no commit anterior, pula os passos pesados do job de passos (gate por passo, nunca paths-ignore: ele
 # deixaria o check exigido pendente); as partes da suíte pulam a suíte (CI-SEM-REPETIR, v048) quando a árvore de código do envio de PR
-# (fora de docs/reviews, qa, security, devops e pedidos) é a do head anterior, com as 10 partes verdes no run dele. A18: as partes esperam o job de passos baratos (lint,
+# (fora de docs/reviews, qa, security, devops e pedidos) é a de um head anterior sobre a mesma ponta da develop, com as 10 partes verdes
+# no run dele, esperado se ainda estiver aberto (E900.1132). A18: as partes esperam o job de passos baratos (lint,
 # degrau, validação do plugin, changelog; sem medida do vermelho ainda): passo vermelho pula as partes e o job de verificações
 # longas (Provas, shellcheck, e2e), e os agregadores reprovam sem esperar a suíte.
 on:
@@ -243,7 +244,8 @@ jobs:
       contents: read
       actions: read  # lê as execuções e os jobs da develop (SP4)
     runs-on: ubuntu-26.04
-    timeout-minutes: 5
+    # até 20 min à espera da rodada do mesmo código (E900.1132): 1 máquina parada, contra as 10 da suíte repetida
+    timeout-minutes: 25
     outputs:
       provada: ${{ steps.arvore.outputs.provada }}
       modo: ${{ steps.modo.outputs.modo }}
@@ -262,7 +264,10 @@ jobs:
       - name: Árvore do merge de teste que este run testa (E14.839; o passo final a publica no nome dele)
         id: testada
         if: github.event_name == 'pull_request'
-        run: echo "testada=$(git rev-parse 'HEAD^{tree}')" >> "$GITHUB_OUTPUT"
+        # `base` é a ponta da develop deste merge (1.º pai), não a do evento, que fica velha quando a develop anda (E900.1132)
+        run: |
+          echo "testada=$(git rev-parse 'HEAD^{tree}')" >> "$GITHUB_OUTPUT"
+          echo "base=$(git rev-parse 'HEAD^1')" >> "$GITHUB_OUTPUT"
       - uses: actions/setup-python@6d4fd22b20465ccc0f7354476588e8df7c9ca0e0 # v7.1.0
         with:
           python-version: "3.12"
@@ -277,46 +282,59 @@ jobs:
           HEAD_REF: ${{ github.head_ref }}
           HEAD_REPO: ${{ github.event.pull_request.head.repo.full_name }}
           HEAD_SHA: ${{ github.event.pull_request.head.sha }}
-          BASE_SHA: ${{ github.event.pull_request.base.sha }}
+          BASE_SHA: ${{ steps.testada.outputs.base }}
           ANTES: ${{ github.event.before }}
           ACAO: ${{ github.event.action }}
           REF: ${{ github.ref }}
         run: |
           provada=false
           if python3 scripts/arvore-testada.py --python 3.12; then provada=true; fi
-          # CI-SEM-REPETIR (v048 E14.373): envio de PR (base develop, mesmo repositório) em que todo caminho mudado desde o head anterior é
-          # parecer .md de docs/reviews, qa, security ou devops (sem _ no início, fora de ameacas/ e aceites/, nem citado em tests/), e cujo
-          # run anterior (concluído) gravou o artefato base-<BASE_SHA> e tem as 10 partes e o teto de pulados em success, não roda a suíte
-          # de novo. Falha fechada: qualquer dúvida deixa provada=false.
-          so_parecer=false
+          # CI-SEM-REPETIR (v048 E14.373; E900.1132): envio de PR (base develop, mesmo repositório) em que todo caminho mudado desde um head
+          # anterior é parecer .md de docs/reviews, qa, security ou devops (sem _ no início, fora de ameacas/ e aceites/, nem citado em
+          # tests/), e cujo run gravou o artefato base-<BASE_SHA> e tem as 10 partes e o teto de pulados em success, não roda a suíte de novo.
+          # Os heads vão do mais antigo (o do código) ao mais novo; run ainda aberto é esperado, 20 min ao todo. Falha fechada: qualquer
+          # dúvida, vermelho, cancelamento ou prazo deixa provada=false.
+          so_parecer() {
+            local f lista
+            lista=$(git diff --name-only --no-renames "$1" "$HEAD_SHA") || return 1
+            while IFS= read -r f; do
+              if ! [[ "$f" =~ ^docs/(reviews|qa|security|devops)/[^_/][^/]*\.md$ ]] || grep -rqF -- "${f##*/}" tests/; then return 1; fi
+            done <<< "$lista"
+          }
+          heads=()
           if [ "$provada" != true ] && [ "$EVENTO" = pull_request ] && [ "$BASE_REF" = develop ] && [ "$ACAO" = synchronize ] \
             && [ "$HEAD_REPO" = "$REPO" ] && [ -n "$ANTES" ] && git cat-file -e "$ANTES^{commit}" 2>/dev/null; then
-            so_parecer=true
-            lista=$(git diff --name-only --no-renames "$ANTES" "$HEAD_SHA") || so_parecer=false
-            while IFS= read -r f; do
-              if ! [[ "$f" =~ ^docs/(reviews|qa|security|devops)/[^_/][^/]*\.md$ ]] || grep -rqF -- "${f##*/}" tests/; then so_parecer=false; break; fi
-            done <<< "$lista"
+            for sha in $(git rev-list --first-parent -n 10 "$ANTES"); do
+              so_parecer "$sha" || break
+              heads=("$sha" "${heads[@]}")
+            done
           fi
-          if [ "$so_parecer" = true ]; then
-            run=$(gh api "repos/$REPO/actions/runs?head_sha=$ANTES&event=pull_request&per_page=100" 2>/dev/null | python3 scripts/ci-reaproveita.py run "$REPO" || true)
-            if [[ "$run" =~ ^[0-9]+$ ]]; then
-              base=$(gh api "repos/$REPO/actions/runs/$run/artifacts?per_page=100" 2>/dev/null | python3 scripts/ci-reaproveita.py base "$BASE_SHA" || true)
+          prazo=$((SECONDS + 1200))
+          for sha in "${heads[@]}"; do
+            run=$(gh api "repos/$REPO/actions/runs?head_sha=$sha&event=pull_request&per_page=100" 2>/dev/null | python3 scripts/ci-reaproveita.py run "$REPO" || true)
+            [[ "$run" =~ ^[0-9]+$ ]] || continue
+            base=$(gh api "repos/$REPO/actions/runs/$run/artifacts?per_page=100" 2>/dev/null | python3 scripts/ci-reaproveita.py base "$BASE_SHA" || true)
+            [ "$base" = 1 ] || continue
+            while :; do
+              estado=$(gh api "repos/$REPO/actions/runs/$run" --jq .status 2>/dev/null || true)  # antes dos jobs: concluído aqui, os jobs lidos são os finais
               verdes=$(gh api "repos/$REPO/actions/runs/$run/jobs?per_page=100" 2>/dev/null | python3 scripts/ci-reaproveita.py verdes || echo 0)
-              if [ "$base" = 1 ] && [ "$verdes" = 11 ]; then provada=true; echo "só parecer desde $ANTES, suíte verde no run $run sobre a mesma base: a suíte não roda de novo" >> "$GITHUB_STEP_SUMMARY"; fi
-            fi
-          fi
+              if [ "$verdes" = 11 ]; then provada=true; echo "só parecer desde $sha, suíte verde no run $run sobre a mesma base: a suíte não roda de novo" >> "$GITHUB_STEP_SUMMARY"; break 2; fi
+              if ! [[ "$estado" =~ ^(queued|in_progress)$ ]] || [ "$SECONDS" -ge "$prazo" ]; then break; fi
+              sleep 60
+            done
+          done
           echo "provada=$provada" >> "$GITHUB_OUTPUT"
           echo "árvore provada na develop (3.12): $provada" >> "$GITHUB_STEP_SUMMARY"
       - name: Base deste envio, para o reaproveitamento do próximo (CI-SEM-REPETIR)
         if: github.event_name == 'pull_request'
         env:
-          BASE_SHA: ${{ github.event.pull_request.base.sha }}
+          BASE_SHA: ${{ steps.testada.outputs.base }}
         run: mkdir -p "$RUNNER_TEMP/base" && echo "$BASE_SHA" > "$RUNNER_TEMP/base/base"
       - name: Grava a base testada (artefato base-sha)
         if: github.event_name == 'pull_request'
         uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         with:
-          name: base-${{ github.event.pull_request.base.sha }}-${{ github.run_attempt }}
+          name: base-${{ steps.testada.outputs.base }}-${{ github.run_attempt }}
           path: ${{ runner.temp }}/base/base
           retention-days: 7
       - name: suíte inteira, árvore testada ${{ steps.testada.outputs.testada }}

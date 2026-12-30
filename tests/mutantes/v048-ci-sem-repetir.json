@@ -1,5 +1,5 @@
 {
- "pedido": "v048",
+ "pedido": "v048-ci-sem-repetir",
  "executor": "unittest",
  "mutantes": [
   {
@@ -48,7 +48,7 @@
    "arquivo": ".github/workflows/ci.yml",
    "de": "[ \"$HEAD_REPO\" = \"$REPO\" ] && [ -n \"$ANTES\" ] && git cat-file -e \"$ANTES^{commit}\" 2>/dev/null; then",
    "para": "[ \"$HEAD_REPO\" = \"$REPO\" ] && [ -n \"$ANTES\" ] && true; then",
-   "equivalente": "sem o git cat-file, o git diff do commit ausente falha e a falha fechada (|| so_parecer=false) já deixa a prova falsa: mesmo resultado observável",
+   "equivalente": "sem o git cat-file, o git rev-list do commit ausente falha e não devolve head nenhum, o que já deixa a prova falsa: mesmo resultado observável",
    "testes": [
     "tests.test_ci_workflow.ReaproveitaSoDeEnvioSoDeParecer.test_cada_guarda_do_envio_derruba_a_prova"
    ]
@@ -107,8 +107,8 @@
    "id": "M11",
    "guarda": "sem run anterior numérico não reaproveita",
    "arquivo": ".github/workflows/ci.yml",
-   "de": "if [[ \"$run\" =~ ^[0-9]+$ ]]; then",
-   "para": "if true; then",
+   "de": "[[ \"$run\" =~ ^[0-9]+$ ]] || continue",
+   "para": "true || continue",
    "testes": [
     "tests.test_ci_workflow.ReaproveitaSoDeEnvioSoDeParecer.test_o_run_anterior_precisa_servir"
    ]
@@ -117,18 +117,18 @@
    "id": "M12",
    "guarda": "a base gravada pelo run anterior tem de bater",
    "arquivo": ".github/workflows/ci.yml",
-   "de": "if [ \"$base\" = 1 ] && [ \"$verdes\" = 11 ]; then",
-   "para": "if [ \"$verdes\" = 11 ]; then",
+   "de": "[ \"$base\" = 1 ] || continue",
+   "para": "true || continue",
    "testes": [
     "tests.test_ci_workflow.ReaproveitaSoDeEnvioSoDeParecer.test_o_run_anterior_precisa_servir"
    ]
   },
   {
    "id": "M13",
-   "guarda": "só as 5 partes e o teto de pulados verdes provam a suíte",
+   "guarda": "só as 10 partes e o teto de pulados verdes provam a suíte",
    "arquivo": ".github/workflows/ci.yml",
-   "de": "if [ \"$base\" = 1 ] && [ \"$verdes\" = 11 ]; then",
-   "para": "if [ \"$base\" = 1 ]; then",
+   "de": "if [ \"$verdes\" = 11 ]; then",
+   "para": "if true; then",
    "testes": [
     "tests.test_ci_workflow.ReaproveitaSoDeEnvioSoDeParecer.test_o_run_anterior_precisa_servir"
    ]
@@ -137,7 +137,7 @@
    "id": "M14",
    "guarda": "a consulta pede os runs do head anterior",
    "arquivo": ".github/workflows/ci.yml",
-   "de": "runs?head_sha=$ANTES&event",
+   "de": "runs?head_sha=$sha&event",
    "para": "runs?head_sha=$HEAD_SHA&event",
    "testes": [
     "tests.test_ci_workflow.ReaproveitaSoDeEnvioSoDeParecer.test_so_parecer_de_classe_reaproveita_e_a_consulta_confere"
