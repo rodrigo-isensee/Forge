@@ -42,6 +42,36 @@
       "testes": [
         "tests.test_hook_parecer_git_limpo.Recusas.test_erro_do_git_diz_se_falta_credencial"
       ]
+    },
+    {
+      "id": "M21",
+      "guarda": "https: depois do host vem `/`",
+      "arquivo": "bin/forge_pareceres.py",
+      "de": "https://(?:[^@/?#]+@)?(?=[^/:]+/)",
+      "para": "https://(?:[^@/?#]+@)?",
+      "testes": [
+        "tests.test_forge_pareceres.RemotoDoPr.test_c23_sem_origin_ou_origin_fora_das_formas"
+      ]
+    },
+    {
+      "id": "M22",
+      "guarda": "ssh com esquema: depois do host vem `/`",
+      "arquivo": "bin/forge_pareceres.py",
+      "de": "ssh://(?:{USUARIO_SSH})?(?=[^/:]+/)",
+      "para": "ssh://(?:{USUARIO_SSH})?",
+      "testes": [
+        "tests.test_forge_pareceres.RemotoDoPr.test_c23_sem_origin_ou_origin_fora_das_formas"
+      ]
+    },
+    {
+      "id": "M23",
+      "guarda": "ssh: o usuário não começa por hífen",
+      "arquivo": "bin/forge_pareceres.py",
+      "de": "USUARIO_SSH = r\"[A-Za-z0-9_][A-Za-z0-9._-]*@\"",
+      "para": "USUARIO_SSH = r\"[A-Za-z0-9._-]+@\"",
+      "testes": [
+        "tests.test_hook_parecer_git_limpo.EnderecoLido.test_tabela_de_enderecos"
+      ]
     }
   ]
 }

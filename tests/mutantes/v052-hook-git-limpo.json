@@ -76,30 +76,31 @@
     },
     {
       "id": "M8",
-      "guarda": "endereço com esquema: o usuário recusa os caracteres que encerram o host",
+      "guarda": "https: o usuário recusa os caracteres que encerram o host",
       "arquivo": "bin/forge_pareceres.py",
       "de": "://(?:[^@/?#]+@)?",
       "para": "://(?:[^@/]+@)?",
       "testes": [
         "tests.test_forge_pareceres.RemotoDoPr.test_c23_sem_origin_ou_origin_fora_das_formas",
-        "tests.test_hook_parecer_git_limpo.EnderecoLido.test_forma_que_o_git_le_de_outro_jeito"
+        "tests.test_hook_parecer_git_limpo.EnderecoLido.test_tabela_de_enderecos"
       ]
     },
     {
       "id": "M9",
-      "guarda": "endereço sem esquema: o usuário recusa os mesmos caracteres",
+      "guarda": "ssh: o usuário é lista fechada de caracteres",
       "arquivo": "bin/forge_pareceres.py",
-      "de": "|[^@/:?#]+@",
-      "para": "|[^@/:]+@",
+      "de": "USUARIO_SSH = r\"[A-Za-z0-9_][A-Za-z0-9._-]*@\"",
+      "para": "USUARIO_SSH = r\"[^@/:?#]+@\"",
       "testes": [
-        "tests.test_forge_pareceres.RemotoDoPr.test_c23_sem_origin_ou_origin_fora_das_formas"
+        "tests.test_forge_pareceres.RemotoDoPr.test_c23_sem_origin_ou_origin_fora_das_formas",
+        "tests.test_hook_parecer_git_limpo.EnderecoLido.test_tabela_de_enderecos"
       ]
     },
     {
       "id": "M10",
-      "guarda": "o host recusa os mesmos caracteres",
+      "guarda": "o host recusa os caracteres que o git trata",
       "arquivo": "bin/forge_pareceres.py",
-      "de": "([^/:@?#]+)[:/]",
+      "de": "([^/:@?#%\\[\\]]+)[:/]",
       "para": "([^/:@]+)[:/]",
       "testes": [
         "tests.test_forge_pareceres.RemotoDoPr.test_c23_sem_origin_ou_origin_fora_das_formas"
@@ -109,11 +110,11 @@
       "id": "M11",
       "guarda": "endereço sem esquema e sem o `:` é pasta para o git: recusa",
       "arquivo": "bin/forge_pareceres.py",
-      "de": "(?=[^/]+:)",
+      "de": "(?=[^/:]+:)",
       "para": "",
       "testes": [
         "tests.test_forge_pareceres.RemotoDoPr.test_c23_sem_origin_ou_origin_fora_das_formas",
-        "tests.test_hook_parecer_git_limpo.EnderecoLido.test_forma_que_o_git_le_de_outro_jeito"
+        "tests.test_hook_parecer_git_limpo.EnderecoLido.test_tabela_de_enderecos"
       ]
     },
     {

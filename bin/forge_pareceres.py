@@ -19,8 +19,11 @@ AGREGADO = "pareceres"
 ESTADOS = {"aprovado": "success", "riscos-aceitos": "success", "reprovado": "failure"}
 TETO_DA_DESCRICAO = 140  # limite do GitHub; acima, recusa (M7.1)
 DESCRICAO_APROVADA = re.compile(r"^(aprovado|riscos-aceitos) · sha256 [0-9a-f]{64} · ")
-# M18.1 (A1: sem http://). E900.954: só a forma que o git lê igual; o usuário e o host sem `?` nem `#`, e a sem esquema com o `:` do ssh
-REMOTO = re.compile(r"(?:(?:https|ssh)://(?:[^@/?#]+@)?|[^@/:?#]+@(?=[^/]+:))([^/:@?#]+)[:/]([^/]+)/([^/]+?)(?:\.git)?/?")
+# M18.1 (A1: sem http://). E900.954: só a forma que o git lê igual. No ssh, o usuário é lista fechada; depois
+# do host, `/` com esquema e `:` sem ele. Forma nova entra na tabela do test_hook_parecer_git_limpo
+USUARIO_SSH = r"[A-Za-z0-9_][A-Za-z0-9._-]*@"
+REMOTO = re.compile(rf"(?:https://(?:[^@/?#]+@)?(?=[^/:]+/)|ssh://(?:{USUARIO_SSH})?(?=[^/:]+/)|{USUARIO_SSH}(?=[^/:]+:))"
+                    r"([^/:@?#%\[\]]+)[:/]([^/]+)/([^/]+?)(?:\.git)?/?")
 URL_DO_PR = re.compile(r"https://([^/]+)/([^/]+)/([^/]+)/pull/[0-9]+")
 URL_DO_COMENTARIO = re.compile(r"https://([^/]+)/([^/]+)/([^/]+)/pull/([0-9]+)#issuecomment-([0-9]+)")  # M6.1
 DESCRICAO = re.compile(r"(aprovado|riscos-aceitos|reprovado) · sha256 ([0-9a-f]{64}) · [0-9]+ bloqueantes · [0-9]+ recomendados")

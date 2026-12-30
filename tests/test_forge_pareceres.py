@@ -479,7 +479,9 @@ class RemotoDoPr(GhFalso):
                     "http://github.com/dono/repo.git", "http://x-access-token:abc@github.com/dono/repo.git",  # G2 R2: sem TLS
                     # E900.954: o que o git lê de outro jeito
                     "https://x#@github.com/dono/repo", "https://x?@github.com/dono/repo", "https://github.com#x/dono/repo",
-                    "https://github.com?x/dono/repo", "x#@github.com:dono/repo", "git@github.com/dono/repo"):
+                    "https://github.com?x/dono/repo", "x#@github.com:dono/repo", "git@github.com/dono/repo",
+                    "ssh://x%2F@github.com/dono/repo", "[x]@github.com:dono/repo", "ssh://git@github.com:dono/repo",
+                    "https://github.com:dono/repo", "ssh://git@x%2Fgithub.com/dono/repo"):
             with self.subTest(url=url):
                 self.origin(url)
                 self.recusa("o `origin` da cópia não é um repositório lido")

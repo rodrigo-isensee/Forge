@@ -92,6 +92,38 @@ class ConfigDaCopia(saida.Promocao):
         self.assertNotIn("127.0.0.1", r.stderr)  # nem o erro cru do git nem o endereço
 
 
+REPO = "rodrigo-isensee/Forge"
+# Endereço do `origin` → o hook inteiro: forma nova entra como uma linha. `{r}` é o repositório e `{h}`, o host com ele; a chave é a
+# sonda ou a classe da forma
+RECUSADOS = {
+    "promoção honesta em cópia de brinquedo, com o origin ssh com esquema e caractere codificado na parte do usuário": (
+        "ssh://outro.invalid%2F@{h}", "ssh://outro.invalid%2f@{h}", "ssh://u%40outro.invalid%2F@{h}", "ssh://outro.invalid%3A22%2F@{h}",
+        "ssh://outro.invalid%23@{h}", "ssh://outro.invalid%3F@{h}", "ssh://outro.invalid%5C@{h}", "ssh://%2Foutro.invalid@{h}",
+        "ssh://outro.invalid%0A@{h}", "ssh://%5Boutro.invalid%5D@{h}", "ssh://%67it@{h}"),
+    "promoção honesta em cópia de brinquedo, com o origin ssh, com e sem esquema, e delimitador de host na parte do usuário": (
+        "ssh://[outro.invalid]@{h}", "[outro.invalid]@github.com:{r}", "ssh://outro.invalid:22@{h}", "outro.invalid:22@github.com:{r}",
+        "[outro.invalid:22]@github.com:{r}", "ssh://git@outro.invalid@{h}", "git@outro.invalid@github.com:{r}"),
+    "promoção honesta em cópia de brinquedo, origin ssh com esquema e usuário fora da forma normal (duas variantes)": (
+        "ssh://[outro.invalid]x@{h}", "ssh://outro.invalid\\@{h}", "ssh://outro.invalid#@{h}", "ssh://outro.invalid?@{h}",
+        "ssh://outro.invalid;@{h}", "ssh://outro.invalid @{h}", "ssh://outro.invalid\n@{h}", "ssh://-oProxyCommand=x@{h}",
+        "ssh://-x@{h}", "ssh://@{h}"),
+    "a mesma promoção, origin ssh sem esquema e usuário fora da forma normal": (
+        "[outro.invalid]x@github.com:{r}", "outro.invalid\\@github.com:{r}", "outro.invalid#@github.com:{r}",
+        "outro.invalid%2F@github.com:{r}", "outro.invalid @github.com:{r}", "outro.invalid\n@github.com:{r}", "-x@github.com:{r}",
+        "@github.com:{r}"),
+    "separador ou host fora da forma": (
+        "ssh://git@github.com:{r}", "ssh://github.com:{r}", "https://github.com:{r}", "https://usuario@github.com:{r}",
+        "git@{h}",  # sem o `:`, é uma pasta para o git
+        "git@github.com:/{r}", "ssh://git@github.com:22/{r}", "ssh://git@[github.com]/{r}", "git@[github.com]:{r}",
+        "ssh://git@github.com%2F{r}", "ssh://git@outro.invalid%2F{h}", "ssh://git@outro.invalid/{h}"),
+    "https com delimitador na parte do usuário": ("https://outro.invalid#@{h}", "https://outro.invalid?@{h}", "https://outro.invalid/@{h}"),
+    "outro esquema": ("http://{h}", "git://{h}", "git+ssh://git@{h}", "ssh+git://git@{h}", "ext::ssh://git@{h}", "file://{h}"),
+}
+FINAIS = ("", ".git", "/", ".git/")
+ACEITOS = [base + fim for base in ("https://{h}", "https://usuario@{h}", "https://usuario:senha%2F%40@{h}", "ssh://{h}", "ssh://git@{h}",
+                                   "git@github.com:{r}", "org-123@github.com:{r}") for fim in FINAIS]
+
+
 class EnderecoLido(saida.Promocao):
     """O endereço conferido é o que a leitura do remoto usa. O `ssh` falso responde por qualquer host: sem a recusa, passaria."""
     FORA = "o origin desta cópia não é o repositório do Forge"
@@ -103,25 +135,30 @@ class EnderecoLido(saida.Promocao):
         self.assertNotIn("outro.invalid", r.stderr)
         self.assertEqual(self.gh_chamadas(), [])
 
-    def test_forma_que_o_git_le_de_outro_jeito(self):
+    def test_tabela_de_enderecos(self):
         self.pronta()
         self.marcar()
-        repo = "github.com/rodrigo-isensee/Forge"
-        self.git("clone", "-q", "--mirror", str(self.remoto), str(self.proj / f"git@{repo}"))
-        for url in (f"https://outro.invalid#@{repo}", f"https://outro.invalid?@{repo}", f"ssh://outro.invalid#@{repo}",
-                    f"ssh://outro.invalid?@{repo}", "outro.invalid#@github.com:rodrigo-isensee/Forge",
-                    f"git@{repo}"):  # a última, sem o `:`, é uma pasta para o git
+        self.git("clone", "-q", "--mirror", str(self.remoto), str(self.proj / f"git@github.com/{REPO}"))
+        self.git("config", "--global", "http.proxy", "http://127.0.0.1:1")  # o https aceito para aqui, sem rede
+        destinos, ssh = self.tmp / "destinos", self.tmp / "bin" / "ssh-falso"
+        ssh.write_text(ssh.read_text(encoding="utf-8").replace("#!/bin/sh\n", f'#!/bin/sh\nprintf "%s\\n" "$@" >> "{destinos}"\n'),
+                       encoding="utf-8")
+        for classe, forma in [*((c, f) for c, formas in RECUSADOS.items() for f in formas), *((None, f) for f in ACEITOS)]:
+            url = forma.format(h=f"github.com/{REPO}", r=REPO)
             self.git("config", "remote.origin.url", url)
-            with self.subTest(url=url):
-                self.recusado_pelo_origin()
-
-    def test_formas_legitimas_seguem_aceitas(self):
-        remoto = parecer.forge_check().modulo_do_bin("forge_pareceres").REMOTO
-        for base in ("https://github.com/", "https://usuario@github.com/", "https://usuario:senha@github.com/", "ssh://github.com/",
-                     "ssh://git@github.com/", "git@github.com:"):
-            for fim in ("", ".git", "/", ".git/"):
-                with self.subTest(base=base, fim=fim):
-                    self.assertEqual(remoto.fullmatch(f"{base}dono/repo{fim}").groups(), ("github.com", "dono", "repo"))
+            destinos.unlink(missing_ok=True)
+            with self.subTest(url=url, classe=classe):
+                if classe:
+                    self.recusado_pelo_origin()
+                    self.assertFalse(destinos.exists())  # nem chegou a falar com o host
+                    continue
+                r = self.hook(saida.PRONTO)
+                if url.startswith("https"):  # o origin passou: a recusa é da leitura
+                    self.assertIn("não li o remoto", r.stderr)
+                    self.assertNotIn(self.FORA, r.stderr)
+                else:
+                    self.assertEqual(r.returncode, 0, r.stderr)
+                    self.assertRegex(destinos.read_text(encoding="utf-8"), r"(?m)^([\w-]+@)?github\.com$")
 
     def test_desvio_na_config_da_copia(self):
         self.pronta()
