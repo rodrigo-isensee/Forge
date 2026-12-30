@@ -1,6 +1,6 @@
-"""v052 E900.947: a dispensa do dia a dia lê o parecer e o uso como as outras ferramentas (só aperta). O commit fora do que o
-`so_pareceres_a_frente` do forge-check ou o `e_parecer` aceitam encerra a busca do status; o comentário apontado por mais de um
-status não vale (`repetido`); e a conferência do uso vê as formas indiretas de um nome de DINAMICOS."""
+"""v052 E900.947: a dispensa do dia a dia lê o parecer e o uso como as outras ferramentas (só aperta). O arquivo fora do que o
+`so_pareceres_a_frente` do forge-check ou o `e_parecer` aceitam, depois do status achado, pede o rótulo; o comentário
+apontado por mais de um status não vale (`repetido`); e a conferência do uso vê as formas indiretas de um nome de DINAMICOS."""
 import ast
 import sys
 import unittest
@@ -89,6 +89,21 @@ class DispensaIgual(unittest.TestCase):
         self.pede()
         self.gh.statuses[self.head()].insert(0, {**antigo, "id": 999, "created_at": "2026-01-02T00:00:00Z"})
         self.pede()
+
+    def test_reprovado_mais_novo_num_commit_anterior_segue_valendo(self):
+        """Só aperta: a pasta recusada entre os dois commits não esconde o reprovado mais novo que a busca já via."""
+        for arquivo in ("docs/security/v1.md", "docs/security/ameacas/v1.md"):
+            with self.subTest(arquivo):
+                self.setUp()
+                self.endurece()
+                anterior = self.head()
+                self.repo.escreve(arquivo, "texto\n")
+                self.repo.commit()
+                self.publica()
+                self.gh.pr["headRefOid"] = self.head()
+                self.dispensado()
+                self.publica(veredito="reprovado", sha=anterior)
+                self.pede()
 
     def test_uso_indireto_novo_no_hook_pede_o_rotulo(self):
         """Pelo caminho inteiro, com o módulo já importado na base."""

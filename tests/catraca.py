@@ -1587,22 +1587,26 @@ def dia_a_dia_sem_afrouxar(raiz, b, h, sha, dia):
 def origem_do_parecer(raiz, fp, repo, contas, sha, contexto):
     """(origem, status): o status `contexto` mais novo das `contas` entre o head do PR (`sha`) e os ancestrais de 1.º pai dos
     quais o diff até `sha` fica só em PARECERES (os portões commitam o parecer depois do Revisar-sha, como a herança do
-    `vigentes`); o 1.º commit com outro arquivo encerra a busca, e o status dele e dos anteriores não vale. O arquivo também tem de
-    ser parecer para as outras ferramentas: `e_parecer` e `so_pareceres_a_frente`, com as pastas recusadas do forge-check (v052
-    E900.947). Sem status, ou com o comentário dele apontado por mais de um status (`repetido`): levanta."""
-    achados, fc = [], forge_check()
+    `vigentes`); o 1.º commit com outro arquivo encerra a busca, e o status dele e dos anteriores não vale. Do status achado
+    até `sha`, o arquivo também tem de ser parecer para as outras ferramentas (`e_parecer` e `so_pareceres_a_frente`, com as pastas
+    recusadas do forge-check); conferido depois da busca, para o reprovado mais novo de um commit anterior não sumir (v052 E900.947).
+    Sem status, com arquivo recusado ou com o comentário apontado por mais de um status (`repetido`): levanta."""
+    achados = []
     for c in git(raiz, "rev-list", "--first-parent", "--max-count=50", sha)[1].split():
         cod, nomes = git(raiz, "diff", "--no-renames", "--name-only", "-z", c, sha)
-        if cod or not all(p.startswith(PARECERES) and fp.e_parecer(p) for p in nomes.split("\0") if p):
-            break
-        if fc.so_pareceres_a_frente(raiz, c, sha)[0] is not None:
+        if cod or not all(p.startswith(PARECERES) for p in nomes.split("\0") if p):
             break
         achados += [(fp.quando(s), c, s) for s in fp.statuses_de(raiz, repo, c)
                     if s.get("context") == contexto and fp.login(s.get("creator")) in contas]
-    novo = max(achados, key=lambda a: a[0])
-    if fp.repetido(novo[2], achados):
+    _, origem, status = max(achados, key=lambda a: a[0])
+    nomes = git(raiz, "diff", "--no-renames", "--name-only", "-z", origem, sha)[1]
+    if not all(fp.e_parecer(p) for p in nomes.split("\0") if p):
+        raise fp.Recusa("depois do status há arquivo que não é parecer")
+    if forge_check().so_pareceres_a_frente(raiz, origem, sha)[0] is not None:
+        raise fp.Recusa("depois do status há arquivo que o forge-check não aceita como parecer")
+    if fp.repetido(status, achados):
         raise fp.Recusa("comentário apontado por mais de um status do contexto")
-    return novo[1:]
+    return origem, status
 
 
 def parecer_publicado_nao_afrouxa(raiz, ramo, sha, fp):

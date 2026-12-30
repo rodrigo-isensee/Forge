@@ -6,8 +6,8 @@
       "id": "CDI1",
       "guarda": "o arquivo tem de ser parecer para o predicado único (`e_parecer`)",
       "arquivo": "tests/catraca.py",
-      "de": "all(p.startswith(PARECERES) and fp.e_parecer(p) for p in",
-      "para": "all(p.startswith(PARECERES) for p in",
+      "de": "    if not all(fp.e_parecer(p) for p in nomes.split(\"\\0\") if p):\n        raise",
+      "para": "    if False:\n        raise",
       "testes": [
         "tests.test_catraca_dispensa_igual.DispensaIgual.test_pasta_recusada_depois_do_parecer_pede_o_rotulo"
       ]
@@ -16,18 +16,18 @@
       "id": "CDI2",
       "guarda": "o que só as outras ferramentas aceitam (docs/devops/) continua fora da dispensa",
       "arquivo": "tests/catraca.py",
-      "de": "all(p.startswith(PARECERES) and fp.e_parecer(p) for p in",
-      "para": "all(fp.e_parecer(p) for p in",
+      "de": "not all(p.startswith(PARECERES) for p in nomes",
+      "para": "not all(fp.e_parecer(p) for p in nomes",
       "testes": [
         "tests.test_catraca_dispensa_igual.DispensaIgual.test_pasta_aceita_so_nas_outras_ferramentas_continua_fora"
       ]
     },
     {
       "id": "CDI3",
-      "guarda": "o commit que o `so_pareceres_a_frente` do forge-check recusa encerra a busca do status",
+      "guarda": "o arquivo que o `so_pareceres_a_frente` do forge-check recusa, depois do status achado, pede o rótulo",
       "arquivo": "tests/catraca.py",
-      "de": "        if fc.so_pareceres_a_frente(raiz, c, sha)[0] is not None:",
-      "para": "        if False:",
+      "de": "    if forge_check().so_pareceres_a_frente(raiz, origem, sha)[0] is not None:",
+      "para": "    if False:",
       "testes": [
         "tests.test_catraca_dispensa_igual.DispensaIgual.test_a_lista_e_a_do_forge_check",
         "tests.test_catraca_dispensa_igual.DispensaIgual.test_parecer_apagado_ou_link_depois_do_status_pede_o_rotulo"
@@ -37,7 +37,7 @@
       "id": "CDI4",
       "guarda": "o comentário apontado por mais de um status não vale",
       "arquivo": "tests/catraca.py",
-      "de": "    if fp.repetido(novo[2], achados):",
+      "de": "    if fp.repetido(status, achados):",
       "para": "    if False:",
       "testes": [
         "tests.test_catraca_dispensa_igual.DispensaIgual.test_status_antigo_regravado_depois_do_reprovado_pede_o_rotulo"
@@ -132,6 +132,16 @@
       "testes": [
         "tests.test_catraca_dispensa_igual.Usos.test_formas_indiretas_contam",
         "tests.test_catraca_dispensa_igual.DispensaIgual.test_uso_indireto_novo_no_hook_pede_o_rotulo"
+      ]
+    },
+    {
+      "id": "CDI14",
+      "guarda": "a busca do status não para na pasta recusada: o reprovado mais novo de um commit anterior segue visto",
+      "arquivo": "tests/catraca.py",
+      "de": "not all(p.startswith(PARECERES) for p in nomes",
+      "para": "not all(p.startswith(PARECERES) and fp.e_parecer(p) for p in nomes",
+      "testes": [
+        "tests.test_catraca_dispensa_igual.DispensaIgual.test_reprovado_mais_novo_num_commit_anterior_segue_valendo"
       ]
     }
   ]
