@@ -1189,21 +1189,6 @@ def gatilhos(raiz, pedido, ref=None, base=None):
 MD_DE_CONTROLE = re.compile(r"^(agents/|skills/|stacks/[^/]+/(agents/|skills/|seguranca\.md$|pronto\.md$)|docs/regras/|templates/projeto/|(.*/)?CLAUDE\.md$)")
 
 
-def isencoes_do_diff(arquivos):
-    """Tipos de parecer que um diff dispensa (M13, D-M13 = A): só o QA, num diff não vazio todo de `.md` fora do controle (`MD_DE_CONTROLE`: `agents/`,
-    `skills/`, `stacks/*/agents/`, `skills/`, `seguranca.md` e `pronto.md`, `docs/regras/`, `templates/projeto/` e `CLAUDE.md`; R-QA: documentação não passa por QA). O review é sempre
-    exigido (R-REVIEW), e o `.md` de controle não tem isenção nenhuma."""
-    if arquivos and all(a.endswith(".md") and not MD_DE_CONTROLE.match(a) for a in arquivos):
-        return {"qa"}
-    return set()
-
-
-def isencoes_da_entrega(raiz, ref=None, base=None):
-    """A regra única de isenção (M13): o que o diff da entrega sobre a base dispensa. Usada pelo `cmd_pr`, pelo hook `parecer` e pelo
-    `brief gerar` (P2); ninguém tem regra própria."""
-    return isencoes_do_diff(arquivos_da_entrega(raiz, ref, base))
-
-
 # ---- P5 (0.43.1; dono, 2026-11-08): rigor proporcional ao risco, a classe da entrega decidida pela ferramenta, nunca pelo Jarvis ----
 # T (trivial), N (normal), C (controle). Os caminhos de controle não têm lista própria: são os PROTEGIDOS e os SENSIVEIS da catraca
 # (tests/catraca.py), os CONTROLES_DO_FORGE e o MD_DE_CONTROLE daqui e o PIPELINE_E_INFRA (devops). Na dúvida, a classe sobe.
@@ -1941,9 +1926,6 @@ def pr_da_cli(raiz, pedido, ref=None, base=None, branch=None, conferir=True, pre
     if conferir:  # T1: código sem teste sinalizado (a classe T isenta), antes do veredito
         aviso_t1_do_pr(raiz, ref, None if base is None else base.removeprefix("origin/"))
     if base is None:
-        if isencoes_da_entrega(raiz, ref, None):
-            print("pr: isento de QA: diff só de .md fora do controle (MD_DE_CONTROLE: agents/, skills/, stacks/*/agents|skills|seguranca.md|pronto.md, docs/regras/, templates/projeto/, CLAUDE.md) (R-QA); o review continua exigido (R-REVIEW)",
-                  file=sys.stderr)
         avisar_classe(raiz, ref, None)
         return cmd_pr(raiz, pedido, ref, None, branch, previo, suite, True) + (conferencia_do_head(raiz, pedido, ref, None, branch, previo)
                                                                   + tamanho_do_pr(raiz, ref, None, branch, previo)
@@ -1954,9 +1936,6 @@ def pr_da_cli(raiz, pedido, ref=None, base=None, branch=None, conferir=True, pre
     resolvida, aviso = base_do_delta(raiz, nome, ref)
     if aviso:
         print(aviso, file=sys.stderr)
-    if isencoes_da_entrega(raiz, ref, resolvida):
-        print("pr: isento de QA: diff só de .md fora do controle (MD_DE_CONTROLE: agents/, skills/, stacks/*/agents|skills|seguranca.md|pronto.md, docs/regras/, templates/projeto/, CLAUDE.md) (R-QA); o review continua exigido (R-REVIEW)",
-              file=sys.stderr)
     avisar_classe(raiz, ref, resolvida)
     if promocao(raiz, ref, nome):  # A9: a conferência do head é portão da branch de trabalho; a leva já passou por ele em cada PR
         print(f"pr: promoção: o head é o da integração e a base é {nome}; a conferência do head ficou nos PRs da leva (TEMPO-B2)", file=sys.stderr)
@@ -2579,6 +2558,15 @@ def pendencias_do_texto(raiz, pedido, tipo, rel, texto, campos, ref, base, branc
     return saida, campo, motivo
 
 
+def recusa_do_contrato(rotulo, texto):
+    """E900.902: [violação] do campo `contrato:` do parecer publicado, uma fonte só para o `parecer publicar` e para a leitura do `pr`
+    (`publicado_no_pr`): vale só a linha `contrato: 1`, uma vez no cabeçalho, com branco a mais ou não."""
+    cabecalho = re.split(r"\n[^\S\n]*---[^\S\n]*(?=\n|$)", modulo_do_bin("forge_pareceres").normalizar(texto), maxsplit=1)[0]
+    linhas = re.findall(r"(?mi)^[^\w\n]*contrato[^\w\n:]*:.*$", cabecalho)
+    return [] if re.fullmatch(r"contrato: \s*1\s*", "\n".join(linhas)) else [
+        f"{rotulo}: contrato: esperada a linha `contrato: 1`, uma vez no cabeçalho (ADR-0004)"]
+
+
 def publicado_no_pr(raiz, pedido, tipo, publicados, ref, base, branch, ausente, suite=None, ci=None):
     """C2b: o status vigente do tipo vale como o parecer em arquivo de hoje: o corpo do comentário do sha256 conferido (M5.1, nunca
     o do `target_url`) passa pela mesma `pendencias_do_texto` do arquivo (D-A), e o domínio do tipo da origem do status ao head
@@ -2602,7 +2590,7 @@ def publicado_no_pr(raiz, pedido, tipo, publicados, ref, base, branch, ausente, 
     if not motivo and not status_do_conferido(raiz, pedido, tipo, branch, publicados[1][tipo][3]):
         campo, motivo = "autor", (f"o {PAPEL_DO_BRIEF_DO_PARECER[tipo]} é autor do código da branch (ou os autores não se leem) e "
                                   "o sha256 não é o do último `parecer conferido` do Histórico (M9.3, E50.6)")
-    return saida + ([f"{rotulo} ({url}): {campo}: {motivo} ({rid})"] if motivo else [])
+    return recusa_do_contrato(rotulo, texto) + saida + ([f"{rotulo} ({url}): {campo}: {motivo} ({rid})"] if motivo else [])
 
 
 def status_do_conferido(raiz, pedido, tipo, branch, sha256):
@@ -5234,9 +5222,10 @@ def termos_no_publicar(raiz, texto):
 
 
 def recusa_do_publicar(raiz, arquivo):
-    """G2.1: (campos, texto, sha, violações) do `.forge/pareceres/<pedido>/<tipo>.md` igual ao frontmatter: contrato estrito e G1.2,
-    aceite do dono (M14.1), autoria do papel com o sha256 do texto no último registro do mesmo caminho (sem registro, de outro
-    caminho ou superado, recusa: M9.1, PUBLICAR-CONFERE-CAMINHO-E-ULTIMO) e o `commit:` resolvido na cópia."""
+    """G2.1: (campos, texto, sha, violações) do `.forge/pareceres/<pedido>/<tipo>.md` igual ao frontmatter: contrato estrito
+    (`validar_documento` e `recusa_do_contrato`), G1.2, aceite do dono (M14.1), autoria do papel com o sha256 do texto no último
+    registro do mesmo caminho (sem registro, de outro caminho ou superado, recusa: M9.1, PUBLICAR-CONFERE-CAMINHO-E-ULTIMO) e o
+    `commit:` resolvido na cópia."""
     p, nome = raiz / arquivo, caminho_impresso(arquivo)  # caminho absoluto em `arquivo` troca a raiz (pathlib)
     try:  # o caminho relativo à raiz, como o hook o registra; fora da raiz, nenhum
         rel_arq = Path(os.path.realpath(p)).relative_to(os.path.realpath(raiz)).as_posix()
@@ -5250,7 +5239,7 @@ def recusa_do_publicar(raiz, arquivo):
     if termos := termos_no_publicar(raiz, texto):  # sozinha: outra violação poderia citar o trecho com o termo
         return None, None, None, termos
     rel = f"{CONTRATOS[campos['tipo']][0]}/{campos['pedido']}.md"
-    saida = validar_documento(rel, texto, estrito=True)[1] + fora_do_delta(raiz, rel, texto, campos, None)
+    saida = recusa_do_contrato(rel, texto) + validar_documento(rel, texto, estrito=True)[1] + fora_do_delta(raiz, rel, texto, campos, None)
     sha = sha_do_commit(raiz, campos.get("commit"))
     if not sha:
         saida.append(f"{nome}: commit: `{campos.get('commit')}` não é commit desta cópia")
@@ -11978,7 +11967,7 @@ ETAPAS_QUE_RECUSAM = ("pr",) + ETAPAS_DE_MERGE  # sem os pareceres exigidos, o `
 
 
 def pareceres_da_etapa(raiz, pedido_id, etapa, branch, base):
-    """Linhas do `forge-check pr` que a etapa do fluxo exige (P2 e M5, uma só fonte: `pr_da_cli`, com a isenção da M13): em `qa`, só as
+    """Linhas do `forge-check pr` que a etapa do fluxo exige (P2 e M5, uma só fonte: `pr_da_cli`, com a classe da entrega): em `qa`, só as
     do review; em `pr` e nas de merge, todas. [] nas outras etapas ou sem branch."""
     if etapa not in ("qa",) + ETAPAS_QUE_RECUSAM or not branch:
         return []

@@ -1,0 +1,158 @@
+{
+  "pedido": "v052-promover-git-limpo",
+  "executor": "unittest",
+  "mutantes": [
+    {
+      "id": "G1",
+      "guarda": "a promoção usa o git das outras ferramentas",
+      "arquivo": "scripts/promover-homolog.py",
+      "de": "codigo, saida = forge_check().git(\".\", *args, bruto=True, ambiente=SEM_SUBSTITUICAO | dict(ambiente))",
+      "para": "codigo, saida = (lambda r: (r.returncode, r.stdout))(subprocess.run([\"git\", *args], capture_output=True))",
+      "testes": [
+        "tests.test_promover_git_limpo.MesmoGit.test_busca_usa_a_rede_do_usuario_com_a_mesma_saida"
+      ]
+    },
+    {
+      "id": "G2",
+      "guarda": "o limite de tempo é o da promoção, não o de um hook",
+      "arquivo": "scripts/promover-homolog.py",
+      "de": "    modulo.GIT_TIMEOUT_S = LIMITE_DO_GIT_S\n",
+      "para": "",
+      "testes": [
+        "tests.test_promover_git_limpo.GitQueNaoRoda.test_acima_do_limite_para_com_o_limite_da_promocao"
+      ]
+    },
+    {
+      "id": "G3",
+      "guarda": "git acima do limite para",
+      "arquivo": "scripts/promover-homolog.py",
+      "de": "        parar(f\"{comando} passou de {LIMITE_DO_GIT_S} s\")",
+      "para": "        return None",
+      "testes": [
+        "tests.test_promover_git_limpo.GitQueNaoRoda.test_acima_do_limite_para_com_o_limite_da_promocao"
+      ]
+    },
+    {
+      "id": "G4",
+      "guarda": "sem o git das outras ferramentas, para",
+      "arquivo": "scripts/promover-homolog.py",
+      "de": "        parar(f\"{comando} não rodou: {erro}\")",
+      "para": "        return None",
+      "testes": [
+        "tests.test_promover_git_limpo.GitQueNaoRoda.test_forge_check_ausente_para"
+      ]
+    },
+    {
+      "id": "G5",
+      "guarda": "git que falha para",
+      "arquivo": "scripts/promover-homolog.py",
+      "de": "    if codigo and not ok_vazio:",
+      "para": "    if False:",
+      "testes": [
+        "tests.test_promover_git_limpo.MesmoGit.test_busca_que_falha_para_com_o_comando_e_a_correcao"
+      ]
+    },
+    {
+      "id": "G6",
+      "guarda": "git que passa segue",
+      "arquivo": "scripts/promover-homolog.py",
+      "de": "    if codigo and not ok_vazio:",
+      "para": "    if not ok_vazio:",
+      "testes": [
+        "tests.test_promover_git_limpo.MesmoGit.test_busca_usa_a_rede_do_usuario_com_a_mesma_saida"
+      ]
+    },
+    {
+      "id": "G7",
+      "guarda": "com ok_vazio, quem chama decide o que a falha é",
+      "arquivo": "scripts/promover-homolog.py",
+      "de": "    if codigo and not ok_vazio:",
+      "para": "    if codigo:",
+      "testes": [
+        "tests.test_promover_homolog.RefsPeloNomeInteiro.test_sem_a_origin_homolog_recusa"
+      ]
+    },
+    {
+      "id": "G8",
+      "guarda": "a cópia parcial é conferida antes de qualquer passo",
+      "arquivo": "scripts/promover-homolog.py",
+      "de": "    recusar_config_da_copia()\n",
+      "para": "",
+      "testes": [
+        "tests.test_promover_git_limpo.MesmoGit.test_copia_parcial_e_recusada_sem_buscar_objeto"
+      ]
+    },
+    {
+      "id": "G9",
+      "guarda": "promisor é cópia parcial",
+      "arquivo": "scripts/promover-homolog.py",
+      "de": "(\".promisor\", \".partialclonefilter\", ",
+      "para": "(\".partialclonefilter\", ",
+      "testes": [
+        "tests.test_promover_git_limpo.MesmoGit.test_cada_chave_de_copia_parcial_basta"
+      ]
+    },
+    {
+      "id": "G10",
+      "guarda": "partialclonefilter é cópia parcial",
+      "arquivo": "scripts/promover-homolog.py",
+      "de": "(\".promisor\", \".partialclonefilter\", ",
+      "para": "(\".promisor\", ",
+      "testes": [
+        "tests.test_promover_git_limpo.MesmoGit.test_cada_chave_de_copia_parcial_basta"
+      ]
+    },
+    {
+      "id": "G11",
+      "guarda": "extensions.partialClone é cópia parcial",
+      "arquivo": "scripts/promover-homolog.py",
+      "de": ", \"extensions.partialclone\")) for n in nomes)",
+      "para": ")) for n in nomes)",
+      "testes": [
+        "tests.test_promover_git_limpo.MesmoGit.test_cada_chave_de_copia_parcial_basta"
+      ]
+    },
+    {
+      "id": "G12",
+      "guarda": "o nome de chave fora do UTF-8 também se lê",
+      "arquivo": "scripts/promover-homolog.py",
+      "de": "\"--name-only\", \"-z\", cru=True, ",
+      "para": "\"--name-only\", \"-z\", ",
+      "testes": [
+        "tests.test_promover_git_limpo.MesmoGit.test_cada_chave_de_copia_parcial_basta"
+      ]
+    },
+    {
+      "id": "G13",
+      "guarda": "a leitura em texto troca CR e CRLF por LF",
+      "arquivo": "scripts/promover-homolog.py",
+      "de": "    if not cru:\n",
+      "para": "    if False:\n",
+      "testes": [
+        "tests.test_promover_git_limpo.MesmoGit.test_leitura_em_texto_e_crua"
+      ]
+    },
+    {
+      "id": "G14",
+      "guarda": "a leitura em texto recusa o que não é UTF-8",
+      "arquivo": "scripts/promover-homolog.py",
+      "de": "\"replace\" if cru else \"strict\"",
+      "para": "\"replace\"",
+      "testes": [
+        "tests.test_promover_git_limpo.MesmoGit.test_leitura_em_texto_e_crua"
+      ]
+    }
+  ],
+  "isentas": [
+    {
+      "arquivo": "scripts/promover-homolog.py",
+      "trecho": "args[0] == \"fetch\" or not k.startswith(\"GIT_\")",
+      "motivo": "o ambiente agora é o do git() do forge-check (o M22 da spec v052-promocao-script-recusa-2 o cobre)"
+    },
+    {
+      "arquivo": "scripts/promover-homolog.py",
+      "trecho": "r.stderr.strip() or r.stdout.strip()",
+      "motivo": "só escolhia o texto da mensagem; o git() do forge-check não devolve o stderr, e o G5 cobre a parada"
+    }
+  ]
+}
