@@ -1,0 +1,18 @@
+{
+  "pedido": "v052",
+  "executor": "unittest",
+  "mutantes": [
+    {
+      "id": "FCR1",
+      "guarda": "E900.1139: o passo 3b lê a lista fechada no commit como o servidor o tem, sem a troca de objeto da cópia",
+      "arquivo": "bin/forge-fechar",
+      "de": "git --no-replace-objects cat-file -e \"$base_2b:$lista_fechada\"",
+      "para": "git cat-file -e \"$base_2b:$lista_fechada\"",
+      "testes": [
+        "tests.test_fechar_le_o_commit_real.FecharLeOCommitReal.test_troca_do_commit_nao_esconde_a_lista",
+        "tests.test_fechar_le_o_commit_real.FecharLeOCommitReal.test_troca_da_arvore_nao_esconde_a_lista",
+        "tests.test_fechar_le_o_commit_real.FecharLeOCommitReal.test_troca_que_poe_a_lista_nao_liga_o_passo"
+      ]
+    }
+  ]
+}
