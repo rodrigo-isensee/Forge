@@ -3,47 +3,32 @@ tipo: review
 contrato: 1
 pedido: v052
 branch: melhoria/v052-leitura-neutra
-commit: 111dd90d8e8e8bbec81abe02da313e11a5b93728
+commit: 6d795d3cc6da339184f77b4e20e50d736807dc29
 parecer: aprovado
 revisor: forge:tech-lead
 data: 2026-12-30
 ---
-# Review: v052, a leitura da cópia não obedece à config gravada depois da conferência (E900.1254, PR 2026)
-
-## Achados
-- A1 (recomendado) bin/forge-check:667 · reproduzido: `git(raiz, "worktree", "add", ...)` roda o `filter.x.smudge` da cópia; sem `worktree` na lista, não roda. Nenhuma chamada atual faz isso, e nada avisa quem fizer. Correção: isentar só o par `worktree list`, com um teste do `add`
-- A2 (recomendado) bin/forge-check:654 · reproduzido: `core.attributesFile` da cópia deixou de valer; com `z text eol=lf` nele e CRLF no disco, `diff --name-only HEAD` dá `z`, e a base e o git cru dão vazio. Correção: `attributesfile` na lista de dados do `GIT_FILTRO`, com um caso em `CopiaComum`
+# Review: v052, a leitura da cópia não obedece à config gravada depois da conferência (E900.1283, volta 1 do PR 2026)
 
 ## Parecer
-**Aprovado.** O defeito descrito está corrigido: o filtro e o driver de merge gravados depois da leitura da config não rodam, e a cópia comum responde como o git sem proteção, menos no caso raro do A2. Nenhum achado bloqueia.
+**Aprovado.** A cópia esparsa suja volta a ser vista, o arquivo de atributos da cópia volta a valer e só o par `worktree list` dispensa o zeramento dos filtros. Os achados A1 e A2 da rodada anterior deste review fecharam. Nenhum achado novo.
 
-afrouxamento real: não. Nenhuma chamada que existe hoje perde proteção: por `worktree` e `init` só passam a listagem e a criação de pasta, que não rodaram o programa da cópia nas sondas. A asserção trocada continua exata, com um arquivo a mais. O A1 trata de uso futuro, que hoje não existe.
+afrouxamento real: não. As três chaves novas são dado, não programa, e fazem a leitura responder como o git sem proteção. A dispensa do `worktree` ficou mais estreita: antes valia para o subcomando inteiro. Com o arquivo de atributos apontando para filtro e `textconv` da cópia, nenhum programa dela rodou.
 
-- ci: 111dd90d8e8e8bbec81abe02da313e11a5b93728 verde
+- ci: 6d795d3cc6da339184f77b4e20e50d736807dc29 verde
 
-Runs 52820024812 e 52820072539: suíte em 10 partes, instalação, mutação das quatro specs do diff e conferência da catraca verdes. `bateria` espera o parecer e `catraca` espera o rótulo.
+Run 52835302264: suíte em 10 partes, instalação e mutação das cinco specs do diff verdes. Run 52835345735: conferência da catraca verde. `bateria` espera o parecer e `catraca` espera o rótulo.
 
-### O mutante declarado equivalente é mesmo equivalente?
-É o último de `tests/mutantes/v048-git-neutro-3.json`, que põe o bloqueio de transporte também nos comandos de rede (`bin/forge-check:703`).
+### Delta lido
+`111dd90d8e8e8bbec81abe02da313e11a5b93728..6d795d3cc6da339184f77b4e20e50d736807dc29`: `bin/forge-check`, `bin/forge_git.py`, `tests/test_leitura_neutra.py` e as specs `v052-leitura-neutra-2.json` e `v052-leitura-neutra-3.json`. Os três pareceres no intervalo não são código.
 
-Sim; não é um teste que falta. Na rede, `rede_do_usuario` (`bin/forge_pareceres.py:572`) regrava `GIT_ALLOW_PROTOCOL` e `GIT_NO_LAZY_FETCH` depois do ponto mutado. Quando ela não consegue ler a config, o `git()` devolve 128 sem rodar, com ou sem o mutante.
+### Os achados anteriores
+- **A1, fechado:** `GIT_LISTAGEM` isenta só `worktree list` (`bin/forge-check:667` e `:705`). O teste do `worktree add` prova que o filtro da cópia não roda por ali e que roda no git cru.
+- **A2, fechado:** `attributesfile` entrou na lista (`bin/forge-check:654`). Comparei com o git cru o caminho com `~`, o relativo, o inexistente, o vazio e a chave sem valor, da raiz e de uma subpasta: respostas iguais nos dez casos.
 
-Comparei o `git()` original e o mutado, com proxy e `protocol.allow` na config da cópia. No `ls-remote` e no `fetch`, o processo final teve os mesmos argumentos e as mesmas variáveis `GIT_*`, e a saída foi igual. Só as leituras anteriores diferem: `git config` e `ls-remote --get-url`, que não abre conexão. O motivo no campo cita apenas leituras de config; a conclusão não muda.
-
-O comportamento segue protegido: com a lista de protocolos em `none` no lugar certo, o mesmo `ls-remote` do teste desse mutante devolve 128.
-
-### O valor esperado em `test_sem_origem_copia_os_de_bin` é legítimo?
-Sim. O `git()` passou a carregar o `forge_git.py`, e a cópia usada nos testes precisa dele. O teste segue comparando a lista exata e o conteúdo de cada arquivo, e o mínimo subiu de 2 para 3. O mutante que tira o `forge_git.py` da cópia (`tests/mutantes/v052-leitura-neutra-2.json`) morre nesse teste, no CI.
-
-### `worktree` e `init` na lista
-As únicas chamadas são `worktree list` (`bin/forge-check:12204` e `:12471`) e o `init` do `bin/forge-mutante:1356`. Os outros `worktree add` do repositório usam outras funções. A isenção é necessária: a listagem precisa da pasta comum verdadeira, e o `init` roda antes de haver repositório.
-
-Um uso futuro passaria sem aviso, sim: a isenção vale para o subcomando inteiro, e só um comentário a limita à listagem. É o A1. O `init` numa cópia existente não rodou o filtro armado.
-
-### O que mais foi comparado com o git sem proteção
-Respostas iguais em: checkout esparso com índice esparso, clone raso, clone parcial sem transporte e objetos por `alternates` relativo.
-
-### O que foi conferido
-- `tests/test_leitura_neutra.py`, `tests/test_apoio_copia_forge_check.py` e o teste do comando de rede em `tests/test_git_neutro.py`: 33 testes verdes no head.
-- A suíte inteira e a mutação são as do CI; não rodaram aqui.
-- Os três formatos recusados foram conferidos pelos testes, não por uso em projeto real.
+### O que mais foi conferido
+- **Cópia esparsa:** os testes cobrem o recorte sem cone, com cone e com índice esparso. Sondei também a worktree ligada esparsa com a principal inteira, e o recorte desligado na config da worktree: `status` igual ao do git cru nos dois.
+- **Dica do reftable:** com worktree ligada, `git refs migrate --ref-format=files` falha; depois do `git worktree remove`, passa e a leitura seguinte responde. A mensagem segue em uma linha.
+- **Mutantes:** `forge-mutante --cobertura` no delta dá a condição mudada como coberta (LN-M27 e LN-M34). LN-M31 a LN-M33 cobrem as três chaves. A execução é a do CI.
+- **Testes:** `tests/test_leitura_neutra.py` com 31 testes verdes no head. A suíte inteira e a mutação não rodaram aqui.
+- **Fora desta conferência:** o efeito das opções `core.*` dentro de submódulo, já registrado pelo QA como recomendado, não foi sondado de novo com as chaves novas.
