@@ -3,44 +3,53 @@ tipo: revisao-seguranca
 contrato: 1
 pedido: v052
 branch: melhoria/v052-mutante-diz-a-verdade
-commit: 7c3230e41007182ffc474f9cc80f0faec60a5200
-parecer: reprovado
+commit: a774c4fdf17c13c344d3a2e069073b2339a3721c
+parecer: aprovado
 revisor: forge:security-engineer
-data: 2026-12-29
+data: 2026-12-30
 ---
-# Review de segurança: v052, E900.978 (PR 1989)
+# Review de segurança: v052, E900.994 (PR 1989, volta 1)
 
-Reprovado por um defeito provado. Quatro dos cinco consertos só apertam, inclusive a leitura da condição editada e a exceção declarada da isenta. No corte do `--base`, o mutante de várias trocas perdeu uma conferência que a develop faz, e um caso que saía com 2 passa a sair com 0 (A1).
+Aprovado, com duas recomendações a corrigir antes do merge. O A1 e o A2 estão fechados: as mesmas sondas voltaram a sair com 2, como na develop. Na família inteira sobraram dois casos de borda com `--base` em que o head aceita o que a develop recusa. Nos dois, a spec inteira já aceitava na develop, por isso não bloqueiam.
 
 Gatilhos: controle do Forge (ferramenta de mutação e catraca), CI/CD (a mutação do diff usa `--base`).
 
-- ci: 7c3230e41007182ffc474f9cc80f0faec60a5200 verde
+- ci: a774c4fdf17c13c344d3a2e069073b2339a3721c verde
 
-afrouxamento real: sim, neste head, só pelo A1 e pelo A2 (várias trocas com `--base`). Com os dois corrigidos, não. A leitura da condição editada e a isenta não afrouxam.
+afrouxamento real: sim, pequeno e só com `--base`, pelo A3 (várias trocas, quando um teste deixa arquivo na cópia) e pelo A4 (equivalente declarado). Nesses casos a rodada do diff deixa de ser mais rigorosa que a spec inteira. No resto, o PR só aperta. Com os dois corrigidos, não.
 
 ## Achados
-- A1 (bloqueante) bin/forge-mutante:1679 · Várias trocas com `--base`: o controle roda só os testes inteiros, e a morte é decidida pelo conjunto cortado (linha 1706), que ficou sem controle próprio. Conjunto cortado vermelho sem a troca saía 2 e agora sai `morreu`, 0 (reproduzido). Rodar o controle nos dois conjuntos.
-- A2 (recomendado) bin/forge-mutante:1738 · Mesma causa, em cada par sozinho: roda só com os testes inteiros. O par que morre sozinho no conjunto cortado saía 2 e agora sai 0 (reproduzido). Rodar cada par nos dois conjuntos.
+- A3 (recomendado) bin/forge-mutante:1742 · Várias trocas com `--base`: os dois conjuntos rodam na mesma cópia, e o arquivo que um teste deixa muda o resultado do seguinte. Saída 2 ou 1 na develop vira 0 (reproduzido). Rodar cada conjunto, no controle e em cada par, em cópia limpa.
+- A4 (recomendado) bin/forge-mutante:1979 · Equivalente declarado com `--base`: roda só os testes inteiros e perdeu a rodada só com os do diff. O que ela recusava com 2 agora sai 0 (reproduzido). Exigir que os dois conjuntos confirmem o equivalente.
 
 ## Sondas
-- S1 · forge-mutante <spec de duas trocas sem efeito> --base <base>, conjunto cortado vermelho sem a troca e inteiro verde · espera: controle vermelho, saída 2 (como na develop) · obtido: morreu, saída 0
 
 ## Detalhe dos achados
-**A1, severidade média.** Evidência: `bin/forge-mutante:1679` (controle) e `bin/forge-mutante:1706` (rodada que decide). O veredito supõe que o controle passou com os mesmos testes; com o corte, isso deixou de valer. Acontece quando um teste do diff depende de outro que o corte tira. Quem alcança: o autor de um PR, por engano ou de propósito. O que ganha: a mutação do diff verde no CI para uma troca que não muda nada. A spec inteira, sem `--base`, responde certo (`sobreviveu`, 1). A mesma entrada na base 2f3d3289c sai com 2.
-Correção mínima: com `testes_inteiros` diferente de `testes`, exigir o controle verde nos dois conjuntos; um teste e um mutante para o caso. Conferida numa cópia descartável: a S1 volta a 2, o caso legítimo segue em 0 e os quatro testes de `CorteDosTestes` passam. Esforço P. Dono: o autor do PR.
+**A1 fechado, no 2986cd303.** O controle roda nos testes do diff e nos inteiros (`bin/forge-mutante:1691`). A sonda S1 do parecer anterior sai com 2, igual à develop. Teste: `test_varias_trocas_com_teste_do_diff_vermelho_sem_os_de_fora_e_controle_vermelho`.
 
-**A2, severidade baixa.** Evidência: `bin/forge-mutante:1738`. Fica como recomendação porque a spec inteira já respondia 0 no mesmo caso, antes e depois: a referência não mudou, só o `--base` deixou de ser mais rigoroso que ela. A mesma correção, aplicada aos pares, devolve a saída 2. Esforço P. Dono: o autor do PR.
+**A2 fechado para a sonda dele, no 2986cd303.** Cada par roda nos dois conjuntos (`bin/forge-mutante:1741`), e a sonda sai com 2. Teste: `test_par_que_morre_sozinho_so_nos_testes_do_diff_e_invalido`. A variante com arquivo deixado na cópia é o A3.
 
-## Respostas às perguntas
-**A isenta que passa a servir permite apagar condição sem mutante?** Não abre caminho novo.
-- Catraca: nunca contou a isenta sem uso como falta. A condição que passava sem declaração agora pede mutante ou isenta com motivo: só aperta.
-- `--cobertura`: a saída muda de 1 para 0 com a isenta presente, mas o mesmo diff sem ela saía 0 na develop e agora sai 1. A condição apagada passou a exigir motivo escrito, visível na spec e na saída, dentro do teto de isentas.
-- Medição: 9.200 diffs gerados, com a análise da base e a do head lado a lado. Na catraca, nenhum caso recusado antes passou a ser aceito. Na `--cobertura` foram 127, todos já aceitos na base com menos isentas. Sem isenta nenhuma, zero nos dois.
-- Por construção: os pares são os mesmos da base, e a falta só cresce (`bin/forge-mutante:975`).
+**A3, severidade baixa.** Evidência: `bin/forge-mutante:1678` e `bin/forge-mutante:1742`. Quem alcança: o autor de um PR, em geral por engano, com um teste que grava na cópia. O que ganha: a mutação do diff verde num mutante que a develop recusava. Não dá poder novo a quem age de propósito: um teste que muda de resultado entre rodadas já enganava a develop. Esforço P. Dono: o autor do PR.
 
-**Os outros consertos.** Conta de prontos e sinal: mudam o texto e a limpeza; a saída segue de parada, sem prova. Log de prova: as recusas são as mesmas, muda a orientação. Equivalente declarado com `--base`: roda com mais testes, só aperta.
+**A4, severidade baixa.** Evidência: `bin/forge-mutante:1979`. O caso exige teste do diff que dependa de outro de fora. A justificativa do equivalente continua escrita na spec e visível na saída. O parecer anterior disse que esta mudança só apertava: estava incompleto. Ela aperta quando um teste de fora desmente o equivalente e afrouxa quando só o conjunto do diff o desmente. Esforço P. Dono: o autor do PR.
 
-**Texto público.** Título, descrição do PR, commits e fragmento do changelog estão em termos neutros e não descrevem o caminho antigo.
+As duas correções foram conferidas juntas numa cópia descartável: os casos do A3 e do A4 voltam a ser recusados, e o mutante e o equivalente legítimos seguem em 0. Cada uma pede teste e mutante próprios.
+
+## A família dos vereditos
+Delta lido: 7c3230e41..a774c4fdf, no domínio só `bin/forge-mutante`; e o diff inteiro da ferramenta contra a base 2f3d3289c.
+
+| Caminho | Contra a develop |
+|---|---|
+| uma troca, com ou sem corte | igual |
+| várias trocas, sem corte (listas iguais) | igual |
+| várias trocas, com corte (listas diferentes) | só aperta, fora o A3 |
+| equivalente com testes, sem corte | igual |
+| equivalente com testes, com corte | aperta e afrouxa (A4) |
+
+- Medição: a decisão da base e a do head lado a lado, com o resultado dos testes simulado em todas as combinações de passou, falhou, pulado e sem registro. Várias trocas com corte: 65.536 combinações, nenhuma recusada na base e aceita no head. A simulação não modela arquivo deixado na cópia; o A3 veio das sondas reais.
+- Sondas reais: 12 specs de brinquedo em repositórios descartáveis, na base e no head, com `--base` e com a spec inteira.
+- Condição editada, isenta, log de prova e sinal: sem mudança de decisão desde o parecer anterior.
+- Specs e testes antigos editados no PR: mudam a âncora do trecho ou o caso que deixou de existir; nenhuma guarda perdeu o mutante.
 
 ## Riscos aceitos e ferramentas
-Nenhum risco aceito. Usados: leitura do diff, `tests/test_mutante_diz_a_verdade.py` (16 testes, verdes) e sondas em repositórios descartáveis. A suíte e a mutação são as do CI. O `gitleaks` não está no ambiente: lacuna registrada; na leitura do diff não há segredo.
+Nenhum risco aceito. Usados: leitura do diff, `tests/test_mutante_diz_a_verdade.py` (21 testes, verdes) e as sondas acima. A suíte e a mutação são as do CI. O `gitleaks` não está no ambiente: lacuna registrada; na leitura do diff não há segredo.
