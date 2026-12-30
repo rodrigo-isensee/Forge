@@ -235,7 +235,7 @@ def conferir_refs(ref, base):
 
 
 def conferir_pareceres(ref, base):
-    nomes = nomes_md("diff", "--name-only", "--no-renames", "--diff-filter=AM", base, ref, "--", *PASTAS_DE_PARECER)
+    nomes = nomes_md("diff", "--name-only", "--no-renames", "--diff-filter=AMT", base, ref, "--", *PASTAS_DE_PARECER)
     arquivos = [n for n in nomes if not Path(n).name.startswith("_") and str(Path(n).parent) in PASTAS_DE_PARECER]
     problemas, outros = [], []
     for arquivo in sorted(arquivos):
@@ -243,6 +243,8 @@ def conferir_pareceres(ref, base):
         campos = frontmatter(texto or "")
         if texto is None:  # está na lista, mas não se lê: nunca documento livre
             problemas.append(f"{arquivo}: não consegui ler o arquivo na ref")
+        elif not git("ls-tree", ref, "--", arquivo, cru=True).stdout.startswith("100"):  # o texto do link é só o destino dele
+            problemas.append(f"{arquivo}: é link ou submódulo; ponha o próprio arquivo no lugar")
         elif str(Path(arquivo).parent) in PASTAS_LIVRES and not texto.startswith("---"):  # documento livre (forge-check)
             outros.append(arquivo)
         elif campos is not None and campos.get("contrato") == "0" and "parecer" not in campos and frontmatter_limpo(texto):  # anterior ao contrato (E1.1685; E1.2385)
@@ -276,9 +278,12 @@ def conferir_versao(ref, base):
     m = re.search(r"^## \[Não publicado\][^\n]*\n(.*?)(?=^## |\Z)", changelog, re.M | re.S)
     if m and any(linha.strip() for linha in m.group(1).splitlines()):
         problemas.append(f"'## [Não publicado]' com conteúdo na {ref}; converta em '## [{atual}] - data'")
-    pendentes = [imprimivel(n) for n in nomes_md("ls-tree", "--name-only", ref, "changelog.d/") if Path(n).name.lower() != "readme.md"]
+    pendentes = [n for n in nomes_md("ls-tree", "--name-only", ref, "changelog.d/") if Path(n).name.lower() != "readme.md"]
     if pendentes:
-        problemas.append(f"fragmento(s) pendente(s) na {ref}: {', '.join(pendentes)}; rode bin/forge-changelog release")
+        # o forge-changelog só junta o `.md` minúsculo; a versão já está no manifesto, e o `release` sem `--anexar` a recusaria
+        troca = "" if all(n.endswith(".md") for n in pendentes) else "troque a extensão em maiúsculas para .md (git mv) e depois "
+        problemas.append(f"fragmento(s) pendente(s) na {ref}: {', '.join(map(imprimivel, pendentes))}; {troca}"
+                         f"rode bin/forge-changelog release --anexar {atual}")
     if problemas:
         parar(f"CHANGELOG: {len(problemas)} problema(s):\n  " + "\n  ".join(problemas))
     print(f"CHANGELOG: entrada [{atual}] presente, [Não publicado] vazio, changelog.d/ sem fragmentos")

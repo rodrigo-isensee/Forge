@@ -3,12 +3,15 @@
 Repositório temporário com remoto local e `gh` falso, os do test_promover_homolog. Sem rede.
 """
 import os
+import subprocess
 import sys
 import unittest
 from pathlib import Path
 
 sys.path.insert(0, str(Path(__file__).resolve().parent))  # tests/ no caminho também no modo `tests.<módulo>`
 import test_promover_homolog as promo  # noqa: E402  (o módulo: o repositório de brinquedo, sem herdar os testes dele)
+
+COBRE = ("bin/forge-changelog",)
 
 # caso: (nome no disco, nome na mensagem)
 NOMES = {
@@ -98,6 +101,76 @@ class NomeDoArquivo(promo.Promover):
         self.git("push", "-q", "origin", "develop")
         self.git("fetch", "-q", "origin")
         self.para(submodulo="docs/devops/promoção.md: não consegui ler o arquivo na ref")
+
+    def por(self, rel, forma):
+        """`rel` na forma pedida, no lugar do que houver: texto, link (`-> destino`) ou submódulo num commit deste repositório."""
+        arquivo = self.proj / rel
+        arquivo.unlink(missing_ok=True)
+        if forma == "submódulo":
+            self.git("update-index", "--add", "--cacheinfo", f"160000,{self.inicio},{rel}")
+        elif forma.startswith("-> "):
+            arquivo.parent.mkdir(parents=True, exist_ok=True)
+            arquivo.symlink_to(forma.removeprefix("-> "))
+            self.git("add", rel)
+        else:
+            self.escrever(rel, forma)
+            self.git("add", rel)
+
+    def trocar_forma(self, antes, depois):
+        """Os arquivos de `antes` já na homolog; a leva os deixa como em `depois`. As duas listas são (caminho, forma)."""
+        self.git("reset", "-q", "--hard", self.inicio)
+        for destino, formas in (("homolog", antes), ("develop", depois)):
+            for rel, forma in formas:
+                self.por(rel, forma)
+            self.git("commit", "-q", "-m", "docs: forma")
+            self.git("push", "-q", "-f", "origin", f"develop:{destino}")
+        self.git("fetch", "-q", "origin")
+
+    def test_link_ou_submodulo_que_vira_arquivo_reprovado_para(self):
+        pastas = ("docs/reviews", "docs/qa", "docs/security", "docs/devops")
+        for forma in ("-> outro.md", "submódulo"):
+            with self.subTest(forma=forma):
+                self.trocar_forma([(f"{p}/x.md", forma) for p in pastas], [(f"{p}/x.md", REPROVADO) for p in pastas])
+                self.para(**{p: f"{p}/x.md: parecer 'reprovado'" for p in pastas})
+
+    def test_link_ou_submodulo_que_vira_arquivo_aprovado_passa(self):
+        for forma in ("-> outro.md", "submódulo"):
+            with self.subTest(forma=forma):
+                self.trocar_forma([("docs/qa/x.md", forma)], [("docs/qa/x.md", APROVADO)])
+                self.passa(conta="pareceres: 1 arquivo(s) da promoção, todos aprovados\n")
+
+    def test_parecer_aprovado_que_vira_link_ou_submodulo_para(self):
+        """Também na pasta de documento livre, onde o destino do link passaria por um texto sem cabeçalho."""
+        pastas = ("docs/reviews", "docs/qa", "docs/security", "docs/devops")
+        for forma in ("-> ../qa/_reprovado.md", "submódulo"):
+            with self.subTest(forma=forma):
+                self.trocar_forma([("docs/qa/_reprovado.md", REPROVADO), *((f"{p}/x.md", APROVADO) for p in pastas)],
+                                  [(f"{p}/x.md", forma) for p in pastas])
+                self.para(**{p: f"{p}/x.md: é link ou submódulo" for p in pastas})
+
+    def test_link_novo_em_pasta_de_documento_livre_para(self):
+        self.git("reset", "-q", "--hard", self.inicio)
+        self.por("docs/devops/promoção.md", "-> tempos.md")
+        self.enviar()
+        self.para(link="docs/devops/promoção.md: é link ou submódulo")
+
+    def test_seguir_a_mensagem_do_fragmento_resolve(self):
+        """O comando sai da mensagem, sem os nomes; com a extensão em maiúsculas, a troca vem antes."""
+        for nome, troca in (("a.md", False), ("promoção.MD", True)):
+            with self.subTest(nome=nome):
+                self.registro.write_text("")  # a promoção do caso anterior abriu PR
+                self.levar((f"changelog.d/{nome}", FRAGMENTO))
+                self.para(fragmento=f"changelog.d/{nome}; ")
+                dito = self.no_modo("ensaio").stderr.strip().split(f"changelog.d/{nome}; ")[1]
+                self.assertEqual(dito.startswith("troque a extensão em maiúsculas para .md (git mv) e depois "), troca, dito)
+                if troca:
+                    self.git("mv", f"changelog.d/{nome}", f"changelog.d/{Path(nome).stem}.md")
+                comando = dito.partition("rode bin/forge-changelog ")[2].split()
+                r = subprocess.run([sys.executable, str(promo.RAIZ / "bin" / "forge-changelog"), *comando], cwd=self.proj,
+                                   env=self.env, capture_output=True, text=True)
+                self.assertEqual(r.returncode, 0, r.stdout + r.stderr)
+                self.enviar()
+                self.passa(changelog="changelog.d/ sem fragmentos\n")
 
     def test_renomeado_conta_pelo_nome_novo_e_apagado_nao_conta(self):
         self.levar(("docs/qa/antes.md", REPROVADO))

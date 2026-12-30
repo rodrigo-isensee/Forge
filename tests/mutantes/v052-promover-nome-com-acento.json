@@ -37,7 +37,7 @@
       "guarda": "o arquivo que não se lê não derruba a leitura do cabeçalho",
       "arquivo": "scripts/promover-homolog.py",
       "de": "campos = frontmatter(texto or \"\")",
-      "para": "campos = frontmatter(texto)",
+      "para": "campos = frontmatter(texto or None)",
       "testes": [
         "tests.test_promover_nome_com_acento.NomeDoArquivo.test_arquivo_da_lista_que_nao_se_le_para_e_diz_qual"
       ]
@@ -76,8 +76,8 @@
       "id": "M8",
       "guarda": "o nome do fragmento pendente sai imprimível",
       "arquivo": "scripts/promover-homolog.py",
-      "de": "pendentes = [imprimivel(n) for n in",
-      "para": "pendentes = [n for n in",
+      "de": "', '.join(map(imprimivel, pendentes))",
+      "para": "', '.join(pendentes)",
       "testes": [
         "tests.test_promover_nome_com_acento.NomeDoArquivo.test_fragmento_pendente_para_com_qualquer_nome"
       ]
@@ -120,6 +120,46 @@
       "para": "True",
       "testes": [
         "tests.test_promover_homolog.Versao.test_fragmento_pendente_em_changelog_d_para_mas_readme_nao"
+      ]
+    },
+    {
+      "id": "M13",
+      "guarda": "o arquivo que muda de tipo entra na lista",
+      "arquivo": "scripts/promover-homolog.py",
+      "de": "\"--diff-filter=AMT\"",
+      "para": "\"--diff-filter=AM\"",
+      "testes": [
+        "tests.test_promover_nome_com_acento.NomeDoArquivo.test_link_ou_submodulo_que_vira_arquivo_reprovado_para"
+      ]
+    },
+    {
+      "id": "M14",
+      "guarda": "link ou submódulo nunca passa por documento livre",
+      "arquivo": "scripts/promover-homolog.py",
+      "de": "        elif not git(\"ls-tree\", ref, \"--\", arquivo, cru=True).stdout.startswith(\"100\"):",
+      "para": "        elif False:",
+      "testes": [
+        "tests.test_promover_nome_com_acento.NomeDoArquivo.test_link_novo_em_pasta_de_documento_livre_para"
+      ]
+    },
+    {
+      "id": "M15",
+      "guarda": "a troca da extensão só é pedida com fragmento de extensão em maiúsculas",
+      "arquivo": "scripts/promover-homolog.py",
+      "de": "\"\" if all(n.endswith(\".md\") for n in pendentes) else",
+      "para": "\"\" if True else",
+      "testes": [
+        "tests.test_promover_nome_com_acento.NomeDoArquivo.test_seguir_a_mensagem_do_fragmento_resolve"
+      ]
+    },
+    {
+      "id": "M16",
+      "guarda": "o cabeçalho conferido é o do arquivo lido",
+      "arquivo": "scripts/promover-homolog.py",
+      "de": "campos = frontmatter(texto or \"\")",
+      "para": "campos = frontmatter(None or \"\")",
+      "testes": [
+        "tests.test_promover_nome_com_acento.NomeDoArquivo.test_um_so_parecer_com_acento_basta_para_parar"
       ]
     }
   ]
