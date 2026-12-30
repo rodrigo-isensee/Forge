@@ -34,12 +34,5 @@
       "para": ")",
       "testes": ["tests.test_fechar_disparo.Disparo.test_cada_um_dos_tres_pareceres_publicados_e_obrigatorio"]
     }
-  ],
-  "isentas": [
-    {
-      "arquivo": "bin/forge-fechar",
-      "trecho": "local rodando cita rasc rots texto",
-      "motivo": "declaração de variáveis locais, sem condição: só saiu a variável do retrato de pareceres que a releitura não usa mais"
-    }
   ]
 }
