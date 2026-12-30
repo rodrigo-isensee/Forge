@@ -17,6 +17,14 @@ tamanho = importlib.util.module_from_spec(_spec)
 _spec.loader.exec_module(tamanho)
 
 
+def do_disco(raiz):
+    """O `ler` do módulo na forma do `git show`: (código, bytes)."""
+    def ler(nome):
+        caminho = Path(raiz) / nome
+        return (0, caminho.read_bytes()) if caminho.is_file() else (128, b"")
+    return ler
+
+
 class FolgaDosTetos(unittest.TestCase):
     def setUp(self):
         self.raiz = Path(tempfile.mkdtemp(prefix="forge-folga-")).resolve()
@@ -33,42 +41,46 @@ class FolgaDosTetos(unittest.TestCase):
         caminho.parent.mkdir(parents=True, exist_ok=True)
         caminho.write_text(texto, encoding="utf-8")
 
+    def tetos(self):
+        return tamanho.tetos_dos_textos(do_disco(self.raiz))
+
     def linhas(self, texto):
-        return tamanho.linhas_da_folga(self.raiz, texto)
+        return tamanho.linhas_da_folga(do_disco(self.raiz), texto)
 
     def test_a_folga_vem_das_duas_fontes_em_caracteres_e_vale_o_teto_mais_apertado(self):
-        self.assertEqual(tamanho.folga_dos_tetos(self.raiz), {"skills/a/SKILL.md": 6, "agents/x.md": 10, "agents/y.md": 25})
+        self.assertEqual(self.tetos(), {"skills/a/SKILL.md": 10, "agents/x.md": 15, "agents/y.md": 30})
+        self.assertEqual(self.linhas("skills/a/SKILL.md"), ["- folga do teto (na Base-sha): skills/a/SKILL.md: cabem 6 caracteres"])
         self.gravar(METRICAS, json.dumps({"agents/x.md": {"caracteres": 8}}))
-        self.assertEqual(tamanho.folga_dos_tetos(self.raiz)["agents/x.md"], 3, "o mais apertado, venha de que fonte vier")
+        self.assertEqual(self.tetos()["agents/x.md"], 8, "o mais apertado, venha de que fonte vier")
 
     def test_arquivo_sem_teto_nao_ganha_linha(self):
         self.gravar("docs/livre.md", "z" * 500)
-        self.assertNotIn("docs/livre.md", tamanho.folga_dos_tetos(self.raiz))
+        self.assertNotIn("docs/livre.md", self.tetos())
         self.assertEqual(self.linhas("mudar docs/livre.md"), [])
 
     def test_no_limite_cabem_zero(self):
         self.gravar("skills/a/SKILL.md", "a" * 10)
-        self.assertEqual(self.linhas("mudar skills/a/SKILL.md"), ["- folga do teto: skills/a/SKILL.md: cabem 0 caracteres"])
+        self.assertEqual(self.linhas("mudar skills/a/SKILL.md"), ["- folga do teto (na Base-sha): skills/a/SKILL.md: cabem 0 caracteres"])
 
     def test_acima_do_teto_diz_quanto_passou(self):
         self.gravar("skills/a/SKILL.md", "a" * 13)
-        self.assertEqual(self.linhas("mudar skills/a/SKILL.md"), ["- folga do teto: skills/a/SKILL.md: acima do teto em 3 caracteres"])
+        self.assertEqual(self.linhas("mudar skills/a/SKILL.md"), ["- folga do teto (na Base-sha): skills/a/SKILL.md: acima do teto em 3 caracteres"])
 
     def test_arquivo_ilegivel_sai_sem_medida(self):
         (self.raiz / "skills/a/SKILL.md").write_bytes(b"\xff\xfe")
         (self.raiz / "agents/y.md").unlink()
         self.assertEqual(self.linhas("skills/a/SKILL.md e agents/y.md"),
-                         ["- folga do teto: agents/y.md: sem medida (arquivo ilegível)",
-                          "- folga do teto: skills/a/SKILL.md: sem medida (arquivo ilegível)"])
+                         ["- folga do teto (na Base-sha): agents/y.md: sem medida (arquivo ilegível)",
+                          "- folga do teto (na Base-sha): skills/a/SKILL.md: sem medida (arquivo ilegível)"])
 
     def test_fonte_ausente_ou_ilegivel_nao_da_teto_e_a_outra_segue(self):
         (self.raiz / METRICAS).unlink()
-        self.assertEqual(tamanho.folga_dos_tetos(self.raiz), {"agents/x.md": 10, "agents/y.md": 25})
+        self.assertEqual(self.tetos(), {"agents/x.md": 15, "agents/y.md": 30})
         self.gravar(ORCAMENTO, "{")
-        self.assertEqual(tamanho.folga_dos_tetos(self.raiz), {})
+        self.assertEqual(self.tetos(), {})
 
     def test_so_o_arquivo_citado_inteiro_ganha_linha(self):
-        esperada = ["- folga do teto: agents/x.md: cabem 10 caracteres"]
+        esperada = ["- folga do teto (na Base-sha): agents/x.md: cabem 10 caracteres"]
         for texto in ("agents/x.md", "o texto de `agents/x.md`.", "(agents/x.md:12), com testes", "em **agents/x.md**."):
             with self.subTest(texto=texto):
                 self.assertEqual(self.linhas(texto), esperada)
@@ -80,10 +92,10 @@ class FolgaDosTetos(unittest.TestCase):
         """O formato das fontes de verdade: se um nome mudar lá, a folga não some calada."""
         com_teto = set(json.loads((RAIZ / METRICAS).read_text(encoding="utf-8")))
         com_teto |= {f"agents/{a}.md" for a in json.loads((RAIZ / ORCAMENTO).read_text(encoding="utf-8"))["agentes"]}
-        folgas = tamanho.folga_dos_tetos(RAIZ)
+        linhas = tamanho.linhas_da_folga(do_disco(RAIZ), " ".join(com_teto))
         self.assertGreaterEqual(len(com_teto), 30)
-        self.assertEqual(set(folgas), com_teto)
-        self.assertNotIn(None, folgas.values())
+        self.assertEqual({linha.split(": ")[1] for linha in linhas}, com_teto)
+        self.assertEqual([linha for linha in linhas if "sem medida" in linha], [])
 
 
 if __name__ == "__main__":

@@ -1,2 +1,5 @@
 ### Adicionado
-- `bin/forge_tamanho.py` calcula quantos caracteres ainda cabem em cada arquivo de texto com teto, pelas mesmas fontes que a recusa lê; o `brief gerar` ainda não imprime essa folga (v052 E900.892).
+- `forge-check brief gerar` traz, em Decisões e restrições, quantos caracteres ainda cabem em cada arquivo de texto com teto que a etapa cita pelo caminho inteiro, medidos no Base-sha pelas mesmas fontes que a recusa lê (v052 E900.892, E900.1243).
+
+### Mudado
+- `forge-check brief gerar` confere o `tools:` do destino: recusa etapa de parecer, PR ou merge a papel sem Bash e, na etapa de código a esse papel, diz que git, `forge-copia` e `forge-check` são de quem delegou e não manda as formas de commit (v052 E900.1243).

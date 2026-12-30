@@ -4,19 +4,19 @@
   "mutantes": [
     {
       "id": "M1",
-      "guarda": "fonte de tetos ausente não derruba o brief",
+      "guarda": "arquivo que o git não lê sai sem medida e a fonte ausente não dá teto",
       "arquivo": "bin/forge_tamanho.py",
-      "de": "    except (OSError, ValueError):\n        return {}",
-      "para": "    except ValueError:\n        return {}",
-      "testes": ["tests.test_folga_dos_tetos.FolgaDosTetos.test_fonte_ausente_ou_ilegivel_nao_da_teto_e_a_outra_segue"]
+      "de": "return None if cod else conteudo.decode(\"utf-8\")",
+      "para": "return None if False else conteudo.decode(\"utf-8\")",
+      "testes": ["tests.test_folga_dos_tetos.FolgaDosTetos.test_arquivo_ilegivel_sai_sem_medida"]
     },
     {
       "id": "M2",
-      "guarda": "fonte de tetos ilegível não derruba o brief",
+      "guarda": "arquivo com teto fora do UTF-8 sai sem medida",
       "arquivo": "bin/forge_tamanho.py",
-      "de": "    except (OSError, ValueError):\n        return {}",
-      "para": "    except OSError:\n        return {}",
-      "testes": ["tests.test_folga_dos_tetos.FolgaDosTetos.test_fonte_ausente_ou_ilegivel_nao_da_teto_e_a_outra_segue"]
+      "de": "    except UnicodeDecodeError:\n        return None",
+      "para": "    except UnicodeDecodeError:\n        raise",
+      "testes": ["tests.test_folga_dos_tetos.FolgaDosTetos.test_arquivo_ilegivel_sai_sem_medida"]
     },
     {
       "id": "M3",
@@ -28,19 +28,19 @@
     },
     {
       "id": "M4",
-      "guarda": "arquivo com teto que sumiu sai sem medida",
+      "guarda": "fonte de tetos ausente não derruba o brief",
       "arquivo": "bin/forge_tamanho.py",
-      "de": "        except (OSError, ValueError):\n            folgas[nome] = None",
-      "para": "        except ValueError:\n            folgas[nome] = None",
-      "testes": ["tests.test_folga_dos_tetos.FolgaDosTetos.test_arquivo_ilegivel_sai_sem_medida"]
+      "de": "return json.loads(texto_lido(ler, nome) or \"{}\")",
+      "para": "return json.loads(texto_lido(ler, nome))",
+      "testes": ["tests.test_folga_dos_tetos.FolgaDosTetos.test_fonte_ausente_ou_ilegivel_nao_da_teto_e_a_outra_segue"]
     },
     {
       "id": "M5",
-      "guarda": "arquivo com teto fora do UTF-8 sai sem medida",
+      "guarda": "fonte de tetos ilegível não derruba o brief",
       "arquivo": "bin/forge_tamanho.py",
-      "de": "        except (OSError, ValueError):\n            folgas[nome] = None",
-      "para": "        except OSError:\n            folgas[nome] = None",
-      "testes": ["tests.test_folga_dos_tetos.FolgaDosTetos.test_arquivo_ilegivel_sai_sem_medida"]
+      "de": "    except ValueError:\n        return {}",
+      "para": "    except ValueError:\n        raise",
+      "testes": ["tests.test_folga_dos_tetos.FolgaDosTetos.test_fonte_ausente_ou_ilegivel_nao_da_teto_e_a_outra_segue"]
     },
     {
       "id": "M6",
@@ -54,7 +54,7 @@
       "id": "M7",
       "guarda": "o arquivo ilegível não vira número",
       "arquivo": "bin/forge_tamanho.py",
-      "de": "        if folga is None:",
+      "de": "        if conteudo is None:",
       "para": "        if False:",
       "testes": ["tests.test_folga_dos_tetos.FolgaDosTetos.test_arquivo_ilegivel_sai_sem_medida"]
     },
@@ -62,17 +62,49 @@
       "id": "M8",
       "guarda": "no limite cabem zero, não é acima do teto",
       "arquivo": "bin/forge_tamanho.py",
-      "de": "        elif folga < 0:",
-      "para": "        elif folga <= 0:",
+      "de": "        elif len(conteudo) > teto:",
+      "para": "        elif len(conteudo) >= teto:",
       "testes": ["tests.test_folga_dos_tetos.FolgaDosTetos.test_no_limite_cabem_zero"]
     },
     {
       "id": "M9",
       "guarda": "acima do teto é dito como acima",
       "arquivo": "bin/forge_tamanho.py",
-      "de": "        elif folga < 0:",
+      "de": "        elif len(conteudo) > teto:",
       "para": "        elif False:",
       "testes": ["tests.test_folga_dos_tetos.FolgaDosTetos.test_acima_do_teto_diz_quanto_passou"]
+    },
+    {
+      "id": "M10",
+      "guarda": "BRIEF-PAPEL-SEM-BASH: o papel com Bash não é recusado",
+      "arquivo": "bin/forge-check",
+      "de": "    if sem_bash and etapa in ETAPAS_DE_PARECER + ETAPAS_DE_BRANCH_INTEIRA:",
+      "para": "    if True and etapa in ETAPAS_DE_PARECER + ETAPAS_DE_BRANCH_INTEIRA:",
+      "testes": ["tests.test_brief_gerar_sem_bash.BriefSemBash.test_etapa_de_comando_nao_vai_a_papel_sem_bash"]
+    },
+    {
+      "id": "M11",
+      "guarda": "BRIEF-PAPEL-SEM-BASH: parecer, PR e merge são recusados ao papel sem Bash",
+      "arquivo": "bin/forge-check",
+      "de": "    if sem_bash and etapa in ETAPAS_DE_PARECER + ETAPAS_DE_BRANCH_INTEIRA:",
+      "para": "    if sem_bash and False:",
+      "testes": ["tests.test_brief_gerar_sem_bash.BriefSemBash.test_etapa_de_comando_nao_vai_a_papel_sem_bash"]
+    },
+    {
+      "id": "M12",
+      "guarda": "BRIEF-PAPEL-SEM-BASH: a etapa de código (desenho) segue indo ao papel sem Bash",
+      "arquivo": "bin/forge-check",
+      "de": "    if sem_bash and etapa in ETAPAS_DE_PARECER + ETAPAS_DE_BRANCH_INTEIRA:",
+      "para": "    if sem_bash and True:",
+      "testes": ["tests.test_brief_gerar_sem_bash.BriefSemBash.test_codigo_a_papel_sem_bash_diz_quem_roda_os_comandos"]
+    },
+    {
+      "id": "M13",
+      "guarda": "BRIEF-PAPEL-SEM-BASH: o papel sem Bash fica sem prova de comando e com a linha de quem roda",
+      "arquivo": "bin/forge-check",
+      "de": "    if sem_bash:  # BRIEF-PASSOS",
+      "para": "    if False:  # BRIEF-PASSOS",
+      "testes": ["tests.test_brief_gerar_sem_bash.BriefSemBash.test_codigo_a_papel_sem_bash_diz_quem_roda_os_comandos"]
     }
   ]
 }
