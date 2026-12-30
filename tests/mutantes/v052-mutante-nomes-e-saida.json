@@ -1,0 +1,77 @@
+{
+  "pedido": "v052",
+  "executor": "unittest",
+  "mutantes": [
+    {
+      "id": "NS-M1",
+      "guarda": "a quebra de linha no nome da spec não abre linha própria na conferência",
+      "arquivo": "bin/forge-mutante",
+      "de": "    saida = [sem_controle(x) for x in saida]",
+      "para": "    saida = [x for x in saida]",
+      "testes": [
+        "tests.test_mutante_nomes_e_saida.NomeEstranho.test_quebra_de_linha_no_nome_da_spec_nao_forja_linha_da_conferencia"
+      ]
+    },
+    {
+      "id": "NS-M2",
+      "guarda": "a recusa da conferência sai numa linha só, com qualquer nome de spec",
+      "arquivo": "bin/forge-mutante",
+      "de": "        print(f\"forge-mutante: {sem_controle(str(erro))}\", file=sys.stderr)\n        return 2\n    saida =",
+      "para": "        print(f\"forge-mutante: {erro}\", file=sys.stderr)\n        return 2\n    saida =",
+      "testes": [
+        "tests.test_mutante_nomes_e_saida.NomeEstranho.test_quebra_de_linha_no_nome_da_spec_nao_forja_linha_da_recusa"
+      ]
+    },
+    {
+      "id": "NS-M3",
+      "guarda": "a recusa da cobertura sai numa linha só, com qualquer nome de spec",
+      "arquivo": "bin/forge-mutante",
+      "de": "        print(f\"forge-mutante: {sem_controle(str(erro))}\", file=sys.stderr)\n        return 2\n    sys.stdout",
+      "para": "        print(f\"forge-mutante: {erro}\", file=sys.stderr)\n        return 2\n    sys.stdout",
+      "testes": [
+        "tests.test_mutante_nomes_e_saida.NomeEstranho.test_quebra_de_linha_no_nome_da_spec_nao_forja_linha_da_recusa"
+      ]
+    },
+    {
+      "id": "NS-M4",
+      "guarda": "a quebra de linha no nome do arquivo não abre linha própria na cobertura",
+      "arquivo": "bin/forge-mutante",
+      "de": "f\"{sem_controle(x)}\\n\" for x in saida",
+      "para": "f\"{x}\\n\" for x in saida",
+      "testes": [
+        "tests.test_mutante_nomes_e_saida.NomeEstranho.test_quebra_de_linha_no_nome_do_python_nao_forja_linha_da_cobertura"
+      ]
+    },
+    {
+      "id": "NS-M5",
+      "guarda": "a spec de nome fora do UTF-8 na árvore não some da lista",
+      "arquivo": "bin/forge-mutante",
+      "de": "functools.partial(git, erros=\"surrogateescape\")",
+      "para": "functools.partial(git, erros=\"replace\")",
+      "testes": [
+        "tests.test_mutante_nomes_e_saida.NomeEstranho.test_spec_de_nome_fora_do_utf8_e_recusada_com_o_nome",
+        "tests.test_mutante_nomes_e_saida.NomeEstranho.test_spec_de_nome_fora_do_utf8_ainda_nao_versionada_e_recusada"
+      ]
+    },
+    {
+      "id": "NS-M6",
+      "guarda": "a spec de nome fora do UTF-8 na árvore é recusada, como no commit",
+      "arquivo": "bin/forge-mutante",
+      "de": "        arquivo.encode(\"utf-8\")  # nome fora do UTF-8 não se lê, como no commit\n",
+      "para": "",
+      "testes": [
+        "tests.test_mutante_nomes_e_saida.NomeEstranho.test_spec_de_nome_fora_do_utf8_e_recusada_com_o_nome"
+      ]
+    },
+    {
+      "id": "NS-M7",
+      "guarda": "o inteiro enorme é recusado com o nome da spec, não só o JSON quebrado",
+      "arquivo": "bin/forge-mutante",
+      "de": "    except ValueError as erro:  # a mensagem do json não diz de que spec é",
+      "para": "    except json.JSONDecodeError as erro:",
+      "testes": [
+        "tests.test_mutante_nomes_e_saida.NomeEstranho.test_inteiro_enorme_e_recusado_com_o_nome_da_spec"
+      ]
+    }
+  ]
+}

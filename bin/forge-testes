@@ -397,6 +397,12 @@ MAPA = [
 # Módulo de teste no diff (AFETADOS-LOCAIS, ordem do dono de 27/11, no lugar da opção C da M8): roda ele, quem o importa
 # pelo fecho, JUNTO_DO_MODULO e quem varre tests/ (`modulos_do_teste`); o apagado cai na suíte completa.
 ALTERA_O_MAPA = {"bin/forge-testes", "tests/config.json"}
+# v052 E900.1093: quem lê o arquivo que segue sem regra de propósito: o plano do diff continua na suíte completa; o do caminho
+# pedido e o corte levam estes, em vez de nenhum.
+LEITORES_FORA_DO_MAPA = {
+    "scripts/placar-mutacao.py": ("test_placar_duracao", "test_placar_recusa_folga", "test_changelog", "test_forge_mutante"),
+    "tests/fixtures/mutantes-pendentes.txt": ("test_diario_mutantes_matriz", "test_suite_partes", "test_forge_mutante"),
+}
 # O2 (0.44.1): sem regra no MAPA, o teste se acha pelo nome: bin/forge-x -> tests/test_forge_x.py, hooks/x.py e scripts/x.py ->
 # tests/test_x.py, mais quem varre a pasta (test_forge varre as três; test_testes_tocados, scripts/). O MAPA fica para as exceções:
 # arquivo lido por outros testes, nome que não segue a convenção e o que a decisão manda à suíte completa (SEM_CONVENCAO).
@@ -501,6 +507,7 @@ def planejar(caminhos, raiz=Path("."), sem_mapa=None):
         # o pedido que não é arquivo no disco (pasta, bin, ., apagado, inexistente) segue na completa (segurança A1, A3)
         if casou is None and not (raiz / caminho).is_file():
             return "completo", [f"{caminho} sem mapa"]
+        casou = casou or LEITORES_FORA_DO_MAPA.get(caminho)
         if casou is None:
             sem_mapa.append(caminho)
             modulos |= declaram
@@ -521,16 +528,22 @@ def planejar(caminhos, raiz=Path("."), sem_mapa=None):
 # AFETADOS-ESCAPAM-VARREDURAS (v049 E1.1990): as classes que varrem tests/ e as specs de mutante pelo texto entram no plano
 # do diff que toca tests/*.py ou tests/mutantes/*.json, e no corte (só o CI as pegava: PR 1430, 1439, 1445); a classe e
 # não o módulo inteiro, que o corte tiraria. O diff só de docs/ não as traz.
-VARREDURAS = ("test_ambiente_git.LeituraEstatica", "test_reval_delta.Guarda", "test_forge_mutante.SpecsDoForge",
+VARREDURAS = ("test_mutantes_id_unico.IdUnicoNoPedido",  # v052 E900.1093: a regra do id que a SpecsDoForge aplica
+              "test_ambiente_git.LeituraEstatica", "test_reval_delta.Guarda", "test_forge_mutante.SpecsDoForge",
               "test_forge_mutante.ConferirTodas", "test_testes_tocados.CobreDeclarado")
-TOCA_AS_VARREDURAS = re.compile(r"tests/([^/]+\.py|mutantes/[^/]+\.json)")
+TOCA_AS_VARREDURAS = re.compile(r"tests/(.+\.py|mutantes/[^/]+\.json)")  # v052 E900.1093: também o .py de subpasta
+# v052 E900.1093: a trava por PR e a conferência das specs que citam o script; aqui, e não no MAPA, porque lá tirariam do
+# corte um teste que já cabe no limite.
+DO_FECHAR = ("test_fechar_trava_pr", "test_forge_mutante.ConferirTodas")
 
 
 def varreduras(caminhos, modulos, raiz=Path(".")):
-    """As VARREDURAS cujo módulo existe e não está inteiro em `modulos`, se o diff toca teste ou spec; senão, vazio."""
-    if not any(TOCA_AS_VARREDURAS.fullmatch(caminho) for caminho in caminhos):
-        return set()
-    return {v for v in VARREDURAS if v.split(".")[0] not in modulos and arquivo_do_modulo(v.split(".")[0], raiz).is_file()}
+    """As VARREDURAS, se o diff toca teste ou spec, e as DO_FECHAR, se toca o bin/forge-fechar; só a que existe e cujo módulo
+    não está inteiro em `modulos`."""
+    levam = DO_FECHAR if "bin/forge-fechar" in caminhos else ()
+    if any(TOCA_AS_VARREDURAS.fullmatch(caminho) for caminho in caminhos):
+        levam += VARREDURAS
+    return {v for v in levam if v.split(".")[0] not in modulos and arquivo_do_modulo(v.split(".")[0], raiz).is_file()}
 
 
 # FORGE-TESTES-MAPA-E-EQUIVALENTE (v052 E900.544): as classes que varrem a fonte e que o corte mantém, fora das vagas do
@@ -1018,6 +1031,7 @@ def corte_local(caminhos, extra, raiz=Path(".")):
     nucleo, regra = partes_do_arquivo(caminhos)
     cobre = cobre_declarado(textos_dos_testes(raiz))
     regra += sorted({m for caminho in caminhos for m in quem_declara(caminho, cobre)})
+    regra += [m for caminho in caminhos for m in LEITORES_FORA_DO_MAPA.get(caminho, ())]  # por último: não tira vaga de ninguém
     plano = {m for m in nucleo.union(extra) if arquivo_do_modulo(m, raiz).is_file()}
     total = contar_testes(plano, raiz)
     for modulo in dict.fromkeys(m for m in regra if m != "test_forge" and m not in plano):

@@ -26,8 +26,8 @@
       "id": "M28",
       "guarda": "COPIA-VARRER-APAGAR (A7, J6): o ls-remote e o fetch do PR rodam no principal",
       "arquivo": "bin/forge-copia",
-      "de": "head_do_pr_mesclado(g, real, branch, rede or g)",
-      "para": "head_do_pr_mesclado(g, real, branch, g)",
+      "de": "head_do_pr_mesclado(lido, real, branch, rede or lido)",
+      "para": "head_do_pr_mesclado(lido, real, branch, lido)",
       "testes": [
         "tests.test_forge_copia_varrer.Apagar.test_j6_rede_depois_da_releitura_roda_no_principal"
       ]
