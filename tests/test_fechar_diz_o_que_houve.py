@@ -306,6 +306,36 @@ class EnsaioELogDo2b(Ambiente):
         self.nada_enviado()
 
 
+class BuscaSemRefspecNaRodadaReal(Ambiente):
+    """FECHAR-DRYRUN-FETCH-SEM-REFSPEC no 2b e no 6a da rodada real: a busca pedida resolve também no clone sem o refspec padrão."""
+
+    COM_DESTINO = "git fetch origin +refs/heads/develop:refs/remotes/origin/develop"
+
+    def setUp(self):
+        super().setUp()
+        self.git("config", "--unset-all", "remote.origin.fetch")
+
+    def test_a_busca_pedida_no_2b_resolve_a_parada(self):
+        velha = self.git("rev-parse", "develop")
+        self.base_anda({"outro.md": "x\n"})
+        self.git("update-ref", "refs/remotes/origin/develop", velha)
+        r = self.fechar("p1", "--ref", "melhoria/x")
+        self.assert_rc(r, 1)
+        self.assertIn(f"rode: {self.COM_DESTINO}, e rode de novo", r.stderr)
+        self.git(*self.COM_DESTINO.split()[1:])
+        self.assert_rc(self.fechar("p1", "--ref", "melhoria/x"), 0)
+
+    def test_a_busca_pedida_no_6a_leva_o_destino(self):
+        nova = self.develop_futura(9, {"outro.md": "x\n"})
+        self.marca("mescla_em", "nunca")
+        (self.tmp / "gh").write_text(GH_JUNCAO.replace("#!/usr/bin/env bash\n", "#!/usr/bin/env bash\n"
+                                     '[ "$1 $2" != "pr checks" ] || sh "$ESTADO/na_juncao_9"\n'), encoding="utf-8")
+        self.marca("falha_fetch_develop")
+        r = self.fechar("p1", "--ref", "melhoria/x")
+        self.assert_rc(r, 1)
+        self.assertIn(f"-> {nova}) e a busca dela falhou; nada foi mesclado; rode: {self.COM_DESTINO}, e rode de novo", r.stderr)
+
+
 class TituloDaMain(unittest.TestCase):
     """I2312-1931: o PR da main leva no título as regras que os itens com o rótulo já declararam, lidas como a catraca as lê."""
     preparar, tearDown, git, fechar = corte.Corte.setUp, corte.Corte.tearDown, corte.Corte.git, corte.Corte.fechar

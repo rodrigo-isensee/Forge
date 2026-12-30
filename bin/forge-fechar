@@ -1903,11 +1903,11 @@ conferir_base() {
   local srv base_sha n msg
   srv="$(remoto_exato "$alvo")" || die "parou no passo 2b: não consegui ler a $alvo no servidor (nada foi aberto)"
   [ -n "$srv" ] || die "parou no passo 2b: não consegui ler a $alvo no servidor (resposta vazia; nada foi aberto)"
-  base_sha="$(git rev-parse --verify --quiet "$base^{commit}")" || die "parou no passo 2b: a base $base não existe aqui; rode: git fetch origin $alvo"
-  [ "$srv" = "$base_sha" ] || die "parou no passo 2b: $base ($base_sha) está atrás da $alvo no servidor ($srv); rode: git fetch origin $alvo, e rode de novo"
+  base_sha="$(git rev-parse --verify --quiet "$base^{commit}")" || die "parou no passo 2b: a base $base não existe aqui; rode: $(comando_de_busca "$alvo")"
+  [ "$srv" = "$base_sha" ] || die "parou no passo 2b: $base ($base_sha) está atrás da $alvo no servidor ($srv); rode: $(comando_de_busca "$alvo"), e rode de novo"
   base_2b="$base_sha"  # a base que o passo 6a compara antes do merge (CONFLITO-SEMANTICO-ANTES-DO-PR)
   if git merge-base --is-ancestor "$base_sha" "$remoto_sha"; then return 0; else
-    [ $? = 1 ] || die "parou no passo 2b: não consegui comparar $base com o head; rode: git fetch origin $alvo"
+    [ $? = 1 ] || die "parou no passo 2b: não consegui comparar $base com o head; rode: $(comando_de_busca "$alvo")"
   fi
   if conflito_com 2b "$base_sha" aberto; then
     die "parou no passo 2b: o merge de $base em $ref tem conflito (nenhum PR foi aberto); atualize a branch (git merge $base), rode a suíte no push e rode de novo"
@@ -1991,11 +1991,11 @@ conferir_base_no_merge() {
   if [ "$local_base" != "$srv" ]; then  # FECHAR-6A-DEVELOP-ANDOU: busca a base sozinho, uma vez (só leitura), e segue a conferência
     echo "a $alvo andou durante os checks ($base_2b -> $srv); busco a $alvo (git fetch, só leitura) e confiro o merge com ela."
     git fetch -q origin "+refs/heads/$alvo:refs/remotes/origin/$alvo" \
-      || die "parou no passo 6a: a $alvo andou durante os checks ($base_2b -> $srv) e a busca dela falhou; nada foi mesclado; rode: git fetch origin $alvo, e rode de novo"
+      || die "parou no passo 6a: a $alvo andou durante os checks ($base_2b -> $srv) e a busca dela falhou; nada foi mesclado; rode: $(comando_de_busca "$alvo"), e rode de novo"
     local_base="$(git rev-parse --verify --quiet "$base^{commit}")" || local_base=""
   fi
   if [ "$local_base" != "$srv" ] || ! git merge-base --is-ancestor "$base_2b" "$srv" 2>/dev/null; then
-    die "parou no passo 6a: a $alvo andou durante os checks ($base_2b -> $srv) e $base não a tem; nada foi mesclado; rode: git fetch origin $alvo, e rode de novo"
+    die "parou no passo 6a: a $alvo andou durante os checks ($base_2b -> $srv) e $base não a tem; nada foi mesclado; rode: $(comando_de_busca "$alvo"), e rode de novo"
   fi
   if conflito_com 6a "$srv" mesclado; then
     die "parou no passo 6a: a $alvo andou durante os checks ($base_2b -> $srv) e o merge dela em $ref tem conflito; nada foi mesclado; atualize a branch (git merge $base), rode a suíte no push e rode de novo"
@@ -2782,7 +2782,7 @@ if [ "$seco" = 1 ]; then
   echo "1c: promovível (contra a origin/homolog local ${homolog_dry:0:12}, sem busca)."
   passo 2 "git ls-remote origin refs/heads/$ref (igual ao head local de $ref; ausente com o head já em $alvo, PR MERGED ou na base, segue sem pedir push)"
   ensaio_2b "$sha_dry" || exit 1  # FECHAR-DRYRUN-DIVERGE-DO-REAL: onde o 2b real para pelo rótulo, o ensaio para com a mesma frase
-  passo "2b" "git ls-remote origin refs/heads/$alvo (igual a $base; senão, git fetch origin $alvo); se a base andou, git merge-tree --write-tree do head com ela: com conflito para e lista os arquivos; sem conflito, em melhoria/* faz o merge da base (árvore do merge-tree), git push origin $ref e recomeça a cadeia no head novo (H4), fora dela avisa e segue sem trazer a base (E8) (não roda quando o head já está em $base ou o PR já está MERGED)"
+  passo "2b" "git ls-remote origin refs/heads/$alvo (igual a $base; senão, $(comando_de_busca "$alvo")); se a base andou, git merge-tree --write-tree do head com ela: com conflito para e lista os arquivos; sem conflito, em melhoria/* faz o merge da base (árvore do merge-tree), git push origin $ref e recomeça a cadeia no head novo (H4), fora dela avisa e segue sem trazer a base (E8) (não roda quando o head já está em $base ou o PR já está MERGED)"
   passo 3 "$gh pr create --base $alvo --head $ref --title '$titulo' (se não houver PR aberto; não abre se o head já está em $base ou já tem PR MERGED)"
   passo 4 "$gh pr checks <número do PR, lido no passo 3> (espera até ${espera}s; por JSON; os exigidos, pelo par workflow/nome (${CHECKS_EXIGIDOS[*]}) e os do ruleset ou da proteção de $alvo pelo nome, só passam em pass, os demais em pass ou skipping)"
   passo 5 "$gh pr view <número do PR, lido no passo 3> --json labels (recusa se o título cita afrouxa-regra ou o item do rótulo está marcado no corpo, e o rótulo não está aplicado; com --esperar-rotulo, espera o rótulo do dono e a catraca verde até o fim de --espera)"
