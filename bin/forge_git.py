@@ -245,7 +245,7 @@ class Espelho:
             return self._recusar("é repositório nu ou pasta interna do git", "rode numa cópia de trabalho (git worktree add <pasta> <branch>)")
         if OUTRO_FORMATO.search(self.config):
             return self._recusar("guarda objetos em sha256 ou referências em reftable, que esta leitura não cobre",
-                                 "no reftable, git refs migrate --ref-format=files; no sha256, use uma cópia criada com --object-format=sha1")
+                                 "no reftable, git refs migrate --ref-format=files (sem worktree ligada: git worktree remove antes); no sha256, use uma cópia criada com --object-format=sha1")
         return self._montar(*pastas)
 
     def _montar(self, topo, pasta, comum):

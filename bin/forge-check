@@ -651,7 +651,7 @@ GIT_NEUTRO = ("-c", "core.fsmonitor=false", "-c", "core.hooksPath=/dev/null", "-
 # E1.3619 (v049, G6): do git 2.54 em diante, `hook.<nome>.event` da config roda o `hook.<nome>.command` sem olhar o `core.hooksPath`;
 # o evento vazio, lido por último, desfaz os anteriores daquele gancho.
 # GIT-LIDO-CONFIG-DA-COPIA (v052 E900.1058): na mesma leitura, o que é só dado (vai por `-c`) e o que o `Espelho` do forge_git confere.
-GIT_FILTRO = r"^(filter[.].*[.](clean|smudge|process|required)|hook[.].*[.]event|core[.](filemode|ignorecase|symlinks|precomposeunicode|autocrlf|eol|excludesfile|quotepath|bare|repositoryformatversion)|extensions[.](objectformat|refstorage)|diff[.].*[.]textconv|merge[.].*[.]driver)$"  # ERE do `git config --get-regexp`
+GIT_FILTRO = r"^(filter[.].*[.](clean|smudge|process|required)|hook[.].*[.]event|core[.](filemode|ignorecase|symlinks|precomposeunicode|autocrlf|eol|excludesfile|attributesfile|quotepath|sparsecheckout|sparsecheckoutcone|bare|repositoryformatversion)|extensions[.](objectformat|refstorage)|diff[.].*[.]textconv|merge[.].*[.]driver)$"  # ERE do `git config --get-regexp`
 # E1.801 (v049): o `textconv` zerado (vazio) faz o git falhar em vez de rodá-lo (falha fechada); nas porcelanas que o rodam por
 # padrão, com o subcomando no 1.º argumento, o `--no-textconv` logo depois dele: a leitura segue certa sem ler a config.
 GIT_TEXTCONV = {"diff", "log", "show"}
@@ -663,7 +663,8 @@ GIT_SEM_TRANSPORTE = {"GIT_ALLOW_PROTOCOL": "none", "GIT_NO_LAZY_FETCH": "1"}
 # pulam a leitura da config, que dobraria os processos dos hooks (teto do corpus). Opção global antes do subcomando, ou subcomando fora da lista, lê (na dúvida, zera).
 GIT_SEM_FILTRO = {"rev-parse", "rev-list", "merge-base", "cat-file", "show", "branch", "log", "ls-tree", "for-each-ref", "grep",
                   "config", "symbolic-ref", "remote", "ls-remote", "check-ref-format", "ls-files", "diff-tree", "show-ref",
-                  "name-rev", "worktree", "init"}  # literal, sem chamada na carga do módulo (teto do corpus); do `worktree`, só o `list`; o `init` cria a pasta, não a lê
+                  "name-rev", "init"}  # literal, sem chamada na carga do módulo (teto do corpus); o `init` cria a pasta, não a lê
+GIT_LISTAGEM = ("worktree", "list")  # só o par: o `worktree add` extrai arquivo, e o filtro da pasta rodaria (v052 E900.1269); não crie worktree por aqui: ela nasce na pasta neutra, que some
 GIT_FILTROS_LIDOS = {}  # (raiz, ambiente) -> opções: uma leitura por pasta no processo (o hook dura segundos)
 GIT_ESPELHOS = {}  # (False, a mesma chave) -> o `Espelho` dela: a rede (True) fica fora, porque o `fetch` grava na cópia
 
@@ -701,7 +702,7 @@ def git(raiz, *args, bruto=False, entrada=None, ambiente=None):
     rede = bool(args) and args[0] in GIT_REDE
     env = ({k: v for k, v in os.environ.items() if not k.startswith("GIT_") or (rede and GIT_CONFIG_DO_AMBIENTE.fullmatch(k))}
            | ({} if rede else GIT_SEM_TRANSPORTE) | (ambiente or {}) | GIT_VALORES)
-    chave = None if args and args[0] in GIT_SEM_FILTRO else (raiz, ambiente and tuple(ambiente.items()))  # sem chamada: teto do corpus
+    chave = None if args and args[0] in GIT_SEM_FILTRO else None if args[:2] == GIT_LISTAGEM else (raiz, ambiente and tuple(ambiente.items()))  # sem chamada: teto do corpus
     sem_filtros = ([] if chave is None else GIT_FILTROS_LIDOS[chave] if chave in GIT_FILTROS_LIDOS
                    else git_sem_filtros(raiz, env, chave))
     r, trocadas = None, ()

@@ -342,6 +342,56 @@ class CopiaComum(Base):
         self.config("[core]\n\tautocrlf\n")
         self.igual("diff", "--name-only", "HEAD", espera="")
 
+    def test_copia_esparsa_acusa_o_arquivo_mudado_fora_do_recorte(self):
+        """A ferramenta lê antes do git cru: o cru regrava o índice e esconderia o defeito (sonda S1 da segurança, E900.1256)."""
+        recortes = {"sem cone": ("--no-cone", "/z"), "cone": ("--cone", "e"), "índice esparso": ("--cone", "--sparse-index", "e")}
+        for nome, recorte in recortes.items():
+            for comando, espera in ((STATUS, "M d/f"), (("diff", "--name-only", "HEAD"), "d/f")):
+                with self.subTest(recorte=nome, comando=comando[0]):
+                    rep = self.repo(f"{nome} {comando[0]}")
+                    self.cru("sparse-checkout", "set", *recorte, em=rep)
+                    self.assertFalse((rep / "d").exists(), "o recorte não tirou a pasta: o caso não prova nada")
+                    self.assertEqual(self.ler(*comando, em=rep)[:2], (0, ""))
+                    (rep / "d").mkdir()
+                    (rep / "d" / "f").write_text("mudado\n", encoding="utf-8")
+                    self.assertEqual(self.ler(*comando, em=rep)[:2], (0, espera))
+                    self.assertEqual(self.cru(*comando, em=rep), (0, espera))
+
+    def test_modo_cone_da_copia_segue_valendo(self):
+        self.cru("sparse-checkout", "set", "--cone", "e")
+        self.assertEqual(self.ler("sparse-checkout", "list")[:2], (0, "e"))  # sem a chave, saem os padrões, não as pastas
+        self.assertEqual(self.cru("sparse-checkout", "list"), (0, "e"))
+
+    def test_arquivo_de_atributos_da_copia_vale_e_nao_roda_programa(self):
+        atributos = self.tmp / "atributos"
+        atributos.write_text("z text eol=lf\n", encoding="utf-8")
+        (self.rep / "z").write_bytes(b"z\r\n")
+        diff = ("diff", "--name-only", "HEAD")
+        self.assertEqual(self.ler(*diff)[:2], (0, "z"))
+        self.config(f"[core]\n\tattributesFile = {atributos}\n")
+        self.assertEqual(self.ler(*diff)[:2], (0, ""))
+        self.assertEqual(self.cru(*diff), (0, ""))
+        atributos.write_text("z filter=x diff=x\n", encoding="utf-8")
+        self.config(f'[filter "x"]\n\tclean = {self.isca}\n\tprocess = {self.isca}\n[diff "x"]\n\ttextconv = {self.isca}\n\tcommand = {self.isca}\n')
+        for comando in (STATUS, diff, ("diff", "HEAD")):
+            with self.subTest(comando=comando):
+                (self.rep / "z").write_text("q\n", encoding="utf-8")  # do tamanho do commitado: o git lê o conteúdo, e o filtra
+                self.ler(*comando)
+                self.assertFalse(self.marca.exists(), "o programa da cópia rodou")
+                self.cru(*comando, certo=False)
+                self.assertTrue(self.marca.exists(), "a isca não roda no git cru: o caso não prova nada")
+                self.marca.unlink()
+
+    def test_worktree_add_nao_roda_o_filtro_da_copia(self):
+        (self.rep / ".git" / "info").mkdir(exist_ok=True)
+        (self.rep / ".git" / "info" / "attributes").write_text("z filter=x\n", encoding="utf-8")
+        self.config(f'[filter "x"]\n\tsmudge = {self.isca}\n')
+        self.assertEqual(self.ler("worktree", "add", "-q", "--detach", str(self.tmp / "w1"))[0], 0)
+        self.assertEqual((self.tmp / "w1" / "z").read_text(encoding="utf-8"), "z\n")
+        self.assertFalse(self.marca.exists(), "o filtro da cópia rodou")
+        self.cru("worktree", "add", "-q", "--detach", self.tmp / "w2")
+        self.assertTrue(self.marca.exists(), "a isca não roda no git cru: o caso não prova nada")
+
     def test_submodulo_e_formato_padrao_declarado(self):
         outra = self.repo("outra")
         self.cru("submodule", "add", "-q", outra, "m")

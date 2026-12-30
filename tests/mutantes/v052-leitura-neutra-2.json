@@ -84,10 +84,10 @@
     },
     {
       "id": "LN-M27",
-      "guarda": "GIT_SEM_FILTRO: o worktree list lê a pasta comum verdadeira",
+      "guarda": "GIT_LISTAGEM: o worktree list lê a pasta comum verdadeira",
       "arquivo": "bin/forge-check",
-      "de": "\"name-rev\", \"worktree\", \"init\"}",
-      "para": "\"name-rev\", \"init\"}",
+      "de": "None if args[:2] == GIT_LISTAGEM else",
+      "para": "None if False else",
       "testes": ["tests.test_leitura_neutra.CopiaComum.test_worktree_ligada_e_refs_empacotadas"]
     },
     {
@@ -110,8 +110,8 @@
       "id": "LN-M30",
       "guarda": "GIT_SEM_FILTRO: o init roda na pasta que ainda não é repositório",
       "arquivo": "bin/forge-check",
-      "de": "\"worktree\", \"init\"}",
-      "para": "\"worktree\"}",
+      "de": "\"name-rev\", \"init\"}",
+      "para": "\"name-rev\"}",
       "testes": ["tests.test_leitura_neutra.RecusasDoGit.test_init_cria_o_repositorio_e_a_leitura_seguinte_o_ve"]
     }
   ]
