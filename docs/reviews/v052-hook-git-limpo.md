@@ -3,35 +3,34 @@ tipo: review
 contrato: 1
 pedido: v052
 branch: melhoria/v052-hook-git-limpo
-commit: 12486b4546813f2fef6afb9881c184fc34aae634
-parecer: reprovado
+commit: fa9f8e86566cfa03b4d3bc121c4c5e42f6c19984
+parecer: aprovado
 revisor: forge:tech-lead
-data: 2026-12-29
+data: 2026-12-30
 ---
-# Review: v052, o hook de parecer lê o remoto pelo git comum (PR 1986, volta 1)
-
-## Achados
-- A2 (bloqueante) bin/forge_pareceres.py:23 · a parte do usuário, nas formas ssh, ainda aceita endereço que o git lê de outro jeito; o hook passa e a leitura não fica presa ao repositório esperado. Já existia na base; o requisito da etapa pede que não ocorra. Reproduzido no hook.
-
-## Sondas
-- S1 · promoção honesta em cópia de brinquedo, origin ssh com esquema e usuário fora da forma normal (duas variantes) · espera: rc=2, recusa pelo origin · obtido: rc=0, sem recusa, nas duas
-- S2 · a mesma promoção, origin ssh sem esquema e usuário fora da forma normal · espera: rc=2, recusa pelo origin · obtido: rc=0, sem recusa
+# Review: v052, o hook de parecer lê o remoto pelo git comum (PR 1986, volta 2)
 
 ## Delta lido
-`forge-check parecer delta docs/reviews/v052-hook-git-limpo.md`, intervalo 3e71d7433b96..12486b454681: `bin/forge_pareceres.py`, `hooks/parecer.py`, o fragmento, as duas specs de mutação e os dois módulos de teste.
+`forge-check parecer delta docs/reviews/v052-hook-git-limpo.md`, intervalo 12486b454681..fa9f8e86566c: `bin/forge_pareceres.py`, o fragmento, as três specs de mutação e os dois módulos de teste.
 
-- A1 (fontes de config diferentes na conferência e na leitura): resolvido. O endereço é lido sem e com a config do ambiente, e as duas leituras precisam dar o repositório do manifesto (`hooks/parecer.py:1091`). Cada leitura tem teste e mutante próprios.
+- A2 (a parte do usuário nas formas ssh): resolvido. Nas duas formas ssh, o usuário passou a lista fechada de caracteres (`bin/forge_pareceres.py:24`). O separador depois do host agora depende da forma, e o host recusa mais caracteres.
 
 ## Parecer
-Reprovado pelo A2.
+Aprovado, sem achado novo.
 
-- A2, correção mínima: na forma comum, a parte do usuário passa de uma lista de caracteres proibidos para uma de permitidos (letras, dígitos, `.`, `_` e `-`), nas duas formas ssh. No https, a senha pode seguir com a regra atual, em alternativa separada. A lista de proibidos deixa passar toda regra de leitura do git que não foi lembrada. Pede teste das três variantes em `EnderecoLido` e mutante da classe nova. O detalhe das sondas foi entregue no relatório.
-- Usos da forma comum: `repositorio_do_remoto` recusa mais. Em `origin_do_forge`, o `origin` da cópia fora da forma conta como o do Forge, e os três usos dele ficam iguais ou mais restritos. Só a comparação extra com os clones da área deixa de contar um clone de endereço malformado, que é da área do próprio usuário; sem efeito prático.
-- Recusas: prazo vencido, falta de credencial e erro geral têm texto próprio, com o caminho de volta, sem o erro cru nem o endereço. O registro do git fica numa pasta temporária que some no fim. A leitura com código 0 não é recusada pelo registro.
-- Testes: os 15 do módulo passam. As formas legítimas https e ssh estão cobertas.
+- Expressão do endereço: comparei o que ela aceita com o host que o git usa de fato, em 1310 variações com ssh falso e proxy local, sem rede externa. Das 705 aceitas, nenhuma levou a outro host; as https com caractere de controle ou espaço são recusadas pelo próprio git, sem conexão.
+- Quem mais a usa: `repositorio_do_remoto` só recusa mais. Em `origin_do_forge`, o endereço fora da forma conta como o do Forge, o lado mais restrito nos três usos.
+- Tabela de endereços: 57 recusados e 28 aceitos, sem repetição, pelo hook inteiro. Cobre as seis formas recusadas e as seis bases aceitas, com os quatro finais, dos dois testes que substituiu. Prova mais que eles: nos recusados, confere que o ssh não foi chamado; nos aceitos por ssh, confere o host de destino.
+- Spec `v049-g2-r2-remoto-https`: segue provando a recusa do endereço sem TLS. O trecho trocado é o mesmo, na linha nova, com o mesmo teste, e o job de mutação dela passou no CI.
+- Campo `pedido` dessa spec: a troca é correta. O `forge-mutante` exige id de mutante único entre as specs do mesmo pedido, e outras specs com `pedido: v049` repetem o id desta. O valor novo é o nome do arquivo, como em outras specs do mesmo grupo. Não muda mutante, guarda nem teste.
+- Mutantes novos e ajustados em `tests/mutantes/v052-hook-git-limpo.json` e `tests/mutantes/v052-hook-git-limpo-2.json` cobrem as guardas mudadas; os jobs de mutação do diff passaram no CI.
 
 - afrouxamento real: não
 
-Motivo: na conferência do endereço, a forma comum só recusa mais e a segunda leitura só acrescenta recusa; o texto novo não muda o código de saída. O A2 já existia na base.
+Motivo: a expressão nova só recusa mais que a anterior, nos três pontos que a usam; nenhum teste perdeu caso e nenhum mutante saiu.
 
-Rodado aqui: `python3 -m unittest -v tests.test_hook_parecer_git_limpo`, 15 testes, OK. O CI deste commit ainda rodava; a reprovação não depende dele.
+- ci: fa9f8e86566cfa03b4d3bc121c4c5e42f6c19984 verde
+
+Pendentes no CI só os dois que esperam o parecer e o rótulo.
+
+Rodado aqui: `python3 -m unittest -v tests.test_hook_parecer_git_limpo`, 14 testes, OK; `python3 -m unittest -v tests.test_forge_pareceres.RemotoDoPr`, 7 testes, OK. A suíte e a mutação são as do CI.
