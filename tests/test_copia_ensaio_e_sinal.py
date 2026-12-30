@@ -1,7 +1,8 @@
-"""bin/forge-copia: parar a ferramenta para os processos dela (COPIA-SIGTERM-LS-REMOTE, v052 E900.980).
+"""bin/forge-copia: parar a ferramenta para os processos dela, e o ensaio da limpeza não grava nada (COPIA-SIGTERM-LS-REMOTE e
+COPIA-SECO-NAO-GRAVA, v052 E900.980).
 
-O sinal vai a um forge-copia de verdade, com o git preso num servidor local que aceita a conexão e nunca responde. Só cópias fictícias,
-em pasta temporária; o gh e o origin são falsos."""
+O sinal vai a um forge-copia de verdade, com o git preso num servidor local que aceita a conexão e nunca responde. O ensaio é comparado
+com a rodada real na mesma cópia. Só cópias fictícias, em pasta temporária; o gh e o origin são falsos."""
 import os
 import shutil
 import signal
@@ -15,7 +16,9 @@ from unittest import mock
 
 sys.path.insert(0, str(Path(__file__).resolve().parent))
 import proc_legivel  # noqa: E402
-import test_forge_copia_varrer as varrer  # noqa: E402  (pelo módulo: a classe importada pelo nome rodaria aqui de novo)
+import test_forge_copia as copia  # noqa: E402  (pelo módulo: a classe importada pelo nome rodaria aqui de novo)
+import test_forge_copia_varrer as varrer  # noqa: E402
+from ambiente_git import remoto_sem_manutencao  # noqa: E402
 from apoio_carregar import carregar  # noqa: E402
 
 COBRE = ("bin/forge-copia",)
@@ -231,6 +234,104 @@ class Sinal(varrer.BaseVarrer):
             MOD.com_teto(["/bin/sh", "-c", f"kill -TERM {os.getpid()}; exec sleep 300"], 60)
         self.assertEqual(saida.exception.code, 128 + signal.SIGTERM)
         self.assertIs(signal.getsignal(signal.SIGTERM), MOD.parar)
+
+
+class Ensaio(varrer.BaseVarrer):
+    mesclado = copia.Limpar.mesclado
+
+    def pr_mesclado(self):
+        d = self.novo("c1")
+        self.mesclado(d)
+        return self.envelhecer(d)
+
+    def lado_a_lado(self, d, sai, motivo=""):
+        """O --seco do limpar e o do varrer não mudam nada (nem objeto nem ref), e a rodada real, na mesma cópia, dá o mesmo veredito."""
+        refs, antes = self.git(d, "for-each-ref").stdout, self.retrato()
+        seco = self.copia("limpar", str(d), "--seco")
+        self.assertEqual(self.retrato() - antes, set())
+        linha = self.varrer()[d.name]  # confere também o retrato
+        self.assertEqual((self.git(d, "for-each-ref").stdout, self.retrato()), (refs, antes))
+        real = self.copia("limpar", str(d))
+        self.assertEqual((seco.returncode, real.returncode), (0, 0) if sai else (2, 2), seco.stderr + real.stderr)
+        self.assertEqual((linha.startswith("sairia "), d.exists()), (sai, not sai), linha)
+        if not sai:
+            self.assertEqual(seco.stderr, real.stderr)
+            self.assertIn(motivo, seco.stderr)
+            self.assertIn(motivo, linha)
+
+    def test_pr_mesclado_sai_nos_dois_e_o_ensaio_nao_grava(self):
+        self.lado_a_lado(self.pr_mesclado(), True)
+
+    def test_commit_alem_do_pr_fica_nos_dois(self):
+        d = self.pr_mesclado()
+        self.git(d, *QUEM, "commit", "-q", "--allow-empty", "-m", "depois do merge")
+        self.lado_a_lado(self.envelhecer(d), False, "commit fora da origem")
+
+    def test_commit_so_no_reflog_que_o_pr_contem_sai_nos_dois(self):
+        """O HEAD voltou um commit: o que só o reflog guarda está no PR, e só os objetos dele dizem isso."""
+        d = self.pr_mesclado()
+        self.git(d, *QUEM, "commit", "-q", "--allow-empty", "-m", "mais um")
+        self.git(d, "push", "-q", "--force", "origin", "HEAD:refs/pull/7/head")
+        self.git(d, "reset", "-q", "--hard", "HEAD~1")
+        self.lado_a_lado(self.envelhecer(d), True)
+
+    def test_pr_sem_o_ref_no_origin_fica_nos_dois(self):
+        d = self.pr_mesclado()
+        self.mesclados.write_text("8 false\n")
+        self.lado_a_lado(d, False, "commit fora da origem")
+
+    def test_mudanca_nao_salva_fica_nos_dois(self):
+        d = self.pr_mesclado()
+        (d / "novo").write_text("x\n")
+        self.lado_a_lado(d, False, "mudança ou arquivo novo")
+
+    def test_repositorio_aninhado_estragado_da_o_mesmo_motivo_nos_dois(self):
+        """O status decide pela pasta de objetos se o `.git` aninhado é um repositório: a do ensaio não pode entrar nessa conta."""
+        d = self.pr_mesclado()
+        (d / ".git" / "info" / "exclude").write_text("dados\n")
+        self.git(d, "init", "-q", "dados")
+        self.git(d / "dados", *QUEM, "commit", "-q", "--allow-empty", "-m", "c")
+        shutil.rmtree(d / "dados" / ".git" / "objects")
+        self.lado_a_lado(d, False, "fica")
+
+    def test_refspec_da_config_nao_cria_ref_no_ensaio(self):
+        d = self.pr_mesclado()
+        self.git(d, "config", "--add", "remote.origin.fetch", "+refs/pull/*/head:refs/remotes/pr/*")
+        self.lado_a_lado(d, True)
+
+    def test_worktree_de_pr_mesclado_nao_grava_no_principal(self):
+        """Os objetos da worktree são os do principal; aqui o origin é outro repositório, com o PR um commit além."""
+        nu, d = self.fora / "nu.git", self.wt / "w1"
+        self.assertEqual(self.copia("worktree", str(d), "--branch", "melhoria/x").returncode, 0)
+        self.git(self.origem, "clone", "-q", "--bare", ".", str(nu))
+        remoto_sem_manutencao(nu)
+        self.git(self.origem, "remote", "set-url", "origin", str(nu))
+        self.git(d, *QUEM, "commit", "-q", "--allow-empty", "-m", "da worktree")
+        self.git(d, "push", "-q", "origin", "HEAD:refs/pull/7/head")
+        alem = self.git(nu, *QUEM, "commit-tree", "refs/pull/7/head^{tree}", "-p", "refs/pull/7/head", "-m", "pr").stdout.strip()
+        self.git(nu, "update-ref", "refs/pull/7/head", alem)
+        self.git(nu, "update-ref", "-d", "refs/heads/melhoria/x")
+        self.estados.write_text("MERGED false\n")
+        self.mesclados.write_text("7 false\n")
+        self.lado_a_lado(self.envelhecer(d), True)
+
+    def test_a_pasta_do_ensaio_some_no_fim(self):
+        d, pasta = self.pr_mesclado(), self.home.parent / "tmp"
+        pasta.mkdir()
+        self.env["TMPDIR"] = str(pasta)
+        self.assertEqual(self.copia("limpar", str(d), "--seco").returncode, 0)
+        self.assertEqual(os.listdir(pasta), [])
+
+    def test_a_busca_do_pr_nao_dispara_a_limpeza_do_git(self):
+        """A limpeza automática reescreveria a cópia (reflog, refs e pacotes) no meio do ensaio."""
+        d, rastro = self.pr_mesclado(), self.home.parent / "rastro"
+        self.git(d, "config", "maintenance.auto", "true")
+        self.git(d, "config", "gc.auto", "1")
+        self.env = {n: v for n, v in self.env.items() if not n.startswith(("GIT_CONFIG_COUNT", "GIT_CONFIG_KEY_", "GIT_CONFIG_VALUE_"))}
+        self.env["GIT_TRACE"] = str(rastro)
+        self.assertEqual(self.copia("limpar", str(d), "--seco").returncode, 0)
+        self.assertIn("--no-write-fetch-head", rastro.read_text())
+        self.assertNotIn("maintenance run", rastro.read_text())
 
 
 if __name__ == "__main__":

@@ -98,6 +98,8 @@ com a limpeza geral em curso, a cópia fica (sai 2) e basta repetir. A cópia ma
 parada antes da nova conferência, o varrer --apagar a devolve à pasta das cópias, não à pasta de dentro.
 COPIA-LIMPAR-SECO (limpar --seco): a mesma conferência do limpar, sem apagar nem renomear nada; sai 0 e diz que a cópia sairia,
 ou sai 2 com o motivo de ela ficar (o mesmo do limpar).
+COPIA-SECO-NAO-GRAVA (limpar e varrer --seco, v052 E900.980): nem objeto nem ref nova na cópia. O PR mesclado é buscado como na rodada
+real, para dar o mesmo veredito, mas os objetos dele vão a uma pasta temporária fora da cópia, apagada no fim.
 COPIA-VARRER-SECO (varrer --seco): lista cada entrada da pasta das cópias (~/.forge-contrib/wt; num projeto, .forge/wt) com `sairia`
 ou `fica` e o motivo, sem apagar nem renomear nada. Antes de qualquer git que leia a árvore ou o remoto, a entrada fica se: o nome
 começa com `-` ou é protegido (`dono-*`, `base`); ela ou o .git dela é link (nunca seguido) ou não é pasta; a config local tem
@@ -1541,7 +1543,8 @@ def head_do_pr_mesclado(g, real, branch, rede):
             return None
         ref = f"refs/pull/{campos[0]}/head"
         sha = (ler([*rede, "ls-remote", "origin", ref])[1].split() or [""])[0]
-        ler([*rede, *COM_INDICE, "fetch", "-q", "--no-tags", "--no-recurse-submodules", "--no-write-fetch-head", "origin", ref])  # só traz os objetos; sem eles, o merge-base abaixo falha e a cópia fica
+        # só traz os objetos (nem ref, pelo refspec da config, nem a limpeza do git); sem eles, o merge-base abaixo falha e a cópia fica
+        ler([*rede, *COM_INDICE, "fetch", "-q", "--no-tags", "--no-recurse-submodules", "--no-write-fetch-head", "--no-auto-gc", "--refmap=", "origin", ref])
         if sha and ler_nos_dois(g, "merge-base", "--is-ancestor", "HEAD", sha)[0] == 0:
             return sha
     return None
@@ -1636,7 +1639,7 @@ def fora_da_vista(real, dele):
     return None
 
 
-def sujeira(g, real, worktree, branch, rede=None, pr_mesclado=True, sombra=False, commits=True):
+def sujeira(g, real, worktree, branch, rede=None, pr_mesclado=True, sombra=False, commits=True, desvio=()):
     """Motivo para a cópia ficar (mudança, arquivo ignorado, stash, commit fora da origem, no clone também o que só o reflog guarda,
     worktree ligada, marca no índice) ou None se ela está limpa. O commit que só o head de um PR mesclado da branch tem (branch remota apagada) conta
     como na origem (COPIA-LIMPAR-PR-MESCLADO); sem `pr_mesclado` (o --entregues), nem o gh nem o git com rede rodam. Com `sombra` (o
@@ -1647,8 +1650,10 @@ def sujeira(g, real, worktree, branch, rede=None, pr_mesclado=True, sombra=False
     COPIA-SOBRA-DE-SUBMODULO: com e sem `sombra`, a pasta `modules` do git da cópia não vazia, link ou ilegível a segura.
     COPIA-LEVE-DISCO (E1.4095): achado o PR mesclado, a config, o status, os commits e o gitlink são lidos de novo: a última leitura vem
     depois de toda consulta ao gh e à rede, e o que foi escrito durante ela segura a cópia.
-    COPIA-GIT-ANINHADO: por fim, o fora_da_vista e, no clone, a pasta `worktrees` do git dele não vazia, link ou que não abre."""
-    status = ["status", "--porcelain", "-z", "--ignored", "-uall", *(["--ignore-submodules=all"] if sombra or rede else ["--ignore-submodules=dirty"])]  # não entra no submódulo (S2, S5); o rede só vem da sombra
+    COPIA-GIT-ANINHADO: por fim, o fora_da_vista e, no clone, a pasta `worktrees` do git dele não vazia, link ou que não abre.
+    COPIA-SECO-NAO-GRAVA: o `desvio` (do ensaio) só entra na busca do PR e nas contas de commits; o status julgaria por ele o `.git` aninhado."""
+    lido = [*desvio, *g]
+    status =["status", "--porcelain", "-z", "--ignored", "-uall", *(["--ignore-submodules=all"] if sombra or rede else ["--ignore-submodules=dirty"])]  # não entra no submódulo (S2, S5); o rede só vem da sombra
     conferir = [(status, "mudança ou arquivo novo (ou ignorado)")]  # o ignorado some com a pasta
     if worktree:
         if commits:
@@ -1658,7 +1663,7 @@ def sujeira(g, real, worktree, branch, rede=None, pr_mesclado=True, sombra=False
     consultou = False
     for cmd, motivo in conferir:  # a lista cresce uma vez, depois da consulta do PR
         if cmd[0] != "status":
-            rc, saida = ler_nos_dois(g, *cmd)
+            rc, saida = ler_nos_dois(lido, *cmd)
         else:  # -uall lista cada arquivo ignorado, e o gerado (bytecode, registro do Forge) sai da conta (COPIA-LIMPAR-PYCACHE)
             rc, saida, aviso = ler_com_aviso([*g, *COM_INDICE, *cmd])
             if aviso:  # a pasta sem leitura não entra na lista e o rc é 0: só o aviso a conta
@@ -1667,7 +1672,7 @@ def sujeira(g, real, worktree, branch, rede=None, pr_mesclado=True, sombra=False
             saida = "\0".join(e for e in saida.split("\0") if e and not gerado(e))
             saida = "\0".join(e for e in saida.split("\0") if not publicado(g, real, e))
         if not rc and saida.strip() and cmd[0] == "rev-list":
-            pr = head_do_pr_mesclado(g, real, branch, rede or g) if branch and pr_mesclado else None  # o --detach não tem PR: vale a origem
+            pr = head_do_pr_mesclado(lido, real, branch, rede or lido) if branch and pr_mesclado else None  # o --detach não tem PR: vale a origem
             if pr:  # depois do --not, o sha do PR também sai da conta
                 if fora := config_fora(g, real):  # antes do status, como na primeira leitura
                     return fora
@@ -1768,9 +1773,21 @@ def config_fora(g, real):
                        "pode ser a do principal), tire o que o motivo aponta, se você não precisa dele, e repita a limpeza")
 
 
-def avaliar(destino, base, env=None, comum=None):
+@contextlib.contextmanager
+def ensaio(g, real):
+    """COPIA-SECO-NAO-GRAVA (I2312-0732): o `desvio` da sujeira: vai antes do git `g` e leva os objetos novos a uma pasta temporária fora
+    da cópia, apagada no fim. Ele lê os da cópia pelo alternates; a busca do PR mesclado e a conta são as da rodada real, e o veredito também."""
+    objetos = os.path.join(real, ler([*g, "rev-parse", "--git-path", "objects"])[1].removesuffix("\n"))
+    with tempfile.TemporaryDirectory(prefix="forge-copia-seco-") as pasta:
+        os.mkdir(os.path.join(pasta, "info"))
+        Path(pasta, "info", "alternates").write_bytes(os.fsencode(f"{objetos}\n"))
+        yield {"desvio": ("/usr/bin/env", f"GIT_OBJECT_DIRECTORY={pasta}")}
+
+
+def avaliar(destino, base, env=None, comum=None, seco=False):
     """A conferência do limpar, sem apagar nada (LIMPEZA-AO-FIM-DO-ITEM): (motivo para a cópia ficar, None) ou (None, a cópia que
-    sairia, como (g, real, worktree, branch, solto)). Com `comum` (o --entregues), todo git na cópia vai pela sombra do conferida."""
+    sairia, como (g, real, worktree, branch, solto)). Com `comum` (o --entregues), todo git na cópia vai pela sombra do conferida.
+    Com `seco`, nem os objetos do PR mesclado são gravados nela (ver `ensaio`)."""
     real, b = str(Path(destino).expanduser().resolve()), raiz()
     if real == b or os.path.commonpath([b, real]) != b:
         return f"a cópia fica fora de {b} ou é a própria pasta", None
@@ -1797,12 +1814,13 @@ def avaliar(destino, base, env=None, comum=None):
     branch = ref.strip().removeprefix("refs/heads/")  # em --detach, o symbolic-ref não imprime nada: branch vazia
     if outro_origin(g):
         return f"a cópia {real} fica: {OUTRO_ORIGIN}", None
-    antes = sujeira(g, real, worktree, branch)
-    if antes:
-        return antes, None
-    if env:  # COPIA-VARRER-ENVIADAS: o ramo vivo do origin no lugar do fim do item
-        motivo = enviada(g, real, worktree, branch, env)[0]
-        return (motivo, None) if motivo else (None, (g, real, worktree, branch, solto))
+    with ensaio(g, real) if seco else contextlib.nullcontext({}) as so_no_ensaio:  # daqui em diante há busca na rede
+        antes = sujeira(g, real, worktree, branch, **so_no_ensaio)
+        if antes:
+            return antes, None
+        if env:  # COPIA-VARRER-ENVIADAS: o ramo vivo do origin no lugar do fim do item
+            motivo = enviada([*so_no_ensaio.get("desvio", ()), *g], real, worktree, branch, env)[0]
+            return (motivo, None) if motivo else (None, (g, real, worktree, branch, solto))
     motivo = None if solto else fim_do_item(real, branch, base)  # o clone em --detach não é de item: basta estar limpo e na origem
     if motivo:
         return f"o item de {branch} não acabou: {motivo}; a cópia fica", None
@@ -1908,7 +1926,7 @@ def pelo_lixo(real, marca, branch, admin=".git"):
 def limpar(destino, base, seco=False):
     """Apaga a cópia do item que acabou, só limpa e com tudo na origem (LIMPEZA-AO-FIM-DO-ITEM). Com `seco`, só diz se ela sairia e
     por quê, sem apagar nem renomear nada (COPIA-LIMPAR-SECO). Devolve 0, 1 ou 2."""
-    motivo, copia = avaliar(destino, base)
+    motivo, copia = avaliar(destino, base, seco=seco)
     if motivo:
         return recusa(motivo)
     if seco:
@@ -2168,7 +2186,7 @@ def config_da_copia(g):
     return None, dela
 
 
-def conferir_entrada(caminho, dados, base, env=None, entregues=False):
+def conferir_entrada(caminho, dados, base, env=None, entregues=False, seco=False):
     """COPIA-VARRER-SECO: (motivo para a entrada ficar, None) ou o que o avaliar devolve. Nada roda nela antes das condições 2 e 3."""
     topo, comum, url, travadas, vigentes = dados
     nome = os.path.basename(caminho)
@@ -2199,7 +2217,7 @@ def conferir_entrada(caminho, dados, base, env=None, entregues=False):
             return "worktree travada (git worktree lock)", None
     if not entregues and uso_recente(g, real):  # COPIA-APAGA-AO-ENVIAR: o --entregues troca o uso recente pelo HEAD, o inode e o /proc
         return f"uso recente (menos de {RECENTE_S // 60} min) ou que não consegui ler", None
-    motivo, copia = avaliar(real, base, env, comum if entregues else None)  # COPIA-APAGA-AO-ENVIAR (A1 e A6 da segurança)
+    motivo, copia = avaliar(real, base, env, comum if entregues else None, seco)  # COPIA-APAGA-AO-ENVIAR (A1 e A6 da segurança)
     if copia and (vigentes is None or copia[3] in vigentes):
         return "agente vigente (ou não li o agentes.json)", None
     return motivo, copia
@@ -2625,7 +2643,7 @@ def varrer(base, apagar=False, enviadas=False, entregues=False):
         if pedido and marca_de(caminho) != pedido[1]:
             motivo, copia = "ausente ou outra pasta (o inode não é o da linha da fila)", None
         else:
-            motivo, copia = conferir_entrada(caminho, dados, base, env, entregues)
+            motivo, copia = conferir_entrada(caminho, dados, base, env, entregues, not apagar)
         veredito = "fica" if motivo else "sairia"
         if copia:
             branch, solto = copia[3], copia[4]
