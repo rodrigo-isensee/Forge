@@ -599,8 +599,12 @@ def lista_fechada(raiz):
     cod, saida = git_lido(raiz, "ls-remote", "origin", "refs/heads/develop")  # o padrão casa o fim do nome
     if cod and git_lido(raiz, "config", "--get-regexp", r"^remote\.origin\.")[0] != 1:  # 1: nenhuma chave, sem `origin`
         raise Recusa("o origin não respondeu ao git ls-remote ou a config dele não se lê; a lista fechada não se lê (M10.2). Rode "
-                     "git ls-remote origin refs/heads/develop nesta cópia, corrija o que ele acusar (rede, credencial, endereço; só "
-                     "https, ssh e arquivo valem) e repita o comando")
+                     "git ls-remote origin refs/heads/develop nesta cópia. Se ele falhar, corrija o que acusar (rede, credencial, "
+                     "endereço; só https, ssh e arquivo valem); se for a chave ssh na sessão do agente, o sandbox pode escondê-la: "
+                     "repita no seu terminal ou ponha o origin em https, com a credencial na config global do git. Se ele responder, a "
+                     "causa é o que esta leitura ignora por segurança: as variáveis GIT_*, o insteadOf da config global e o "
+                     "core.sshCommand; grave no origin o endereço completo (git remote set-url origin <endereço>) e a chave ou o host "
+                     "no ~/.ssh/config. Depois, repita o comando")
     remoto = [x.split("\t")[0] for x in saida.splitlines() if x.endswith("\trefs/heads/develop")]
     if remoto and not tem_commit(raiz, remoto[0]):
         git_lido(raiz, "fetch", "-q", "origin", "develop")  # uma vez; o resultado vale pelo commit, não pelo código

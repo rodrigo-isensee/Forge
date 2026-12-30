@@ -41,6 +41,27 @@
       "testes": [
         "tests.test_lista_fechada_sem_rede.ListaFechadaSemRede.test_config_que_nao_se_le_recusa"
       ]
+    },
+    {
+      "id": "LSR-M5",
+      "guarda": "E900.1086 (qa A1): a recusa diz a causa quando o git do terminal responde",
+      "arquivo": "bin/forge_pareceres.py",
+      "de": "as variáveis GIT_*, o insteadOf da config global e o \"",
+      "para": "\"",
+      "testes": [
+        "tests.test_lista_fechada_sem_rede.ListaFechadaSemRede.test_atalho_da_config_global_recusa_e_o_endereco_completo_resolve",
+        "tests.test_lista_fechada_sem_rede.ListaFechadaSemRede.test_ssh_do_usuario_nao_roda_e_o_ssh_config_resolve"
+      ]
+    },
+    {
+      "id": "LSR-M6",
+      "guarda": "E900.1086 (qa A2): a recusa diz a saída da chave ssh que a sessão do agente não vê",
+      "arquivo": "bin/forge_pareceres.py",
+      "de": "se for a chave ssh na sessão do agente, o sandbox pode escondê-la: \"",
+      "para": "\"",
+      "testes": [
+        "tests.test_lista_fechada_sem_rede.ListaFechadaSemRede.test_chave_que_a_sessao_nao_ve_recusa_e_diz_a_saida"
+      ]
     }
   ]
 }
