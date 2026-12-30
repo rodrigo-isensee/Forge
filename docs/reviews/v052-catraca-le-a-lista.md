@@ -3,80 +3,69 @@ tipo: review
 contrato: 1
 pedido: v052
 branch: melhoria/v052-catraca-le-a-lista
-commit: c6727e4c1b3d0d03a20f8397d5e3592695683d7d
-parecer: reprovado
+commit: 02787726613a139731bf0c36b758b6bd0447f292
+parecer: aprovado
 revisor: forge:tech-lead
 data: 2026-12-30
 ---
-# Review: v052, etapa E900.1149 (PR 2011, a catraca lê o corpo do PR como a página mostra)
+# Review: v052, etapa E900.1182 (PR 2011, volta 1: só o que mudou)
 
-Reprovado por um bloqueante, além do que o QA já deu: outra forma em que a página mostra `Rótulo: sem afrouxamento`, a develop barra e a branch aceita. A causa comum sai com poucas linhas (abaixo), sem as exceções da linha do rótulo.
+Aprovado. A linha `Rótulo: sem afrouxamento` barra tudo o que a develop barra, e o bloqueante da rodada anterior (E900.1149) está corrigido. O afrouxamento que resta está descrito direito no PR e depende do dono.
 
-afrouxamento real: sim. O passo do texto deixa de barrar linhas do rótulo que a develop barra, e algumas a página mostra. O passo que exige o rótulo do dono para arquivo protegido não muda no diff.
+afrouxamento real: sim. A lista da main, as seções e a linha do teto passam a aceitar duas formas que a develop recusa, as duas à vista na página. A linha do rótulo não afrouxa, e o passo que exige o rótulo do dono para arquivo protegido não muda no diff.
 
-- ci: c6727e4c1b3d0d03a20f8397d5e3592695683d7d verde
-Suíte (10 partes), mutação (8 specs), instalação e conferência da catraca verdes. Fora do verde, só os checks de parecer e de rótulo (`parecer-qa` reprovado, `pareceres`, `bateria` e `catraca` em espera).
+- ci: 02787726613a139731bf0c36b758b6bd0447f292 verde
+Suíte (10 partes), mutação (9 specs do diff), instalação e conferência da catraca verdes. Pendentes só `bateria (espera parecer)` e `catraca (espera rótulo)`.
+
+Delta lido: `d8cf201d0d0e3da1b78a4bf0cf038e3bc7bca209..02787726613a139731bf0c36b758b6bd0447f292`, um commit e cinco arquivos.
 
 ## Achados
-- A1 (bloqueante) tests/catraca.py:2035 · no meio da linha, `--!>` não fecha comentário na página: `x <!--`, a linha `Rótulo: sem afrouxamento` e `--!>` aparecem como texto. A develop barra e a branch aceita (reproduzido). No modo que barra, na dúvida o texto deveria ficar.
-- A2 (recomendado) tests/catraca.py:2514 · somar a leitura da develop à nova na linha do rótulo: 3 linhas novas e 2 trocadas. Tira as exceções dessa linha e fecha o A1 e o bloqueante do QA. Medido: 0 de 7.900 corpos deixam de barrar; no head, 2.585.
-- A3 (recomendado) tests/catraca.py:2026 · comentário fechado no meio da linha, com crase, `<` ou quebra de linha dentro (`nota <!-- use X em crase -->`), corta a leitura: o item visível abaixo é recusado, e a develop o aceita. A mensagem não aponta a causa.
+- A3 (recomendado) tests/catraca.py:2026 · da rodada anterior, segue aberto: comentário fechado no meio da linha com crase ou quebra de linha dentro corta a leitura, e o item visível abaixo é recusado; a develop o aceita (reproduzido). É aperto, não afrouxa.
 
-## Sondas
-- S1 · corpo de 3 linhas: `x <!--`, `Rótulo: sem afrouxamento`, `--!>` · espera: recusa, como na develop, porque a página mostra a linha · obtido: aceita
+## Para o dono: o que passa a ser aceito
+1. **Sinal de abertura de comentário que é só texto.** Um item da lista da main, ou uma seção, passa a contar mesmo depois de um `<!--` citado em código, escapado com barra ou dentro de um atributo HTML de uma linha. Quem lê a página vê o item ou a seção: sim.
+2. **Quebra de linha feita só com CR.** Um item, uma seção ou a linha do teto passa a contar quando a linha começa depois de um CR sozinho. Quem lê a página vê a linha: sim.
 
-## A1: prova
-`violacoes_do_rotulo_declarado`, com o diff em `tests/catraca.py` e o PR sem o rótulo:
+As duas corrigem uma recusa indevida de texto visível. Nenhuma forma escondida passou a contar nas sondas.
 
-~~~text
-meio-exclamacao | develop recusa | head aceita
-controle        | develop recusa | head recusa
-~~~
+## A linha do rótulo barra tudo o que a develop barra?
+Sim, por leitura e por medida.
 
-A página (`gh api markdown`, modo gfm):
+- **Leitura.** `antes` é o mesmo texto que a develop examina: o corte em `k` não muda o resultado, porque depois do último `-->` não há comentário fechado. A expressão nova aceita tudo o que a antiga aceita, e o qualificador do modelo voltou à classe da develop. A linha encontrada em qualquer das duas leituras barra.
+- **Medida.** 25.000 corpos aleatórios, com peças diferentes das do autor (separadores de linha, linha partida, acento decomposto): a develop barra 8.038, e nenhum deixa de barrar.
+- **Casos anteriores.** O bloqueante do review, o do QA e as grafias da linha do modelo citadas pelos três pareceres:
 
 ~~~text
-<p>x &lt;!--<br>
-Rótulo: sem afrouxamento<br>
---!&gt;</p>
+fecho com exclamação no meio da linha | develop barra  | head barra
+cerca recuada, conteúdo na coluna 0   | develop barra  | head barra
+atributo de várias linhas             | develop barra  | head barra
+modelo com imagem                     | develop barra  | head barra
+modelo com entidade nos parênteses    | develop barra  | head barra
+modelo com crase no qualificador      | develop barra  | head barra
+linha comum do modelo                 | develop aceita | head aceita
+entidade no nome                      | develop aceita | head barra
 ~~~
 
-O teste do diff cobre o `--!>` só com o comentário na coluna 0, em que a página esconde a linha. Falta o caso do meio da linha.
+O custo está declarado no PR: segue recusada a linha que a página esconde de um jeito que a develop não reconhece.
 
-## As formas listadas no PR são só essas?
-Não. O A1 é outra, e o QA e a segurança acharam mais. O texto "quando a página não a mostra" também não vale para o A1.
+## As duas formas estão descritas direito no PR?
+Sim.
 
-## Dá para fechar o defeito original sem as exceções que afrouxam?
-Sim, para as duas da linha do rótulo (linha escondida e linha do modelo com entidade). Em `violacoes_do_rotulo_declarado`:
+- Nas mesmas sondas, 2.470 corpos com item e 283 com seção são recusados pela develop e aceitos no head. Em todos, o sinal de abertura aparece como texto na leitura do head: é a forma 1.
+- A forma 2 saiu de casos dirigidos: item, seção e linha do teto depois de CR, recusados na develop e aceitos no head.
+- Na página do GitHub (`gh api markdown`, modo gfm), 8 casos dirigidos de item e seção e uma amostra de 150 corpos aleatórios que mudam de resposta: o texto aparece em todos.
+- A ressalva do PR sobre as seções (só com um fecho mais abaixo) confere: sem o fecho, a develop já aceita.
+- O fragmento do changelog diz o mesmo que o PR.
 
-1. calcular também o texto como a develop o lê: sem `<!--...-->`, em NFKC e sem os cinco invisíveis de antes. A busca do comentário vai só até o último `-->` do corpo, o que mantém o tempo proporcional ao tamanho;
-2. barrar se a linha aparece em qualquer um dos dois textos;
-3. no qualificador do modelo, voltar à classe de marcação da develop (sem crase nem til antes de `real`).
-
-São 3 linhas novas e 2 trocadas no código. Nada que a develop barra nessa linha deixa de ser barrado, e as grafias novas continuam barradas. Resultado numa cópia de sonda:
-
-~~~text
-teste do item: 11 testes; 3 casos mudam de resposta (comentário sem fecho, fecho com exclamação, atributo)
-A1 e o caso do bloqueante do QA: recusa
-20.000 corpos aleatórios, 7.900 barrados pela develop: deixam de barrar 2.585 no head e 0 na alternativa
-~~~
-
-Os 3 casos são a própria exceção: passam a esperar a recusa, como na develop. O custo é manter a recusa de uma linha que a página esconde, o que já acontece hoje. A suíte e a mutação da alternativa não foram rodadas.
-
-Uma variante mais simples dispensa o modo `estrito=False` do leitor e trata entidade, escape e etiqueta de uma linha sobre o texto da develop. Também deu 0 de 7.900, mas 8 casos do teste mudam: 5 são linhas visíveis perto de comentário malformado, que a develop também não pega. A escolha é do autor.
-
-A exceção da lista e das seções (item visível depois de um sinal de comentário citado em código ou escapado) é outra coisa: corrige uma recusa indevida, e o item está à vista. Tirá-la manteria o erro. Se ficar, continua declarada no PR e pede a decisão do dono.
-
-## Resto do diff
-- O teto e a seção `Sem teste` passam pelo mesmo leitor estrito. Conferidos por leitura, sem sonda própria.
-- As trocas nas specs de mutação antigas acompanham o texto novo do código.
-- Tamanho: 106 linhas novas em `tests/catraca.py`, dentro do limite por item.
-- O fragmento do changelog repete as exceções da linha do rótulo: ajustar junto se elas saírem.
+## Testes e specs do delta
+- O teste novo cobre 19 formas que a develop barra. Quatro casos antigos trocaram a linha comum pela grafia com entidade, que só a leitura nova reconhece: continuam medindo essa leitura.
+- Há mutante para cada parte da leitura de antes e para cada lado da busca. As trocas na spec antiga acompanham o texto novo do código.
 
 ## Provas e limites
-- `python3 -m unittest tests.test_catraca_corpo_do_pr` no head: 11 testes, `OK`.
-- As sondas rodaram só a leitura do corpo, com o git e a API simulados. A comparação aleatória não prova ausência de outro caso no head.
-- Os 1.724 corpos reais citados no PR não foram relidos aqui.
+- `python3 -m unittest tests.test_catraca_corpo_do_pr` no head: 12 testes, `OK`.
+- Tempo da linha do rótulo com corpos repetitivos de 65.536 caracteres (10 padrões, com e sem fecho no fim): nenhum passou de 1 segundo.
+- As sondas simulam o git e a API. A comparação aleatória não prova que não haja outra forma na lista e nas seções; na linha do rótulo, a leitura do código cobre isso.
+- As medidas de 80.000 corpos citadas no PR não foram refeitas; as daqui são independentes e apontam o mesmo.
 
 ## Parecer
-Reprovado: A1. A2 é o caminho sugerido para fechar a causa, não uma exigência de forma; A3 não devolve.
+Aprovado. O A3 não devolve. O merge ainda depende do rótulo do dono, pelas duas formas acima.
