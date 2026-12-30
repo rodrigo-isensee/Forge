@@ -22,6 +22,7 @@ import sys
 import tempfile
 import threading
 import time
+import types
 import unittest
 import zlib
 from pathlib import Path
@@ -34,6 +35,9 @@ from apoio_git_armadilha import ATRIBUTOS, QUEM, Armadilha, sh_git  # noqa: E402
 from trocar_texto import trocar  # noqa: E402
 
 RAIZ = Path(__file__).resolve().parent.parent
+sys.path.insert(0, str(RAIZ / "hooks"))
+import _autoria  # noqa: E402
+
 BRANCH, PEDIDO = "melhoria/v9-publicar", "v9"
 
 GH_FALSO = r'''
@@ -169,6 +173,21 @@ class GhFalso(unittest.TestCase):
         p = mock.patch.dict(os.environ, ambiente, clear=True)
         p.start()
         self.addCleanup(p.stop)
+        self.casa_do_dono(self.tmp / "dono")
+
+    def casa_do_dono(self, casa):
+        """A casa do usuário do processo (`pwd`), de onde o `publicar` lê o registro de autoria, e a pasta da máquina dela para quem
+        grava (`FORGE_MAQUINA`): sempre temporárias. Fora de `<tmp>`, o clone de `<tmp>/.forge-contrib/wt/` não é da área."""
+        casa.mkdir(exist_ok=True)
+        self.maquina = casa / ".forge" / "maquina"
+        for troca in (mock.patch("pwd.getpwuid", return_value=types.SimpleNamespace(pw_dir=str(casa))),
+                      mock.patch.dict(os.environ, {"FORGE_MAQUINA": str(self.maquina)})):
+            troca.start()
+            self.addCleanup(troca.stop)
+
+    def registrar(self, base, registro):
+        """O registro de autoria na pasta da máquina, como o hook o grava; `base` é a pasta acima de `.forge/run`."""
+        self.assertTrue(_autoria.gravar(base, registro))
 
     def estado(self, novo=None, **mudar):
         arq = self.tmp / "estado.json"
@@ -1799,12 +1818,9 @@ class Comando(GhFalso):
         arq = self.repo / ".forge" / "pareceres" / pedido / f"{tipo}.md"
         arq.parent.mkdir(parents=True, exist_ok=True)
         arq.write_text(texto, encoding="utf-8")
-        run = self.repo / ".forge" / "run"
-        run.mkdir(parents=True, exist_ok=True)
         if autoria:
-            registro = {"caminho": f".forge/pareceres/{pedido}/{tipo}.md", "sha256": hashlib.sha256(texto.strip().encode()).hexdigest(), "papel": papel}
-            with open(run / "autoria.jsonl", "a", encoding="utf-8") as f:
-                f.write(json.dumps(registro) + "\n")
+            self.registrar(self.repo, {"caminho": f".forge/pareceres/{pedido}/{tipo}.md",
+                                       "sha256": hashlib.sha256(texto.strip().encode()).hexdigest(), "papel": papel})
         return arq
 
     def roda(self, arq):

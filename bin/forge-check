@@ -1647,9 +1647,10 @@ def origin_do_forge(real):
 
 
 def autorias_do_publicar(raiz):
-    """PR-3b: os registros que o `publicar` aceita. Clone da área: só os da pasta de controle (Forge: a da casa do `pwd`; projeto:
-    `<projeto>/.forge/run`), nunca o `.forge/run` do clone (C5); outra cópia do Forge: nenhum (A1, N11: ninguém grava ali); fora
-    disso, os da cópia principal. O registro rastreado pelo git (que o põe no disco sem escrita que o hook veja) ou por link: nenhum."""
+    """PR-3b: os registros que o `publicar` aceita, lidos da pasta da máquina (`_autoria`, v052 E900.1063), que só o hook grava; o
+    `autoria.jsonl` da pasta de controle não vale aqui. A base: no clone da área, a da pasta de controle (Forge: a da casa do `pwd`;
+    projeto: `<projeto>/.forge/run`), nunca a do clone (C5); outra cópia do Forge: nenhum (A1, N11: ninguém grava ali); fora disso, a
+    cópia principal. Com o `autoria.jsonl` rastreado pelo git ou a pasta de controle por link: nenhum."""
     real = Path(os.path.realpath(raiz))
     if clone_da_area(real):
         run = (area_do_forge().parent if real.parent == area_do_forge() else real.parents[2]) / ".forge" / "run"
@@ -1661,7 +1662,12 @@ def autorias_do_publicar(raiz):
         return []
     if git(run, "ls-files", "--error-unmatch", "--", "autoria.jsonl")[0] == 0:
         return []
-    return autorias(real, run / "autoria.jsonl") or []
+    sys.path.insert(0, str(PLUGIN / "hooks"))
+    try:
+        import _autoria
+    finally:
+        sys.path.remove(str(PLUGIN / "hooks"))
+    return _autoria.ler(run.parent.parent) or []
 
 
 def parecer_commitado(raiz, rel):
@@ -5261,7 +5267,8 @@ def recusa_do_publicar(raiz, arquivo):
     ultimo = [r for r in autorias_do_publicar(raiz) if r.get("caminho") == rel_arq][-1:]  # o último entre todas as raízes (N6)
     if (not ultimo or ultimo[0].get("raiz") != (real if clone_da_area(real) else None)  # C4 e N7: a `raiz` entra no casamento
             or ultimo[0].get("sha256") != hash_atual or ultimo[0].get("papel") != papel):
-        saida.append(f"{nome}: autoria: sem registro de que o papel `{papel}` gravou este texto (M9.1) como o último de `{rel_arq}`")
+        saida.append(f"{nome}: autoria: sem registro de que o papel `{papel}` gravou este texto (M9.1) como o último de `{rel_arq}`. "
+                     "Corrigir: o papel regrava o parecer com a ferramenta Write; se repetir, a pasta ~/.forge/maquina tem de ser só do usuário (0700)")
     return campos, texto, sha, saida
 
 

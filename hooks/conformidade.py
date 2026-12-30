@@ -5,7 +5,7 @@ PreToolUse em Bash, Write, Edit, MultiEdit e NotebookEdit: o papel vem do `agent
 `conformidade.json`) e decide quem pode merge, push, PR, escrita em caminho protegido, instalação de pacote e as
 flags proibidas (`--no-verify`, `--force`, `core.hooksPath`). Write/Edit decidem pelo `file_path` normalizado
 (garantido); o Bash é lido como texto (barrado em regra: um script ou ofuscação passa, e o sandbox é a garantia).
-PostToolUse registra a autoria dos pareceres em `.forge/run/autoria.jsonl`.
+PostToolUse registra a autoria dos pareceres em `.forge/run/autoria.jsonl` e na pasta da máquina (`_autoria.py`).
 Falha fechado nas ações críticas (seção 7); `FORGE_GUARDA_ABERTA=1` no ambiente do processo abre a guarda.
 Só age em projeto com `.forge/versao`; quem é a sessão vem de `CLAUDE_PROJECT_DIR` (`identificar_sessao`, R-CONTRIB). Na
 sessão do Forge, fora de projeto, valem as travas (R-MAIN, R-VERIFY, push para a integração, tag v*) para todo papel,
@@ -4991,6 +4991,14 @@ def autoria(hook, guarda, alvos):
                 continue
             with hook.trava(), open(hook.run() / "autoria.jsonl", "a", encoding="utf-8") as f:
                 f.write(json.dumps(registro, ensure_ascii=False) + "\n")
+            gravar_na_maquina(hook.run(), registro)
+
+
+def gravar_na_maquina(run, registro):
+    """O registro que o `parecer publicar` lê (`_autoria`), com a base da pasta de controle `run`; o `autoria.jsonl` dela segue
+    para o `forge-check pr` e a `entrega`. Sem a pasta da máquina, nada gravado: o publicar recusa e diz a correção."""
+    import _autoria  # só aqui: só o parecer gravado o carrega
+    _autoria.gravar(run.parent.parent, registro)
 
 
 def pasta_de_controle_do_clone(real):
@@ -5024,6 +5032,7 @@ def gravar_no_controle(raiz, registro):
             os.close(pasta)
     except OSError:
         return  # o arquivo por link (ELOOP) ou a pasta trocada: nada gravado
+    gravar_na_maquina(destino, registro)
 
 
 def alvos_de_escrita(comando):

@@ -26,8 +26,8 @@
       "id": "3B-M28",
       "guarda": "autorias sem registro devolve None ao publicar (T2)",
       "arquivo": "bin/forge-check",
-      "de": "    return autorias(real, run / \"autoria.jsonl\") or []",
-      "para": "    return autorias(real, run / \"autoria.jsonl\") or None",
+      "de": "    return _autoria.ler(run.parent.parent) or []",
+      "para": "    return _autoria.ler(run.parent.parent) or None",
       "testes": [
         "tests.test_autoria_clone.PublicarForaDaAreaOuRastreado.test_publicar_casa_trocada_no_ambiente_recusa"
       ]
@@ -39,8 +39,7 @@
       "de": "    candidatos = [arquivo] if arquivo else",
       "para": "    candidatos = [arquivo] if False else",
       "testes": [
-        "tests.test_autoria_clone.PublicarDeClone.test_publicar_ignora_autoria_do_proprio_clone",
-        "tests.test_autoria_clone.PublicarDeClone.test_publicar_parecer_gravado_em_clone_passa"
+        "tests.test_vd3_sem_marca.Autorias.test_arquivo_explicito_e_o_lido"
       ]
     },
     {

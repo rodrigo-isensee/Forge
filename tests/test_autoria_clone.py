@@ -19,7 +19,6 @@ import subprocess
 import sys
 import unittest
 from pathlib import Path
-from types import SimpleNamespace
 from unittest import mock
 
 sys.path.insert(0, str(Path(__file__).resolve().parent))
@@ -43,9 +42,7 @@ class AutoriaDeClone(GhFalso):
         self.env = sem_manutencao(self.env)  # o `git` deste módulo roda por `self.env` (test_ambiente_git.LeituraEstatica)
         # A casa do usuário (pwd), de onde o `forge-check` tira a área e a pasta de controle (A2), é o temporário do teste; o hook, em
         # subprocesso, segue a de `HOME` (o ambiente do Claude Code). Sem isto o pwd real da máquina decidiria a área nos testes.
-        dono = mock.patch("pwd.getpwuid", return_value=SimpleNamespace(pw_dir=str(self.tmp)))
-        dono.start()
-        self.addCleanup(dono.stop)
+        self.casa_do_dono(self.tmp)
         # A âncora do Forge do `publicar` (`origin_do_forge`) é o `repository` do manifesto do plugin que roda (o deste repositório);
         # aqui ela é o `ORIGEM` do `gh` falso, e `self.ancora` a troca (None: o manifesto sem `repository`, a âncora ilegível).
         self.ancora = ORIGEM
@@ -84,7 +81,8 @@ class AutoriaDeClone(GhFalso):
                  "tool_use_id": "toolu_1", "cwd": str(cwd)}
         if agent_id:
             corpo["agent_id"] = agent_id
-        return rodar("conformidade", corpo, cwd, extra={"HOME": str(self.tmp), "CLAUDE_PROJECT_DIR": str(sessao or self.sessao)})
+        return rodar("conformidade", corpo, cwd, extra={"HOME": str(self.tmp), "CLAUDE_PROJECT_DIR": str(sessao or self.sessao),
+                                                        "FORGE_MAQUINA": str(self.maquina)})
 
     def hook(self, arq, cwd, sessao=None, papel=PAPEL):
         """O PostToolUse do Write de um subagente, como o Claude Code o chama; a sessão é `CLAUDE_PROJECT_DIR`."""
@@ -97,8 +95,9 @@ class AutoriaDeClone(GhFalso):
         return [json.loads(x) for x in arq.read_text(encoding="utf-8").splitlines()] if arq.exists() else []
 
     def gravados_em_algum_lugar(self):
-        """Todo `autoria.jsonl` do temporário, onde estiver: a guarda negativa não depende do lugar onde um hook errado gravaria."""
-        return sorted(str(p.relative_to(self.tmp)) for p in self.tmp.rglob("autoria.jsonl"))
+        """Todo registro de autoria do temporário, onde estiver (o da máquina também): a guarda negativa não depende do lugar onde um
+        hook errado gravaria."""
+        return sorted(str(p.relative_to(self.tmp)) for p in (*self.tmp.rglob("autoria.jsonl"), *self.maquina.glob("autoria/*.jsonl")))
 
     def regulares(self):
         """Os `autoria.jsonl` que são arquivo regular, sem seguir link de pasta: o que o hook de fato gravou."""
@@ -134,10 +133,13 @@ class AutoriaDeClone(GhFalso):
         return json.dumps(reg | ({"raiz": str(raiz)} if raiz else {})) + "\n"
 
     def registro_em(self, pasta, conteudo):
-        """`<pasta>/autoria.jsonl` com `conteudo`, e o `.gitignore` `*` que a pasta `run/` real traz."""
+        """`<pasta>/autoria.jsonl` com `conteudo`, e o `.gitignore` `*` que a pasta `run/` real traz; as mesmas linhas vão para o
+        registro da máquina com a base dessa pasta: a recusa de cada teste vem da guarda dele, não da falta do registro."""
         pasta.mkdir(parents=True, exist_ok=True)
         (pasta / ".gitignore").write_text("*\n", encoding="utf-8")
         (pasta / "autoria.jsonl").write_text(conteudo, encoding="utf-8")
+        for linha in conteudo.splitlines():
+            self.registrar(pasta.parent.parent, json.loads(linha))
         return pasta / "autoria.jsonl"
 
 

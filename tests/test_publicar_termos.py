@@ -20,7 +20,6 @@ import subprocess
 import sys
 import unittest
 from pathlib import Path
-from types import SimpleNamespace
 from unittest import mock
 
 sys.path.insert(0, str(Path(__file__).resolve().parent))
@@ -50,9 +49,7 @@ class PublicarTermos(base.GhFalso):
     def setUp(self):
         super().setUp()
         self.env = sem_manutencao(self.env)  # a leitura estática do test_ambiente_git lê este módulo
-        dono = mock.patch("pwd.getpwuid", return_value=SimpleNamespace(pw_dir=str(self.tmp)))
-        dono.start()
-        self.addCleanup(dono.stop)
+        self.casa_do_dono(self.tmp)
         self.plugin = self.tmp / "ferramenta"
         (self.plugin / "tests").mkdir(parents=True)
         for pasta in ("bin", "hooks"):
@@ -94,9 +91,9 @@ class PublicarTermos(base.GhFalso):
         rel = f".forge/pareceres/{pedido}/review.md"
         (self.repo / rel).parent.mkdir(parents=True, exist_ok=True)
         (self.repo / rel).write_text(texto, encoding="utf-8")
-        linha = {"caminho": rel, "sha256": hashlib.sha256(texto.strip().encode()).hexdigest(), "papel": "tech-lead",
-                 "raiz": str(self.repo.resolve())}
-        (self.controle / "autoria.jsonl").write_text(json.dumps(linha) + "\n", encoding="utf-8")
+        self.registrar(self.controle.parent.parent, {
+            "caminho": rel, "sha256": hashlib.sha256(texto.strip().encode()).hexdigest(), "papel": "tech-lead",
+            "raiz": str(self.repo.resolve())})
         saida = io.StringIO()
         with contextlib.redirect_stdout(saida), contextlib.redirect_stderr(saida):
             rc = fc().cmd_parecer_publicar(self.repo, str(self.repo / rel))

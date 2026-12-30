@@ -36,7 +36,8 @@ class AutoriaDoPublicar(GhFalso):
         """O PostToolUse do Write, como o Claude Code o chama depois da gravação."""
         entrada = {"tool_name": "Write", "tool_input": {"file_path": str(arq)}, "agent_type": papel,
                    "hook_event_name": "PostToolUse", "tool_use_id": "toolu_1"}
-        r = rodar("conformidade", entrada, self.repo, extra={"CLAUDE_PROJECT_DIR": str(self.repo)})
+        r = rodar("conformidade", entrada, self.repo,
+                  extra={"CLAUDE_PROJECT_DIR": str(self.repo), "FORGE_MAQUINA": str(self.maquina)})
         self.assertEqual(r.returncode, 0, r.stderr)
 
     def registros(self):

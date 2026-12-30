@@ -56,7 +56,7 @@
       "id": "3B-M47",
       "guarda": "o publicar sem os registros lidos (L2)",
       "arquivo": "bin/forge-check",
-      "de": "    return autorias(real, run / \"autoria.jsonl\") or []",
+      "de": "    return _autoria.ler(run.parent.parent) or []",
       "para": "    return None or []",
       "testes": [
         "tests.test_autoria_clone.PublicarDeClone.test_publicar_parecer_gravado_em_clone_passa"

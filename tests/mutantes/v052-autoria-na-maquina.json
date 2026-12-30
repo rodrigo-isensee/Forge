@@ -1,0 +1,68 @@
+{
+  "pedido": "v052-autoria-na-maquina",
+  "executor": "unittest",
+  "mutantes": [
+    {
+      "id": "ANM-M1",
+      "guarda": "E900.1063: o publicar não lê o autoria.jsonl da pasta de controle",
+      "arquivo": "bin/forge-check",
+      "de": "return _autoria.ler(run.parent.parent) or []",
+      "para": "return autorias(real, run / \"autoria.jsonl\") or []",
+      "testes": [
+        "tests.test_autoria_na_maquina.AutoriaNaMaquina.test_linha_a_mao_no_arquivo_antigo_nao_publica",
+        "tests.test_autoria_na_maquina.AutoriaNaMaquina.test_a_linha_a_mao_depois_do_hook_nao_troca_o_autor"
+      ]
+    },
+    {
+      "id": "ANM-M2",
+      "guarda": "E900.1063: sem registro na máquina, o arquivo antigo não serve de recuo",
+      "arquivo": "bin/forge-check",
+      "de": "return _autoria.ler(run.parent.parent) or []",
+      "para": "return _autoria.ler(run.parent.parent) or autorias(real, run / \"autoria.jsonl\") or []",
+      "testes": [
+        "tests.test_autoria_na_maquina.AutoriaNaMaquina.test_linha_a_mao_no_arquivo_antigo_nao_publica",
+        "tests.test_autoria_na_maquina.AutoriaNaMaquina.test_sem_a_pasta_da_maquina_recusa"
+      ]
+    },
+    {
+      "id": "ANM-M3",
+      "guarda": "E900.1063: o hook grava na máquina o parecer da cópia principal",
+      "arquivo": "hooks/conformidade.py",
+      "de": "            gravar_na_maquina(hook.run(), registro)\n",
+      "para": "",
+      "testes": [
+        "tests.test_autoria_na_maquina.AutoriaNaMaquina.test_o_hook_grava_nos_dois_registros_a_mesma_linha"
+      ]
+    },
+    {
+      "id": "ANM-M4",
+      "guarda": "E900.1063: o hook grava na máquina o parecer do clone da área",
+      "arquivo": "hooks/conformidade.py",
+      "de": "    gravar_na_maquina(destino, registro)\n",
+      "para": "",
+      "testes": [
+        "tests.test_autoria_na_maquina.AutoriaNaMaquina.test_cada_papel_publica_o_parecer_que_gravou"
+      ]
+    },
+    {
+      "id": "ANM-M5",
+      "guarda": "E900.1063: a base do registro é a pasta acima da de controle, a mesma de quem lê",
+      "arquivo": "hooks/conformidade.py",
+      "de": "_autoria.gravar(run.parent.parent, registro)",
+      "para": "_autoria.gravar(run, registro)",
+      "testes": [
+        "tests.test_autoria_na_maquina.AutoriaNaMaquina.test_cada_papel_publica_o_parecer_que_gravou"
+      ]
+    },
+    {
+      "id": "ANM-M6",
+      "guarda": "E900.1063: a recusa diz a correção a quem tem parecer em curso na troca",
+      "arquivo": "bin/forge-check",
+      "de": "Corrigir: o papel regrava o parecer com a ferramenta Write; se repetir",
+      "para": "Se repetir",
+      "testes": [
+        "tests.test_autoria_na_maquina.AutoriaNaMaquina.test_parecer_em_curso_na_troca_diz_a_correcao_e_publica_regravado"
+      ]
+    }
+  ]
+}

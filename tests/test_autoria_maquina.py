@@ -236,13 +236,15 @@ class Autoria(unittest.TestCase):
             self.assertFalse(_autoria.gravar(self.base, LINHA))
         self.assertEqual(list(self.casa.iterdir()), [])
 
-    def test_nenhum_outro_arquivo_usa_o_modulo(self):
-        """Ele entra sozinho; o primeiro que o usar troca este teste pelo do uso."""
+    def test_so_o_hook_grava_e_so_o_forge_check_le(self):
+        """v052 E900.1063: um arquivo só grava o registro e um só o lê; nenhum outro de `hooks/` e `bin/` cita o módulo."""
         arquivos = [p for pasta in ("hooks", "bin") for p in (RAIZ / pasta).rglob("*")
                     if p.is_file() and "__pycache__" not in p.parts and p.name != "_autoria.py"]
         self.assertGreater(len(arquivos), 50)
         nome = re.compile(rb"(?<!\w)_autoria(?!\w)")
-        self.assertEqual([str(p) for p in arquivos if nome.search(p.read_bytes())], [])
+        usos = {str(p.relative_to(RAIZ)): sorted(set(re.findall(rb"(?<!\w)_autoria\.(?!py\b)(\w+)", p.read_bytes())))
+                for p in arquivos if nome.search(p.read_bytes())}
+        self.assertEqual(usos, {"hooks/conformidade.py": [b"gravar"], "bin/forge-check": [b"ler"]})
 
 
 if __name__ == "__main__":
