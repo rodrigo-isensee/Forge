@@ -69,7 +69,7 @@
       "de": "if not k.startswith(\"GIT_\")}",
       "para": "if k}",
       "testes": [
-        "tests.test_hook_promocao_sai_do_rascunho.Aprovada.test_sem_a_branch_local_e_com_git_dir_herdado"
+        "tests.test_hook_parecer_git_limpo.Recusas.test_programa_da_promocao_nao_recebe_git_herdado"
       ]
     },
     {

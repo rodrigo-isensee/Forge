@@ -1,0 +1,78 @@
+{
+  "pedido": "v052-hook-git-limpo",
+  "executor": "unittest",
+  "mutantes": [
+    {
+      "id": "M1",
+      "guarda": "o remoto se lê pelo git comum",
+      "arquivo": "hooks/parecer.py",
+      "de": "    lidas = git_na_promocao(raiz, \"o remoto\", \"ls-remote\", \"origin\", *refs)",
+      "para": "    lidas = rodar_na_promocao(raiz, [\"git\", \"ls-remote\", \"origin\", *refs], \"o remoto\", timeout=PRAZO_DA_LEITURA_S)",
+      "testes": [
+        "tests.test_hook_parecer_git_limpo.ConfigDaCopia.test_ssh",
+        "tests.test_hook_parecer_git_limpo.ConfigDaCopia.test_https",
+        "tests.test_hook_parecer_git_limpo.RedeDosHooks.test_todo_hook_usa_o_git_comum_na_rede"
+      ]
+    },
+    {
+      "id": "M2",
+      "guarda": "código diferente de 0 recusa",
+      "arquivo": "hooks/parecer.py",
+      "de": "    if codigo:\n        bloquear(\"R-FLUXO\", f\"promoção: não li {oque}: o git",
+      "para": "    if False:\n        bloquear(\"R-FLUXO\", f\"promoção: não li {oque}: o git",
+      "testes": [
+        "tests.test_hook_parecer_git_limpo.Recusas.test_leitura_sem_resposta_ou_com_erro_recusa"
+      ]
+    },
+    {
+      "id": "M3",
+      "guarda": "prazo vencido na leitura do git recusa",
+      "arquivo": "hooks/parecer.py",
+      "de": "\"GIT_TERMINAL_PROMPT\": \"0\"})\n    except (OSError, ValueError, subprocess.SubprocessError) as erro:",
+      "para": "\"GIT_TERMINAL_PROMPT\": \"0\"})\n    except (OSError, ValueError) as erro:",
+      "testes": [
+        "tests.test_hook_parecer_git_limpo.Recusas.test_leitura_sem_resposta_ou_com_erro_recusa"
+      ]
+    },
+    {
+      "id": "M4",
+      "guarda": "o git não pergunta no terminal nem lê objeto substituído",
+      "arquivo": "hooks/parecer.py",
+      "de": ", ambiente={**SEM_SUBSTITUICAO, \"GIT_TERMINAL_PROMPT\": \"0\"})",
+      "para": ")",
+      "testes": [
+        "tests.test_hook_parecer_git_limpo.Recusas.test_leitura_sem_resposta_ou_com_erro_recusa"
+      ]
+    },
+    {
+      "id": "M5",
+      "guarda": "endereço fora da forma recusa",
+      "arquivo": "hooks/parecer.py",
+      "de": "    if not meu or meu.groups() != do_forge.groups():",
+      "para": "    if meu and meu.groups() != do_forge.groups():",
+      "testes": [
+        "tests.test_hook_parecer_git_limpo.Recusas.test_endereco_fora_da_forma_diz_arquivo_causa_e_correcao"
+      ]
+    },
+    {
+      "id": "M6",
+      "guarda": "endereço de outro repositório recusa",
+      "arquivo": "hooks/parecer.py",
+      "de": "    if not meu or meu.groups() != do_forge.groups():",
+      "para": "    if not meu:",
+      "testes": [
+        "tests.test_hook_parecer_git_limpo.Recusas.test_endereco_fora_da_forma_diz_arquivo_causa_e_correcao"
+      ]
+    },
+    {
+      "id": "M7",
+      "guarda": "a recusa do endereço diz o arquivo",
+      "arquivo": "hooks/parecer.py",
+      "de": "f\" (arquivo: {forge_check().sem_controle(config)})\"",
+      "para": "\"\"",
+      "testes": [
+        "tests.test_hook_parecer_git_limpo.Recusas.test_endereco_fora_da_forma_diz_arquivo_causa_e_correcao"
+      ]
+    }
+  ]
+}
