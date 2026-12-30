@@ -8509,10 +8509,11 @@ class TmpdirComRecuo(unittest.TestCase):
         return re.findall(r".{0,40}\$\{?TMPDIR\b.{0,20}", texto.replace(self.FRASE_DO_ENVIO, ""))
 
     def test_sonda_s1_tmpdir_em_prosa(self):
-        """Sonda S1 do review c17f30e: linha "Pasta do log, se faltar: `$TMPDIR/forge`." após skills/esperar-estado/SKILL.md:36; TmpdirComRecuo e test_pq_sem_variavel_skills"""
+        """Sonda S1 do review c17f30e: linha "Pasta do log, se faltar: `$TMPDIR/forge`." após a linha do cache do `gh` de skills/esperar-estado/SKILL.md; TmpdirComRecuo e test_pq_sem_variavel_skills"""
         linhas = (RAIZ / "skills" / "esperar-estado" / "SKILL.md").read_text(encoding="utf-8").splitlines(keepends=True)
-        self.assertTrue(linhas[35].startswith("Cache do `gh` só de leitura:"), linhas[35])
-        sonda = "".join(linhas[:36] + ["Pasta do log, se faltar: `$TMPDIR/forge`.\n"] + linhas[36:])
+        cache = [n for n, linha in enumerate(linhas, 1) if linha.startswith("Cache do `gh` só de leitura:")]
+        self.assertEqual(len(cache), 1, cache)
+        sonda = "".join(linhas[:cache[0]] + ["Pasta do log, se faltar: `$TMPDIR/forge`.\n"] + linhas[cache[0]:])
         self.assertEqual(len(self.tmpdir_na_esperar(sonda)), 1)
 
 
