@@ -592,10 +592,15 @@ def tem_commit(raiz, sha):
 def lista_fechada(raiz):
     """C2b (M20.1, transição por lista fechada): os números dos PRs que ainda valem pelo parecer em arquivo, lidos de
     `LISTA_FECHADA` (uma lista JSON de inteiros) na develop do `origin`, no commit que o `git ls-remote` lê (M10.1), nunca no head;
-    sem rede, no ref local; os objetos de `git replace` não valem (RQ1 da M10.2). Sem o arquivo, pelo `ls-tree`: None (dormente,
-    o caminho de arquivo segue); entrada que não é arquivo comum ou que não se lê: Recusa (RQ3). Commit remoto fora da cópia: um
+    sem `origin` configurado, no ref local; `origin` que não responde ou cuja config não se lê: Recusa (RQ2 da M10.2, E9 da ADR 0019);
+    os objetos de `git replace` não valem (RQ1 da M10.2). Sem o arquivo, pelo `ls-tree`: None (dormente, o caminho de arquivo
+    segue); entrada que não é arquivo comum ou que não se lê: Recusa (RQ3). Commit remoto fora da cópia: um
     `git fetch origin develop`; se segue fora, Recusa (falha fechada, M10.1). Conteúdo fora da forma: Recusa."""
-    saida = git_lido(raiz, "ls-remote", "origin", "refs/heads/develop")[1]  # sem rede, vazia; o padrão casa o fim do nome
+    cod, saida = git_lido(raiz, "ls-remote", "origin", "refs/heads/develop")  # o padrão casa o fim do nome
+    if cod and git_lido(raiz, "config", "--get-regexp", r"^remote\.origin\.")[0] != 1:  # 1: nenhuma chave, sem `origin`
+        raise Recusa("o origin não respondeu ao git ls-remote ou a config dele não se lê; a lista fechada não se lê (M10.2). Rode "
+                     "git ls-remote origin refs/heads/develop nesta cópia, corrija o que ele acusar (rede, credencial, endereço; só "
+                     "https, ssh e arquivo valem) e repita o comando")
     remoto = [x.split("\t")[0] for x in saida.splitlines() if x.endswith("\trefs/heads/develop")]
     if remoto and not tem_commit(raiz, remoto[0]):
         git_lido(raiz, "fetch", "-q", "origin", "develop")  # uma vez; o resultado vale pelo commit, não pelo código
@@ -604,7 +609,7 @@ def lista_fechada(raiz):
                          "a lista fechada não se lê (M10.1)")
     alvo = remoto[0] if remoto else "refs/remotes/origin/develop"
     if not tem_commit(raiz, alvo):  # com rede, o commit remoto já está na cópia (acima)
-        return None  # sem rede e sem o ref local: dormente, como antes (o RQ2 da M10.2 espera a D-2 do dono)
+        return None  # sem `origin` ou sem a develop nele, e sem o ref local: dormente
     cod, entrada = git_lido(raiz, "ls-tree", "--full-tree", alvo, "--", LISTA_FECHADA)
     if cod == 0 and not entrada:
         return None
