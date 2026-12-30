@@ -6,7 +6,7 @@ Uso: forge-abrir-pr <pedido> (--corpo ARQUIVO | [--secoes ARQUIVO] [--secao TÍT
 Em dois tempos (PR-RASCUNHO-NO-PRIMEIRO-COMMIT, decisão do dono de 30/12): --primeiro-commit abre o rascunho conferindo só o brief, o
 remoto e o conflito, sem os mutantes e a catraca, que levam minutos, e põe `Revisão: ainda não` no topo do corpo; --revisao roda TODAS as
 conferências no head final e, só com tudo verde, troca título e corpo do PR já aberto, com `Revisão: pronto no head <sha40>`: a revisão só
-começa com essa linha no head do PR. Nenhuma das duas tira o PR do rascunho. Sem elas, segue a ordem abaixo.
+começa com essa linha no head do PR. O --revisao recusa se o HEAD mudou durante a conferência ou se a branch não tem PR aberto. Nenhuma das duas tira o PR do rascunho. Sem elas, segue a ordem abaixo.
 Sem --corpo, o corpo sai de `.github/pull_request_template.md` sem os comentários: cada `## Título` recebe o texto dado
 (as seções `## ` do arquivo de --secoes; o --secao, repetível, vale por cima); `O que muda` ganha o pedido, a etapa e
 os arquivos do diff; `Sem teste` só entra se dada. Faltando o texto de `Projeto de origem`, `Situação observada` ou
@@ -316,18 +316,34 @@ def com_revisao(corpo, head):
     return f"{linha}\n\n{LINHA_DE_REVISAO.sub('', corpo)}"
 
 
-def publicar(a, fc, raiz, base, ramo, brief, corpo, faltas):
-    """O fim dos três modos: o remoto e o conflito; sem falta, cria o rascunho ou, no --revisao, troca título e corpo do PR da branch."""
+def head_mudou(fc, raiz, head):
+    """Falta se o HEAD não é mais o `head` lido antes das conferências: o commit novo não passou por elas."""
+    atual = fc.git(raiz, "rev-parse", "HEAD")[1]
+    return [] if atual == head else [f"head: era {head} no início da conferência e agora é {atual}: rode o --revisao de novo"]
+
+
+def sem_pr_aberto(raiz, ramo):
+    """Falta se o PR da branch não está aberto: o `gh pr edit <branch>` também acha o já mesclado ou fechado."""
+    r = subprocess.run(["gh", "pr", "view", ramo, "--json", "state", "--jq", ".state"], cwd=raiz, stdin=subprocess.DEVNULL,
+                       text=True, capture_output=True)
+    return [] if r.stdout.strip() == "OPEN" else [f"PR: {ramo} não tem PR aberto (lido: {(r.stdout + r.stderr).strip()}): abra com --primeiro-commit"]
+
+
+def publicar(a, fc, raiz, base, ramo, brief, corpo, faltas, head):
+    """O fim dos três modos: o remoto e o conflito; sem falta, cria o rascunho ou, no --revisao, troca título e corpo do PR aberto da
+    branch, se o HEAD ainda é o `head` conferido."""
+    acao = ["create", "--draft", "--base", a.base.removeprefix("origin/"), "--head", ramo]
     faltas += conferir_remoto(fc, raiz, ramo)
     faltas += conferir_conflito(fc, raiz, base)
+    if a.revisao:
+        faltas += head_mudou(fc, raiz, head)
+        faltas = faltas or sem_pr_aberto(raiz, ramo)  # o gh só é chamado com tudo verde
+        acao, corpo = ["edit", ramo], com_revisao(corpo, head)
     if faltas:
         return recusar(a.pedido, faltas)
     if brief is None:
         print(f"forge-abrir-pr: aviso: nenhum brief selado de código para {mostrar(ramo)}; o escopo do diff não foi conferido")
-    acao = ["create", "--draft", "--base", a.base.removeprefix("origin/"), "--head", ramo]
-    if a.revisao:
-        acao, corpo = ["edit", ramo], com_revisao(corpo, fc.git(raiz, "rev-parse", "HEAD")[1])
-    r = subprocess.run(["gh", "pr", *acao, "--title", a.titulo, "--body-file", "-"], cwd=raiz,
+    r =subprocess.run(["gh", "pr", *acao, "--title", a.titulo, "--body-file", "-"], cwd=raiz,
                        input=corpo, text=True, capture_output=True)
     print(r.stdout, end="")  # a URL do PR, que o Jarvis lê
     if r.returncode:  # o stderr só sai no erro: no sucesso é a dica do `gh event listen` (GH-DICA-EVENT-LISTEN)
@@ -431,6 +447,7 @@ def main(argv=None):
         print("forge-abrir-pr: fora de um repositório git", file=sys.stderr)
         return 2
     raiz = Path(topo)
+    head = fc.git(raiz, "rev-parse", "HEAD")[1]  # antes de qualquer conferência: é o que o --revisao declara pronto
     base = fc.base_da_entrega(raiz, a.base, so_a_pedida=True)
     cod_mb, mb = fc.git(raiz, "merge-base", base, "HEAD") if base else (1, "")
     cod_ramo, ramo = fc.git(raiz, "branch", "--show-current")
@@ -459,9 +476,9 @@ def main(argv=None):
         corpo = montar_corpo(modelo, a, nomes, dadas)
     else:
         corpo = com_cartoes(corpo, a.cartao)
-    if a.primeiro_commit:
-        return publicar(a, fc, raiz, base, ramo, brief, com_revisao(corpo, None), faltas)
     os.environ.pop("GITHUB_TOKEN", None)
+    if a.primeiro_commit:
+        return publicar(a, fc, raiz, base, ramo, brief, com_revisao(corpo, None), faltas, head)
     catraca = carregar("catraca", AQUI.parent / "tests" / "catraca.py")
     faltas += conferir_mutantes(raiz, mb)
     acusados = []
@@ -469,7 +486,7 @@ def main(argv=None):
     if not das_regras:  # a catraca que falhou não vira `sem afrouxamento`: o marcador fica e o PR não nasce
         corpo = com_rotulo(corpo, linha_do_rotulo(catraca, acusados))
     faltas += das_regras + rodar_catraca(catraca, "pr-texto", raiz, mb, corpo, fc, nomes)
-    return publicar(a, fc, raiz, base, ramo, brief, corpo, faltas)
+    return publicar(a, fc, raiz, base, ramo, brief, corpo, faltas, head)
 
 
 if __name__ == "__main__":  # o teste carrega o módulo para chamar `fora_do_brief` direto

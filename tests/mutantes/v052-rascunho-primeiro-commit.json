@@ -61,6 +61,56 @@
       "testes": [
         "tests.test_abrir_pr_primeiro_commit.PrimeiroCommit.test_revisao_exige_mutantes_catraca_e_texto_do_pr"
       ]
+    },
+    {
+      "id": "M7",
+      "guarda": "o --revisao recusa o head que mudou durante a conferencia",
+      "arquivo": "bin/forge-abrir-pr",
+      "de": "return [] if atual == head else",
+      "para": "return [] if True else",
+      "testes": [
+        "tests.test_abrir_pr_primeiro_commit.PrimeiroCommit.test_revisao_recusa_o_head_que_mudou_durante_a_conferencia"
+      ]
+    },
+    {
+      "id": "M8",
+      "guarda": "o --revisao so edita PR aberto",
+      "arquivo": "bin/forge-abrir-pr",
+      "de": "return [] if r.stdout.strip() == \"OPEN\" else",
+      "para": "return [] if True else",
+      "testes": [
+        "tests.test_abrir_pr_primeiro_commit.PrimeiroCommit.test_revisao_so_edita_pr_aberto"
+      ]
+    },
+    {
+      "id": "M9",
+      "guarda": "com falta, o --revisao nao chama o gh",
+      "arquivo": "bin/forge-abrir-pr",
+      "de": "faltas = faltas or sem_pr_aberto(raiz, ramo)",
+      "para": "faltas = [] or sem_pr_aberto(raiz, ramo)",
+      "testes": [
+        "tests.test_abrir_pr_primeiro_commit.PrimeiroCommit.test_revisao_exige_mutantes_catraca_e_texto_do_pr"
+      ]
+    },
+    {
+      "id": "M10",
+      "guarda": "o --revisao confere se o PR esta aberto",
+      "arquivo": "bin/forge-abrir-pr",
+      "de": "faltas = faltas or sem_pr_aberto(raiz, ramo)",
+      "para": "faltas = faltas or []",
+      "testes": [
+        "tests.test_abrir_pr_primeiro_commit.PrimeiroCommit.test_revisao_so_edita_pr_aberto"
+      ]
+    },
+    {
+      "id": "M11",
+      "guarda": "o gh do --primeiro-commit nao recebe o GITHUB_TOKEN",
+      "arquivo": "bin/forge-abrir-pr",
+      "de": "    os.environ.pop(\"GITHUB_TOKEN\", None)\n    if a.primeiro_commit:",
+      "para": "    if a.primeiro_commit:",
+      "testes": [
+        "tests.test_abrir_pr_primeiro_commit.PrimeiroCommit.test_o_gh_nao_recebe_o_github_token"
+      ]
     }
   ]
 }
