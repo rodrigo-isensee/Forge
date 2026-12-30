@@ -36,16 +36,18 @@ CONFERIDA = "- 2026-01-01 09:20: entrega conferida " + "b" * 40
 AMEACA, PARECER = "docs/security/ameacas/m.md", "docs/security/x.md"
 # Quem abre o pedido direto e pode: não procura prova. Leitor novo que procure prova usa o `bin/forge_check_provas.py`, não entra aqui.
 SEM_PROVA = {
-    # leem decisão, pergunta, etapa, erro ou a última linha, que não saem do pedido
-    "bin/forge-check:dependencias_do_pedido", "bin/forge-check:falhas_de_autorrelato", "bin/forge-check:cmd_retro", "bin/forge-check:ler_registro",
-    "bin/forge-check:cmd_decisoes", "bin/forge-check:decisoes_cobradas", "bin/forge-status:linhas", "bin/forge-vigia:vigiar",
-    "bin/forge_dono.py:cmd_resposta", "bin/forge_dono.py:cmd_fala", "bin/forge_dono.py:cmd_abertas", "bin/forge_erros.py:erros_dos_pedidos",
-    "hooks/meta.py:espera_o_dono",
+    # leem decisão do dono, etapa ou `Depende de:`, que não saem do pedido
+    "bin/forge-check:dependencias_do_pedido", "bin/forge-check:cmd_retro", "bin/forge-check:ler_registro", "bin/forge-check:cmd_decisoes",
+    "bin/forge-check:decisoes_cobradas", "bin/forge-vigia:vigiar",
+    # leem pergunta ao dono, `ERRO-JARVIS` ou a última linha: não são prova, mas somem daqui se quem move as levar para a parte (E900.958)
+    "bin/forge_dono.py:cmd_resposta", "bin/forge_dono.py:cmd_abertas", "hooks/meta.py:espera_o_dono", "bin/forge-check:falhas_de_autorrelato",
+    "bin/forge-status:linhas",
+    "bin/forge_erros.py:erros_dos_pedidos",  # já lê a pasta arquivo/ por conta própria: pelas partes, contaria em dobro
     # escrevem no pedido, ou comparam o arquivo com o que vai ser escrito nele
     "bin/forge-adotar:registrar_pedido", "bin/forge-check:anotar_no_pedido", "bin/forge-check:cmd_arquivar_historico",
     "hooks/conformidade.py:acrescenta_linha_de_portao",
     # citam a pasta dos pedidos e abrem outro arquivo
-    "bin/forge-check:cmd_transcricao_custo", "bin/forge_patch.py:preparar", "bin/forge_voltas.py:cmd_voltas",
+    "bin/forge-check:cmd_transcricao_custo", "bin/forge_patch.py:preparar", "bin/forge_voltas.py:cmd_voltas", "bin/forge_dono.py:cmd_fala",
 }
 PELAS_PARTES = {"expandir", "expandir_com_aviso", "com_as_partes", "ler_pedido", "ler_pedido_inteiro"}
 
