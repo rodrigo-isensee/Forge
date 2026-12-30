@@ -3,79 +3,74 @@ tipo: qa
 contrato: 1
 pedido: v052
 branch: melhoria/v052-copia-criacao-desfaz
-commit: 0463cbc284cde191867a02c1a6d3468ca0a8158e
+commit: a29105be75a0744108e4e84ac9febdd40a498777
 parecer: aprovado
 escopo: incremental
 bugs_criticos: 0
 bugs_altos: 0
 bugs_medios: 0
-bugs_baixos: 1
+bugs_baixos: 2
 data: 2026-12-30
 ---
-# QA: v052, a criação de cópia parada no meio (E900.1240, PR 2010, volta 3)
+# QA: v052, a criação de cópia parada no meio (E900.1261, PR 2010, volta 4)
 
-Aprovado. O A5 fechou: o `post-checkout` da criação por worktree recebe o mesmo que o `git worktree add` puro. A2 e A3 seguem fechados. Sobra um caso estreito, igual no head anterior, como recomendado (A6). Delta revisto: `7e038abfc..0463cbc28`.
+Aprovado. Com os hooks desligados a cópia volta a ser criada, o hook que é link recebe o próprio nome e a parada no meio segue sem sobra. Uma ressalva de texto (A7): chamado de subpasta, o `$0` não é letra por letra o do git puro. Delta revisto: `0463cbc28..a29105be7`.
 
-- ci: 0463cbc284cde191867a02c1a6d3468ca0a8158e verde
-<!-- gh pr checks 2010: as 10 partes da suíte e as specs de mutantes do diff em pass. Fora os `bateria`, em aberto só os estados de parecer (`pareceres` e `parecer-seguranca`, este ainda com o veredito da volta anterior). -->
-afrouxamento real: não. Nenhuma recusa nem conferência existente fica mais fraca. O delta troca o passo que grava os arquivos e chama o hook do repositório como o git o chamaria.
+- ci: a29105be75a0744108e4e84ac9febdd40a498777 verde
+<!-- gh pr checks 2010: as 10 partes da suíte e as specs de mutantes do diff em pass; em aberto só a espera do parecer. -->
+afrouxamento real: não. Nenhuma recusa nem conferência existente fica mais fraca. Muda só a montagem do caminho do `post-checkout`; o hook continua o do repositório de quem chamou.
 
 ## Achados
-- A6 (recomendado) bin/forge-copia:368 · com terminal, SIGTERM só na ferramenta mata o filho direto e não o neto: hook que deixa um processo a gravar pelo caminho inteiro recria o destino depois do desfazer, e repetir recusa. Igual em c8f3ae82c.
+- A6 (recomendado) bin/forge-copia:368 · com terminal, SIGTERM só na ferramenta mata o filho direto e não o neto: hook que deixa um processo a gravar pelo caminho inteiro recria o destino depois do desfazer. Segue do parecer anterior; a função não mudou.
+- A7 (recomendado) bin/forge-copia:235 · de subpasta, com pasta de hooks padrão ou relativa, o `$0` traz `sub/../` (git puro: sem). Mesmo arquivo, nome e pasta; corte textual do `$0` acha outra raiz. No head 0463cbc28, padrão e `.hk` vinham iguais ao git.
 
-## A5: fechado (CT-08)
-Repositório e HOME descartáveis; o hook grava argumentos, `$0`, pasta, arquivos, entrada, umask, sinais, descritores, `GIT_*`, `PATH` e `PWD`. Três implementações: `git worktree add` puro, develop (bb8a7215) e head.
+## Delta (CT-09)
+Repositório e HOME descartáveis; o hook grava `$0`, argumentos, pasta atual e pasta do `$0`. `git worktree add` puro contra o head, na raiz, em subpasta e em sub-subpasta: 17 configurações, 51 cenários. Git 2.53.0.
 
-Cenários (13): `core.hooksPath` relativo chamado da raiz, de subpasta, de worktree ligada e de subpasta dela; hooks padrão da raiz e de subpasta; `core.hooksPath` absoluto e com `~`; hook sem shebang, sem permissão de executar e que sai com erro; `GIT_*` de quem chama; `GIT_EXEC_PATH` já no ambiente.
+Configurações: padrão; `/dev/null`; vazio; relativa (`.hk`, `./.hk/`, com espaço e metacaracteres); relativa sem hook (duas); absoluta (simples e com espaço); pasta que é link (relativa e absoluta); link quebrado de pasta; hook que é link; hook link quebrado; hook que é diretório; hook que sai 7.
 
-- Head igual ao puro nos 13 quanto a qual hook roda, argumentos (ref nulo, sha, 1), pasta e ambiente `GIT_*` e `PATH`; `GIT_DIR` e `GIT_WORK_TREE` postos pelo git não chegam ao hook.
-- A única diferença vista é `OLDPWD`, que o `sh` intermediário preenche com a pasta de quem chamou. Não é achado.
-- Sem permissão de executar, o hook não roda em nenhuma das três; o head não imprime a dica do git. Cosmético, não é achado.
-- Hook que sai com erro: o puro sai 7 e deixa tudo; a develop sai 1, apaga a branch e deixa pasta e registro; o head sai 1 e não deixa nada. A diferença para a develop é anterior a este delta e segue a regra de não deixar nada pela metade.
+| Pedido | Resultado |
+|---|---|
+| hooks desligados | igual ao puro nos 3 lugares: cópia criada, rc 0, sem hook. Em 0463cbc28 saía 1 e nada ficava |
+| qual hook roda, argumentos, pasta | igual ao puro nos 51 |
+| `$0` na raiz | igual ao puro em todas as configurações que rodam hook |
+| `$0` com pasta absoluta | igual ao puro nos 3 lugares |
+| `$0` de subpasta, padrão ou relativa | difere só pelo `sub/../` (A7); o `cd` na pasta do `$0` chega ao mesmo lugar |
+| hook link e pasta link | o `$0` guarda o nome do link, como o git; em 0463cbc28 vinha o alvo |
+| sem hook (links quebrados, pasta sem hook) | nenhum roda, nas duas |
+| hook que é diretório ou sai com erro | o head sai 1 e não deixa pasta nem branch; o puro sai 1 ou 7 e deixa o que deixa. Mesmo rc e mesma limpeza de 0463cbc28 |
 
-## A2 e A3: seguem fechados
-80 rodadas, destino ausente e vazio alternados; cada parada conferiu pasta, branch e registro, e repetiu a criação.
+## A7: passos, esperado e obtido
+Severidade: baixa. Dono: `tech-lead`. Vira cartão. Não bloqueia: o arquivo que roda, o nome e a pasta a que o `$0` leva são os do git.
 
-| Parada | Ctrl-C em terminal | SIGTERM na ferramenta | SIGTERM no grupo | SIGTERM na ferramenta, com terminal |
-|---|---|---|---|---|
-| na gravação (`read-tree`, 3000 arquivos) | 16 | 12 | 12 | - |
-| dentro do hook | 6 | 6 | 6 | 6 |
-| dentro do hook que abre um neto | 4 | 4 | 4 | 4 |
+1. num repositório com `core.hooksPath=.hk` e uma subpasta `sub`, um `post-checkout` que grava `$0` e `basename "${0%/.hk/*}"`;
+2. de `sub`, `git worktree add` e depois a criação por worktree do forge-copia.
 
-As 80 sem sobra e com repetição rc=0. Na última coluna a ferramenta era a líder da sessão do terminal, e a saída dela encerra o neto; o A6 é o caso em que não é.
+Esperado, como no git: `<repo>/.hk/post-checkout` e o nome do repositório. Obtido: `<repo>/sub/../.hk/post-checkout`, e o mesmo corte dá `..`. O mesmo `sub/../` ocorre sem `core.hooksPath` (`<repo>/sub/../.git/hooks/post-checkout`). O teste do módulo não vê a diferença porque compara o nome do `$0` e a pasta já resolvida.
 
-## A6: passos, esperado e obtido
-Severidade: baixa. Dono: `tech-lead`. Destino: E900.1030. Não bloqueia: pede terminal, sinal enviado só ao pid da ferramenta e um hook com processo próprio que grava pelo caminho inteiro do destino.
-
-1. `post-checkout`: `sh -c 'while :; do mkdir -p <destino>/neto/x; sleep 0.05; done'`;
-2. num terminal com um shell à frente (a ferramenta não é a líder da sessão), criar a worktree e mandar SIGTERM ao pid da ferramenta.
-
-Esperado: a pasta não volta. Obtido: a ferramenta diz `apaguei o que ela criou`, o neto recria o destino e repetir sai 2 (`o destino já existe`). No head, 2 sobras em 4 (destino ausente e vazio); em c8f3ae82c, o mesmo, 2 em 4. Sem o neto, 4 em 4 limpas. A função `filho` não mudou no delta.
+## A6
+Não reproduzido de novo nesta volta: passos no parecer anterior (commit 4deb8f42b). Severidade baixa, destino E900.1030.
 
 ## Critério → teste → resultado
-Os critérios vêm das etapas E900.1029 e E900.1240; não há especificação com `CA-n`.
-
 | Critério | Teste | Fronteira protegida | Resultado |
 |---|---|---|---|
-| CA-1: parados por Ctrl-C ou SIGTERM, criar e clonar não deixam nada pela metade, e repetir funciona | rodadas de parada acima e o módulo | momento do sinal | passou (A6 recomendado) |
+| CA-1: parados por sinal, criar e clonar não deixam nada pela metade, e repetir funciona | testes de parada do módulo (amostra, sem as 80 rodadas) | momento do sinal | passou (A6 recomendado) |
 | CA-2: o que já existia fica | testes `SoODesta` | destino não vazio | passou |
-| CA-3: duas criações no mesmo destino, só sai o que a própria chamada criou | testes `DuasNoMesmoDestino` | concorrência | passou |
-| CA-4: a criação comum segue igual | CT-08 | qual hook, argumentos e ambiente | passou (A5 fechado) |
+| CA-3: duas criações no mesmo destino | testes `DuasNoMesmoDestino` | concorrência | passou |
+| CA-4: o hook do projeto é chamado como o git chama | CT-09 e `HookDaCriacao` | pasta de hooks e de chamada | passou com ressalva (A7) |
 | CA-5: os testes novos provam o conserto | vermelho abaixo | base sem o conserto | passou |
+| CA-6: com os hooks desligados a cópia é criada | CT-09 e o teste novo | `/dev/null`, vazio | passou |
 
 ## Testes e mutação
-`python3 -m unittest -q tests.test_copia_criacao_desfaz` no head: `Ran 45 tests`, `OK`.
+`python3 -m unittest -q tests.test_copia_criacao_desfaz` no head: `Ran 47 tests`, `OK`.
 
-Vermelho, manual, numa cópia descartável do head com o `bin/forge-copia` de c8f3ae82c, classe `HookDaCriacao`: `Ran 5 tests`, `FAILED (failures=7)`, os cinco testes caem.
+Vermelho, manual, numa cópia descartável do head com o `bin/forge-copia` de 0463cbc28, classe `HookDaCriacao`: `Ran 7 tests`, `FAILED (failures=3)`.
 
 ```
-FAIL: test_a_parada_no_meio_do_hook_desfaz_tudo (em_grupo=False e True)
-FAIL: test_o_git_dir_de_quem_chamou_nao_chega_ao_hook
-FAIL: test_o_hook_sem_permissao_de_executar_nao_roda_nem_barra
-FAIL: test_recebe_o_mesmo_que_o_git_worktree_add_da (pasta='origem' e 'sub')
-FAIL: test_sem_saber_qual_e_o_hook_a_criacao_falha_e_se_desfaz
+FAIL: test_com_os_hooks_desligados_a_copia_nasce_como_no_git
+      AssertionError: Tuples differ: (1, False) != (0, False)
+FAIL: test_o_hook_que_e_um_link_recebe_o_proprio_nome (pasta relativa e absoluta)
+      AssertionError: Lists differ: ['nome despacho'] != ['nome post-checkout']
 ```
 
-Mutantes: a rodada é a do CI, verde no head. `bin/forge-mutante --cobertura --base 7e038abfc` dá `bin/forge-copia:557` como coberta por mutante declarado.
-
-Carga alta na rodada (loadavg entre 14 e 20): as contagens de sorteio são indicativas. Acessibilidade fora do escopo (não há tela).
+Mutantes: a rodada é a do CI, verde no head. `bin/forge-mutante --cobertura --base 0463cbc28` não lista condição descoberta. Acessibilidade fora do escopo (não há tela).
