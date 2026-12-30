@@ -174,12 +174,15 @@ class LeituraComProxy(unittest.TestCase):
                 self.assertEqual(self.repassadas(forma(*fora, *do_proxy)), do_proxy)
 
     def test_a_config_da_copia_nao_passa_por_do_ambiente(self):
-        """Nem a da cópia onde a leitura roda, nem a dos arquivos que o ambiente aponta."""
+        """Nem a da cópia onde a leitura roda, nem a dos arquivos que o ambiente aponta. Pela função, e não pela diferença das
+        `repassadas`: o par da cópia estaria nos dois lados e sumiria dela."""
         self.git("config", "http.proxy", "http://copia.invalid")
         outro = self.tmp / "outro"
         self.git("config", "--file", str(outro), "http.proxy", "http://outro.invalid")
-        self.assertEqual(self.repassadas({"GIT_DIR": str(self.repo / ".git"), "GIT_CONFIG_GLOBAL": str(outro),
-                                          "GIT_CONFIG_SYSTEM": str(outro), "GIT_CONFIG_NOSYSTEM": "0"}), [])
+        env = {k: v for k, v in os.environ.items() if not k.startswith("GIT_")}
+        with mock.patch.dict(os.environ, {"GIT_DIR": str(self.repo / ".git"), "GIT_CONFIG_GLOBAL": str(outro),
+                                          "GIT_CONFIG_SYSTEM": str(outro), "GIT_CONFIG_NOSYSTEM": "0"}):
+            self.assertEqual(fp().proxy_do_ambiente(str(self.repo), env), [])
 
     def test_o_insteadof_do_ambiente_nao_desvia_o_origin(self):
         desvio = (f"url.{self.tmp}/nao-existe.insteadOf", f"https://127.0.0.1:{self.origem}/r.git")
