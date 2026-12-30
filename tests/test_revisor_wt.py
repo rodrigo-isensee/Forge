@@ -83,11 +83,11 @@ class PrLeParecerConferido(ComParecer):
     def test_sha_que_o_git_nao_le_e_violacao_so_na_branch_de_trabalho(self):  # falha fechada; na integração, como hoje
         self.historico(SHA_FALSO)
         self.assertEqual(self.novas(), [f"docs/pedidos: parecer conferido {SHA_FALSO[:7]}: o git não lê o commit nem o pai dele; "
-                                        "rode git fetch (VOLTAS-REVISOR-WT)"])
+                                        f"rode git fetch origin {SHA_FALSO} (VOLTAS-REVISOR-WT)"])
         self.assertEqual(self.novas(ref="develop", pedido="p1"), [])  # integração: fora do `de_trabalho`
 
     def test_sha_ilegivel_de_outra_branch_nao_conta_e_o_da_branch_sim(self):  # K-156 pela ref (A1 e S1 a S4 da segurança)
-        erro = f"docs/pedidos: parecer conferido {SHA_FALSO[:7]}: o git não lê o commit nem o pai dele; rode git fetch (VOLTAS-REVISOR-WT)"
+        erro = f"docs/pedidos: parecer conferido {SHA_FALSO[:7]}: o git não lê o commit nem o pai dele; rode git fetch origin {SHA_FALSO} (VOLTAS-REVISOR-WT)"
         de = lambda b: PARECER.format(branch=b, commit=self.c1, parecer="aprovado", data="2026-11-06")  # noqa: E731
         git("switch", "-q", "develop", cwd=self.repo)  # o item mesclado por squash: o parecer dele está na base, com a branch: dele
         self.commitar({"docs/reviews/outra.md": de("melhoria/outra"), "docs/security/outra.md": de("melhoria/outra"),

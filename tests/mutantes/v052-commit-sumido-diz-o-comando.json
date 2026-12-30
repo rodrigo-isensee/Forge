@@ -1,0 +1,16 @@
+{
+  "pedido": "v052-commit-sumido-diz-o-comando",
+  "executor": "unittest",
+  "mutantes": [
+    {
+      "id": "M1",
+      "guarda": "E900.1068: a mensagem dá o git fetch do próprio sha, que traz o commit de PR com a branch apagada",
+      "arquivo": "bin/forge-check",
+      "de": "rode git fetch origin {p} (VOLTAS-REVISOR-WT)",
+      "para": "rode git fetch origin (VOLTAS-REVISOR-WT)",
+      "testes": [
+        "tests.test_commit_sumido_diz_o_comando.ComandoDaMensagem.test_o_comando_da_mensagem_traz_o_commit_de_branch_apagada"
+      ]
+    }
+  ]
+}

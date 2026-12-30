@@ -1,0 +1,67 @@
+{
+  "pedido": "v052",
+  "executor": "unittest",
+  "mutantes": [
+    {
+      "id": "LSR-M1",
+      "guarda": "E900.1086: o origin que não responde recusa",
+      "arquivo": "bin/forge_pareceres.py",
+      "de": "    if cod and git_lido(raiz, \"config\", \"--get-regexp\", r\"^remote\\.origin\\.\")[0] != 1:",
+      "para": "    if False:",
+      "testes": [
+        "tests.test_lista_fechada_sem_rede.ListaFechadaSemRede.test_origin_que_nao_responde_recusa_e_diz_o_que_fazer"
+      ]
+    },
+    {
+      "id": "LSR-M2",
+      "guarda": "E900.1086: com resposta do ls-remote, nada recusa",
+      "arquivo": "bin/forge_pareceres.py",
+      "de": "    if cod and git_lido(raiz, \"config\"",
+      "para": "    if git_lido(raiz, \"config\"",
+      "testes": [
+        "tests.test_lista_fechada_sem_rede.ListaFechadaSemRede.test_com_resposta_nada_muda"
+      ]
+    },
+    {
+      "id": "LSR-M3",
+      "guarda": "E900.1086: sem origin configurado, vale o ref local",
+      "arquivo": "bin/forge_pareceres.py",
+      "de": "    if cod and git_lido(raiz, \"config\", \"--get-regexp\", r\"^remote\\.origin\\.\")[0] != 1:",
+      "para": "    if cod:",
+      "testes": [
+        "tests.test_lista_fechada_sem_rede.ListaFechadaSemRede.test_sem_origin_vale_o_ref_local"
+      ]
+    },
+    {
+      "id": "LSR-M4",
+      "guarda": "E900.1086: a config que não se lê recusa, não conta como sem origin",
+      "arquivo": "bin/forge_pareceres.py",
+      "de": "r\"^remote\\.origin\\.\")[0] != 1:",
+      "para": "r\"^remote\\.origin\\.\")[0] == 0:",
+      "testes": [
+        "tests.test_lista_fechada_sem_rede.ListaFechadaSemRede.test_config_que_nao_se_le_recusa"
+      ]
+    },
+    {
+      "id": "LSR-M5",
+      "guarda": "E900.1086 (qa A1): a recusa diz a causa quando o git do terminal responde",
+      "arquivo": "bin/forge_pareceres.py",
+      "de": "as variáveis GIT_*, o insteadOf da config global e o \"",
+      "para": "\"",
+      "testes": [
+        "tests.test_lista_fechada_sem_rede.ListaFechadaSemRede.test_atalho_da_config_global_recusa_e_o_endereco_completo_resolve",
+        "tests.test_lista_fechada_sem_rede.ListaFechadaSemRede.test_ssh_do_usuario_nao_roda_e_o_ssh_config_resolve"
+      ]
+    },
+    {
+      "id": "LSR-M6",
+      "guarda": "E900.1086 (qa A2): a recusa diz a saída da chave ssh que a sessão do agente não vê",
+      "arquivo": "bin/forge_pareceres.py",
+      "de": "se for a chave ssh na sessão do agente, o sandbox pode escondê-la: \"",
+      "para": "\"",
+      "testes": [
+        "tests.test_lista_fechada_sem_rede.ListaFechadaSemRede.test_chave_que_a_sessao_nao_ve_recusa_e_diz_a_saida"
+      ]
+    }
+  ]
+}
