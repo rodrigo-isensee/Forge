@@ -3,81 +3,78 @@ tipo: qa
 contrato: 1
 pedido: v052
 branch: melhoria/v052-fechar-diz-o-que-houve
-commit: 1ec2586877c2d357c2cee03521a7b7f3c6124c59
+commit: 705a5c7d6698aa7985e253419c99eba9e5391511
 parecer: aprovado
-escopo: completo
+escopo: incremental
 bugs_criticos: 0
 bugs_altos: 0
-bugs_medios: 1
+bugs_medios: 0
 bugs_baixos: 1
 data: 2026-12-30
 ---
-# QA: v052, o fechamento diz o que houve (PR 1996, E900.1020)
+# QA: v052, o fechamento diz o que houve (PR 1996, E900.1047)
 
-- ci: 1ec2586877c2d357c2cee03521a7b7f3c6124c59 verde
+- ci: 705a5c7d6698aa7985e253419c99eba9e5391511 verde
 
-Lido antes dos pareceres na branch: o único check pendente era `bateria (espera parecer)`.
+Revalidação sobre o delta desde `1ec2586877c2d357c2cee03521a7b7f3c6124c59`, aprovado antes (E900.1020). Lido antes do envio deste parecer: o único check pendente era `bateria (espera parecer)`.
 
-afrouxamento real: não. O recomeço roda a cadeia desde o passo 1 e repete pareceres, 2b, rótulo, checks e CI da base antes da segunda junção, uma vez só; o passo 6 segue conferindo estado, head, base e commit de merge; o título do PR da versão só repete regras declaradas em itens que o dono já rotulou, e o rótulo do PR da main continua sendo dele.
+afrouxamento real: não. O delta acrescenta paradas (PR fechado; na repetição, PR que não é o da 1.ª rodada ou juntado com outro head) e leituras de estado. O passo 6 só deixa de esperar, conferir a base e juntar quando o PR já é lido como MERGED com o head conferido e não há o que juntar; a conferência final de estado, head, base e commit de merge continua valendo.
 
 ## Achados
 
-- A1 (recomendado) bin/forge-fechar:1787 · Outra sessão junta o PR no rascunho, durante o `gh pr ready`: o passo 6 para com "nada foi mesclado" com o PR já MERGED. Igual na develop e no head, fora do diff. Rodar de novo, após o fetch pedido, resolve.
-- A2 (recomendado) bin/forge-fechar:1913 · No recomeço, a parada do 2b por conflito diz "nenhum PR foi aberto" com o PR aberto pela própria rodada (a de patch mudado diz "nada foi enviado nem aberto"). Texto anterior ao diff, alcançado agora por um caminho novo.
+- A3 (recomendado) bin/forge-fechar:3250 · Outra sessão junta o PR durante o 2b da repetição: o head com a base sobe e o passo 3 para com rc 1 ("MERGED com outro head"), embora o PR tenha sido juntado com o head conferido antes. Não abre outro PR nem nega a junção; rodar de novo para no 2b.
+
+## Situação dos achados anteriores
+- A1 (junção de outra sessão durante o `gh pr ready` saía como "nada foi mesclado"): corrigido. No head, rc 0 e "já consta MERGED".
+- A2 (parada do 2b na repetição dizia "nenhum PR foi aberto"): corrigido, com teste no módulo (conflito e patch mudado).
 
 ## Teste de negócio
-Não nos dois (mensagem de ferramenta do time; não muda tela ou API de produto, acesso, dado pessoal nem regra de cálculo). Severidade: A1 média, A2 baixa; cada um vira cartão.
+A3: não (mensagem de ferramenta do time; não muda tela ou API de produto, acesso, dado pessoal nem regra de cálculo). Severidade baixa: janela estreita, mensagem sem afirmação falsa e nada juntado a mais; vira cartão.
 
 ## Critério → teste → resultado
-Os cinco consertos e a busca sem refspec; "lado a lado" é a mesma cena no código da develop e no do head, com repositório, remoto e `gh` descartáveis.
+"Lado a lado" é a mesma cena no código da develop e no do head, com repositório, remoto e `gh` descartáveis. O `gh` falso recusa a junção de PR fechado ou juntado, como o GitHub.
 
 | Critério | Teste | Fronteira protegida | Resultado |
 |---|---|---|---|
-| Base anda na junção: confere de novo e junta o head novo | `BaseAndaNaJuncao` e cenas QA 1 a 6 | teto de 1 repetição | passou |
-| PR juntado por outra sessão: 6a e 6b não negam a junção | `MescladoPorOutraSessao` e cenas QA 7 a 11 | estado ilegível, outro head | passou; ver A1 |
-| Ensaio para onde a rodada real para pelo patch; o log só cita head enviado | `EnsaioELogDo2b` e cena QA 12 | envio recusado, leitura que falha | passou |
-| Parecer conferido já corrigido não é avisado | `ParecerCorrigido` e cenas QA 13 a 15 | correção errada ou inexistente | passou |
-| PR da versão leva no título as regras dos itens | `TituloDaMain` | sem item, sem leitura, sem repetir ID | passou |
-| 2b e 6a pedem a busca que resolve sem o refspec padrão | `BuscaSemRefspecNaRodadaReal` | clone sem refspec | passou |
-| Fechamento comum sai igual | cenas QA 16 a 20 | rascunho, ensaio, base já andada | passou |
+| PR juntado por outra sessão, em cada passo e na repetição | `OutraSessaoNoPasso6`, `MescladoPorOutraSessao`, cenas "junta" | cada leitura do `gh`, antes e depois da 1.ª junção recusada | passou; ver A3 |
+| PR fechado por outra sessão | `PrDaPrimeiraRodada`, cenas "fecha" | antes e depois da 1.ª junção recusada, head já na base | passou |
+| PR fechado e reaberto | cenas "reabre" | reaberto antes e depois da leitura que decide | passou |
+| Head do PR trocado | `PrDaPrimeiraRodada`, cenas "troca" | cada leitura do head | passou: o head trocado nunca foi juntado |
+| Nenhuma mensagem afirma o contrário do que houve | todas as cenas | estado ilegível, PR ainda não aberto | passou |
+| Na repetição, só o PR da 1.ª rodada | `PrDaPrimeiraRodada` | outro PR aberto no lugar, opção interna sem número | passou: nenhum segundo PR criado |
+| Fechamento comum sai igual | comparação de 5 rodadas | ensaio, rascunho, base já andada | passou |
 
 ## Cenários e resultado real
 
-Módulo no head: `python3 -m unittest tests.test_fechar_diz_o_que_houve`: 29 testes, OK. A suíte inteira não foi rodada aqui: vale o CI do head.
+Módulo no head: `python3 -m unittest tests.test_fechar_diz_o_que_houve`: 46 testes, OK. A suíte inteira não foi rodada aqui: vale o CI do head.
 
-| Cena | Develop | Head |
+Matriz: outra sessão age (junta, fecha, fecha e reabre, troca o head) na N-ésima chamada de cada leitura ou escrita no `gh` (lista de PRs, checks, rótulos, CI da base, leitura do PR antes da junção, check-runs, `pr ready`, estado de merge, junção), com a base andando na junção. Head: 108 cenas, 52 delas com a ação depois da 1.ª junção recusada. Develop: 52 cenas (não há repetição).
+
+| Cenas | Develop | Head |
 |---|---|---|
-| 1. base anda uma vez | rc 1, "o merge falhou" | rc 0, traz a base, junta o head novo |
-| 2. o mesmo com rascunho | rc 1 | rc 0, um só `gh pr ready` |
-| 3. base anda duas vezes | rc 1 | rc 1 no teto, duas tentativas, nenhuma junção |
-| 4. branch fora de `melhoria/` | rc 1 | rc 0, repete sem trazer a base (E8) |
-| 5. ensaio | rc 0, sem junção | rc 0, sem junção |
-| 6. lote com a base andando no primeiro item | rc 1, lote parado | rc 0, o recomeço passa pelo lote (o `gh` falso tem um estado só para os dois PRs: o segundo item não prova a junção dele) |
-| 7. outra sessão junta nos checks do passo 4 | diz "a develop andou" e segue | diz "já consta MERGED por outra sessão" |
-| 8. junta na leitura do CI da base (6b) | rc 0 | rc 0 |
-| 9. junta na releitura dos check-runs do passo 6 | rc 0 | rc 0 |
-| 10. junta na leitura do estado de merge ou no `gh pr ready` | rc 1, "nada foi mesclado" | igual (A1) |
-| 11. junta no próprio `gh pr merge` | rc 0 | rc 0 |
-| 12. base nova na repetição com conflito ou patch mudado | não há repetição | para no 2b sem segunda junção (A2) |
-| 13. correção que aponta commit sem o blob | avisa | avisa |
-| 14. correção com commit que não existe | avisa | avisa |
-| 15. correção certa | avisa | não avisa |
-| 16 a 20. comum, ensaio, base já andada, ensaio com base andada, rascunho | referência | mesmo rc e mesmas escritas no `gh`; stderr igual; no stdout só mudam o nome do log e, com a base andada, a ordem da linha "pareceres de X valem para Y", agora depois do envio |
+| junta | 6 cenas param com "nada foi mesclado" e o PR já MERGED | nenhuma nega a junção; a única parada é a do A3 |
+| fecha | para sem juntar, em parte depois de gastar a espera do estado de merge | para na hora, "fechado sem junção" ou "não está mais aberto"; na própria junção, "o merge falhou" |
+| fecha e reabre | para com "o merge falhou" | segue e junta, ou para sem juntar conforme a leitura que viu o fechamento |
+| troca o head | para sem juntar | para sem juntar o head trocado, na 1.ª rodada e na repetição |
+
+Duas cenas do head (fechar, ou fechar e reabrir, na 3.ª leitura do CI da base) foram descartadas: a ação cai depois da junção feita, e o GitHub não fecha PR juntado.
+
+Fechamento comum, ensaio, base já andada, ensaio com base andada e rascunho: mesmo rc, mesmas escritas no `gh` e stderr igual; no stdout mudam o nome do log e, com a base andada, a posição da linha do merge limpo.
 
 A frase "Base branch was modified" vem do `gh` falso; não foi provocada no GitHub.
 
 ## Vermelho antes do verde
 
-`bin/forge-testes --vermelho 9466a76067c313ab4ec8d372e86dee2078be8bea --modulos test_fechar_diz_o_que_houve`
+`bin/forge-testes --vermelho 1ec2586877c2d357c2cee03521a7b7f3c6124c59 --modulos test_fechar_diz_o_que_houve`
 
 ```
-vermelho: base=9466a76067c3 head=1ec2586877c2 módulos=test_fechar_diz_o_que_houve (restrito por --modulos)
-revertidos à base: bin/forge-fechar, changelog.d/v052-fechar-diz-o-que-houve.md
-contagem: não prova (passa na base)=9; prova (asserção)=19; prova (exceção)=1
+vermelho: base=1ec2586877c2 head=705a5c7d6698 módulos=test_fechar_diz_o_que_houve (restrito por --modulos)
+revertidos à base: bin/forge-fechar, changelog.d/v052-fechar-diz-o-que-houve.md, docs/qa/v052-fechar-diz-o-que-houve.md, docs/reviews/v052-fechar-diz-o-que-houve.md, docs/security/v052-fechar-diz-o-que-houve.md
+contagem: não prova (passa na base)=28; prova (asserção)=18
 ```
 
-Os nove que passam na base guardam o que não devia mudar. Rodado como root.
+Os que passam na base são os testes da rodada anterior e as guardas do que não devia mudar. Rodado como root.
 
 ## Mutação
 
-Pelo brief, a mutação é a do CI: os jobs `mutação (specs do diff)` das nove specs do diff concluíram com `pass` no head. `bin/forge-mutante --cobertura --base 9466a76067c313ab4ec8d372e86dee2078be8bea`: rc 0; toda linha de guarda mudada em `bin/forge-fechar` aparece como `coberta`; as linhas `texto sem mutante` são atribuição, mensagem, chamada ou opção interna. Conferi a lista contra o diff: nenhuma guarda sem mutante.
+Pelo brief, a mutação é a do CI: os dez jobs `mutação (specs do diff)` concluíram com `pass` no head. `bin/forge-mutante --cobertura --base 1ec2586877c2d357c2cee03521a7b7f3c6124c59`: as guardas mudadas aparecem como `coberta`; a única linha `texto sem mutante` é a mensagem da espera do rótulo. Conferi a lista contra o delta: nenhuma guarda sem mutante.
