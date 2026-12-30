@@ -348,10 +348,11 @@ class HookRecibo(unittest.TestCase):
             with self.subTest(registros=registros[1]):
                 self.assertVolta(self.rodar(f"{LINHA}\n\n{CORPO}", registros), "rode forge-contador --quadro")
 
-    # projeto novo (v049 E1.1054): sem marca nem changelog.d/ o contador diz "sem contagem" no lugar do N
+    # projeto novo (v049 E1.1054): "sem contagem" no lugar do N, a forma do contador antes da v052 E900.1117, segue aceita
     def contador_do_projeto_novo(self, cartoes=0):
-        """A saída real do `bin/forge-contador --quadro` num projeto novo: um commit sem PR, sem marca vX.Y.Z, e um
-        quadro com `cartoes` cartões em Pronto para fazer (0: quadro sem cartões, como o do modelo recém-copiado)."""
+        """A saída do `bin/forge-contador --quadro` num projeto novo: um commit sem PR, sem marca vX.Y.Z, e um quadro com
+        `cartoes` cartões em Pronto para fazer (0: quadro sem cartões, como o do modelo recém-copiado). O contador conta
+        os cartões em Pronto (0 de 20); aqui o N volta à forma antiga, "sem contagem"."""
         novo = self.tmp / "novo"
         ambiente = sem_manutencao({"PATH": os.environ.get("PATH", "/usr/bin:/bin"), "HOME": str(self.tmp / "home"),
                                    "LANG": "C.UTF-8", "GIT_CONFIG_NOSYSTEM": "1"})
@@ -365,8 +366,8 @@ class HookRecibo(unittest.TestCase):
                             "--quadro", str(novo / "KANBAN.md")], capture_output=True, text=True, env=ambiente,
                            cwd=novo, timeout=60)
         self.assertEqual(r.returncode, 0, r.stderr)
-        self.assertTrue(r.stdout.startswith("0.0.1: sem contagem de 20 ("), r.stdout)
-        return r.stdout
+        self.assertTrue(r.stdout.startswith("0.0.1: 0 de 20 ("), r.stdout)
+        return r.stdout.replace("0.0.1: 0 de", "0.0.1: sem contagem de", 1)
 
     def test_projeto_novo_sem_contagem_com_a_linha_cala(self):
         saida = self.contador_do_projeto_novo()

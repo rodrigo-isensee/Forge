@@ -38,6 +38,7 @@ import re
 import shlex
 import subprocess
 import sys
+import tempfile
 import unicodedata
 from pathlib import Path
 from types import SimpleNamespace
@@ -1022,12 +1023,13 @@ def pull_request(hook, pasta, base, head, rascunho):
               "sem parecer aprovado, abra com gh pr create --draft; " if forge else "", gravado=EXIGE)
 
 
-PRAZO_DA_LEITURA_S = 8  # cada leitura do remoto (git e gh); sem resposta, recusa
+PRAZO_DA_LEITURA_S = 8  # a leitura do PR pelo gh; sem resposta, recusa (o git tem o prazo do `git()` comum)
 PRAZO_DA_CONFERENCIA_S = 30  # o `--conferir-ref` (14,6 a 15,5 s sob carga); o vigia de 40 s cobre a soma
 SCRIPT_DA_PROMOCAO = str(PLUGIN / "scripts" / "promover-homolog.py")  # o do plugin, nunca o da cópia conferida
 TETO_DO_QUE_FALTA = 2000  # o que a conferência diz que falta, na cauda da recusa (o corte de `mensagem` não a alcança)
 # os objetos como o remoto os tem: sem `git replace` nem pai enxertado
 SEM_SUBSTITUICAO = {"GIT_NO_REPLACE_OBJECTS": "1", "GIT_GRAFT_FILE": os.devnull}
+SEM_CREDENCIAL = re.compile(r"could not read (?:Username|Password) for|Authentication failed for")  # do git, no https
 
 
 def rodar_na_promocao(raiz, comando, oque, timeout):
@@ -1048,15 +1050,51 @@ def rodar_na_promocao(raiz, comando, oque, timeout):
     return r.stdout
 
 
+def falta_credencial(eventos):
+    """True se o git registrou em `eventos` (arquivo do trace2) que a credencial do https falta ou foi recusada. O texto do git, que
+    pode trazer o endereço, não sai daqui."""
+    try:
+        return bool(SEM_CREDENCIAL.search(eventos.read_text(encoding="utf-8", errors="replace")))
+    except OSError:  # o git não chegou a rodar
+        return False
+
+
+def git_na_promocao(raiz, oque, *args):
+    """A saída do `git args` pelo `git()` comum das ferramentas; erro, código diferente de 0 ou prazo recusam e dizem a causa. O
+    `git()` não devolve o erro do git: ele vem do trace2, em inglês pelo `LC_ALL`, numa pasta que some no fim."""
+    try:
+        with tempfile.TemporaryDirectory() as pasta:
+            eventos = Path(pasta) / "eventos"
+            codigo, saida = git(raiz, *args, ambiente={**SEM_SUBSTITUICAO, "GIT_TERMINAL_PROMPT": "0", "LC_ALL": "C",
+                                                       "GIT_TRACE2_EVENT": str(eventos)})
+            sem_credencial = codigo and falta_credencial(eventos)
+    except subprocess.TimeoutExpired as erro:
+        bloquear("R-FLUXO", f"promoção: não li {oque}: prazo vencido, sem resposta do git em {erro.timeout:g} s. Corrigir: confira "
+                            "a rede e tente de novo")
+    except (OSError, ValueError, subprocess.SubprocessError) as erro:
+        bloquear("R-FLUXO", f"promoção: não li {oque} ({type(erro).__name__}); tente de novo")
+    if sem_credencial:
+        bloquear("R-FLUXO", f"promoção: não li {oque}: falta a credencial do seu usuário, ou o remoto a recusou. Corrigir: grave-a "
+                            "no git do usuário (gh auth setup-git) e tente de novo")
+    if codigo:
+        bloquear("R-FLUXO", f"promoção: não li {oque}: o git {args[0]} saiu com {codigo}. Corrigir: confira o origin, a rede e "
+                            "a credencial do seu usuário e tente de novo")
+    return saida
+
+
 def conferir_origin(raiz):
-    """As refs do `origin` só valem como as do remoto se ele é o repositório do manifesto do plugin que roda."""
+    """As refs do `origin` só valem como as do remoto se ele é o repositório do manifesto do plugin que roda, lido sem a config do
+    ambiente da sessão e com ela, que a leitura do remoto aceita. A recusa não mostra o endereço, que pode trazer credencial."""
     remoto = forge_check().modulo_do_bin("forge_pareceres").REMOTO
-    url = rodar_na_promocao(raiz, ["git", "remote", "get-url", "origin"], "o origin", timeout=PRAZO_DA_LEITURA_S)
-    meu = remoto.fullmatch(url.strip().lower())
-    manifesto = json.loads((PLUGIN / ".claude-plugin" / "plugin.json").read_text(encoding="utf-8"))
-    do_forge = remoto.fullmatch(str(manifesto.get("repository")).lower())
-    if not meu or meu.groups() != do_forge.groups():  # manifesto sem repositório legível: erro interno, que recusa
-        bloquear("R-FLUXO", "promoção: o origin desta cópia não é o repositório do Forge")
+    repositorio = str(json.loads((PLUGIN / ".claude-plugin" / "plugin.json").read_text(encoding="utf-8")).get("repository"))
+    do_forge = remoto.fullmatch(repositorio.lower())
+    for leitura in (("remote", "get-url", "origin"), ("ls-remote", "--get-url", "origin")):  # nenhuma fala com a rede
+        meu = remoto.fullmatch(git_na_promocao(raiz, "o origin", *leitura).lower())
+        if not meu or meu.groups() != do_forge.groups():  # manifesto sem repositório legível: erro interno, que recusa
+            config = git_na_promocao(raiz, "a config", "rev-parse", "--path-format=absolute", "--git-path", "config")
+            bloquear("R-FLUXO", "promoção: o origin desta cópia não é o repositório do Forge. Corrigir: git remote set-url origin "
+                                f"{repositorio}; se segue, tire o url.*.insteadOf",
+                     f" (arquivo: {forge_check().sem_controle(config)})")
 
 
 def lido_como_json(raiz, comando, oque, tipo, timeout):
@@ -1090,7 +1128,7 @@ def promocao(hook, raiz, ramo):
         bloquear("R-FLUXO", f"rode sozinho (só cd antes): gh pr ready {ramo}")
     conferir_origin(raiz)
     refs = ["refs/heads/develop", "refs/heads/homolog", "refs/heads/main", f"refs/heads/{ramo}"]
-    lidas = rodar_na_promocao(raiz, ["git", "ls-remote", "origin", *refs], "o remoto", timeout=PRAZO_DA_LEITURA_S)
+    lidas = git_na_promocao(raiz, "o remoto", "ls-remote", "origin", *refs)
     remotas = {ref: sha for sha, _, ref in (linha.partition("\t") for linha in lidas.splitlines())}
     if not set(refs) <= set(remotas):
         bloquear("R-FLUXO", f"promoção: falta no remoto: {', '.join(sorted(set(refs) - set(remotas)))}")

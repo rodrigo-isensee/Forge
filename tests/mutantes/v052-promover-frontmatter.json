@@ -1,0 +1,46 @@
+{
+  "pedido": "v052-promover-frontmatter",
+  "executor": "unittest",
+  "mutantes": [
+    {
+      "id": "M1",
+      "guarda": "o aprovado só conta com o cabeçalho sem erro",
+      "arquivo": "scripts/promover-homolog.py",
+      "de": "        elif not frontmatter_limpo(texto):",
+      "para": "        elif False:",
+      "testes": [
+        "tests.test_promover_homolog.Pareceres.test_aprovado_com_cabecalho_malformado_para"
+      ]
+    },
+    {
+      "id": "M2",
+      "guarda": "a primeira linha do cabeçalho, cortada só no LF, é ---",
+      "arquivo": "scripts/promover-homolog.py",
+      "de": "    if texto.split(\"\\n\")[0].strip() != \"---\":",
+      "para": "    if False:",
+      "testes": [
+        "tests.test_promover_homolog.Pareceres.test_aprovado_com_cabecalho_malformado_para"
+      ]
+    },
+    {
+      "id": "M3",
+      "guarda": "cabeçalho com CRLF ou linha em branco segue aprovado",
+      "arquivo": "scripts/promover-homolog.py",
+      "de": "        elif not frontmatter_limpo(texto):",
+      "para": "        elif True:",
+      "testes": [
+        "tests.test_promover_homolog.Pareceres.test_aprovado_com_crlf_ou_linha_em_branco_no_cabecalho_passa"
+      ]
+    },
+    {
+      "id": "M4",
+      "guarda": "a primeira linha com CRLF segue aceita",
+      "arquivo": "scripts/promover-homolog.py",
+      "de": "    if texto.split(\"\\n\")[0].strip() != \"---\":",
+      "para": "    if texto.split(\"\\n\")[0] != \"---\":",
+      "testes": [
+        "tests.test_promover_homolog.Pareceres.test_aprovado_com_crlf_ou_linha_em_branco_no_cabecalho_passa"
+      ]
+    }
+  ]
+}

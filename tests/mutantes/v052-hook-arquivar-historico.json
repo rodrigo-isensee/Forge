@@ -1,0 +1,28 @@
+{
+  "pedido": "v052",
+  "executor": "unittest",
+  "mutantes": [
+    {
+      "id": "M903A",
+      "guarda": "E900.903 o arquivar-historico está na lista do que o forge-check grava, então passa pela política de caminhos",
+      "arquivo": "hooks/conformidade.py",
+      "de": "\"arquivar-historico\": \"docs/pedidos\",",
+      "para": "",
+      "testes": [
+        "tests.test_hook_arquivar_historico.HookArquivarHistorico.test_so_o_jarvis_arquiva",
+        "tests.test_hook_arquivar_historico.HookArquivarHistorico.test_a_raiz_dada_nao_muda_a_recusa"
+      ]
+    },
+    {
+      "id": "M903B",
+      "guarda": "E900.903 o destino é a pasta dos pedidos, que é do jarvis, e não uma pasta livre",
+      "arquivo": "hooks/conformidade.py",
+      "de": "\"arquivar-historico\": \"docs/pedidos\",",
+      "para": "\"arquivar-historico\": \"docs/kanban\",",
+      "testes": [
+        "tests.test_hook_arquivar_historico.HookArquivarHistorico.test_so_o_jarvis_arquiva",
+        "tests.test_hook_arquivar_historico.HookArquivarHistorico.test_de_dentro_de_uma_copia_e_por_caminho"
+      ]
+    }
+  ]
+}

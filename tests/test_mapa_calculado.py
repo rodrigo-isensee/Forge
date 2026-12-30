@@ -16,6 +16,7 @@ from pathlib import Path
 
 sys.path.insert(0, str(Path(__file__).resolve().parent))
 from ambiente_git import sem_git_herdado  # noqa: E402
+from apoio_copia_forge_check import copiar_forge_check  # noqa: E402
 
 RAIZ = Path(__file__).resolve().parent.parent
 NOME = "forge" + "-check"
@@ -30,8 +31,9 @@ class Brinquedo(unittest.TestCase):
         self.dir = Path(self._t.name).resolve()
         (self.dir / "bin").mkdir()
         (self.dir / "tests").mkdir()
-        for nome in ("forge-testes", "forge_apoio_testes.py", "forge_semaforo.py", "forge-check"):  # E1.3700: o git protegido
+        for nome in ("forge-testes", "forge_apoio_testes.py", "forge_semaforo.py"):
             shutil.copy(RAIZ / "bin" / nome, self.dir / "bin" / nome)
+        copiar_forge_check(self.dir / "bin")  # E1.3700: o git protegido
 
     def gravar(self, **textos):
         for modulo, texto in textos.items():

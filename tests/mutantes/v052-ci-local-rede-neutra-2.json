@@ -1,0 +1,96 @@
+{
+  "pedido": "v052-ci-local-rede-neutra",
+  "executor": "unittest",
+  "mutantes": [
+    {
+      "id": "M11",
+      "guarda": "recusar_filtro: a config que não se lê recusa",
+      "arquivo": "scripts/ci-local",
+      "de": "if filtros is None:",
+      "para": "if filtros == 0:",
+      "testes": [
+        "tests.test_ci_local_rede_neutra.CiLocalRedeNeutra.test_config_que_nao_se_le"
+      ]
+    },
+    {
+      "id": "M12",
+      "guarda": "recusar_filtro: o filtro da cópia recusa, o do usuário vale",
+      "arquivo": "scripts/ci-local",
+      "de": "if filtros[1]:",
+      "para": "if filtros[0] or filtros[1]:",
+      "testes": [
+        "tests.test_ci_local_rede_neutra.CiLocalRedeNeutra.test_filtro_da_copia"
+      ]
+    },
+    {
+      "id": "M13",
+      "guarda": "o filtro da cópia é visto antes de criar a worktree",
+      "arquivo": "scripts/ci-local",
+      "de": "        recusar_filtro(repo_dir)\n",
+      "para": "",
+      "testes": [
+        "tests.test_ci_local_rede_neutra.CiLocalRedeNeutra.test_filtro_da_copia"
+      ]
+    },
+    {
+      "id": "M14",
+      "guarda": "o filtro que só vale na worktree nova é visto antes dos arquivos",
+      "arquivo": "scripts/ci-local",
+      "de": "        recusar_filtro(raiz)  # de novo",
+      "para": "        # de novo",
+      "testes": [
+        "tests.test_ci_local_rede_neutra.CiLocalRedeNeutra.test_config_que_so_vale_na_worktree_nova"
+      ]
+    },
+    {
+      "id": "M15",
+      "guarda": "a worktree que não se cria para o script",
+      "arquivo": "scripts/ci-local",
+      "de": "if git(repo_dir, \"worktree\", \"add\", \"-q\", \"--no-checkout\", \"--detach\", str(raiz), sha).returncode:",
+      "para": "if git(repo_dir, \"worktree\", \"add\", \"-q\", \"--no-checkout\", \"--detach\", str(raiz), sha).returncode and False:",
+      "testes": [
+        "tests.test_ci_local_rede_neutra.CiLocalRedeNeutra.test_worktree_que_nao_se_cria"
+      ]
+    },
+    {
+      "id": "M16",
+      "guarda": "os arquivos que não vêm param o script",
+      "arquivo": "scripts/ci-local",
+      "de": "if git(raiz, \"reset\", \"-q\", \"--hard\").returncode:",
+      "para": "if git(raiz, \"reset\", \"-q\", \"--hard\").returncode and False:",
+      "testes": [
+        "tests.test_ci_local_rede_neutra.CiLocalRedeNeutra.test_copia_parcial_sem_os_arquivos_nao_roda"
+      ]
+    },
+    {
+      "id": "M17",
+      "guarda": "os arquivos da worktree vêm pela rede do usuário",
+      "arquivo": "scripts/ci-local",
+      "de": "if git(raiz, \"reset\", \"-q\", \"--hard\").returncode:",
+      "para": "if rodar([\"git\", \"reset\", \"-q\", \"--hard\"], cwd=raiz, saida=True).returncode:",
+      "testes": [
+        "tests.test_ci_local_rede_neutra.CiLocalRedeNeutra.test_copia_parcial_traz_os_arquivos_pelo_usuario"
+      ]
+    },
+    {
+      "id": "M18",
+      "guarda": "a criação da worktree não roda gancho da cópia",
+      "arquivo": "scripts/ci-local",
+      "de": "if git(repo_dir, \"worktree\", \"add\", \"-q\", \"--no-checkout\", \"--detach\", str(raiz), sha).returncode:",
+      "para": "if rodar([\"git\", \"worktree\", \"add\", \"-q\", \"--no-checkout\", \"--detach\", str(raiz), sha], cwd=repo_dir, saida=True).returncode:",
+      "testes": [
+        "tests.test_ci_local_rede_neutra.CiLocalRedeNeutra.test_gancho_da_copia"
+      ]
+    },
+    {
+      "id": "M19",
+      "guarda": "recusar_filtro: o filtro da cópia recusa",
+      "arquivo": "scripts/ci-local",
+      "de": "if filtros[1]:",
+      "para": "if False:",
+      "testes": [
+        "tests.test_ci_local_rede_neutra.CiLocalRedeNeutra.test_filtro_da_copia"
+      ]
+    }
+  ]
+}

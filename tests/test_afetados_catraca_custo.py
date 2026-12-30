@@ -15,6 +15,7 @@ from pathlib import Path
 
 sys.path.insert(0, str(Path(__file__).resolve().parent))
 from ambiente_git import sem_manutencao  # noqa: E402
+from apoio_copia_forge_check import copiar_forge_check  # noqa: E402
 
 RAIZ = Path(__file__).resolve().parent.parent
 FERRAMENTA = RAIZ / "bin" / "forge-testes"
@@ -144,8 +145,9 @@ class PeloComando(Brinquedo):
     def setUp(self):
         super().setUp()
         (self.raiz / "bin").mkdir()
-        for nome in ("forge-testes", "forge_apoio_testes.py", "forge_semaforo.py", "forge-check"):
+        for nome in ("forge-testes", "forge_apoio_testes.py", "forge_semaforo.py"):
             shutil.copy2(RAIZ / "bin" / nome, self.raiz / "bin" / nome)
+        copiar_forge_check(self.raiz / "bin")
         subprocess.run(["git", "init", "-q"], cwd=self.raiz, env=AMBIENTE, check=True)
 
     def rodar(self, *args):

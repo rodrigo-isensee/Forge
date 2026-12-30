@@ -16,8 +16,8 @@
       "id": "M10",
       "guarda": "v049 E1.4031: o git roda na raiz conferida",
       "arquivo": "bin/forge_sempre_atual.py",
-      "de": "\"-C\", str(self.raiz)",
-      "para": "\"-C\", self.projeto",
+      "de": "git_da_copia(self.raiz, args",
+      "para": "git_da_copia(self.projeto, args",
       "testes": [
         "tests.test_sempre_atual.ConfereOProjeto.test_git_roda_na_raiz_conferida"
       ]
