@@ -2592,6 +2592,29 @@ def gravar_json(caminho, dados):
     os.replace(tmp, caminho)
 
 
+def anexar_girando(pasta, nome, linha):
+    """Uma linha no fim de `nome`, só em arquivo comum da própria `pasta` (`.forge/run`); acima de LIMITE_LOG, o cheio vira
+    `<nome>.1` antes. Tudo é feito dentro da pasta já aberta. Fora disso, não grava ou levanta: quem chama cala a falha."""
+    so_pasta = os.O_RDONLY | os.O_DIRECTORY | os.O_NOFOLLOW
+    abertos = [os.open(pasta.parent, so_pasta)]
+    try:
+        dentro = os.open(pasta.name, so_pasta, dir_fd=abertos[0])
+        abertos.append(dentro)
+        try:
+            if os.lstat(nome, dir_fd=dentro).st_size > LIMITE_LOG:
+                os.replace(nome, f"{nome}.1", src_dir_fd=dentro, dst_dir_fd=dentro)
+        except FileNotFoundError:  # registro novo, ou outro hook acabou de girar
+            pass
+        fd = os.open(nome, os.O_WRONLY | os.O_APPEND | os.O_CREAT | os.O_NOFOLLOW | os.O_NONBLOCK, 0o666, dir_fd=dentro)
+        abertos.append(fd)
+        info = os.fstat(fd)
+        if stat.S_ISREG(info.st_mode) and info.st_nlink == 1:
+            os.write(fd, linha.encode("utf-8"))
+    finally:
+        for fd in abertos:
+            os.close(fd)
+
+
 def mensagem(rid, texto, cauda=""):
     """Uma linha com o ID da regra, até LIMITE_MENSAGEM caracteres. A `cauda` (um caminho que o usuário precisa abrir,
     já sem controle) vem depois do corte e sai inteira: um caminho cortado não serve a ninguém."""
@@ -2811,14 +2834,10 @@ class Hook:
             except Exception:  # noqa: BLE001 - sem git: grava ao lado do projeto
                 pasta = raiz / ".forge" / "run"
                 pasta.mkdir(parents=True, exist_ok=True)
-            log = pasta / "erros.log"
-            if log.exists() and log.stat().st_size > LIMITE_LOG:
-                os.replace(log, pasta / "erros.log.1")
-            linha = " ".join(f"{type(erro).__name__}: {erro}".split())[:300]
+            linha =" ".join(f"{type(erro).__name__}: {erro}".split())[:300]
             if self.medir:  # lida aqui, sob o vigia do registro (`registrar_sob_vigia`): um `/proc` lento não chega ao corte
                 linha += f" {medida_da_maquina()} passo={self.passo}"
-            with open(log, "a", encoding="utf-8") as f:
-                f.write(f"{time.strftime('%Y-%m-%dT%H:%M:%S')} {self.nome} {linha}\n")
+            anexar_girando(pasta, "erros.log", f"{time.strftime('%Y-%m-%dT%H:%M:%S')} {self.nome} {linha}\n")
         except Exception:  # noqa: BLE001 - registrar o erro nunca pode bloquear a ferramenta
             pass
 
