@@ -367,7 +367,7 @@ def filho(cmd, **mais):
 
 class Criacao:
     """COPIA-CRIACAO-INTEIRA: o que esta chamada criou, para desfazer só isso. A pasta vale pelo fd aberto e travado, nunca pelo nome; o
-    registro da worktree, por não estar na `foto` e apontar para a pasta; a branch, pelo commit e por nenhuma worktree a usar."""
+    registro, por não estar na `foto`, apontar para a pasta e usar a branch desta chamada; a branch, pelo commit e por ninguém a usar."""
 
     def __init__(self, real):
         self.real, self.fd, self.trava, self.nova, self.branch, self.comum, self.foto = real, None, None, False, None, os.devnull, set()
@@ -382,7 +382,7 @@ class Criacao:
             with contextlib.suppress(BlockingIOError):
                 fcntl.flock(self.trava, fcntl.LOCK_EX | fcntl.LOCK_NB)
                 self.fd = None if os.listdir(self.trava) else self.trava  # sem fd, nada ali é desta chamada
-            return None if self.fd else recusa(f"outro processo ocupou {self.real} ou cria uma cópia ali agora")
+            return None if self.fd is not None else recusa(f"outro processo ocupou {self.real} ou cria uma cópia ali agora")
 
     def registros(self):
         """As pastas de administração de worktree que apontam para esta pasta, fora as da `foto`."""
@@ -410,10 +410,15 @@ class Criacao:
     def desfazer(self, git_falhou=False):
         """Apaga a pasta, o registro e a branch, nesta ordem: o que falha segura os seguintes. Devolve o que ficou, ou ""."""
         try:
-            if self.fd and os.fstat(self.fd).st_nlink:  # sem nome nenhum, o git já a apagou
-                self.tirar_pasta(not git_falhou or self.registros())  # o git que falha tira o dele: sem registro novo, o resto é de outro
-            for nome in self.registros():
-                tirar_administracao(self.comum, nome)
+            if self.fd is not None:  # sem a pasta, o git da worktree nem rodou: nenhum registro é desta chamada
+                meus = [n for n in self.registros() if ler(["git", "--git-dir", os.path.join(self.comum, "worktrees", n), "symbolic-ref", "HEAD"])
+                        == (0, f"{self.branch[0]}\n")]
+                if os.fstat(self.fd).st_nlink:  # sem nome nenhum, o git já a apagou
+                    self.tirar_pasta(meus or not (git_falhou or self.branch))  # na worktree, só o registro prova que o conteúdo é desta chamada
+                    if not git_falhou and os.listdir(self.fd):
+                        raise OSError(f"{self.real} tem algo que não provo ser desta chamada, e não apaguei nada dela")
+                for nome in meus:
+                    tirar_administracao(self.comum, nome)
             if self.branch:
                 ref, sha = self.branch
                 rc, usos = ler(["git", "worktree", "list", "--porcelain"])

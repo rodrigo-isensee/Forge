@@ -54,7 +54,7 @@
       "id": "CD7",
       "guarda": "a pasta de outro processo é recusada",
       "arquivo": "bin/forge-copia",
-      "de": "            return None if self.fd else recusa(",
+      "de": "            return None if self.fd is not None else recusa(",
       "para": "            return None if True else recusa(",
       "testes": ["tests.test_copia_criacao_desfaz.Pasta.test_a_ocupada_por_outro_antes_de_abrir_e_recusada_e_fica"]
     },
@@ -64,7 +64,7 @@
       "arquivo": "bin/forge-copia",
       "de": "                if os.path.realpath(os.path.join(c.parent, ler_sem_link(c))) == os.path.join(self.real, \".git\"):",
       "para": "                if True:",
-      "testes": ["tests.test_copia_criacao_desfaz.SoODesta.test_a_branch_que_andou_ou_esta_em_uso_fica"]
+      "testes": ["tests.test_copia_criacao_desfaz.DuasNoMesmoDestino.test_a_worktree_de_outro_lugar_na_branch_desta_chamada_fica"]
     },
     {
       "id": "CD9",
@@ -72,7 +72,7 @@
       "arquivo": "bin/forge-copia",
       "de": "        return achados - self.foto",
       "para": "        return achados",
-      "testes": ["tests.test_copia_criacao_desfaz.SoODesta.test_o_registro_antigo_do_mesmo_caminho_fica"]
+      "testes": ["tests.test_copia_criacao_desfaz.SoODesta.test_o_registro_antigo_do_mesmo_caminho_e_da_mesma_branch_fica"]
     },
     {
       "id": "CD10",

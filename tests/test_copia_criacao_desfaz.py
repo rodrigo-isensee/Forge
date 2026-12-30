@@ -313,6 +313,121 @@ class SoODesta(BaseCriacao):
         self.assertEqual(r.returncode, 1, r.stderr)
         self.assertEqual(os.listdir(self.wt), [])
 
+    def test_o_registro_antigo_do_mesmo_caminho_e_da_mesma_branch_fica(self):
+        """Só a `foto` o separa do desta chamada: ele aponta para a pasta e está na branch de mesmo nome."""
+        self.git(self.origem, "worktree", "add", "-q", "-b", "melhoria/n", str(self.d))
+        shutil.rmtree(self.d)
+        self.git(self.origem, "update-ref", "-d", "refs/heads/melhoria/n")
+        r = self.copia(*self.args("worktree"))
+        self.assertEqual(r.returncode, 1, r.stderr)
+        self.assertEqual((os.listdir(self.wt), os.listdir(self.origem / ".git" / "worktrees")), ([], ["n1"]))
+
+
+class EntradaFechada(BaseCriacao):
+    """Sem a entrada padrão, a pasta abre no descritor 0, que é um descritor como os outros."""
+
+    def test_a_criacao_termina(self):
+        """S5: `clone` e `worktree` com a entrada padrão fechada, destino livre"""
+        for modo in ("clone", "worktree"):
+            with self.subTest(modo=modo):
+                r = subprocess.run(["sh", "-c", 'exec "$@" <&-', "sh", "python3", *proc_legivel.programa(copia.BIN), *self.args(modo)],
+                                   cwd=self.origem, env=self.env, capture_output=True, text=True, timeout=120)
+                self.assertEqual(r.returncode, 0, r.stderr)
+                self.assertTrue((self.d / "a3.lento").exists())
+                shutil.rmtree(self.d)
+
+    def test_a_criacao_parada_se_desfaz(self):
+        antes = self.refs()
+        for modo in ("clone", "worktree"):
+            with self.subTest(modo=modo), self.preso(modo, "npm", preexec_fn=lambda: os.close(0)) as p:
+                p.send_signal(signal.SIGTERM)
+                erro = self.fim(p)
+                self.assertEqual((p.returncode, os.listdir(self.wt), self.refs()), (-signal.SIGTERM, [], antes), erro)
+
+
+class DuasNoMesmoDestino(BaseCriacao):
+    """A primeira `worktree` espera num ponto, outra criação entra no mesmo destino e termina, e a primeira segue ou para."""
+    ANTES_DA_PASTA, COM_A_PASTA_VAZIA = "update-ref -m", "worktree add --"
+
+    def corrida(self, ponto, segunda, parar=False):
+        """Devolve o código e a saída de erro da primeira, que está na branch melhoria/n."""
+        solta, limpo = self.home.parent / "solta", dict(self.env, PATH=os.environ["PATH"])
+        self.falso("git", f'case " $* " in *" {ponto} "*) : > {self.armado}; while [ ! -e {solta} ]; do sleep 0.05; done;; esac\n'
+                          f'exec {shutil.which("git")} "$@"')
+        with open(self.tela, "w") as tela, \
+                subprocess.Popen(["python3", *proc_legivel.programa(copia.BIN), "worktree", str(self.d), "--branch", "melhoria/n"],
+                                 cwd=self.origem, env=self.env, stdout=subprocess.DEVNULL, stderr=tela, start_new_session=True) as p:
+            try:
+                self.assertTrue(ate(self.armado.exists), "a primeira parada no ponto")
+                r = subprocess.run(segunda, cwd=self.origem, env=limpo, capture_output=True, text=True, timeout=60)
+                self.assertEqual(r.returncode, 0, r.stderr)
+                if (self.d / ".git").exists():  # a segunda entrou aqui, não noutro lugar
+                    (self.d / "de-outro").write_text("x\n")
+                if parar:
+                    p.send_signal(signal.SIGTERM)
+                solta.touch()
+                return self.fim(p), p.returncode
+            finally:
+                solta.touch()
+                with contextlib.suppress(ProcessLookupError):
+                    os.killpg(p.pid, signal.SIGKILL)
+
+    def a_segunda_fica_inteira(self):
+        self.assertEqual(os.listdir(self.origem / ".git" / "worktrees"), ["n1"])
+        self.assertEqual(self.branch_de(self.d), "melhoria/outra")
+        self.assertEqual(self.git(self.d, "status", "--porcelain").stdout, "?? de-outro\n")
+
+    def pelo_git(self):
+        return ["git", "worktree", "add", "-q", "-b", "melhoria/outra", str(self.d)]
+
+    def pelo_forge(self):
+        return ["python3", *proc_legivel.programa(copia.BIN), "worktree", str(self.d), "--branch", "melhoria/outra"]
+
+    def recusa_e_nao_toca_na_outra(self, segunda):
+        erro, rc = self.corrida(self.ANTES_DA_PASTA, segunda)
+        self.assertEqual(rc, 1, erro)
+        self.assertIn("outro processo ocupou", erro)
+        self.a_segunda_fica_inteira()
+        self.assertNotIn("melhoria/n\n", self.refs())
+
+    def test_a_pasta_ocupada_por_outra_do_forge_e_recusada_e_fica(self):
+        """S1: `worktree` A espera antes do `update-ref`; `worktree` B termina no mesmo destino; A segue"""
+        self.recusa_e_nao_toca_na_outra(self.pelo_forge())
+
+    def test_a_pasta_ocupada_pelo_git_puro_e_recusada_e_fica(self):
+        """S3: a mesma espera, com B feita por `git worktree add`"""
+        self.recusa_e_nao_toca_na_outra(self.pelo_git())
+
+    def test_a_parada_antes_da_pasta_desfaz_so_a_branch_dela(self):
+        """S2: a mesma espera, com SIGTERM em A"""
+        erro, rc = self.corrida(self.ANTES_DA_PASTA, self.pelo_forge(), parar=True)
+        self.assertEqual(rc, -signal.SIGTERM, erro)
+        self.a_segunda_fica_inteira()
+        self.assertNotIn("melhoria/n\n", self.refs())
+
+    def test_com_a_pasta_travada_o_git_puro_que_entra_nela_fica(self):
+        """O `git worktree add` não olha a trava: a pasta é da primeira, e o que há nela, da segunda.
+
+        S4: A travou a pasta vazia e espera antes do `git worktree add`; B entra por `git worktree add` e grava um arquivo novo; A segue"""
+        erro, rc = self.corrida(self.COM_A_PASTA_VAZIA, self.pelo_git())
+        self.assertEqual(rc, 1, erro)
+        self.a_segunda_fica_inteira()
+        self.assertNotIn("melhoria/n\n", self.refs())
+
+    def test_a_parada_com_a_pasta_travada_deixa_a_outra_e_diz(self):
+        erro, rc = self.corrida(self.COM_A_PASTA_VAZIA, self.pelo_git(), parar=True)
+        self.assertEqual(rc, -signal.SIGTERM, erro)
+        self.assertIn("tem algo que não provo ser desta chamada, e não apaguei nada dela; a branch refs/heads/melhoria/n fica", erro)
+        self.a_segunda_fica_inteira()
+
+    def test_a_worktree_de_outro_lugar_na_branch_desta_chamada_fica(self):
+        outra = self.wt / "outra"
+        erro, rc = self.corrida(self.COM_A_PASTA_VAZIA, ["git", "worktree", "add", "-q", str(outra), "melhoria/n"], parar=True)
+        self.assertEqual(rc, -signal.SIGTERM, erro)
+        self.assertIn("a branch refs/heads/melhoria/n fica", erro)
+        self.assertEqual((os.listdir(self.wt), self.branch_de(outra)), (["outra"], "melhoria/n"))
+        self.assertEqual(self.git(outra, "status", "--porcelain").stdout, "")
+
 
 class Pasta(unittest.TestCase):
     """A `Criacao` no processo, numa pasta temporária: os momentos que o processo de verdade não deixa escolher."""
@@ -385,11 +500,13 @@ with m.inteira({str(self.d)!r}) as criada:
         self.abrir()
         (self.d / "x").write_text("x\n")
         self.criada.branch = ("refs/heads/n", "0" * 40)
-        with mock.patch.object(MOD.shutil, "rmtree"), mock.patch.object(MOD.time, "sleep"), mock.patch.object(MOD, "ler") as ler:
+        with mock.patch.object(MOD.shutil, "rmtree"), mock.patch.object(MOD.time, "sleep"), \
+                mock.patch.object(self.criada, "registros", return_value={"n1"}), \
+                mock.patch.object(MOD, "ler", return_value=(0, "refs/heads/n\n")) as ler:
             ficou = self.criada.desfazer()
         self.assertIn("não consegui apagar tudo", ficou)
         self.assertIn("a branch refs/heads/n fica", ficou)
-        ler.assert_not_called()
+        self.assertEqual([c.args[0][-2:] for c in ler.call_args_list], [["symbolic-ref", "HEAD"]])  # só a leitura: a branch não se apaga
 
     def test_o_que_ainda_se_grava_no_meio_tambem_sai(self):
         self.abrir()

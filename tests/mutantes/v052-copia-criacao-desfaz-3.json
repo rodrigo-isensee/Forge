@@ -49,6 +49,70 @@
       "de": "fica' if self.branch else ''",
       "para": "fica' if True else ''",
       "testes": ["tests.test_copia_criacao_desfaz.SoODesta.test_a_pasta_que_trocou_de_dono_no_meio_fica_e_o_aviso_diz"]
+    },
+    {
+      "id": "CD38",
+      "guarda": "o descritor 0 é a pasta desta chamada: a criação segue",
+      "arquivo": "bin/forge-copia",
+      "de": "            return None if self.fd is not None else recusa(",
+      "para": "            return None if self.fd else recusa(",
+      "testes": ["tests.test_copia_criacao_desfaz.EntradaFechada.test_a_criacao_termina"]
+    },
+    {
+      "id": "CD39",
+      "guarda": "o descritor 0 é a pasta desta chamada: a parada a desfaz",
+      "arquivo": "bin/forge-copia",
+      "de": "            if self.fd is not None:",
+      "para": "            if self.fd:",
+      "testes": ["tests.test_copia_criacao_desfaz.EntradaFechada.test_a_criacao_parada_se_desfaz"]
+    },
+    {
+      "id": "CD40",
+      "guarda": "o registro na branch de outra criação fica",
+      "arquivo": "bin/forge-copia",
+      "de": "                        == (0, f\"{self.branch[0]}\\n\")]",
+      "para": "                        ]",
+      "testes": ["tests.test_copia_criacao_desfaz.DuasNoMesmoDestino.test_com_a_pasta_travada_o_git_puro_que_entra_nela_fica"]
+    },
+    {
+      "id": "CD41",
+      "guarda": "na worktree parada sem registro, o conteúdo é de outro e fica",
+      "arquivo": "bin/forge-copia",
+      "de": "not (git_falhou or self.branch)",
+      "para": "not git_falhou",
+      "testes": ["tests.test_copia_criacao_desfaz.DuasNoMesmoDestino.test_a_parada_com_a_pasta_travada_deixa_a_outra_e_diz"]
+    },
+    {
+      "id": "CD42",
+      "guarda": "no clone que o git recusa, o conteúdo é de outro e fica",
+      "arquivo": "bin/forge-copia",
+      "de": "not (git_falhou or self.branch)",
+      "para": "not self.branch",
+      "testes": ["tests.test_copia_criacao_desfaz.Pasta.test_o_git_que_falha_nao_leva_o_que_outro_pos_ali"]
+    },
+    {
+      "id": "CD43",
+      "guarda": "a parada diz o que não provou ser desta chamada",
+      "arquivo": "bin/forge-copia",
+      "de": "                    if not git_falhou and os.listdir(self.fd):",
+      "para": "                    if False:",
+      "testes": ["tests.test_copia_criacao_desfaz.DuasNoMesmoDestino.test_a_parada_com_a_pasta_travada_deixa_a_outra_e_diz"]
+    },
+    {
+      "id": "CD44",
+      "guarda": "o git que falha não segura a branch pelo que é de outro",
+      "arquivo": "bin/forge-copia",
+      "de": "                    if not git_falhou and os.listdir(self.fd):",
+      "para": "                    if os.listdir(self.fd):",
+      "testes": ["tests.test_copia_criacao_desfaz.DuasNoMesmoDestino.test_com_a_pasta_travada_o_git_puro_que_entra_nela_fica"]
+    },
+    {
+      "id": "CD45",
+      "guarda": "a pasta que ficou vazia não segura a branch",
+      "arquivo": "bin/forge-copia",
+      "de": "                    if not git_falhou and os.listdir(self.fd):",
+      "para": "                    if not git_falhou:",
+      "testes": ["tests.test_copia_criacao_desfaz.Desfaz.test_worktree_parada_em_cada_ponto"]
     }
   ],
   "isentas": [

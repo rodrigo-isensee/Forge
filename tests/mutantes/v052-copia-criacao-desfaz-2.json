@@ -6,32 +6,32 @@
       "id": "CD15",
       "guarda": "sem pasta desta chamada, o desfazer não a procura",
       "arquivo": "bin/forge-copia",
-      "de": "            if self.fd and os.fstat(self.fd).st_nlink:",
-      "para": "            if os.fstat(self.fd).st_nlink:",
+      "de": "            if self.fd is not None:",
+      "para": "            if True:",
       "testes": ["tests.test_copia_criacao_desfaz.Pasta.test_a_ocupada_por_outro_antes_de_abrir_e_recusada_e_fica"]
     },
     {
       "id": "CD16",
       "guarda": "a pasta que o git já apagou não segura a branch",
       "arquivo": "bin/forge-copia",
-      "de": "            if self.fd and os.fstat(self.fd).st_nlink:",
-      "para": "            if self.fd:",
+      "de": "                if os.fstat(self.fd).st_nlink:",
+      "para": "                if True:",
       "testes": ["tests.test_copia_criacao_desfaz.Pasta.test_a_pasta_que_o_git_ja_apagou_nao_e_falha"]
     },
     {
       "id": "CD17",
       "guarda": "a worktree que o git deixou ao falhar sai inteira",
       "arquivo": "bin/forge-copia",
-      "de": "self.tirar_pasta(not git_falhou or self.registros())",
-      "para": "self.tirar_pasta(not git_falhou)",
+      "de": "self.tirar_pasta(meus or not (git_falhou or self.branch))",
+      "para": "self.tirar_pasta(not (git_falhou or self.branch))",
       "testes": ["tests.test_copia_criacao_desfaz.SoODesta.test_a_worktree_que_o_hook_reprova_sai_inteira"]
     },
     {
       "id": "CD18",
       "guarda": "na parada, o conteúdo da pasta sai",
       "arquivo": "bin/forge-copia",
-      "de": "self.tirar_pasta(not git_falhou or self.registros())",
-      "para": "self.tirar_pasta(False or self.registros())",
+      "de": "self.tirar_pasta(meus or not (git_falhou or self.branch))",
+      "para": "self.tirar_pasta(meus)",
       "testes": ["tests.test_copia_criacao_desfaz.Desfaz.test_clone_parado_em_cada_ponto"]
     },
     {
