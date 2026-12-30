@@ -2043,12 +2043,18 @@ def acrescenta_decisao(alvo, entrada, raizes=tuple):
     """DECISAO-A-MAO-RECUSADA-NA-HORA (v049 E1.2657): True se o Write, Edit ou MultiEdit no pedido (`alvo`, o caminho
     real; o link duro com linha protegida e o que um pedido das `raizes()` alcança também) deixa uma decisão do dono que não
     havia, pelo multiconjunto do arquivo antes e depois das edições em ordem (sem casar literal, com as aspas retas; nem
-    assim, recusa se o pedido cita a frase); arquivo vazio ou ilegível, pelas strings. NotebookEdit: falha fechada."""
+    assim, recusa se o pedido cita a frase); arquivo vazio ou ilegível, pelas strings. NotebookEdit: falha fechada. Com
+    `new_string` vazio, soma-se a leitura com a quebra de linha (v052 E900.1076): uma que forme a decisão já recusa."""
     if not (re.search(r"(?:^|/)docs/pedidos/[^/]+\.md$", alvo) or link_duro_protegido(alvo) or pedido_por_outro_nome(alvo, raizes())):
         return False
     if "notebook_path" in entrada:
         return True
     antes = texto_regular(alvo)
+    edicoes = [e for e in (entrada.get("edits") if isinstance(entrada.get("edits"), list) else [entrada]) if isinstance(e, dict)]
+    if any(e.get("new_string") == "" for e in edicoes):
+        com_quebra = edicoes_em_ordem(antes, entrada, aspas=True, quebra=True)
+        if linhas_de_decisao(com_quebra) - linhas_de_decisao(antes):
+            return True
     depois = entrada.get("content") if "content" in entrada else edicoes_em_ordem(antes, entrada, literal=True)
     if depois is None and "content" not in entrada:  # S2: o Edit casa aspas curvas com retas, nos dois lados
         antes = aspas_retas(antes)
@@ -2057,7 +2063,6 @@ def acrescenta_decisao(alvo, entrada, raizes=tuple):
             return True  # não casou nem assim e o pedido cita a frase: na dúvida, recusa
     if "content" in entrada or (antes and depois is not None):
         return bool(linhas_de_decisao(depois) - linhas_de_decisao(antes))
-    edicoes = [e for e in (entrada.get("edits") if isinstance(entrada.get("edits"), list) else [entrada]) if isinstance(e, dict)]
     return bool(sum((linhas_de_decisao(e.get("new_string")) for e in edicoes), collections.Counter()) -
                 sum((linhas_de_decisao(e.get("old_string")) for e in edicoes), collections.Counter()))
 
