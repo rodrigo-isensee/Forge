@@ -1,0 +1,172 @@
+{
+  "pedido": "v052-hook-git-limpo",
+  "executor": "unittest",
+  "mutantes": [
+    {
+      "id": "M1",
+      "guarda": "o remoto se lê pelo git comum",
+      "arquivo": "hooks/parecer.py",
+      "de": "    lidas = git_na_promocao(raiz, \"o remoto\", \"ls-remote\", \"origin\", *refs)",
+      "para": "    lidas = rodar_na_promocao(raiz, [\"git\", \"ls-remote\", \"origin\", *refs], \"o remoto\", timeout=PRAZO_DA_LEITURA_S)",
+      "testes": [
+        "tests.test_hook_parecer_git_limpo.ConfigDaCopia.test_ssh",
+        "tests.test_hook_parecer_git_limpo.ConfigDaCopia.test_https",
+        "tests.test_hook_parecer_git_limpo.RedeDosHooks.test_todo_hook_usa_o_git_comum_na_rede"
+      ]
+    },
+    {
+      "id": "M2",
+      "guarda": "código diferente de 0 recusa",
+      "arquivo": "hooks/parecer.py",
+      "de": "    if codigo:\n        bloquear(\"R-FLUXO\", f\"promoção: não li {oque}: o git",
+      "para": "    if False:\n        bloquear(\"R-FLUXO\", f\"promoção: não li {oque}: o git",
+      "testes": [
+        "tests.test_hook_parecer_git_limpo.Recusas.test_leitura_sem_resposta_ou_com_erro_recusa"
+      ]
+    },
+    {
+      "id": "M3",
+      "guarda": "erro do git na leitura recusa",
+      "arquivo": "hooks/parecer.py",
+      "de": "    except (OSError, ValueError, subprocess.SubprocessError) as erro:\n        bloquear(\"R-FLUXO\", f\"promoção: não li {oque} ({type(erro).__name__}); tente de novo\")\n    if sem_credencial:",
+      "para": "    except (OSError, ValueError) as erro:\n        bloquear(\"R-FLUXO\", f\"promoção: não li {oque} ({type(erro).__name__}); tente de novo\")\n    if sem_credencial:",
+      "testes": [
+        "tests.test_hook_parecer_git_limpo.Recusas.test_leitura_sem_resposta_ou_com_erro_recusa"
+      ]
+    },
+    {
+      "id": "M4",
+      "guarda": "o git não pergunta no terminal nem lê objeto substituído",
+      "arquivo": "hooks/parecer.py",
+      "de": "ambiente={**SEM_SUBSTITUICAO, \"GIT_TERMINAL_PROMPT\": \"0\", \"LC_ALL\": \"C\",",
+      "para": "ambiente={",
+      "testes": [
+        "tests.test_hook_parecer_git_limpo.Recusas.test_leitura_sem_resposta_ou_com_erro_recusa"
+      ]
+    },
+    {
+      "id": "M5",
+      "guarda": "endereço fora da forma recusa",
+      "arquivo": "hooks/parecer.py",
+      "de": "    if not meu or meu.groups() != do_forge.groups():",
+      "para": "    if meu and meu.groups() != do_forge.groups():",
+      "testes": [
+        "tests.test_hook_parecer_git_limpo.Recusas.test_endereco_fora_da_forma_diz_arquivo_causa_e_correcao"
+      ]
+    },
+    {
+      "id": "M6",
+      "guarda": "endereço de outro repositório recusa",
+      "arquivo": "hooks/parecer.py",
+      "de": "    if not meu or meu.groups() != do_forge.groups():",
+      "para": "    if not meu:",
+      "testes": [
+        "tests.test_hook_parecer_git_limpo.Recusas.test_endereco_fora_da_forma_diz_arquivo_causa_e_correcao"
+      ]
+    },
+    {
+      "id": "M7",
+      "guarda": "a recusa do endereço diz o arquivo",
+      "arquivo": "hooks/parecer.py",
+      "de": "f\" (arquivo: {forge_check().sem_controle(config)})\"",
+      "para": "\"\"",
+      "testes": [
+        "tests.test_hook_parecer_git_limpo.Recusas.test_endereco_fora_da_forma_diz_arquivo_causa_e_correcao"
+      ]
+    },
+    {
+      "id": "M8",
+      "guarda": "https: o usuário recusa os caracteres que encerram o host",
+      "arquivo": "bin/forge_pareceres.py",
+      "de": "://(?:[^@/?#]+@)?",
+      "para": "://(?:[^@/]+@)?",
+      "testes": [
+        "tests.test_forge_pareceres.RemotoDoPr.test_c23_sem_origin_ou_origin_fora_das_formas",
+        "tests.test_hook_parecer_git_limpo.EnderecoLido.test_tabela_de_enderecos"
+      ]
+    },
+    {
+      "id": "M9",
+      "guarda": "ssh: o usuário é lista fechada de caracteres",
+      "arquivo": "bin/forge_pareceres.py",
+      "de": "USUARIO_SSH = r\"[A-Za-z0-9_][A-Za-z0-9._-]*@\"",
+      "para": "USUARIO_SSH = r\"[^@/:?#]+@\"",
+      "testes": [
+        "tests.test_forge_pareceres.RemotoDoPr.test_c23_sem_origin_ou_origin_fora_das_formas",
+        "tests.test_hook_parecer_git_limpo.EnderecoLido.test_tabela_de_enderecos"
+      ]
+    },
+    {
+      "id": "M10",
+      "guarda": "o host recusa os caracteres que o git trata",
+      "arquivo": "bin/forge_pareceres.py",
+      "de": "([^/:@?#%\\[\\]]+)[:/]",
+      "para": "([^/:@]+)[:/]",
+      "testes": [
+        "tests.test_forge_pareceres.RemotoDoPr.test_c23_sem_origin_ou_origin_fora_das_formas"
+      ]
+    },
+    {
+      "id": "M11",
+      "guarda": "endereço sem esquema e sem o `:` é pasta para o git: recusa",
+      "arquivo": "bin/forge_pareceres.py",
+      "de": "(?=[^/:]+:)",
+      "para": "",
+      "testes": [
+        "tests.test_forge_pareceres.RemotoDoPr.test_c23_sem_origin_ou_origin_fora_das_formas",
+        "tests.test_hook_parecer_git_limpo.EnderecoLido.test_tabela_de_enderecos"
+      ]
+    },
+    {
+      "id": "M12",
+      "guarda": "o endereço se confere com a config do ambiente da sessão",
+      "arquivo": "hooks/parecer.py",
+      "de": "for leitura in ((\"remote\", \"get-url\", \"origin\"), (\"ls-remote\", \"--get-url\", \"origin\")):",
+      "para": "for leitura in ((\"remote\", \"get-url\", \"origin\"),):",
+      "testes": [
+        "tests.test_hook_parecer_git_limpo.EnderecoLido.test_desvio_no_ambiente_da_sessao"
+      ]
+    },
+    {
+      "id": "M13",
+      "guarda": "o endereço se confere também sem a config do ambiente",
+      "arquivo": "hooks/parecer.py",
+      "de": "for leitura in ((\"remote\", \"get-url\", \"origin\"), (\"ls-remote\", \"--get-url\", \"origin\")):",
+      "para": "for leitura in ((\"ls-remote\", \"--get-url\", \"origin\"),):",
+      "testes": [
+        "tests.test_hook_parecer_git_limpo.EnderecoLido.test_ambiente_que_conserta_o_origin_da_copia_nao_basta"
+      ]
+    },
+    {
+      "id": "M14",
+      "guarda": "prazo vencido diz o limite",
+      "arquivo": "hooks/parecer.py",
+      "de": "    except subprocess.TimeoutExpired as erro:\n        bloquear(\"R-FLUXO\", f\"promoção: não li {oque}: prazo",
+      "para": "    except ZeroDivisionError as erro:\n        bloquear(\"R-FLUXO\", f\"promoção: não li {oque}: prazo",
+      "testes": [
+        "tests.test_hook_parecer_git_limpo.Recusas.test_prazo_vencido_diz_o_limite"
+      ]
+    },
+    {
+      "id": "M15",
+      "guarda": "falta de credencial tem texto próprio",
+      "arquivo": "hooks/parecer.py",
+      "de": "    if sem_credencial:",
+      "para": "    if False:",
+      "testes": [
+        "tests.test_hook_parecer_git_limpo.Recusas.test_erro_do_git_diz_se_falta_credencial",
+        "tests.test_hook_parecer_git_limpo.ConfigDaCopia.test_https"
+      ]
+    },
+    {
+      "id": "M16",
+      "guarda": "o erro registrado só conta se o git falhou",
+      "arquivo": "hooks/parecer.py",
+      "de": "sem_credencial = codigo and falta_credencial(eventos)",
+      "para": "sem_credencial = True and falta_credencial(eventos)",
+      "testes": [
+        "tests.test_hook_parecer_git_limpo.Recusas.test_leitura_que_deu_certo_depois_de_um_erro_registrado_vale"
+      ]
+    }
+  ]
+}

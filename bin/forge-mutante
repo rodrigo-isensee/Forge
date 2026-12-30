@@ -34,7 +34,11 @@ Uso: forge-mutante SPEC [SPEC ...] [--rev REV] [--base SHA] [--ids M1,M2] [--pra
            `apoio de teste no diff: <arquivos>`. Nenhum no diff, ou SHA que não é commit: saída 2. H5: dos mutantes que
            rodam, os `testes` ficam só os dos módulos que `forge-testes --listar` aponta para os caminhos do diff
            (`testes fora dos módulos do diff: <id> · <testes>`); sem plano dirigido (suíte completa, erro) ou sem
-           nenhum teste do mutante nesses módulos, os testes declarados rodam inteiros. A 1.ª rodada do QA é a spec
+           nenhum teste do mutante nesses módulos, os testes declarados rodam inteiros. Cortado e aceito, o
+           equivalente declarado e o de várias trocas ainda passam por uma conferência que só recusa: os testes inteiros
+           passam sem a troca, e o equivalente (ou cada par sozinho) sobrevive aos do diff e aos inteiros, cada rodada
+           em cópia limpa. Ela vem depois do veredito de todos os mutantes de todas as specs, e só se todos foram
+           aceitos; até lá a linha diz `falta a conferência em cópia limpa`. A 1.ª rodada do QA é a spec
            inteira, sem --base; a --base serve só à revalidação, com SHA = o head que o QA já aprovou, e o parecer
            confere a linha `base=` da saída contra esse head.
   --ids M1,M2  com SPEC, roda só os mutantes destes ids (o resto da spec não roda; a linha `só os ids: ...` diz quais);
@@ -44,7 +48,8 @@ Uso: forge-mutante SPEC [SPEC ...] [--rev REV] [--base SHA] [--ids M1,M2] [--pra
            todo caractere fora de `[A-Za-z0-9._-]` trocado por `-`): `head=<sha40>`, `branch=<branch>`, a saída (com o
            `só os ids:` do --ids e o `base=` do --base) e `rc=<n>`, a forma que o `forge-check entrega --mutantes` lê
            (MUTANTE-LOG-SOBRESCRITO-ENTRE-AGENTES). Cada item tem o seu log, e a prova de outro não aparece: o log de outra
-           branch com o mesmo nome, o link simbólico no lugar do log e o HEAD sem branch saem 2, antes de rodar e sem escrever.
+           branch com o mesmo nome, o link simbólico no lugar do log e o HEAD sem branch saem 2, antes de rodar e sem escrever;
+           o log vazio ou cortado também, com a orientação de apagá-lo.
   --prazo  por execução de testes, em segundos (padrão 600)
   --processos  quantos mutantes rodam de cada vez, de 1 a 4 (padrão 1, em série); cada um na sua cópia, e o veredito é o
            mesmo em série e em paralelo. Um erro ou o sinal encerra todos e apaga as cópias; um processo que falha não conta como morto
@@ -64,8 +69,8 @@ Uso: forge-mutante SPEC [SPEC ...] [--rev REV] [--base SHA] [--ids M1,M2] [--pra
            âncora muda) e o `: x` da chave complexa não são guarda. Nada do diff é importado nem executado; lê o commit
            com `git show`, nunca a árvore. Cobrir é ter o trecho `de` do mutante, único no arquivo, com a troca dentro
            do nó da condição, `de` de 8+ caracteres e, em Python, troca que muda o `ast`. A condição editada (a velha
-           sai e uma nova com nome ou número em comum entra no mesmo hunk; pareia antes a de mais nomes em comum, não a
-           da mesma posição) é coberta pelo mutante da nova; a nova sem relação deixa a velha como `apagada`. A apagada cujo texto idêntico (espaços normalizados)
+           sai e uma nova com nome ou número em comum entra no mesmo hunk, sem contar palavra da linguagem; pareia antes a
+           de mais nomes em comum, não a da mesma posição) é coberta pelo mutante da nova; a nova sem relação deixa a velha como `apagada`. A apagada cujo texto idêntico (espaços normalizados)
            entra coberta noutro arquivo do mesmo diff sai `movida · arq:L(base) · destino:L` e não pede isenta; cada
            coberta serve a uma apagada. `isentas` na spec do diff (até 8 somadas):
            [{"arquivo", "trecho" exato com 8+ não brancos e dentro do nó, "motivo" de 20+ caracteres}] libera a
@@ -157,6 +162,7 @@ import importlib.util
 import io
 import itertools
 import json
+import keyword
 import os
 import re
 import shutil
@@ -898,6 +904,11 @@ def parecidas(velha, nova):
     return len(set(re.findall(r"\w+", velha)) & set(re.findall(r"\w+", nova)))
 
 
+def nome_em_comum(velha, nova):
+    """A nova guarda um nome ou número do programa da velha? Palavra da linguagem (`keyword`) não é nome."""
+    return bool(set(re.findall(r"\w+", velha)) & set(re.findall(r"\w+", nova)) - set(keyword.kwlist))
+
+
 def descontar_editadas(velhas, novas, falta):
     """Desconta de `falta` cada velha do hunk editada numa nova do mesmo hunk: o par de mais nomes e números em comum
     primeiro (a ordem no hunk só desempata), cada velha e cada nova num par só, nunca abaixo de zero (cópias da velha).
@@ -956,10 +967,15 @@ def analisar_com_textos(arquivo, hunks, antes, depois, mutantes, isentas, usadas
         raise ValueError(f"{arquivo}: mais de {MAXIMO_DE_CONDICOES} condições (somados os operandos de and/or)")
     de_novas, de_velhas = Counter(c[0] for c in novas), Counter(c[0] for c in velhas)
     mudadas = [c for c in novas if de_novas[c[0]] > de_velhas[c[0]] and any(toca(c, h[1]) for h in hunks)]
-    falta, saida, editadas = de_velhas - de_novas, [], set()
+    falta, saida, editadas, sem_nome = de_velhas - de_novas, [], set(), Counter()
     for velho, novo in hunks:
-        do_hunk = [c for c in mudadas if toca(c, novo)]
-        editadas |= {do_hunk[j][3] for j in descontar_editadas([c for c in velhas if toca(c, velho)], do_hunk, falta)}
+        do_hunk, sairam = [c for c in mudadas if toca(c, novo)], [c for c in velhas if toca(c, velho)]
+        for j, i in descontar_editadas(sairam, do_hunk, falta).items():
+            if nome_em_comum(sairam[i][0], do_hunk[j][0]):
+                editadas.add(do_hunk[j][3])
+            else:  # o par fica gasto (não solta outro) e a velha volta à falta no fim
+                sem_nome[sairam[i][0]] += 1
+    falta += sem_nome
     grupos = {}  # (spec, id): (mutante, pares juntos): o --cobertura parte o mutante em um por par, a catraca não
     for espec, m in mutantes:
         grupos.setdefault((espec, m["id"]), (m, []))[1].extend(trocas(m))
@@ -1548,6 +1564,18 @@ def anotar(segundos, codigo):
         print(f"forge-mutante: aviso: não gravei {LOG} ({erro}); o veredito acima vale.", file=sys.stderr)
 
 
+def recusa_do_log(caminho, branch, texto):
+    """Por que o log de prova que já existe, com este `texto`, não serve à `branch`; None se a 2.ª linha é a dela. O vazio
+    ou cortado não diz de quem é: só a pessoa o apaga."""
+    dono = texto.splitlines()[1:2]
+    if dono == [f"branch={branch}"]:
+        return None
+    if texto.count("\n") < 2:
+        return (f"o log de prova {caminho} está vazio ou cortado, sem a linha da branch; se nenhuma rodada o está gravando, "
+                "apague-o e rode de novo")
+    return f"o log de prova {caminho} não é da branch {branch} (2.ª linha: {''.join(dono)!r})"
+
+
 def log_da_branch():
     """MUTANTE-LOG-SOBRESCRITO-ENTRE-AGENTES (E1.688): (caminho, branch) do log de prova da rodada, por branch, no TMPDIR
     comum a todos os agentes; o log que já existe só se reusa se for da mesma branch. A recusa sai como texto (str)."""
@@ -1565,10 +1593,7 @@ def log_da_branch():
     except OSError as erro:
         return f"log de prova ilegível ({caminho}: {erro})"
     with os.fdopen(fd, "r", encoding="utf-8", errors="replace") as f:
-        dono = f.read(4096).splitlines()[1:2]
-    if dono != [f"branch={branch}"]:
-        return f"o log de prova {caminho} não é da branch {branch} (2.ª linha: {''.join(dono)!r})"
-    return caminho, branch
+        return recusa_do_log(caminho, branch, f.read(4096)) or (caminho, branch)
 
 
 class Eco(io.TextIOBase):
@@ -1595,8 +1620,8 @@ def com_log(caminho, branch, sha, preambulo, rodada):
         return 2
     with f:
         texto = f.read(4096)
-        if texto and texto.splitlines()[1:2] != [f"branch={branch}"]:
-            print(f"forge-mutante: o log de prova {caminho} não é da branch {branch}. Nada foi executado.", file=sys.stderr)
+        if texto and (recusa := recusa_do_log(caminho, branch, texto)):  # vazio: o que o O_CREAT acabou de criar
+            print(f"forge-mutante: {recusa}. Nada foi executado.", file=sys.stderr)
             return 2
         f.seek(0)
         f.truncate()
@@ -1644,14 +1669,8 @@ def teste_no_commit(sha, teste):
     return False
 
 
-def provar(m, sha, raiz, trabalho, prazo, controles):
-    """Um mutante de ponta a ponta, na cópia só dele (L33, C-33a): (linha, código 0, 1 ou 2, se algum teste rodou)."""
-    if "equivalente" in m and "testes" not in m:
-        linha, valido = linha_do_equivalente(sha, m)
-        return linha, 0 if valido else 2, False
-    copia = trabalho / m["id"]
-    montar_copia(raiz, copia, sha)
-
+def recusa_do_controle(m, sha, copia, trabalho, prazo, controles):
+    """A recusa, na forma do `provar`, se os testes do mutante não passam na `copia` sem a troca; senão, None."""
     def controle():  # mesmo commit e mesmos testes: o controle dá o mesmo resultado
         registro = rodar(copia, m["testes"], trabalho / f"controle-{m['id']}.jsonl", prazo,
                          trabalho / f"pyc-controle-{m['id']}", estouro=PRAZO_ESTOURADO)
@@ -1674,6 +1693,19 @@ def provar(m, sha, raiz, trabalho, prazo, controles):
         aviso = f" · teste fora do commit {sha[:12]}: {', '.join(fora)} (commite o teste e rode de novo)" if fora else ""
         aviso += caidos + motivo_sem_registro(estado, prazo)
         return f"{m['id']} · {'controle vermelho' if estado == 'vermelho' else 'sem veredito'} · {m['arquivo']}{aviso}", 2, False
+    return None
+
+
+def provar(m, sha, raiz, trabalho, prazo, controles):
+    """Um mutante de ponta a ponta, na cópia só dele (L33, C-33a): (linha, código 0, 1 ou 2, se algum teste rodou)."""
+    if "equivalente" in m and "testes" not in m:
+        linha, valido = linha_do_equivalente(sha, m)
+        return linha, 0 if valido else 2, False
+    copia = trabalho / m["id"]
+    montar_copia(raiz, copia, sha)
+    recusa = recusa_do_controle(m, sha, copia, trabalho, prazo, controles)
+    if recusa:
+        return recusa
     linha, motivo = mutar(copia, m)
     if motivo:
         return f"{m['id']} · inválido · {m['arquivo']} · {motivo}", 2, False
@@ -1694,8 +1726,35 @@ def provar(m, sha, raiz, trabalho, prazo, controles):
         sozinho = par_que_nao_sobrevive(m, sha, copia, trabalho, prazo)
         if sozinho:
             classe, motivo = "inválido", sozinho
+    if classe not in ("inválido", "sobreviveu") and "testes_inteiros" in m:  # as `rodadas` a fazem depois de todas
+        onde += " · falta a conferência em cópia limpa"
     texto = f"{m['id']} · {classe} · {onde}" + (f" · {motivo}" if motivo else "")
     return texto, {"inválido": 2, "sobreviveu": 1}.get(classe, 0), True
+
+
+def provar_em_copia_limpa(m, sha, raiz, trabalho, prazo, controles):
+    """O mutante aceito com os testes cortados pelo --base (`limitar`): os testes inteiros têm de passar sem a troca, e o
+    equivalente, ou cada par sozinho, sobreviver aos do diff e aos inteiros. Cada rodada numa cópia limpa: o arquivo que
+    um teste deixa não muda o resultado da seguinte. A saída é a do `provar`."""
+    pasta = trabalho / f"limpo-{m['id']}"
+    pasta.mkdir()
+    montar_copia(raiz, pasta / "controle", sha)
+    recusa = recusa_do_controle({**m, "testes": m["testes_inteiros"]}, sha, pasta / "controle", pasta, prazo, controles)
+    if recusa:  # os inteiros não passam sem a troca: nada a conferir
+        return recusa
+    alvos = [("o equivalente declarado", m)] if "equivalente" in m else [
+        (f"o par {n} sozinho", {**m, "de": de, "para": para}) for n, (de, para) in enumerate(trocas(m), 1)]
+    for n, (quem, alvo) in enumerate(alvos, 1):
+        for nome, testes in (("diff", m["testes"]), ("inteiros", m["testes_inteiros"])):
+            copia = pasta / f"{n}-{nome}"
+            montar_copia(raiz, copia, sha)
+            classe = mutar(copia, alvo)[1]  # o motivo de não rodar, se um teste mudou o arquivo na cópia anterior
+            if classe is None:
+                registro = rodar(copia, testes, pasta / f"{n}-{nome}.jsonl", prazo, pasta / f"pyc-{n}-{nome}")
+                classe = veredito(testes, registro, erro_mata=True)[0] if registro else "sem veredito"
+            if classe != "sobreviveu":
+                return f"{m['id']} · inválido · {m['arquivo']} · {quem}, em cópia limpa, testes ({nome}): {classe}", 2, True
+    return f"{m['id']} · conferido em cópia limpa · {m['arquivo']}", 0, True
 
 
 def par_que_nao_sobrevive(m, sha, copia, trabalho, prazo):
@@ -1740,14 +1799,15 @@ def mudanca_da_arvore(antes):
     return sorted(set(estado_da_arvore().splitlines()).symmetric_difference(antes.splitlines()))
 
 
-def principal(specs, sha, prazo, processos=1):
+def principal(specs, sha, prazo, processos=1, prova=lambda *args: provar(*args)):
     """`specs`: lista de (bytes, dados) já validada por `validar_specs`; os mutantes saem na ordem das specs, rodados em
     até `processos` de cada vez (um clone cada; o veredito agrega: um inválido ou sem veredito dá 2, um que sobreviveu dá 1)."""
     raiz = Path.cwd()
     antes = estado_da_arvore()
     hashes = " ".join(f"spec={hashlib.sha256(spec_bytes).hexdigest()}" for spec_bytes, _ in specs)
     print(f"forge-mutante: pedido={specs[0][1]['pedido']} rev={sha[:12]} {hashes}")
-    anteriores = {s: signal.signal(s, sair_pelo_sinal) for s in SINAIS_DE_PARADA}  # o `finally` apaga as cópias
+    adiados = []  # o sinal só se anota até o `try` que encerra e limpa (a máscara não serve: vale por thread)
+    anteriores = {s: signal.signal(s, lambda numero, _: adiados.append(numero)) for s in (*SINAIS_DE_PARADA, signal.SIGINT)}
     trabalho = Path(tempfile.mkdtemp(prefix="forge-mutante-"))
     mutantes = [m for _, dados in specs for m in dados["mutantes"]]
     controles, resultados = Controles(), []
@@ -1755,8 +1815,14 @@ def principal(specs, sha, prazo, processos=1):
     inicio = time.monotonic()
     try:
         with concurrent.futures.ThreadPoolExecutor(max_workers=max(1, min(processos, len(mutantes)))) as pool:
-            futuros = {pool.submit(provar, m, sha, raiz, trabalho, prazo, controles): m["id"] for m in mutantes}
+            futuros = {}
             try:  # a árvore se confere a cada mutante pronto: na primeira mudança, a rodada para (MUTANTE-ARVORE-MUDOU)
+                for s in anteriores:  # o SIGINT volta ao de antes: ignorado no segundo plano, segue ignorado
+                    signal.signal(s, anteriores[s] if s == signal.SIGINT else sair_pelo_sinal)
+                for s in adiados:
+                    signal.raise_signal(s)
+                for m in mutantes:
+                    futuros[pool.submit(prova, m, sha, raiz, trabalho, prazo, controles)] = m["id"]
                 for prontos, f in enumerate(concurrent.futures.as_completed(futuros), 1):
                     f.result()
                     mudou = mudanca_da_arvore(antes)
@@ -1764,13 +1830,13 @@ def principal(specs, sha, prazo, processos=1):
                         raise ArvoreMudou(futuros[f], prontos, mudou)
                 resultados = [f.result() for f in futuros]
             except BaseException as erro:  # um erro, SIGTERM ou Ctrl-C: nada fica rodando (C-33a)
+                prontos = sum(f.done() and not f.cancelled() for f in futuros)  # antes: o que o sinal mata não é pronto
                 encerrar_todos()
                 for f in futuros:
                     f.cancel()
                 if isinstance(erro, KeyboardInterrupt):  # E1.1604: o SIGINT sai como o sinal, com motivo e sem traceback
                     erro = SystemExit(128 + signal.SIGINT)
                 if isinstance(erro, SystemExit):  # E1.1282: o sinal sai com motivo, nunca mudo (I-260)
-                    prontos = sum(f.done() and not f.cancelled() for f in futuros)
                     print(f"forge-mutante: sem veredito · a rodada parou pelo sinal (saída {erro.code}) com {prontos} de "
                           f"{len(mutantes)} mutantes prontos; nada foi provado. Em segundo plano, a rodada morre com o "
                           "turno: rode em primeiro plano ou com o log e a espera da skill esperar-estado.")
@@ -1807,7 +1873,12 @@ def rodadas(specs, nomes, sha, prazo, processos):
     grupos = {}
     for nome, spec in zip(nomes, specs):
         grupos.setdefault(pedido_da_spec(spec[1]["pedido"], nome), []).append(spec)
-    return max(principal(g, sha, prazo, processos) for g in grupos.values() if any(d["mutantes"] for _, d in g))
+    codigo = max(principal(g, sha, prazo, processos) for g in grupos.values() if any(d["mutantes"] for _, d in g))
+    for g in grupos.values():  # só no fim: o que um teste da conferência deixa fora da cópia não muda veredito nenhum
+        cortados = [(b, {**d, "mutantes": [m for m in d["mutantes"] if "testes_inteiros" in m]}) for b, d in g]
+        if codigo == 0 and any(d["mutantes"] for _, d in cortados):  # com 0, todos foram aceitos; daqui só se recusa
+            codigo = principal(cortados, sha, prazo, processos, provar_em_copia_limpa)
+    return codigo
 
 
 def specs_fora_do_commit(caminhos, specs, sha):
@@ -1934,13 +2005,14 @@ def modulos_candidatos(ident):
 
 
 def limitar(m, modulos):
-    """H5: o mutante só com os `testes` dos `modulos` do plano; sem nenhum deles (ou com todos), fica como está."""
+    """H5: o mutante só com os `testes` dos `modulos` do plano; sem nenhum deles (ou com todos), fica como está.
+    O equivalente e o de várias trocas levam também os `testes_inteiros`: o de fora pode desmentir o aceite."""
     testes = m.get("testes", [])
     dentro = [t for t in testes if modulos_candidatos(t) & modulos]
     if not dentro or len(dentro) == len(testes):
         return m
     print(f"testes fora dos módulos do diff: {m['id']} · {', '.join(sorted(set(testes) - set(dentro)))}")
-    return {**m, "testes": dentro}
+    return {**m, "testes": dentro, **({"testes_inteiros": testes} if len(trocas(m)) > 1 or "equivalente" in m else {})}
 
 
 def pedir_a_vez(raiz, pasta):

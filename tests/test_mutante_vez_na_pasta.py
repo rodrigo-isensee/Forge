@@ -24,6 +24,7 @@ from pathlib import Path
 
 sys.path.insert(0, str(Path(__file__).resolve().parent))
 from ambiente_git import sem_git_herdado  # noqa: E402
+from apoio_copia_forge_check import copiar_forge_check  # noqa: E402
 
 RAIZ = Path(__file__).resolve().parent.parent
 AMBIENTE = sem_git_herdado({k: os.environ[k] for k in ("PATH", "LANG", "LC_ALL", "TMPDIR") if k in os.environ},
@@ -57,8 +58,9 @@ class VezNaPastaDoProjeto(unittest.TestCase):
         (self.plugin / "bin").mkdir(parents=True)
         (self.plugin / "hooks").mkdir()
         (self.projeto / "tests").mkdir(parents=True)
-        for nome in ("forge-mutante", "forge_apoio_testes.py", "forge_semaforo.py", "forge-check"):
+        for nome in ("forge-mutante", "forge_apoio_testes.py", "forge_semaforo.py"):
             shutil.copy(RAIZ / "bin" / nome, self.plugin / "bin" / nome)
+        copiar_forge_check(self.plugin / "bin")
         self.env = dict(AMBIENTE, FORGE_MAQUINA=str(base / "maquina"), XDG_RUNTIME_DIR=str(base))
         self.env["HO" + "ME"] = str(base / "casa")
         self.hook(0)
