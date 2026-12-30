@@ -19,7 +19,7 @@
       "id": "3B-M2",
       "guarda": "a comparação de origin removida (C2)",
       "arquivo": "hooks/conformidade.py",
-      "de": "    return bool(meu) and meu == origin_do_disco(diretorio_comum(sessao))",
+      "de": "    return bool(meu) and meu == da_sessao",
       "para": "    return bool(meu) and True",
       "testes": [
         "tests.test_autoria_clone.AutoriaDoClone.test_autoria_clone_de_outro_origin_nao_grava"
@@ -29,8 +29,8 @@
       "id": "3B-M3",
       "guarda": "origin None aceito (C2, ilegível; a sessão sem origin)",
       "arquivo": "hooks/conformidade.py",
-      "de": "    return bool(meu) and meu == origin_do_disco(diretorio_comum(sessao))",
-      "para": "    return True and meu == origin_do_disco(diretorio_comum(sessao))",
+      "de": "    return bool(meu) and meu == da_sessao",
+      "para": "    return True and meu == da_sessao",
       "testes": [
         "tests.test_autoria_clone.AutoriaDoClone.test_autoria_sessao_e_clone_sem_origin_nao_grava"
       ]
