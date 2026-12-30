@@ -12592,7 +12592,6 @@ def montar_brief(raiz, pedido, destino, branch, base, etapa=None, volta=None, co
     if sem_bash and etapa in ETAPAS_DE_PARECER + ETAPAS_DE_BRANCH_INTEIRA:  # BRIEF-PAPEL-SEM-BASH: git, forge-check e envio pedem o Bash
         return None, 1, [f"brief gerar: recusado: {destino} não tem Bash em `tools:` e a etapa {etapa} roda git, forge-check ou envio; "
                          "passe-a a um papel com Bash (BRIEF-PAPEL-SEM-BASH)"]
-    texto_da_coberta = dados["etapas"].get(coberta, ("", ""))[1]
     m = re.search(r"^id:\s*(\S+)", pedido_txt, re.M)
     pedido_id = m.group(1) if m else caminho_do_pedido(raiz, pedido).stem
     id_impresso = pedido_id  # BRIEF-PEDIDO-ID-CRU: o id ia cru (crase forja comando) ao `comece por`, às `decisões:` e ao `forge-fechar`
@@ -12695,7 +12694,7 @@ def montar_brief(raiz, pedido, destino, branch, base, etapa=None, volta=None, co
     saida += ["", "## Decisões e restrições (decisões do dono por referência ao bloco do pedido; R-BRIEF)"]
     cobradas = decisoes_cobradas(raiz, caminho_pedido, pedido_txt)  # P4 (0.43.1): referência e aplicáveis, nunca a cópia de todas
     saida += linhas_da_referencia(id_impresso, cobradas, coberta, branch)
-    saida += tamanho.linhas_da_folga(lambda nome: git(repo, "show", f"{sha_base}:{nome}", bruto=True), texto_da_coberta)
+    saida += tamanho.linhas_da_folga(lambda nome: git(repo, "show", f"{sha_base}:{nome}", bruto=True), dados["etapas"].get(coberta, ("", ""))[1])
     saida += [f"- {PREENCHER}: {linha}" for linha, reprova in cobradas["avisos"] if reprova]
     erros, _ = erros_do_destino(raiz, destino)  # o aviso do registro já saiu em `lembrar_do_jarvis`
     saida += erros
@@ -12720,7 +12719,7 @@ def montar_brief(raiz, pedido, destino, branch, base, etapa=None, volta=None, co
               f"- PQ-N (arquivo): `test -e <caminho>` · {PREENCHER}"]
     if branch and not codigo_em:  # E1.2326: com o código fora, a entrega é o commit local
         saida.append(PQ_DO_ENVIO.get(etapa, PQ_DO_PUSH).format(branch=branch))
-    saida += pqs_de_pre_envio(raiz, etapa, texto_da_coberta, branch)
+    saida += pqs_de_pre_envio(raiz, etapa, dados["etapas"][coberta][1] if coberta else "", branch)
     if branch and etapa in ETAPAS_DE_PARECER:
         saida += linha_do_ci_do_parecer(raiz, branch, etapa)
     if etapa == "codigo" and not branch:  # B1 (E2, versao-075): sem a branch não há o que o executor confira
@@ -12728,7 +12727,7 @@ def montar_brief(raiz, pedido, destino, branch, base, etapa=None, volta=None, co
     elif etapa == "codigo":  # B1 e E14: a mesma linha que o conferente roda, rodada antes pelo executor, só com valores seguros (G-5)
         pasta = pasta_fora_do_clone(raiz, caminho_pedido)
         if interpolacao_segura(pedido=pedido_id, branch=branch, base=base, sha=sha_base, **({"raiz": pasta} if pasta else {})):
-            comando = forge_check_da_entrega(raiz, texto_da_coberta)
+            comando = forge_check_da_entrega(raiz, dados["etapas"][coberta][1] if coberta else "")
             fora = f"{f' --raiz-pedidos {caminho_impresso(pasta)}' if pasta else ''} "
             if e_o_forge(Path(raiz)):  # G3-ENTREGA-PELO-CI (v0481 E28.6): no lugar do D2 (D2-NO-BRIEF), o CI do PR no head
                 saida += [pq_da_entrega_pelo_ci("PQ-N", comando, pedido_id, branch, fora), PQ_DO_CI]

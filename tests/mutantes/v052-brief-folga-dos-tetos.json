@@ -106,5 +106,12 @@
       "para": "    if False:  # BRIEF-PASSOS",
       "testes": ["tests.test_brief_gerar_sem_bash.BriefSemBash.test_codigo_a_papel_sem_bash_diz_quem_roda_os_comandos"]
     }
+  ],
+  "isentas": [
+    {
+      "arquivo": "bin/forge-check",
+      "trecho": "destino_sem_bash(destino)",
+      "motivo": "a condição não saiu: a mesma chamada agora é lida uma vez, em `sem_bash`, e o `if sem_bash` do mesmo lugar é coberto pelo M13"
+    }
   ]
 }
