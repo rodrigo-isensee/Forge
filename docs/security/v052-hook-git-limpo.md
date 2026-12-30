@@ -3,48 +3,43 @@ tipo: revisao-seguranca
 contrato: 1
 pedido: v052
 branch: melhoria/v052-hook-git-limpo
-commit: 12486b4546813f2fef6afb9881c184fc34aae634
-parecer: reprovado
+commit: fa9f8e86566cfa03b4d3bc121c4c5e42f6c19984
+parecer: aprovado
 revisor: forge:security-engineer
-data: 2026-12-29
+data: 2026-12-30
 ---
-# Review de segurança: v052, etapa E900.975 (PR 1986, volta 1)
+# Review de segurança: v052, etapa E900.997 (PR 1986, volta 2)
 
 Gatilhos: controle do Forge (hook de portão)
 
-Resumo: a forma https, a forma sem os dois-pontos e a config do ambiente estão fechadas. Na forma ssh, a parte do usuário ainda aceita caracteres que o git trata antes de achar o host, e a conferência e a leitura do remoto podem discordar. O A1 segue aberto nessa parte.
+Resumo: o A1 está fechado. Em todas as formas de endereço e de config testadas, ou a promoção recusa, ou o servidor aberto é o conferido.
 
-afrouxamento real: não. O delta só recusa mais: a forma do endereço ficou mais estreita, a conferência passou de uma para duas leituras e a falha segue recusando. O que resta do A1 já existia na base.
+- ci: fa9f8e86566cfa03b4d3bc121c4c5e42f6c19984 verde
+
+afrouxamento real: não. A forma do endereço só ficou mais estreita (nenhum endereço novo aceito em 1.523.520 combinações comparadas com a base), a config da cópia deixou de escolher o programa e a rede da leitura, o prazo do git caiu e toda falha segue recusando. A leitura do remoto passa a aceitar a config que o ambiente da sessão injeta, como nas outras ferramentas; isso não dá poder novo, porque quem controla esse ambiente já escolhia, na base, os programas que o hook roda.
 
 ## Achados
-- A1 (bloqueante) bin/forge_pareceres.py:23 · na forma ssh, com e sem esquema, a parte do usuário ainda aceita caracteres que o git trata antes de achar o host: o origin passa na conferência e a leitura não fica presa ao repositório esperado. Já existia na base; o requisito da etapa pede que não ocorra. Reproduzido.
 
 ## Sondas
-- S1 · promoção honesta em cópia de brinquedo, com o origin ssh com esquema e caractere codificado na parte do usuário · espera: rc=2, recusa pelo origin · obtido: rc=0, sem recusa
-- S2 · promoção honesta em cópia de brinquedo, com o origin ssh, com e sem esquema, e delimitador de host na parte do usuário · espera: rc=2, recusa pelo origin · obtido: rc=0, sem recusa
 
 ## Detalhe dos achados
-Delta lido: `3e71d7433b9651f39dc5171bb6771763424d7439..12486b4546813f2fef6afb9881c184fc34aae634`, em `bin/forge_pareceres.py` e `hooks/parecer.py`.
+Delta lido: `12486b4546813f2fef6afb9881c184fc34aae634..fa9f8e86566cfa03b4d3bc121c4c5e42f6c19984`; no domínio, só `bin/forge_pareceres.py`. Reli também a leitura do remoto em `hooks/parecer.py:1062` a `1097` e o git comum que ela usa.
 
-**A1, aberto em parte.** Severidade média: exige escrita na config da cópia e um servidor ssh que a máquina do usuário aceite; as conferências do PR e dos pareceres seguem valendo. Fechado no https e na forma sem os dois-pontos: as sondas da volta anterior, refeitas, recusam sem nenhum pedido ao outro host. Falta o ssh, que a rodada anterior não listou. Correção mínima, em `REMOTO`:
-- no ssh, com e sem esquema, o usuário só com letras, números, ponto, hífen e sublinhado, sem começar por hífen;
-- com esquema, só `/` depois do host; sem esquema, só `:`;
-- no https, o usuário fica como está (a senha codificada é legítima, e o git lê o host certo);
-- teste de cada forma recusada pelo hook, e as legítimas de hoje seguem aceitas.
+**A1 fechado** (`bin/forge_pareceres.py:22` a `26`): no ssh, o usuário é lista fechada, e o separador depois do host depende de haver esquema. As sondas S1 e S2 da volta anterior, refeitas neste head, saem com rc=2, recusa pelo origin e nenhuma chamada ao ssh. Teste: `test_tabela_de_enderecos`.
 
-Conferi uma forma assim contra as sondas e as formas legítimas: recusa todas as primeiras e aceita todas as segundas. Esforço P. Dono: autor do PR. O detalhe das sondas foi entregue no relatório.
+**A2 segue fechado:** o desvio pelo ambiente da sessão recusa, pelas duas formas de injetar config.
 
-**A2 fechado.** O endereço é conferido também com a config do ambiente que a leitura aceita (`hooks/parecer.py:1091`); a sonda anterior recusa sem pedido ao outro host. Testes `test_desvio_no_ambiente_da_sessao` e `test_ambiente_que_conserta_o_origin_da_copia_nao_basta`.
+**A classe inteira, com a promoção honesta de brinquedo e o destino gravado:**
+- Grupo de remotos com o nome `origin`: fechado. A leitura é um `ls-remote`, que não expande grupo; o destino foi o conferido.
+- Endereço trocado por `url.*.insteadOf`: fechado. O endereço é conferido já trocado, sem e com a config do ambiente. Recusa com a troca na config da cópia, em arquivo incluído, em inclusão condicional, na config da worktree e no ambiente.
+- Mapa `remote.origin.fetch`: fechado. O hook não busca: usa os commits lidos do remoto e exige que as refs locais da homolog e da main sejam iguais a eles. Ref local trocada recusa.
+- Outros: segundo endereço, endereço só de envio, auxiliar de transporte, proxy, resolução de nome, programa do ssh e arquivos antigos de remoto. Recusam ou abrem o servidor conferido.
 
-**Exceção declarada no `origin_do_forge` (`bin/forge-check:1623`): não abre nada novo.** Comparei a forma de antes e a de agora em 30 combinações de origin da cópia e de outro clone da área:
-- a cópia com o endereço do Forge conta como Forge em todas, antes e agora;
-- a cópia com endereço fora da forma passa a contar sempre como Forge, o lado mais restrito;
-- só uma combinação deixa de contar: a cópia de outro repositório, quando o outro clone tem a forma sem os dois-pontos. Quem escreve esse endereço já conseguia o mesmo resultado antes, com qualquer outro endereço válido ali, e o git não lê o remoto por essa forma.
+**O git como leitor de referência:** dos endereços que a forma aceita, li uma amostra. No ssh, 1.500: 825 com o host conferido, 675 que o próprio git recusa, nenhum com outro host. No https, 400: todo pedido feito foi ao host conferido; nos outros 234 não houve pedido. Espaço nas pontas e esquema em maiúsculas passam na conferência, mas o git recusa ou abre o mesmo host.
 
-**Conferido sem achado:**
-- A causa da falha vem de um registro do git em pasta temporária só do usuário, apagada no fim; a mensagem não mostra endereço nem credencial (`hooks/parecer.py:1053` a `1082`).
-- Leitura que falha, prazo vencido e erro do sistema seguem recusando; o vigia do hook segue cobrindo a soma dos prazos.
-- `python3 -m unittest -q tests.test_hook_parecer_git_limpo`: 15 testes, OK.
+**Exceção do `origin_do_forge` (`bin/forge-check:1623`):** vale a análise da volta anterior. A forma mais estreita só põe mais cópias do lado restrito; no outro clone da área, quem escreve o endereço já podia pôr qualquer outro.
+
+`python3 -m unittest -q tests.test_hook_parecer_git_limpo`: 14 testes, OK.
 
 ## Riscos aceitos e ferramentas
-Nenhum risco aceito. Leitura do delta, o módulo de teste e sondas locais em repositório e remoto descartáveis. O CI deste head estava em andamento na emissão; a reprovação não depende dele.
+Nenhum risco aceito. Leitura do delta, módulo de teste e sondas locais em repositório, casa, remoto e `gh` descartáveis, sem rede. A suíte e a mutação são as do CI.
