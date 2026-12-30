@@ -29,8 +29,8 @@ PASSO = "Junção com árvore já testada no PR"
 CABECA, PREFIXO = "c" * 40, "suíte verde na árvore "
 
 
-def rodada(numero=20, status="completed", conclusion="success"):
-    return {"id": numero, "status": status, "conclusion": conclusion}
+def rodada(numero=20, status="completed", conclusion="success", tentativa=1):
+    return {"id": numero, "status": status, "conclusion": conclusion, "run_attempt": tentativa}
 
 
 def pr(sha, **muda):
@@ -39,9 +39,12 @@ def pr(sha, **muda):
     return {**base, **muda}
 
 
-def jobs(arvore, job="success", passo="success"):
+def jobs(arvore, job="success", passo="success", numero=7, base="develop"):
+    nome = f"{PREFIXO}{arvore}, PR {numero} para {base}"
+    # o nome sem PR e base (o de uma rodada de modelo anterior) vem junto em toda resposta: sozinho, ele não é prova
     return {"jobs": [{"conclusion": job, "steps": [{"name": "Pronto", "conclusion": "success"},
-                                                   {"name": PREFIXO + arvore, "conclusion": passo}]}]}
+                                                   {"name": PREFIXO + arvore, "conclusion": passo},
+                                                   {"name": nome, "conclusion": passo}]}]}
 
 
 class Juncao(unittest.TestCase):
@@ -103,6 +106,15 @@ class Juncao(unittest.TestCase):
         for vermelha in (10, 30):
             self.roda_a_suite(rodadas={"workflow_runs": [rodada(), rodada(vermelha, conclusion="failure")]})
 
+    def test_rodada_reexecutada_ate_ficar_verde_roda(self):
+        self.roda_a_suite(rodadas={"workflow_runs": [rodada(tentativa=2)]})
+        self.roda_a_suite(rodadas={"workflow_runs": [rodada(), rodada(10, tentativa=2)]})
+
+    def test_rodada_de_outro_pr_ou_de_outra_base_roda(self):
+        self.roda_a_suite(passos=jobs(self.arvore, numero=8))
+        self.roda_a_suite(passos=jobs(self.arvore, numero=77))
+        self.roda_a_suite(passos=jobs(self.arvore, base="main"))  # o PR trocou de base depois da rodada
+
     def test_vale_a_rodada_mais_recente(self):
         self.roda_a_suite(rodadas={"workflow_runs": [rodada(), rodada(30)]})  # a 30 não tem o passo
 
@@ -129,7 +141,16 @@ class Juncao(unittest.TestCase):
         subprocess.run(["bash", "-e", "-c", linha], cwd=self.dir, check=True, env=ambiente_limpo(GITHUB_OUTPUT=str(saida)))
         self.assertEqual(saida.read_text(), f"arvore={self.arvore}\n")
         suite = ler().split("\n  suite:\n", 1)[1].split("\n  ci:\n", 1)[0]
-        nome = "- name: %s${{ steps.arvore.outputs.arvore }}\n        if: github.event_name == 'pull_request'\n" % PREFIXO
+        passo = re.search(r"- name: (%s.+)\n        if: github.event_name == 'pull_request'\n" % PREFIXO, suite)
+        nome = passo.group(0)
+        self.assertNotIn(" #", passo.group(1))  # em YAML, o resto da linha viraria comentário
+        # o nome que o Actions resolve no PR é o que o push da junção do mesmo PR aceita
+        resolvido = passo.group(1)
+        for expressao, valor in (("steps.arvore.outputs.arvore", self.arvore), ("github.event.pull_request.number", "7"),
+                                 ("github.base_ref", "develop")):
+            resolvido = resolvido.replace("${{ %s }}" % expressao, valor)
+        passos = {"jobs": [{"conclusion": "success", "steps": [{"name": resolvido, "conclusion": "success"}]}]}
+        self.assertEqual(self.provar(passos=passos)["ja_testada"], "true")
         # a árvore é lida antes da suíte e o passo da prova vem depois dela (só roda com ela verde)
         self.assertLess(suite.index("- name: Árvore testada"), suite.index("- name: Pronto"))
         self.assertLess(suite.index("- name: Pronto"), suite.index(nome))

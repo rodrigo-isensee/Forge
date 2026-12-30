@@ -30,8 +30,8 @@
    "id": "M4",
    "guarda": "toda rodada do head verde",
    "arquivo": "templates/projeto/.github/workflows/ci.yml",
-   "de": "all(.[]; .status == \"completed\" and .conclusion == \"success\")",
-   "para": "any(.[]; .status == \"completed\" and .conclusion == \"success\")",
+   "de": "all(.[]; ",
+   "para": "any(.[]; ",
    "testes": ["tests.test_modelo_sem_teste_repetido.Juncao.test_vermelha_nunca_e_passada_por_cima"]
   },
   {
@@ -62,8 +62,8 @@
    "id": "M8",
    "guarda": "a árvore testada é a do commit da junção",
    "arquivo": "templates/projeto/.github/workflows/ci.yml",
-   "de": "grep -qxF \"suíte verde na árvore $arvore\"",
-   "para": "grep -q \"suíte verde na árvore\"",
+   "de": "grep -qxF \"suíte verde na árvore $arvore, PR $numero para $RAMO\"",
+   "para": "grep -qx \"suíte verde na árvore .*, PR $numero para $RAMO\"",
    "testes": ["tests.test_modelo_sem_teste_repetido.Juncao.test_juncao_com_conteudo_novo_roda"]
   },
   {
@@ -94,8 +94,8 @@
    "id": "M12",
    "guarda": "passo da prova só em PR",
    "arquivo": "templates/projeto/.github/workflows/ci.yml",
-   "de": "steps.arvore.outputs.arvore }}\n        if: github.event_name == 'pull_request'\n",
-   "para": "steps.arvore.outputs.arvore }}\n        if: always()\n",
+   "de": "github.base_ref }}\n        if: github.event_name == 'pull_request'\n",
+   "para": "github.base_ref }}\n        if: always()\n",
    "testes": ["tests.test_modelo_sem_teste_repetido.Juncao.test_o_nome_do_passo_da_suite_e_o_que_o_push_procura"]
   },
   {

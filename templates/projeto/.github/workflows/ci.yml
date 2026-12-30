@@ -58,8 +58,9 @@ jobs:
           fi
           echo "so_documento=$so_documento" >> "$GITHUB_OUTPUT"
       # Só no push. A prova exige, juntos: PR do próprio repositório mesclado neste commit e nesta branch; todas as rodadas deste
-      # workflow no head do PR concluídas e verdes (vermelha ou cancelada nunca é passada por cima); e a mais recente com o passo
-      # da suíte que leva a árvore DESTE commit (a do merge de teste que ela testou, não a do head). Na dúvida, a suíte roda.
+      # workflow no head do PR verdes na primeira tentativa (vermelha, cancelada ou reexecutada nunca é passada por cima); e a mais
+      # recente com o passo da suíte que leva a árvore DESTE commit (a do merge de teste que ela testou, não a do head), o número
+      # desse PR e esta branch como base. Rodada de outro PR, ou de antes de uma troca de base, não vale. Na dúvida, a suíte roda.
       - name: Junção com árvore já testada no PR
         id: prova
         if: github.event_name == 'push'
@@ -78,16 +79,19 @@ jobs:
              pr=$(ler "repos/$REPO/commits/$SHA/pulls" --jq '.[] | select(.merge_commit_sha == env.SHA and .merged_at != null and .base.ref == env.RAMO and .head.repo.full_name == env.REPO) | "\(.number) \(.head.sha)"') &&
              [[ "$pr" =~ ^([0-9]+)\ ([0-9a-f]{40})$ ]] &&
              numero=${BASH_REMATCH[1]} cabeca=${BASH_REMATCH[2]} &&
-             rodada=$(ler "repos/$REPO/actions/workflows/${fluxo##*/}/runs?head_sha=$cabeca&event=pull_request&per_page=100" --jq '.workflow_runs | if length > 0 and length < 100 and all(.[]; .status == "completed" and .conclusion == "success") then (map(.id) | max) else empty end') &&
+             rodada=$(ler "repos/$REPO/actions/workflows/${fluxo##*/}/runs?head_sha=$cabeca&event=pull_request&per_page=100" --jq '.workflow_runs | if length > 0 and length < 100 and all(.[]; .status == "completed" and .conclusion == "success" and .run_attempt == 1) then (map(.id) | max) else empty end') &&
              [[ "$rodada" =~ ^[0-9]+$ ]] &&
              passos=$(ler "repos/$REPO/actions/runs/$rodada/jobs?per_page=100" --jq '.jobs[] | select(.conclusion == "success") | .steps[] | select(.conclusion == "success") | .name') &&
-             grep -qxF "suíte verde na árvore $arvore" <<< "$passos"; then
+             grep -qxF "suíte verde na árvore $arvore, PR $numero para $RAMO" <<< "$passos"; then
             ja_testada=true
             motivo="a árvore $arvore é a que a suíte testou no PR #$numero, rodada $rodada, verde"
           fi
           echo "ja_testada=$ja_testada" >> "$GITHUB_OUTPUT"
           echo "motivo=$motivo" >> "$GITHUB_OUTPUT"
 
+  # Com a árvore já testada, a suíte é pulada no push da junção, e com ela todo passo deste job e todo job com needs nele.
+  # Publicar ou implantar no push vai em job próprio, sem needs na suíte: needs: [ci], com
+  # if: github.event_name == 'push' && !cancelled() && needs.ci.result == 'success'
   suite:
     name: suíte
     needs: [mudanca]
@@ -109,7 +113,7 @@ jobs:
         run: |
           {{COMANDO_PRONTO}}
       # O nome deste passo é a prova que o push da junção lê: só sai com a suíte verde. Não o renomeie.
-      - name: suíte verde na árvore ${{ steps.arvore.outputs.arvore }}
+      - name: suíte verde na árvore ${{ steps.arvore.outputs.arvore }}, PR ${{ github.event.pull_request.number }} para ${{ github.base_ref }}
         if: github.event_name == 'pull_request'
         run: echo "suíte verde nesta árvore" >> "$GITHUB_STEP_SUMMARY"
       # Preview por PR (R-CUSTO, skill ci-cd): artefato desligado por padrão. Liga com a variável PREVIEW_PASTA do

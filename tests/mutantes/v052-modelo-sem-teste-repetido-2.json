@@ -1,0 +1,46 @@
+{
+ "pedido": "v052-modelo-sem-teste-repetido",
+ "executor": "unittest",
+ "mutantes": [
+  {
+   "id": "M15",
+   "guarda": "rodada só na primeira tentativa",
+   "arquivo": "templates/projeto/.github/workflows/ci.yml",
+   "de": " and .run_attempt == 1",
+   "para": "",
+   "testes": ["tests.test_modelo_sem_teste_repetido.Juncao.test_rodada_reexecutada_ate_ficar_verde_roda"]
+  },
+  {
+   "id": "M16",
+   "guarda": "a rodada é a do PR mesclado",
+   "arquivo": "templates/projeto/.github/workflows/ci.yml",
+   "de": "grep -qxF \"suíte verde na árvore $arvore, PR $numero para $RAMO\"",
+   "para": "grep -qF \"suíte verde na árvore $arvore\"",
+   "testes": ["tests.test_modelo_sem_teste_repetido.Juncao.test_rodada_de_outro_pr_ou_de_outra_base_roda"]
+  },
+  {
+   "id": "M17",
+   "guarda": "o nome do passo leva a base da rodada",
+   "arquivo": "templates/projeto/.github/workflows/ci.yml",
+   "de": "para ${{ github.base_ref }}",
+   "para": "para ${{ github.ref_name }}",
+   "testes": ["tests.test_modelo_sem_teste_repetido.Juncao.test_o_nome_do_passo_da_suite_e_o_que_o_push_procura"]
+  },
+  {
+   "id": "M18",
+   "guarda": "o nome do passo leva o número do PR",
+   "arquivo": "templates/projeto/.github/workflows/ci.yml",
+   "de": "PR ${{ github.event.pull_request.number }}",
+   "para": "PR ${{ github.run_number }}",
+   "testes": ["tests.test_modelo_sem_teste_repetido.Juncao.test_o_nome_do_passo_da_suite_e_o_que_o_push_procura"]
+  },
+  {
+   "id": "M19",
+   "guarda": "a árvore lida é a do commit testado",
+   "arquivo": "templates/projeto/.github/workflows/ci.yml",
+   "de": "git rev-parse 'HEAD^{tree}'",
+   "para": "git rev-parse 'HEAD'",
+   "testes": ["tests.test_modelo_sem_teste_repetido.Juncao.test_o_nome_do_passo_da_suite_e_o_que_o_push_procura"]
+  }
+ ]
+}
