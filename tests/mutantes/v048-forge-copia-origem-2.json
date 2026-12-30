@@ -6,7 +6,7 @@
       "id": "M9",
       "guarda": "a branch que ja existe (ate criada por outro no meio) fica e a worktree sai 1",
       "arquivo": "bin/forge-copia",
-      "de": "    if ler([\"git\", \"update-ref\", \"-m\", \"forge-copia: worktree\", ref, sha, \"\"])[0]:",
+      "de": "    if ref_recusada:",
       "para": "    if False:",
       "testes": [
         "tests.test_forge_copia.Worktree.test_branch_que_ja_existia_fica_quando_a_worktree_falha",
@@ -17,7 +17,7 @@
       "id": "M10",
       "guarda": "a worktree que falha sai 1",
       "arquivo": "bin/forge-copia",
-      "de": "        if worktree(real, a.branch, a.base):",
+      "de": "        if worktree(real, a.branch, a.base, criada):",
       "para": "        if False:",
       "testes": [
         "tests.test_forge_copia.Worktree.test_worktree_que_falha_apaga_a_branch_que_criou"

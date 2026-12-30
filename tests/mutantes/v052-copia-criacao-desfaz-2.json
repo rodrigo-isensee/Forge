@@ -1,0 +1,134 @@
+{
+  "pedido": "v052-copia-criacao-desfaz",
+  "executor": "unittest",
+  "mutantes": [
+    {
+      "id": "CD15",
+      "guarda": "sem pasta desta chamada, o desfazer não a procura",
+      "arquivo": "bin/forge-copia",
+      "de": "            if self.fd and os.fstat(self.fd).st_nlink:",
+      "para": "            if os.fstat(self.fd).st_nlink:",
+      "testes": ["tests.test_copia_criacao_desfaz.Pasta.test_a_ocupada_por_outro_antes_de_abrir_e_recusada_e_fica"]
+    },
+    {
+      "id": "CD16",
+      "guarda": "a pasta que o git já apagou não segura a branch",
+      "arquivo": "bin/forge-copia",
+      "de": "            if self.fd and os.fstat(self.fd).st_nlink:",
+      "para": "            if self.fd:",
+      "testes": ["tests.test_copia_criacao_desfaz.Pasta.test_a_pasta_que_o_git_ja_apagou_nao_e_falha"]
+    },
+    {
+      "id": "CD17",
+      "guarda": "a worktree que o git deixou ao falhar sai inteira",
+      "arquivo": "bin/forge-copia",
+      "de": "self.tirar_pasta(not git_falhou or self.registros())",
+      "para": "self.tirar_pasta(not git_falhou)",
+      "testes": ["tests.test_copia_criacao_desfaz.SoODesta.test_a_worktree_que_o_hook_reprova_sai_inteira"]
+    },
+    {
+      "id": "CD18",
+      "guarda": "na parada, o conteúdo da pasta sai",
+      "arquivo": "bin/forge-copia",
+      "de": "self.tirar_pasta(not git_falhou or self.registros())",
+      "para": "self.tirar_pasta(False or self.registros())",
+      "testes": ["tests.test_copia_criacao_desfaz.Desfaz.test_clone_parado_em_cada_ponto"]
+    },
+    {
+      "id": "CD19",
+      "guarda": "a branch desta chamada sai",
+      "arquivo": "bin/forge-copia",
+      "de": "            if self.branch:\n",
+      "para": "            if False:\n",
+      "testes": ["tests.test_copia_criacao_desfaz.Desfaz.test_worktree_parada_em_cada_ponto"]
+    },
+    {
+      "id": "CD20",
+      "guarda": "sem a lista das worktrees, a branch fica",
+      "arquivo": "bin/forge-copia",
+      "de": "                if rc or f\"branch {ref}\" in",
+      "para": "                if f\"branch {ref}\" in",
+      "testes": ["tests.test_copia_criacao_desfaz.Pasta.test_sem_a_lista_das_worktrees_a_branch_fica"]
+    },
+    {
+      "id": "CD21",
+      "guarda": "a branch que outra worktree usa fica",
+      "arquivo": "bin/forge-copia",
+      "de": "if rc or f\"branch {ref}\" in usos.splitlines() or",
+      "para": "if rc or",
+      "testes": ["tests.test_copia_criacao_desfaz.SoODesta.test_a_branch_que_andou_ou_esta_em_uso_fica"]
+    },
+    {
+      "id": "CD22",
+      "guarda": "a branch que andou fica, e o desfazer o diz",
+      "arquivo": "bin/forge-copia",
+      "de": "ler([\"git\", \"update-ref\", \"-d\", ref, sha])[0]:",
+      "para": "ler([\"git\", \"update-ref\", \"-d\", ref])[0]:",
+      "testes": ["tests.test_copia_criacao_desfaz.SoODesta.test_a_branch_que_andou_ou_esta_em_uso_fica"]
+    },
+    {
+      "id": "CD23",
+      "guarda": "o desfazer roda com os outros sinais adiados",
+      "arquivo": "bin/forge-copia",
+      "de": "        signal.pthread_sigmask(signal.SIG_BLOCK, SINAIS)  # o segundo",
+      "para": "        pass  # o segundo",
+      "testes": ["tests.test_copia_criacao_desfaz.Pasta.test_dois_sinais_juntos_desfazem_uma_vez_e_com_os_outros_adiados"]
+    },
+    {
+      "id": "CD24",
+      "guarda": "o segundo sinal não derruba o desfazer",
+      "arquivo": "bin/forge-copia",
+      "de": "        if not sinais:",
+      "para": "        if True:",
+      "testes": ["tests.test_copia_criacao_desfaz.Pasta.test_dois_sinais_juntos_desfazem_uma_vez_e_com_os_outros_adiados"]
+    },
+    {
+      "id": "CD25",
+      "guarda": "o sinal que quem chamou ignora segue ignorado na criação",
+      "arquivo": "bin/forge-copia",
+      "de": "signal.getsignal(s) != signal.SIG_IGN",
+      "para": "signal.getsignal(s) != -1",
+      "testes": ["tests.test_copia_criacao_desfaz.Desfaz.test_sinal_ignorado_por_quem_chamou_segue_ignorado"]
+    },
+    {
+      "id": "CD26",
+      "guarda": "a ferramenta sai pelo sinal que recebeu na criação",
+      "arquivo": "bin/forge-copia",
+      "de": "        os.kill(os.getpid(), sinais[0])",
+      "para": "        sys.exit(1)",
+      "testes": ["tests.test_copia_criacao_desfaz.Desfaz.test_os_outros_sinais_tambem_desfazem"]
+    },
+    {
+      "id": "CD27",
+      "guarda": "a branch que nasceu aqui fica anotada",
+      "arquivo": "bin/forge-copia",
+      "de": "None if ref_recusada else (ref, sha)",
+      "para": "None if True else (ref, sha)",
+      "testes": ["tests.test_copia_criacao_desfaz.Desfaz.test_worktree_parada_em_cada_ponto"]
+    },
+    {
+      "id": "CD28",
+      "guarda": "o clone em destino de outra criação é recusado",
+      "arquivo": "bin/forge-copia",
+      "de": "    if criada.abrir():\n",
+      "para": "    if criada.abrir() and False:\n",
+      "testes": ["tests.test_copia_criacao_desfaz.SoODesta.test_o_destino_em_que_outra_criacao_esta_e_recusado"]
+    },
+    {
+      "id": "CD29",
+      "guarda": "a worktree em destino de outra criação é recusada",
+      "arquivo": "bin/forge-copia",
+      "de": "    if not criada.abrir() and git(",
+      "para": "    if [criada.abrir()] and git(",
+      "testes": ["tests.test_copia_criacao_desfaz.SoODesta.test_o_destino_em_que_outra_criacao_esta_e_recusado"]
+    },
+    {
+      "id": "CD30",
+      "guarda": "o clone que o git recusa não deixa a pasta",
+      "arquivo": "bin/forge-copia",
+      "de": "        criada.desfazer(git_falhou=True)\n",
+      "para": "        pass\n",
+      "testes": ["tests.test_copia_criacao_desfaz.SoODesta.test_o_clone_que_o_git_recusa_nao_deixa_a_pasta"]
+    }
+  ]
+}

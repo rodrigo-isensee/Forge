@@ -46,8 +46,8 @@
       "id": "M5",
       "guarda": "COPIA-BASE: o switch que falha apaga a cópia",
       "arquivo": "bin/forge-copia",
-      "de": "        shutil.rmtree(real, ignore_errors=True)  # COPIA-BASE",
-      "para": "        pass  # COPIA-BASE",
+      "de": "criada.desfazer() or 'apaguei a cópia'",
+      "para": "'' or 'apaguei a cópia'",
       "testes": [
         "tests.test_forge_copia.Cria.test_switch_que_falha_apaga_a_copia",
         "tests.test_forge_copia.Cria.test_clone_com_base_que_nao_existe_falha_com_1"

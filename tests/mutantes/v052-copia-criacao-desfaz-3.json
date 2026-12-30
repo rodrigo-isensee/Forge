@@ -1,0 +1,66 @@
+{
+  "pedido": "v052-copia-criacao-desfaz",
+  "executor": "unittest",
+  "mutantes": [
+    {
+      "id": "CD32",
+      "guarda": "a pasta esvaziada encerra o desfazer",
+      "arquivo": "bin/forge-copia",
+      "de": "            if not com_conteudo or not os.listdir(self.fd):",
+      "para": "            if not com_conteudo:",
+      "testes": ["tests.test_copia_criacao_desfaz.Pasta.test_o_que_ainda_se_grava_no_meio_tambem_sai"]
+    },
+    {
+      "id": "CD33",
+      "guarda": "a criação parada se desfaz",
+      "arquivo": "bin/forge-copia",
+      "de": "criada.desfazer() or 'apaguei o que ela criou'",
+      "para": "'' or 'apaguei o que ela criou'",
+      "testes": ["tests.test_copia_criacao_desfaz.Desfaz.test_clone_parado_em_cada_ponto"]
+    },
+    {
+      "id": "CD34",
+      "guarda": "a parada diz que apagou o que criou",
+      "arquivo": "bin/forge-copia",
+      "de": "criada.desfazer() or 'apaguei o que ela criou'",
+      "para": "criada.desfazer() or ''",
+      "testes": ["tests.test_copia_criacao_desfaz.Desfaz.test_clone_parado_em_cada_ponto"]
+    },
+    {
+      "id": "CD35",
+      "guarda": "a worktree que falha diz que apagou a branch",
+      "arquivo": "bin/forge-copia",
+      "de": "criada.desfazer(True) or f'apaguei a branch {branch} que criei para ela'",
+      "para": "criada.desfazer(True) or ''",
+      "testes": ["tests.test_copia_criacao_desfaz.SoODesta.test_o_registro_antigo_do_mesmo_caminho_fica"]
+    },
+    {
+      "id": "CD36",
+      "guarda": "o clone sem a branch diz que apagou a cópia",
+      "arquivo": "bin/forge-copia",
+      "de": "criada.desfazer() or 'apaguei a cópia'",
+      "para": "criada.desfazer() or ''",
+      "testes": ["tests.test_forge_copia.Cria.test_clone_com_base_que_nao_existe_falha_com_1"]
+    },
+    {
+      "id": "CD37",
+      "guarda": "sem branch desta chamada, o aviso não fala dela",
+      "arquivo": "bin/forge-copia",
+      "de": "fica' if self.branch else ''",
+      "para": "fica' if True else ''",
+      "testes": ["tests.test_copia_criacao_desfaz.SoODesta.test_a_pasta_que_trocou_de_dono_no_meio_fica_e_o_aviso_diz"]
+    }
+  ],
+  "isentas": [
+    {
+      "arquivo": "bin/forge-copia",
+      "trecho": "ler([\"git\", \"update-ref\", \"-d\", ref, sha])[0] == 0",
+      "motivo": "condição movida para o desfazer da Criacao; a nova tem o mutante CD22"
+    },
+    {
+      "arquivo": "bin/forge-copia",
+      "trecho": "ler([\"git\", \"update-ref\", \"-m\", \"forge-copia: worktree\", ref, sha, \"\"])[0]",
+      "motivo": "o rc virou ref_recusada, para anotar a branch criada; a condição nova tem o mutante M9 da v048"
+    }
+  ]
+}

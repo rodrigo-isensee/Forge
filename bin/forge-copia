@@ -171,6 +171,8 @@ COPIA-UNE-DEPS (--instalar, v049 E1.4190): a instalação própria que deu certo
 com a da cópia irmã mais nova de mesmo lockfile (na pasta das cópias ou um nível abaixo), antes de ir à espera. O principal vem antes
 (v052 E900.583): o bloco dividido só entre irmãs volta a contar inteiro na última que sobra. Não dá confiança (U8):
 não põe a marca .forge-deps nem dispensa o comando de instalação ou o deps --selar. Sem irmã que sirva: um aviso, e só o principal vale.
+COPIA-CRIACAO-INTEIRA (v052 E900.1029): o clone ou a worktree parado antes do fim (SIGTERM, SIGHUP ou Ctrl-C), também no --instalar, não
+fica: saem a pasta (a que já existia vazia se esvazia), o registro e a branch desta chamada. O que mudou de dono fica, com aviso.
 COPIA-GC-AUTO: o clone nasce com gc.auto 0 e maintenance.auto false (config local); a limpeza do git roda à parte: `git -C <cópia> gc`.
 Saída: 0 criou (ou apagou); 1 git ou instalação falhou; 2 recusou."""
 import argparse
@@ -228,6 +230,7 @@ CHAVES_DA_FILA, NOME_DA_FILA = {"v", "quando", "nome", "head", "dev", "ino", "et
 VIVO = re.compile(r"[0-9a-f]{40}\trefs/heads/\S+")  # COPIA-APAGA-AO-ENVIAR (A5): a linha do ls-remote; outra forma, nada sai
 PROTOCOLOS, SHA40 = "https:ssh", re.compile(r"[0-9a-f]{40}")  # COPIA-APAGA-AO-ENVIAR (A5, A4): o file: só no teste, que o injeta
 TETO_BASE_S = 600  # COPIA-BASE-OBJETOS: o clone e o fetch da base, fora do sandbox; o atalho põe o teto dele por fora
+SINAIS = (signal.SIGTERM, signal.SIGHUP, signal.SIGINT)  # COPIA-CRIACAO-INTEIRA: os que param a criação
 # O que forja linha ou mexe no terminal, escrito como no repr: controles, separadores de linha e troca de direção do texto (PR1290-A1).
 CONTROLES = {n: repr(chr(n))[1:-1] for n in (*range(32), *range(127, 160), *range(0x2028, 0x202F), *range(0x2066, 0x206A))}
 MARCA = os.sep + os.path.join(".forge", "wt") + os.sep  # as cópias de um projeto: <projeto>/.forge/wt/<item>, na pasta do sandbox dele
@@ -333,8 +336,123 @@ def destino_dentro(destino, branch="", papel=""):
     return real, None
 
 
+class Parada(BaseException):
+    """O sinal que parou a criação: sobe até o `inteira`, que desfaz."""
+
+
+@contextlib.contextmanager
+def sem_sinal():
+    """Adia a parada até o fim do bloco: o que se cria e a nota de que é desta chamada não se separam."""
+    antes = signal.pthread_sigmask(signal.SIG_BLOCK, SINAIS)
+    try:
+        yield
+    finally:
+        signal.pthread_sigmask(signal.SIG_SETMASK, antes)
+
+
+def filho(cmd, **mais):
+    """O rc do comando da criação. Na parada, o grupo dele morre antes de a exceção subir: vivo, recriaria a pasta apagada."""
+    # tty_nr: com terminal, fica na sessão da ferramenta, para o git pedir a senha; o Ctrl-C já chega a todos, e aqui só o filho direto morre
+    sessao = Path("/proc/self/stat").read_text(errors="replace").rpartition(")")[2].split()[4] == "0"
+    le, escreve = os.pipe()
+    with os.fdopen(le) as numero, os.fdopen(escreve, "w") as aviso:  # o número chega aqui também se a parada vem no meio da abertura
+        try:
+            return subprocess.run(cmd, start_new_session=sessao, preexec_fn=lambda: os.write(escreve, b"%d" % os.getpid()), **mais).returncode
+        except BaseException:
+            aviso.close()
+            with contextlib.suppress(ProcessLookupError, ValueError):  # ValueError: nenhum filho abriu
+                os.killpg(int(numero.read()), signal.SIGKILL)
+            raise
+
+
+class Criacao:
+    """COPIA-CRIACAO-INTEIRA: o que esta chamada criou, para desfazer só isso. A pasta vale pelo fd aberto e travado, nunca pelo nome; o
+    registro da worktree, por não estar na `foto` e apontar para a pasta; a branch, pelo commit e por nenhuma worktree a usar."""
+
+    def __init__(self, real):
+        self.real, self.fd, self.trava, self.nova, self.branch, self.comum, self.foto = real, None, None, False, None, os.devnull, set()
+
+    def abrir(self):
+        """Cria a pasta, ou abre a vazia que já existia. Devolve 2 se é de outro processo; o que não abre fica para o git dizer: None."""
+        with sem_sinal(), contextlib.suppress(OSError):
+            with contextlib.suppress(FileExistsError):
+                os.makedirs(self.real)
+                self.nova = True
+            self.trava = os.open(self.real, SEM_LINK)
+            with contextlib.suppress(BlockingIOError):
+                fcntl.flock(self.trava, fcntl.LOCK_EX | fcntl.LOCK_NB)
+                self.fd = None if os.listdir(self.trava) else self.trava  # sem fd, nada ali é desta chamada
+            return None if self.fd else recusa(f"outro processo ocupou {self.real} ou cria uma cópia ali agora")
+
+    def registros(self):
+        """As pastas de administração de worktree que apontam para esta pasta, fora as da `foto`."""
+        achados = set()
+        for c in Path(self.comum, "worktrees").glob("*/gitdir"):
+            with contextlib.suppress(OSError, ValueError):  # a de outro, que sumiu ou não se lê
+                if os.path.realpath(os.path.join(c.parent, ler_sem_link(c))) == os.path.join(self.real, ".git"):
+                    achados.add(c.parent.name)
+        return achados - self.foto
+
+    def tirar_pasta(self, com_conteudo):
+        if not mesma(self.real, ".", self.fd):
+            raise OSError(f"{self.real} não é mais a pasta que criei, e não apaguei nada dela")
+        for _ in range(20):  # quem ainda morre pode gravar no meio
+            if com_conteudo:
+                shutil.rmtree(".", ignore_errors=True, dir_fd=self.fd)  # só o conteúdo: o `.` o sistema não apaga
+            with contextlib.suppress(OSError):  # com algo dentro, o rmdir recusa
+                if self.nova:
+                    os.rmdir(self.real)
+            if not com_conteudo or not os.listdir(self.fd):
+                return
+            time.sleep(0.05)
+        raise OSError(f"não consegui apagar tudo de {self.real}; apague o que sobrou antes de repetir")
+
+    def desfazer(self, git_falhou=False):
+        """Apaga a pasta, o registro e a branch, nesta ordem: o que falha segura os seguintes. Devolve o que ficou, ou ""."""
+        try:
+            if self.fd and os.fstat(self.fd).st_nlink:  # sem nome nenhum, o git já a apagou
+                self.tirar_pasta(not git_falhou or self.registros())  # o git que falha tira o dele: sem registro novo, o resto é de outro
+            for nome in self.registros():
+                tirar_administracao(self.comum, nome)
+            if self.branch:
+                ref, sha = self.branch
+                rc, usos = ler(["git", "worktree", "list", "--porcelain"])
+                if rc or f"branch {ref}" in usos.splitlines() or ler(["git", "update-ref", "-d", ref, sha])[0]:
+                    raise OSError("uma worktree a usa, ela mudou depois que a criei ou o git recusou")
+        except OSError as erro:
+            return f"{erro}{f'; a branch {self.branch[0]} fica' if self.branch else ''}"
+        self.fd = self.branch = None
+        return ""
+
+
+@contextlib.contextmanager
+def inteira(real):
+    """COPIA-CRIACAO-INTEIRA: a criação parada por SIGTERM, SIGHUP ou Ctrl-C se desfaz, e a ferramenta sai pelo mesmo sinal."""
+    criada, sinais = Criacao(real), []
+
+    def parar(sinal, _):
+        signal.pthread_sigmask(signal.SIG_BLOCK, SINAIS)  # o segundo não interrompe o desfazer
+        if not sinais:
+            sinais.append(sinal)
+            raise Parada
+    antes = {s: signal.signal(s, parar) for s in SINAIS if signal.getsignal(s) != signal.SIG_IGN}  # o nohup segue ignorado
+    try:
+        yield criada
+    except Parada:
+        with contextlib.suppress(OSError):  # o terminal que fechou não recebe o aviso; o desfazer vem antes dele
+            print(f"forge-copia: parei no meio da criação: {criada.desfazer() or 'apaguei o que ela criou'}", file=sys.stderr)
+        signal.signal(sinais[0], signal.SIG_DFL)
+        os.kill(os.getpid(), sinais[0])
+        signal.pthread_sigmask(signal.SIG_UNBLOCK, SINAIS)
+    finally:
+        for s, tratador in antes.items():
+            signal.signal(s, tratador)
+        if criada.trava is not None:
+            os.close(criada.trava)
+
+
 def git(*args, cwd=None):
-    return subprocess.run(["git", *args], cwd=cwd).returncode
+    return filho(["git", *args], cwd=cwd)
 
 
 def existe(copia, ref):
@@ -417,7 +535,7 @@ def origem_real(origem):
     return url, None
 
 
-def worktree(real, branch, base):
+def worktree(real, branch, base, criada):
     """A worktree nasce como o clone (COPIA-BASE), numa branch criada antes e de forma atômica, sem rastreio: a que já existe
     (até a que outro processo acabou de criar) fica e sai 1. Se o git falha, apaga a branch que criou, só se não andou. Devolve 0 ou 1."""
     ponto, ref = ponto_de_partida(".", branch, base), f"refs/heads/{branch}"
@@ -425,17 +543,21 @@ def worktree(real, branch, base):
         print(f"forge-copia: não criei a worktree de {branch}: {falha_do_ponto(branch, base, ponto, False)}", file=sys.stderr)
         return 1
     sha = ler(["git", "rev-parse", "--verify", "-q", f"{ponto}^{{commit}}"])[1].strip()
-    if ler(["git", "update-ref", "-m", "forge-copia: worktree", ref, sha, ""])[0]:  # valor antigo vazio: falha se ela já existe
+    criada.comum = os.path.realpath(ler(["git", "rev-parse", "--path-format=absolute", "--git-common-dir"])[1].removesuffix("\n"))
+    criada.foto = criada.registros()
+    with sem_sinal():
+        ref_recusada = ler(["git", "update-ref", "-m", "forge-copia: worktree", ref, sha, ""])[0]
+        criada.branch = None if ref_recusada else (ref, sha)
+    if ref_recusada:  # valor antigo vazio: falha se ela já existe
         if existe(".", ref):
             print(f"forge-copia: não criei a worktree de {branch}: a branch já existe (ou o git recusou criá-la)", file=sys.stderr)
         else:  # I-247: sem a branch, a recusa é do git (o .git só leitura do sandbox), não da branch
             print(f"forge-copia: não criei a worktree de {branch}: o git recusou criar a branch {branch} (o .git sem escrita, "
                   "como no sandbox); use forge-copia clone", file=sys.stderr)
         return 1
-    if git("worktree", "add", "--", real, branch) == 0:
+    if not criada.abrir() and git("worktree", "add", "--", real, branch) == 0:
         return 0
-    if ler(["git", "update-ref", "-d", ref, sha])[0] == 0:
-        print(f"forge-copia: a worktree falhou; apaguei a branch {branch} que criei para ela", file=sys.stderr)
+    print(f"forge-copia: a worktree falhou; {criada.desfazer(True) or f'apaguei a branch {branch} que criei para ela'}", file=sys.stderr)
     return 1
 
 
@@ -1046,7 +1168,7 @@ def instalar(copia):
         for cmd in cmds:
             print(f"forge-copia: instalando ({nome}, {lockfile} em {os.path.relpath(pasta, os.path.realpath(copia))}): {' '.join(cmd)}", file=sys.stderr)
             try:
-                rc = subprocess.run(cmd, cwd=pasta, env=env_sem_credencial()).returncode
+                rc = filho(cmd, cwd=pasta, env=env_sem_credencial())
             except OSError as e:
                 print(f"forge-copia: comando de instalação indisponível ({cmd[0]}): {e.strerror}", file=sys.stderr)
                 return 1
@@ -3067,8 +3189,14 @@ def main(argv=None):
     falha = ignorar_no_projeto()
     if falha:
         return recusa(falha)
+    with inteira(real) as criada:
+        return criar(a, real, criada)
+
+
+def criar(a, real, criada):
+    """O clone ou a worktree já conferidos pelo main, com o que nasce anotado em `criada`. Devolve o código de saída."""
     if a.modo == "worktree":
-        if worktree(real, a.branch, a.base):
+        if worktree(real, a.branch, a.base, criada):
             return 1
         return instalar(real) if a.instalar else 0
     if not a.origem:
@@ -3081,7 +3209,10 @@ def main(argv=None):
     base, sem = base_conferida(origem, os.path.abspath(topo), *([a.origem] if os.path.isdir(a.origem) else []))
     if sem:
         print(f"forge-copia: aviso: clono sem a base de objetos ({sem}); o histórico vem todo do origin", file=sys.stderr)
+    if criada.abrir():
+        return 2
     if git("clone", *SEM_GC, "--no-checkout", *(["--reference-if-able", base] if base else []), "--", origem, real):
+        criada.desfazer(git_falhou=True)
         return 1
     ponto = ponto_de_partida(real, a.branch, a.base, a.revisao)
     alvo = ["--detach"] if a.d2 else ["--no-track", "-c", a.branch]
@@ -3090,8 +3221,7 @@ def main(argv=None):
     else:
         falha = "" if ponto and not git("switch", *alvo, ponto, cwd=real) else falha_do_ponto(a.branch, a.base, ponto, a.revisao)
     if falha:
-        shutil.rmtree(real, ignore_errors=True)  # COPIA-BASE: sem a branch criada, a cópia não fica (na branch padrão do clone)
-        print(f"forge-copia: não criei {a.branch or 'o clone D2'}: {falha}; apaguei a cópia", file=sys.stderr)
+        print(f"forge-copia: não criei {a.branch or 'o clone D2'}: {falha}; {criada.desfazer() or 'apaguei a cópia'}", file=sys.stderr)
         return 1
     sha = ler(["git", "-C", real, "rev-parse", "HEAD"])[1].strip()  # COPIA-SHA: o commit de fato em que a branch nasceu
     print(f"forge-copia: criei {a.branch or 'o clone D2 destacado'} em {sha} (de {ponto.removeprefix('refs/remotes/')}) em {real}", file=sys.stderr)

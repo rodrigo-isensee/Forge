@@ -1,0 +1,126 @@
+{
+  "pedido": "v052-copia-criacao-desfaz",
+  "executor": "unittest",
+  "mutantes": [
+    {
+      "id": "CD1",
+      "guarda": "o sinal espera o fim da nota do que se criou",
+      "arquivo": "bin/forge-copia",
+      "de": "    antes = signal.pthread_sigmask(signal.SIG_BLOCK, SINAIS)",
+      "para": "    antes = signal.pthread_sigmask(signal.SIG_BLOCK, ())",
+      "testes": ["tests.test_copia_criacao_desfaz.Pasta.test_o_sinal_no_meio_da_nota_espera_o_fim_dela"]
+    },
+    {
+      "id": "CD2",
+      "guarda": "com terminal, o git fica na sessão da ferramenta; sem ele, em sessão própria",
+      "arquivo": "bin/forge-copia",
+      "de": ".split()[4] == \"0\"",
+      "para": ".split()[4] != \"0\"",
+      "testes": ["tests.test_copia_criacao_desfaz.Desfaz.test_com_terminal_o_git_segue_na_sessao_da_ferramenta"]
+    },
+    {
+      "id": "CD3",
+      "guarda": "o grupo do comando morre antes do desfazer",
+      "arquivo": "bin/forge-copia",
+      "de": "                os.killpg(int(numero.read()), signal.SIGKILL)",
+      "para": "                pass",
+      "testes": ["tests.test_copia_criacao_desfaz.Desfaz.test_clone_parado_em_cada_ponto"]
+    },
+    {
+      "id": "CD4",
+      "guarda": "a pasta que nasceu aqui também sai",
+      "arquivo": "bin/forge-copia",
+      "de": "                self.nova = True",
+      "para": "                self.nova = False",
+      "testes": ["tests.test_copia_criacao_desfaz.Desfaz.test_clone_parado_em_cada_ponto"]
+    },
+    {
+      "id": "CD5",
+      "guarda": "duas criações não dividem o destino",
+      "arquivo": "bin/forge-copia",
+      "de": "                fcntl.flock(self.trava, fcntl.LOCK_EX | fcntl.LOCK_NB)\n                self.fd",
+      "para": "                self.fd",
+      "testes": ["tests.test_copia_criacao_desfaz.Pasta.test_duas_criacoes_no_mesmo_destino_a_segunda_recusa_e_nao_apaga"]
+    },
+    {
+      "id": "CD6",
+      "guarda": "a pasta que outro ocupou antes não é desta chamada",
+      "arquivo": "bin/forge-copia",
+      "de": "None if os.listdir(self.trava) else self.trava",
+      "para": "None if False else self.trava",
+      "testes": ["tests.test_copia_criacao_desfaz.Pasta.test_a_ocupada_por_outro_antes_de_abrir_e_recusada_e_fica"]
+    },
+    {
+      "id": "CD7",
+      "guarda": "a pasta de outro processo é recusada",
+      "arquivo": "bin/forge-copia",
+      "de": "            return None if self.fd else recusa(",
+      "para": "            return None if True else recusa(",
+      "testes": ["tests.test_copia_criacao_desfaz.Pasta.test_a_ocupada_por_outro_antes_de_abrir_e_recusada_e_fica"]
+    },
+    {
+      "id": "CD8",
+      "guarda": "o registro de worktree nascido no meio para outra pasta fica",
+      "arquivo": "bin/forge-copia",
+      "de": "                if os.path.realpath(os.path.join(c.parent, ler_sem_link(c))) == os.path.join(self.real, \".git\"):",
+      "para": "                if True:",
+      "testes": ["tests.test_copia_criacao_desfaz.SoODesta.test_a_branch_que_andou_ou_esta_em_uso_fica"]
+    },
+    {
+      "id": "CD9",
+      "guarda": "o registro que já existia fica",
+      "arquivo": "bin/forge-copia",
+      "de": "        return achados - self.foto",
+      "para": "        return achados",
+      "testes": ["tests.test_copia_criacao_desfaz.SoODesta.test_o_registro_antigo_do_mesmo_caminho_fica"]
+    },
+    {
+      "id": "CD10",
+      "guarda": "a pasta que trocou de dono não se apaga",
+      "arquivo": "bin/forge-copia",
+      "de": "        if not mesma(self.real, \".\", self.fd):",
+      "para": "        if False:",
+      "testes": ["tests.test_copia_criacao_desfaz.SoODesta.test_a_pasta_que_trocou_de_dono_no_meio_fica_e_o_aviso_diz"]
+    },
+    {
+      "id": "CD11",
+      "guarda": "o git que falha não leva o que outro pôs na pasta",
+      "arquivo": "bin/forge-copia",
+      "de": "            if com_conteudo:",
+      "para": "            if True:",
+      "testes": ["tests.test_copia_criacao_desfaz.Pasta.test_o_git_que_falha_nao_leva_o_que_outro_pos_ali"]
+    },
+    {
+      "id": "CD12",
+      "guarda": "a pasta que já existia vazia fica",
+      "arquivo": "bin/forge-copia",
+      "de": "                if self.nova:",
+      "para": "                if True:",
+      "testes": ["tests.test_copia_criacao_desfaz.SoODesta.test_a_pasta_vazia_que_ja_existia_fica_vazia"]
+    },
+    {
+      "id": "CD13",
+      "guarda": "o que se grava no meio do desfazer também sai",
+      "arquivo": "bin/forge-copia",
+      "de": "            if not com_conteudo or not os.listdir(self.fd):",
+      "para": "            if True:",
+      "testes": ["tests.test_copia_criacao_desfaz.Pasta.test_o_que_ainda_se_grava_no_meio_tambem_sai"]
+    },
+    {
+      "id": "CD14",
+      "guarda": "a pasta com o que é de outro não vira falha do desfazer",
+      "arquivo": "bin/forge-copia",
+      "de": "            if not com_conteudo or not os.listdir(self.fd):",
+      "para": "            if not os.listdir(self.fd):",
+      "testes": ["tests.test_copia_criacao_desfaz.Pasta.test_o_git_que_falha_nao_leva_o_que_outro_pos_ali"]
+    },
+    {
+      "id": "CD31",
+      "guarda": "a trava da pasta se solta no fim da criação",
+      "arquivo": "bin/forge-copia",
+      "de": "        if criada.trava is not None:",
+      "para": "        if False:",
+      "testes": ["tests.test_forge_copia_unir_deps.NoInstalar.test_a_escolha_nao_deixa_fd_aberto"]
+    }
+  ]
+}

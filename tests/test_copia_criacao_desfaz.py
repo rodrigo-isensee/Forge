@@ -1,0 +1,427 @@
+"""bin/forge-copia: a criação parada no meio não deixa nada pela metade (COPIA-CRIACAO-INTEIRA, v052 E900.1029).
+
+O sinal vai a um forge-copia de verdade, preso num ponto da criação por um programa falso. Só sai o que a chamada criou: o que já existia,
+ou mudou de dono no meio, fica. Só repositórios e pastas fictícios, em pasta temporária."""
+import contextlib
+import fcntl
+import io
+import os
+import pty
+import shutil
+import signal
+import subprocess
+import sys
+import time
+import unittest
+from contextlib import redirect_stderr
+from pathlib import Path
+from unittest import mock
+
+sys.path.insert(0, str(Path(__file__).resolve().parent))
+import proc_legivel  # noqa: E402
+import test_forge_copia as copia  # noqa: E402  (pelo módulo: a classe importada pelo nome rodaria aqui de novo)
+from apoio_carregar import carregar  # noqa: E402
+
+COBRE = ("bin/forge-copia",)
+QUEM = ("-c", "user.name=t", "-c", "user.email=t@t")
+MOD = carregar("forge_copia_criacao_desfaz", copia.BIN)
+SINAIS = (signal.SIGTERM, signal.SIGHUP, signal.SIGINT)
+
+
+def ate(condicao, prazo=30):
+    """Espera `condicao()` valer; devolve o último valor dela."""
+    fim = time.monotonic() + prazo
+    while not (valor := condicao()) and time.monotonic() < fim:
+        time.sleep(0.05)
+    return valor
+
+
+class BaseCriacao(copia.Base):
+    def setUp(self):
+        super().setUp()
+        self.wt, self.falsos, self.armado = self.pasta / "wt", self.home.parent / "falsos", self.home.parent / "armado"
+        self.tela = self.home.parent / "tela"
+        self.wt.mkdir()
+        self.falsos.mkdir()
+        self.env["PATH"] = f"{self.falsos}:{os.environ['PATH']}"
+        self.d = self.wt / "n1"
+        (self.origem / ".gitattributes").write_text("*.lento filter=lento\n")
+        for n in range(4):
+            (self.origem / f"a{n}.lento").write_text("x\n")
+        (self.origem / "package.json").write_text('{"name": "a", "version": "1.0.0"}\n')
+        (self.origem / "package-lock.json").write_text('{"name": "a", "version": "1.0.0", "lockfileVersion": 3, "packages": {}}\n')
+        self.git(self.origem, "add", ".")
+        self.git(self.origem, *QUEM, "commit", "-q", "-m", "arquivos")
+        self.git(self.origem, "update-ref", "refs/remotes/origin/develop", "HEAD")
+        self.falso("npm", "exit 0")
+
+    def falso(self, nome, corpo):
+        arq = self.falsos / nome
+        arq.write_text(f"#!/bin/sh\n{corpo}\n")
+        arq.chmod(0o755)
+
+    def args(self, modo):
+        return [modo, str(self.d), "--branch", "melhoria/n", "--instalar", *(("--origem", str(self.origem)) if modo == "clone" else ())]
+
+    def refs(self):
+        return self.git(self.origem, "for-each-ref").stdout
+
+    def armar(self, ponto):
+        """Prende a criação em `ponto`: o `git <ponto>` já feito, o checkout pela metade ou o npm com arquivos gravados."""
+        prende = f": > {self.armado}; exec sleep 300"
+        env = dict(self.env)
+        if ponto == "checkout":
+            conta = self.home.parent / "conta"
+            conta.unlink(missing_ok=True)
+            n = int(env.get("GIT_CONFIG_COUNT", "0"))
+            self.falso("lento", f"echo x >> {conta}; [ $(wc -l < {conta}) -lt 3 ] || {{ {prende}; }}; cat")
+            env.update({"GIT_CONFIG_COUNT": str(n + 1), f"GIT_CONFIG_KEY_{n}": "filter.lento.smudge", f"GIT_CONFIG_VALUE_{n}": "lento"})
+        elif ponto == "npm":
+            self.falso("npm", f"mkdir -p node_modules/x; {prende}")
+        elif ponto == "npm-neto":  # o npm atrás de um atalho: quem grava é o neto, pelo caminho inteiro, e recria a pasta que some
+            self.falso("npm", f"sh -c 'while :; do mkdir -p {self.d}/node_modules/x; : > {self.armado}; done'; exit 1")
+        else:
+            # o git de verdade herda o sinal adiado pela ferramenta; o sh do falso o solta, e o trap faz o papel dele
+            depois = f": > {self.armado}; sleep 1; exit $r" if ponto == "update-ref" else prende
+            self.falso("git", ("trap '' TERM HUP INT\n" if ponto == "update-ref" else "") + f'case " $* " in *" {ponto} "*) {shutil.which("git")} "$@"; r=$?; {depois};; esac\n'
+                              f'exec {shutil.which("git")} "$@"')
+        return env
+
+    @contextlib.contextmanager
+    def preso(self, modo, ponto, **mais):
+        """O forge-copia parado em `ponto`; no fim, os falsos saem e o que restou vivo morre."""
+        self.armado.unlink(missing_ok=True)
+        env = self.armar(ponto)
+        with open(self.tela, "w") as tela, \
+                subprocess.Popen(["python3", *proc_legivel.programa(copia.BIN), *self.args(modo)], cwd=self.origem, env=env,
+                                 stdout=subprocess.DEVNULL, stderr=tela, start_new_session=True, **mais) as p:
+            try:
+                ate(lambda: self.armado.exists() or p.poll() is not None)
+                self.assertTrue(self.armado.exists(), f"a sonda armada em {ponto}")
+                yield p
+            finally:
+                with contextlib.suppress(ProcessLookupError):
+                    os.killpg(p.pid, signal.SIGKILL)
+                for nome in ("git", "lento"):
+                    (self.falsos / nome).unlink(missing_ok=True)
+                self.falso("npm", "exit 0")
+
+    def fim(self, p):
+        """Espera a ferramenta sair e devolve a saída de erro, num arquivo: o filho que sobrasse vivo prenderia a leitura de um pipe."""
+        p.wait(60)
+        return self.tela.read_text()
+
+    def parar(self, modo, ponto, sinal=signal.SIGTERM, em_grupo=False):
+        """Para a criação em `ponto`, só na ferramenta ou no grupo dela; devolve a saída de erro."""
+        with self.preso(modo, ponto) as p:
+            (os.killpg if em_grupo else os.kill)(p.pid, sinal)
+            erro = self.fim(p)
+            self.assertEqual(p.returncode, -sinal, erro)
+        return erro
+
+
+class Desfaz(BaseCriacao):
+    def nada_fica_e_repetir_funciona(self, modo, *pontos):
+        antes = self.refs()
+        for ponto in pontos:
+            for em_grupo in (False, True):
+                with self.subTest(ponto=ponto, em_grupo=em_grupo):
+                    erro = self.parar(modo, ponto, em_grupo=em_grupo)
+                    self.assertIn("parei no meio da criação: apaguei o que ela criou", erro)
+                    time.sleep(0.3)  # quem seguisse vivo recriaria a pasta aqui
+                    self.assertEqual(os.listdir(self.wt), [])
+                    self.assertEqual(self.refs(), antes)
+                    self.assertEqual(self.git(self.origem, "worktree", "list").stdout.count("\n"), 1)
+                    r = self.copia(*self.args(modo))
+                    self.assertEqual(r.returncode, 0, r.stderr)
+                    self.assertEqual((self.branch_de(self.d), (self.d / "a3.lento").read_text()), ("melhoria/n", "x\n"))
+                    self.assertEqual(self.git(self.d, "status", "--porcelain").stdout, "")
+                    shutil.rmtree(self.d)
+                    if modo == "worktree":
+                        self.git(self.origem, "worktree", "prune")
+                        self.git(self.origem, "branch", "-q", "-D", "melhoria/n")
+
+    def test_clone_parado_em_cada_ponto(self):
+        self.nada_fica_e_repetir_funciona("clone", "clone", "checkout", "switch", "npm", "npm-neto")
+
+    def test_worktree_parada_em_cada_ponto(self):
+        self.nada_fica_e_repetir_funciona("worktree", "update-ref", "checkout", "worktree add", "npm", "npm-neto")
+
+    def test_os_outros_sinais_tambem_desfazem(self):
+        for sinal in (signal.SIGHUP, signal.SIGINT):
+            with self.subTest(sinal=sinal):
+                self.parar("worktree", "npm", sinal)
+                self.assertEqual(os.listdir(self.wt), [])
+                self.assertNotIn("melhoria/n", self.refs())
+
+    def test_o_segundo_sinal_nao_interrompe_o_desfazer(self):
+        with self.preso("clone", "npm") as p:
+            for sinal in (signal.SIGTERM, signal.SIGHUP, signal.SIGINT, signal.SIGTERM):
+                p.send_signal(sinal)
+            self.fim(p)
+            self.assertIn(-p.returncode, SINAIS)
+        self.assertEqual(os.listdir(self.wt), [])
+
+    def test_sinal_ignorado_por_quem_chamou_segue_ignorado(self):
+        with self.preso("clone", "npm", preexec_fn=lambda: signal.signal(signal.SIGHUP, signal.SIG_IGN)) as p:  # o nohup
+            p.send_signal(signal.SIGHUP)
+            with self.assertRaises(subprocess.TimeoutExpired):
+                p.wait(1)
+            self.assertTrue(self.d.is_dir())
+            p.send_signal(signal.SIGTERM)
+            self.fim(p)
+            self.assertEqual(p.returncode, -signal.SIGTERM)
+        self.assertEqual(os.listdir(self.wt), [])
+
+    def test_com_terminal_o_git_segue_na_sessao_da_ferramenta(self):
+        """Em sessão própria ele perderia o terminal, e o git que pede a senha falharia."""
+        roteiro = (f"import sys\nsys.path.insert(0, {str(Path(__file__).resolve().parent)!r})\nfrom apoio_carregar import carregar\n"
+                   f"m = carregar('forge_copia_sessao', {str(copia.BIN)!r})\n"
+                   "m.filho([sys.executable, '-I', '-c', 'import os; print(os.getsid(0) == os.getsid(os.getppid()), flush=True)'])\n")
+        cmd = [sys.executable, "-B", "-I", "-c", roteiro]
+        r = subprocess.run(cmd, start_new_session=True, capture_output=True, text=True, timeout=60)
+        self.assertEqual(r.stdout, "False\n", r.stderr)
+        pid, fd = pty.fork()
+        if not pid:
+            os.execv(cmd[0], cmd)
+        lido = b""
+        with contextlib.suppress(OSError):  # EIO: o outro lado fechou
+            while parte := os.read(fd, 1024):
+                lido += parte
+        os.close(fd)
+        os.waitpid(pid, 0)
+        self.assertEqual(lido.decode().strip(), "True")
+
+
+class SoODesta(BaseCriacao):
+    """O que já existia, ou mudou de dono no meio, não se apaga."""
+
+    def test_a_pasta_vazia_que_ja_existia_fica_vazia(self):
+        self.d.mkdir()
+        ino = self.d.stat().st_ino
+        for modo in ("clone", "worktree"):
+            with self.subTest(modo=modo):
+                self.parar(modo, "npm")
+                self.assertEqual((os.listdir(self.d), self.d.stat().st_ino), ([], ino))
+
+    def test_o_link_para_pasta_vazia_fica_e_ela_se_esvazia(self):
+        alvo = self.wt / "alvo"
+        alvo.mkdir()
+        self.d.symlink_to(alvo)
+        self.parar("clone", "npm")
+        self.assertEqual((os.listdir(alvo), self.d.is_symlink()), ([], True))
+
+    def test_o_link_dentro_da_copia_sai_sem_levar_o_alvo(self):
+        (self.fora / "de-outro").write_text("x\n")
+        with self.preso("clone", "npm") as p:
+            (self.d / "link").symlink_to(self.fora)
+            p.send_signal(signal.SIGTERM)
+            self.fim(p)
+        self.assertEqual((os.listdir(self.wt), os.listdir(self.fora)), ([], ["de-outro"]))
+
+    def test_a_pasta_que_trocou_de_dono_no_meio_fica_e_o_aviso_diz(self):
+        """Outro processo tirou a pasta do lugar e pôs a dele no mesmo nome: nem uma nem outra se apaga."""
+        for modo in ("clone", "worktree"):
+            with self.subTest(modo=modo):
+                levada = self.wt / f"levada-{modo}"
+                with self.preso(modo, "npm") as p:
+                    self.d.rename(levada)
+                    self.d.mkdir()
+                    (self.d / "de-outro").write_text("x\n")
+                    p.send_signal(signal.SIGTERM)
+                    erro = self.fim(p)
+                    self.assertEqual(p.returncode, -signal.SIGTERM)
+                self.assertIn("não é mais a pasta que criei, e não apaguei nada dela", erro)
+                self.assertEqual(os.listdir(self.d), ["de-outro"])
+                self.assertTrue((levada / "a3.lento").exists())
+                shutil.rmtree(self.d)
+        self.assertIn("a branch refs/heads/melhoria/n fica", erro)
+        self.assertIn("melhoria/n", self.refs())
+
+    def test_a_branch_que_andou_ou_esta_em_uso_fica(self):
+        with self.preso("worktree", "npm") as p:
+            self.git(self.d, *QUEM, "commit", "-q", "--allow-empty", "-m", "de outro")
+            p.send_signal(signal.SIGTERM)
+            erro = self.fim(p)
+        self.assertIn("a branch refs/heads/melhoria/n fica", erro)
+        self.assertIn("melhoria/n", self.refs())
+        self.git(self.origem, "branch", "-q", "-D", "melhoria/n")
+        with self.preso("worktree", "update-ref") as p:
+            self.git(self.origem, "worktree", "add", "-q", str(self.wt / "outra"), "melhoria/n")
+            p.send_signal(signal.SIGTERM)
+            erro = self.fim(p)
+        self.assertIn("a branch refs/heads/melhoria/n fica", erro)
+        self.assertEqual(self.branch_de(self.wt / "outra"), "melhoria/n")
+        self.assertEqual(self.git(self.wt / "outra", "status", "--porcelain").stdout, "")
+
+    def test_a_branch_que_ja_existia_e_o_registro_de_outra_worktree_ficam(self):
+        self.git(self.origem, "worktree", "add", "-q", "-b", "melhoria/v", str(self.wt / "vizinha"))
+        antes = self.refs()
+        self.parar("worktree", "npm")
+        self.assertEqual(self.refs(), antes)
+        self.assertEqual(self.git(self.wt / "vizinha", "status", "--porcelain").stdout, "")
+        self.git(self.origem, "branch", "melhoria/n")
+        r = self.copia(*self.args("worktree"))
+        self.assertEqual(r.returncode, 1, r.stderr)
+        self.assertIn("melhoria/n", self.refs())
+
+    def test_a_criacao_que_termina_fica_inteira(self):
+        for modo in ("clone", "worktree"):
+            with self.subTest(modo=modo):
+                r = self.copia(*self.args(modo))
+                self.assertEqual(r.returncode, 0, r.stderr)
+                self.assertTrue((self.d / "a3.lento").exists())
+                shutil.rmtree(self.d)
+
+    def test_a_worktree_que_o_hook_reprova_sai_inteira(self):
+        """O git sai com erro e deixa a pasta: o registro novo prova que ela é desta chamada."""
+        hook = self.origem / ".git" / "hooks" / "post-checkout"
+        hook.parent.mkdir(exist_ok=True)
+        hook.write_text("#!/bin/sh\nexit 1\n")
+        hook.chmod(0o755)
+        antes = self.refs()
+        r = self.copia(*self.args("worktree"))
+        self.assertEqual(r.returncode, 1, r.stderr)
+        self.assertEqual((os.listdir(self.wt), self.refs()), ([], antes))
+        self.assertEqual(self.git(self.origem, "worktree", "list").stdout.count("\n"), 1)
+
+    def test_o_registro_antigo_do_mesmo_caminho_fica(self):
+        """A worktree apagada à mão deixa o registro: o git recusa repetir o caminho, e o registro não é desta chamada."""
+        self.git(self.origem, "worktree", "add", "-q", "-b", "melhoria/v", str(self.d))
+        shutil.rmtree(self.d)
+        r = self.copia(*self.args("worktree"))
+        self.assertEqual(r.returncode, 1, r.stderr)
+        self.assertIn("a worktree falhou; apaguei a branch melhoria/n", r.stderr)
+        self.assertEqual((os.listdir(self.wt), os.listdir(self.origem / ".git" / "worktrees")), ([], ["n1"]))
+
+    def test_o_destino_em_que_outra_criacao_esta_e_recusado(self):
+        self.d.mkdir()
+        fd = os.open(self.d, os.O_RDONLY)
+        self.addCleanup(os.close, fd)
+        fcntl.flock(fd, fcntl.LOCK_EX)
+        antes = self.refs()
+        for modo, rc in (("clone", 2), ("worktree", 1)):
+            with self.subTest(modo=modo):
+                r = self.copia(*self.args(modo))
+                self.assertEqual(r.returncode, rc, r.stderr)
+                self.assertIn("ou cria uma cópia ali agora", r.stderr)
+                self.assertEqual((os.listdir(self.d), self.refs()), ([], antes))
+
+    def test_o_clone_que_o_git_recusa_nao_deixa_a_pasta(self):
+        self.d.parent.rmdir()
+        r = self.copia("clone", str(self.d), "--branch", "melhoria/n", "--origem", str(self.fora / "nada"))
+        self.assertEqual(r.returncode, 1, r.stderr)
+        self.assertEqual(os.listdir(self.wt), [])
+
+
+class Pasta(unittest.TestCase):
+    """A `Criacao` no processo, numa pasta temporária: os momentos que o processo de verdade não deixa escolher."""
+
+    def setUp(self):
+        self.casa = Path(self.enterContext(copia.tempfile.TemporaryDirectory())).resolve()
+        self.d = self.casa / "n1"
+        self.criada = MOD.Criacao(str(self.d))
+
+    def abrir(self, criada=None):
+        tela = io.StringIO()
+        with redirect_stderr(tela):
+            return (criada or self.criada).abrir(), tela.getvalue()
+
+    def test_a_ocupada_por_outro_antes_de_abrir_e_recusada_e_fica(self):
+        self.d.mkdir()
+        (self.d / "de-outro").write_text("x\n")
+        rc, erro = self.abrir()
+        self.assertEqual(rc, 2)
+        self.assertIn("outro processo ocupou", erro)
+        self.assertEqual((self.criada.desfazer(), os.listdir(self.d)), ("", ["de-outro"]))
+
+    def test_duas_criacoes_no_mesmo_destino_a_segunda_recusa_e_nao_apaga(self):
+        segunda = MOD.Criacao(str(self.d))
+        self.assertIsNone(self.abrir()[0])
+        self.assertEqual(self.abrir(segunda)[0], 2)
+        self.assertEqual(segunda.desfazer(), "")
+        self.assertTrue(self.d.is_dir())
+
+    def test_o_git_que_falha_nao_leva_o_que_outro_pos_ali(self):
+        self.abrir()
+        (self.d / "de-outro").write_text("x\n")
+        self.assertEqual(self.criada.desfazer(git_falhou=True), "")
+        self.assertEqual(os.listdir(self.d), ["de-outro"])
+
+    def test_a_pasta_que_o_git_ja_apagou_nao_e_falha(self):
+        self.abrir()
+        self.d.rmdir()
+        self.assertEqual(self.criada.desfazer(git_falhou=True), "")
+
+    def test_sem_a_lista_das_worktrees_a_branch_fica(self):
+        self.criada.branch = ("refs/heads/n", "0" * 40)
+        with mock.patch.object(MOD, "ler", side_effect=lambda cmd: (int("list" in cmd), "")) as ler:
+            self.assertIn("a branch refs/heads/n fica", self.criada.desfazer())
+        self.assertEqual([c.args[0][1] for c in ler.call_args_list], ["worktree"])
+
+    def test_dois_sinais_juntos_desfazem_uma_vez_e_com_os_outros_adiados(self):
+        """Os dois chegam antes de o primeiro ser tratado: o segundo não derruba o desfazer, nem o git que ele abre."""
+        roteiro = f"""import signal, sys
+sys.path.insert(0, {str(Path(__file__).resolve().parent)!r})
+from apoio_carregar import carregar
+m = carregar("forge_copia_dois_sinais", {str(copia.BIN)!r})
+desfazer = m.Criacao.desfazer
+def olhar(self):
+    print(set(m.SINAIS) <= signal.pthread_sigmask(signal.SIG_BLOCK, ()), flush=True)
+    return desfazer(self)
+m.Criacao.desfazer = olhar
+with m.inteira({str(self.d)!r}) as criada:
+    criada.abrir()
+    with m.sem_sinal():
+        signal.raise_signal(signal.SIGTERM)
+        signal.raise_signal(signal.SIGHUP)
+"""
+        r = subprocess.run([sys.executable, "-B", "-I", "-c", roteiro], capture_output=True, text=True, timeout=60)
+        self.assertIn(-r.returncode, (signal.SIGTERM, signal.SIGHUP), r.stderr)
+        self.assertEqual((r.stdout, "Traceback" in r.stderr), ("True\n", False), r.stderr)
+        self.assertFalse(self.d.exists())
+
+    def test_o_que_nao_sai_e_dito_e_segura_a_branch(self):
+        self.abrir()
+        (self.d / "x").write_text("x\n")
+        self.criada.branch = ("refs/heads/n", "0" * 40)
+        with mock.patch.object(MOD.shutil, "rmtree"), mock.patch.object(MOD.time, "sleep"), mock.patch.object(MOD, "ler") as ler:
+            ficou = self.criada.desfazer()
+        self.assertIn("não consegui apagar tudo", ficou)
+        self.assertIn("a branch refs/heads/n fica", ficou)
+        ler.assert_not_called()
+
+    def test_o_que_ainda_se_grava_no_meio_tambem_sai(self):
+        self.abrir()
+        apagar, vezes = shutil.rmtree, []
+
+        def rmtree(*a, **k):
+            apagar(*a, **k)
+            vezes.append(1)
+            if len(vezes) < 3:
+                (self.d / "tarde").write_text("x\n")
+        with mock.patch.object(MOD.shutil, "rmtree", rmtree):
+            self.assertEqual(self.criada.desfazer(), "")
+        self.assertFalse(self.d.exists())
+
+    def test_a_trava_e_da_pasta_e_o_filho_nao_a_herda(self):
+        self.abrir()
+        fd = os.open(self.d, os.O_RDONLY)
+        self.addCleanup(os.close, fd)
+        with self.assertRaises(BlockingIOError):
+            fcntl.flock(fd, fcntl.LOCK_EX | fcntl.LOCK_NB)
+        self.assertFalse(os.get_inheritable(self.criada.fd))
+
+    def test_o_sinal_no_meio_da_nota_espera_o_fim_dela(self):
+        with self.assertRaises(MOD.Parada), mock.patch.object(MOD.os, "kill"), mock.patch.object(MOD.signal, "SIG_DFL", signal.SIG_IGN):
+            antes = signal.signal(signal.SIGTERM, lambda *_: (_ for _ in ()).throw(MOD.Parada()))
+            self.addCleanup(signal.signal, signal.SIGTERM, antes)
+            nota = []
+            with MOD.sem_sinal():
+                signal.raise_signal(signal.SIGTERM)
+                nota.append("feita")
+        self.assertEqual(nota, ["feita"])
+
+
+if __name__ == "__main__":
+    unittest.main()
