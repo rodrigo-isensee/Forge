@@ -6302,7 +6302,7 @@ def gerar_volta(raiz, caminho_pedido, pedido_txt, a):
     depois = next((i for i, l in enumerate(linhas_pedido) if sha_anterior in l), None)
     tecnicas = [l.strip().lstrip("-* ").strip() for i, l in enumerate(linhas_pedido)
                 if e_linha_de_decisao(l, FRASE_TECNICA) and (depois is None or i > depois)]
-    decisoes = linhas_da_referencia(pedido_id, cobradas, cobre_anterior, branch) + [f"- {d}" for d in tecnicas]
+    decisoes = linhas_da_referencia(pedido_id, cobradas, cobre_anterior, branch, anteriores + "".join(entregar)) + [f"- {d}" for d in tecnicas]
     decisoes += [f"- {PREENCHER}: {linha}" for linha, reprova in cobradas["avisos"] if reprova]
     erros, _ = erros_do_destino(raiz, destino)  # o aviso do registro já saiu em `lembrar_do_jarvis`
     decisoes += [f"- {PREENCHER}: DECISÃO TÉCNICA para {parecer['tipo']} {parecer['commit'][:7]} {achado['id']} (linha do `## Histórico` do pedido que abre com DECISÃO TÉCNICA e cita {achado['id']})"
@@ -10875,9 +10875,16 @@ def decisoes_aplicaveis(cobradas, cobre=None, branch=None):
     return saida
 
 
-def linhas_da_referencia(pedido_id, cobradas, cobre=None, branch=None):
+def decisoes_dos_itens(cobradas, cobre, branch, entregar, presentes=""):
+    """v052 E900.1244: a referência curta das decisões cujo campo `itens:` cita item do `entregar`, fora as já em `presentes`."""
+    return modulo_do_bin("forge_decisao_ids").referencias(cobradas["fontes"], decisoes_aplicaveis(cobradas, cobre, branch), entregar,
+                                                          chave_da_decisao, presentes)
+
+
+def linhas_da_referencia(pedido_id, cobradas, cobre=None, branch=None, entregar=""):
     """P4 (0.43.1): o bloco curto de `## Decisões e restrições` do `brief gerar`: a referência ao bloco de decisões (pedido e hash),
-    as ADRs citadas no pedido pelo número e as decisões aplicáveis à etapa, copiadas literalmente."""
+    as ADRs citadas no pedido pelo número, as decisões aplicáveis à etapa, copiadas literalmente, e a referência às dos itens do
+    `entregar` (`decisoes_dos_itens`)."""
     total = sum(len(linhas) for _, linhas in cobradas["fontes"])
     fontes = ", ".join(caminho_impresso(rel) for rel, _ in cobradas["fontes"])
     saida = [f"- decisões: pedido {caminho_impresso(pedido_id)} até {hash_das_decisoes(cobradas)} ({total} linhas DECISÃO DO DONO em "
@@ -10888,13 +10895,14 @@ def linhas_da_referencia(pedido_id, cobradas, cobre=None, branch=None):
     if aplicaveis:
         saida.append(f"- aplicáveis a {cobre or caminho_impresso(branch)} (copiadas literalmente):")
         saida += [f"- {sem_controle(linha)}" for _, _, linha in aplicaveis]
-    return saida
+    return saida + [f"- decisão de item do Entregar, leia na fonte: {r}" for r in decisoes_dos_itens(cobradas, cobre, branch, entregar)]
 
 
 def conferir_referencia(cobradas, secoes, referencia, pedido_id, cobre=None, branch=None):
     """P4 (0.43.1): as linhas `decisões:` do brief que cita o bloco por referência. Reprova: referência a outro pedido, decisão
     aplicável (`decisoes_aplicaveis`) ausente e ADR citada no pedido ausente. O hash diferente do atual não reprova sozinho (a decisão
-    nova depois do brief vale pela referência; o `brief selar` o corrige antes de selar): sai como linha informativa."""
+    nova depois do brief vale pela referência; o `brief selar` o corrige antes de selar): sai como linha informativa. A decisão de
+    item do Entregar que falta (`decisoes_dos_itens`) só avisa."""
     pedido_ref, hash_ref = referencia
     presentes = chave_da_decisao(" ".join(secoes.get("Decisões e restrições", [])))
     saida = [(f"fonte: {caminho_impresso(rel)} ({len(linhas)} decisões)", False) for rel, linhas in cobradas["fontes"]]
@@ -10909,6 +10917,8 @@ def conferir_referencia(cobradas, secoes, referencia, pedido_id, cobre=None, bra
     for rel, n, linha in decisoes_aplicaveis(cobradas, cobre, branch):
         if chave_da_decisao(linha) not in presentes:
             faltas.append((f"decisões: falta a aplicável {nome_seguro(chave_da_decisao(linha)[:60])} ({caminho_impresso(rel)}:{n})", True))
+    saida += [(f"aviso: decisões: falta a de item do Entregar {nome_seguro(r)}", False)
+              for r in decisoes_dos_itens(cobradas, cobre, branch, "\n".join(secoes.get("Entregar", [])), presentes)]
     for adr in cobradas["adrs"]:
         if not re.search(rf"\bADR[ -]?{adr}\b|\bdocs/adr/{adr}-", presentes):
             faltas.append((f"decisões: falta {nome_seguro('ADR ' + adr)}", True))
@@ -12714,7 +12724,8 @@ def montar_brief(raiz, pedido, destino, branch, base, etapa=None, volta=None, co
             saida.append(f"- {PREENCHER}: demais leituras do destino (propostas, arquivos)")
     saida += ["", "## Decisões e restrições (decisões do dono por referência ao bloco do pedido; R-BRIEF)"]
     cobradas = decisoes_cobradas(raiz, caminho_pedido, pedido_txt)  # P4 (0.43.1): referência e aplicáveis, nunca a cópia de todas
-    saida += linhas_da_referencia(id_impresso, cobradas, coberta, branch)
+    entregar = "\n".join(secoes_por("\n".join(saida), CABECALHO_BRIEF).get("Entregar", []))
+    saida += linhas_da_referencia(id_impresso, cobradas, coberta, branch, entregar)
     saida += [f"- {PREENCHER}: {linha}" for linha, reprova in cobradas["avisos"] if reprova]
     erros, _ = erros_do_destino(raiz, destino)  # o aviso do registro já saiu em `lembrar_do_jarvis`
     saida += erros
@@ -14482,7 +14493,8 @@ def main():
     na.add_argument("--pedido", required=True, help="arquivo do pedido ou id em docs/pedidos/<id>.md")
     na.add_argument("--tipo", required=True, choices=TIPOS_DO_ANOTAR)
     na.add_argument("--literal", required=True, help="a fala do dono, literal (vai entre aspas); no historico, o texto da linha")
-    na.add_argument("--contexto", help="a paráfrase do Jarvis, fora das aspas (decisao, pergunta, ordem)")
+    na.add_argument("--contexto", help="a paráfrase do Jarvis, fora das aspas (decisao, pergunta, ordem); "
+                    "na decisao, abra com `itens: OP2, DC4: ` para ela entrar nos briefs desses itens")
     na.add_argument("--propagar", action="store_true", help="só com --tipo decisao: grava o brief seguinte de cada brief em voo do pedido com a linha nova (B15)")
     na.add_argument("--confere", help="obrigatório com --tipo decisao: rapido, seguro, barato, mede ou nao-passa (E8, critério do Jarvis)")
     na.add_argument("--cartao", help="obrigatório com --tipo ordem: ID do cartão do KANBAN.md (aberto) ou etapa E<n> do pedido (AE4)")

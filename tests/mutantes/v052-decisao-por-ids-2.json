@@ -76,7 +76,7 @@
       "id": "M24",
       "guarda": "na duvida entra",
       "arquivo": "bin/forge_decisao_ids.py",
-      "de": "if any(em_duvida(resto) for resto in campos):",
+      "de": "if any(em_duvida(linha[m.end():]) for m in campos if not crua[:m.start()].rstrip()[-1:].isalnum()):",
       "para": "if False:",
       "testes": [
         "tests.test_decisao_por_ids.Casamento.test_na_duvida_entra"

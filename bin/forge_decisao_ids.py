@@ -5,7 +5,8 @@ A linha de decisão leva o campo `itens: OP2, DC4`. Ela se aplica ao brief cujo 
 - a faixa vale pelos do meio: `OP2 a OP5` casa com `OP3`;
 - na dúvida, entra: campo sem ID legível (`itens: todos`) ou lista que não se lê até o fim (`OP2, os demais`, `OP2...`).
 ID é a palavra que abre com letra e tem número, ou a sigla em maiúsculas com hífen (cartão); regra (`R-*`) e ADR não são itens.
-`com_itens` só acrescenta: nada do que já se aplicava sai. A ligação ao `forge-check` (`decisoes_aplicaveis`) é a parte 2.
+O campo abre a linha ou vem depois de pontuação; no meio da frase (`a tabela de 15 itens: sim`), só o ID casa, sem a dúvida.
+`com_itens` só acrescenta: nada do que já se aplicava sai. O `forge-check` chama `referencias` ao gerar e ao conferir o brief.
 Só biblioteca padrão; não lê arquivo.
 """
 import re
@@ -18,6 +19,7 @@ FAIXA = (r"(?<![^\W_])(?<![-_.])([A-Za-z]+)([0-9]{1,9})\s*(?:\b(?:a|à|ao|até)\
 PRIMEIRO = re.compile(rf"{FAIXA}|({ID})", re.I)
 SEGUINTE = re.compile(rf"(?:\s*(?:[,;/+&]|\b(?:e|ou)\b))+\s*(?:{FAIXA}|({ID}))", re.I)
 SOBRA = re.compile(r"\s*(?:[,/+&…]|\.{2,}|\b(?:e|ou|a|à|ao|até|etc)\b)", re.I)  # depois do último ID: a lista continua e não se leu
+INICIO = 90  # caracteres da decisão na referência curta (a data e o começo do texto): o brief tem teto
 COM_NUMERO_OU_SIGLA = re.compile(r"[0-9]|^[A-Z]+(?:-[A-Z]+)+$")
 
 
@@ -67,13 +69,13 @@ def em_duvida(resto):
 
 def aplica(linha, ids, faixas):
     """True se a decisão tem o campo `itens:` e cita um item do brief (`ids` e `faixas` dele), ou se o campo deixa dúvida."""
-    linha = ENFEITE.sub(" ", linha)
-    campos = [linha[m.end():] for m in CAMPO.finditer(linha)]
+    crua, linha = linha, ENFEITE.sub(" ", linha)  # troca um caractere por um: a posição vale nas duas
+    campos = list(CAMPO.finditer(linha))
     if not campos:
         return False
-    if any(em_duvida(resto) for resto in campos):
+    if any(em_duvida(linha[m.end():]) for m in campos if not crua[:m.start()].rstrip()[-1:].isalnum()):
         return True
-    da_decisao, faixas_dela = ids_e_faixas(campos[0])  # até o fim da linha: `OP2 (parcial), DC4` não perde o DC4
+    da_decisao, faixas_dela = ids_e_faixas(linha[campos[0].end():])  # até o fim da linha: `OP2 (parcial), DC4` não perde o DC4
     return (any(mesmo_item(a, b) for a in da_decisao for b in ids)
             or any(na_faixa(a, faixas) for a in da_decisao) or any(na_faixa(b, faixas_dela) for b in ids))
 
@@ -84,3 +86,11 @@ def com_itens(fontes, aplicaveis, texto):
     ids, faixas = ids_e_faixas(texto)
     todas = [(rel, n, linha) for rel, linhas in fontes for n, linha in linhas]
     return [d for d in todas if d in aplicaveis or aplica(d[2], ids, faixas)]
+
+
+def referencias(fontes, aplicaveis, texto, chave, presentes=""):
+    """A linha curta `<arquivo>:<linha> · <início da decisão>` das que entram só pelos itens: fora as `aplicaveis`, que o brief copia
+    inteiras, e as que já estão em `presentes`. A `chave` normaliza a linha; o início acha a decisão se o número da linha mudar."""
+    so_itens = [d for d in com_itens(fontes, aplicaveis, texto) if d not in aplicaveis]
+    curtas = [(f"{rel}:{n}", chave(linha)[:INICIO].rstrip()) for rel, n, linha in so_itens]
+    return [f"{lugar} · {inicio}" for lugar, inicio in curtas if inicio not in presentes]

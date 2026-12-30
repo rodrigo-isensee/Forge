@@ -1,14 +1,19 @@
 """v052 E900.893 (SUG-DECISAO-COM-IDS-DE-ITENS): a decisão do dono com `itens: OP2, DC4` entra no brief que trata desses itens.
 
 A função é pura: o pedido de exemplo fica numa pasta temporária e é lido pelo próprio `forge-check` (`decisoes_cobradas`)."""
+import contextlib
+import io
 import shutil
 import sys
 import tempfile
 import unittest
 from pathlib import Path
+from unittest import mock
 
 sys.path.insert(0, str(Path(__file__).resolve().parent))  # tests/ no caminho também no modo `tests.<módulo>`
 from apoio_carregar import carregar  # noqa: E402
+from guarda_git import setUpModule, tearDownModule  # noqa: E402,F401
+from test_brief_volta_selada import _SemTestesHerdados  # noqa: E402
 
 COBRE = ("bin/forge_decisao_ids.py",)
 RAIZ = Path(__file__).resolve().parent.parent
@@ -33,7 +38,7 @@ def entra(campo, texto):
     return bool(ids.com_itens([("p.md", [(1, f"DECISÃO DO DONO (2026-01-01 10:00) {campo}")])], [], texto))
 
 
-class NoPedido(unittest.TestCase):
+class ComPedido(unittest.TestCase):
     def setUp(self):
         self.tmp = Path(tempfile.mkdtemp(prefix="forge-decisao-ids-")).resolve()
         self.addCleanup(shutil.rmtree, self.tmp, True)
@@ -42,6 +47,8 @@ class NoPedido(unittest.TestCase):
         self.pedido.write_text(PEDIDO, encoding="utf-8")
         self.cobradas = fc.decisoes_cobradas(self.tmp, self.pedido, PEDIDO)
 
+
+class NoPedido(ComPedido):
     def depois(self, cobre, branch, texto):
         antes = fc.decisoes_aplicaveis(self.cobradas, cobre, branch)
         return antes, ids.com_itens(self.cobradas["fontes"], antes, texto)
@@ -68,7 +75,88 @@ class NoPedido(unittest.TestCase):
         self.assertEqual((antes, depois), ([], []))
 
 
+class NoBrief(ComPedido):
+    """v052 E900.1244: o `brief gerar` põe a referência curta, e a conferência avisa, sem reprovar, quando ela falta."""
+    CURTA = f"- decisão de item do Entregar, leia na fonte: docs/pedidos/exemplo.md:8 · {DECISOES[1]}"
+    LONGA = 'DECISÃO DO DONO (2026-01-01 10:08): itens: OP3: ' + "texto longo da decisão " * 20
+
+    def linhas(self, entregar, cobre="E3.1", branch="melhoria/y"):
+        return fc.linhas_da_referencia("exemplo", self.cobradas, cobre, branch, entregar)
+
+    def avisos(self, entregar, decisoes, cobre="E3.1", branch="melhoria/y"):
+        saida = fc.conferir_referencia(self.cobradas, {"Entregar": [entregar], "Decisões e restrições": decisoes},
+                                       ("exemplo", fc.hash_das_decisoes(self.cobradas)), "exemplo", cobre, branch)
+        self.assertEqual([t for t, reprova in saida if reprova], [])  # aviso, não recusa
+        return [t for t, _ in saida if t.startswith("aviso:")]
+
+    def test_gerador_poe_a_referencia_do_item_citado(self):
+        self.assertEqual(self.linhas("- corrija OP2 (E3.1)")[1:], [self.CURTA])
+        self.assertEqual(self.linhas("- corrija OP5 (E3.1)")[1:], [])
+
+    def test_a_ja_copiada_inteira_nao_se_repete(self):
+        linhas = self.linhas("- corrija OP9 (E1.1)", "E1.1", "melhoria/x")
+        self.assertEqual(sum(DECISOES[6][:60] in linha for linha in linhas), 1)
+
+    def test_referencia_e_curta(self):
+        self.cobradas["fontes"][0][1].append((15, self.LONGA))
+        linhas = self.linhas("- corrija OP3 (E3.1)")
+        self.assertEqual(len(linhas), 2)
+        self.assertLess(len(linhas[1]), 190)
+        self.assertEqual(self.avisos("- corrija OP3 (E3.1)", linhas), [])
+
+    def test_conferencia_avisa_a_que_falta(self):
+        avisos = self.avisos("- corrija OP2 (E3.1)", self.linhas(""))
+        self.assertEqual(len(avisos), 1, avisos)
+        self.assertIn("docs/pedidos/exemplo.md:8 · DECISÃO DO DONO (2026-01-01 10:01) itens: OP2, DC4", avisos[0])
+        self.assertEqual(self.avisos("- corrija OP5 (E3.1)", self.linhas("")), [])
+
+    def test_conferencia_aceita_a_referencia_e_a_copia_inteira(self):
+        for decisoes in (self.linhas("- OP2"), ["- " + DECISOES[1]], [self.CURTA.replace("md:8", "md:99")]):  # o número da linha muda
+            with self.subTest(decisoes=decisoes):
+                self.assertEqual(self.avisos("- corrija OP2 (E3.1)", decisoes), [])
+
+    def test_brief_gerado_do_pedido_le_o_entregar(self):
+        """O `montar_brief` lê os itens do texto da etapa, e o mesmo brief conferido não traz aviso."""
+        texto = PEDIDO.replace("## Decisões", "## Etapas\n- E3.1 (dev-exemplo): corrigir OP2 no recurso.\n- E3.2 (dev-exemplo): OP21.\n\n## Decisões")
+        self.pedido.write_text(texto, encoding="utf-8")
+        with mock.patch.multiple(fc, pareceres_da_etapa=lambda *a, **k: [], estado_da_branch=lambda *a, **k: ([], []),
+                                 pr_da_branch=lambda *a, **k: ({}, None), portao_na_branch=lambda *a, **k: (None, None),
+                                 base_sha_real=lambda *a, **k: "b" * 40), contextlib.redirect_stderr(io.StringIO()):
+            brief, rc, erros = fc.montar_brief(self.tmp, "exemplo", "forge:dev-exemplo", "melhoria/y", "develop", etapa="codigo", cobre="E3.1")
+        self.assertEqual(rc, 0, erros)
+        self.assertEqual(brief.count("decisão de item do Entregar"), 1)
+        self.assertIn(self.CURTA.replace("md:8", "md:12"), brief)
+
+
+class NaVolta(_SemTestesHerdados):
+    """v052 E900.1244: o brief de volta traz a decisão do item do Entregar anterior e a do item citado num achado."""
+    DO_ANTERIOR = 'DECISÃO DO DONO (2026-01-03 10:00): itens: E2: "escreva em português".'
+    DO_ACHADO = 'DECISÃO DO DONO (2026-01-03 10:01): itens: OP7: "use a função f".'
+    DE_OUTRO = 'DECISÃO DO DONO (2026-01-03 10:02): itens: OP8: "outro item".'
+
+    def test_volta_traz_a_do_anterior_e_a_do_achado(self):
+        with self.pedido.open("a", encoding="utf-8") as f:
+            f.write("\n".join((self.DO_ANTERIOR, self.DO_ACHADO, self.DE_OUTRO)) + "\n")
+        self.parecer(corpo="## Achados\n- A1 (bloqueante) src/app.txt:3 · o OP7 perde o erro\n")
+        rc, saida = self.gerar()
+        self.assertEqual(rc, 0, saida)
+        curtas = [linha for linha in saida.splitlines() if linha.startswith("- decisão de item do Entregar")]
+        self.assertEqual([linha.split(" · ", 1)[1] for linha in curtas], [self.DO_ANTERIOR, self.DO_ACHADO])
+        aviso = "aviso: decisões: falta a de item do Entregar"
+        rc_com, com = self.conferir(self.preenchido(saida))
+        self.assertNotIn(aviso, com)
+        rc_sem, sem = self.conferir(self.preenchido(saida.replace(curtas[1] + "\n", "")))
+        self.assertIn(aviso, sem)
+        self.assertEqual(rc_sem, rc_com)  # aviso, não recusa
+
+
 class Casamento(unittest.TestCase):
+    def test_campo_no_meio_da_frase_nao_deixa_duvida(self):
+        """A fala `tabela de 15 itens: sim nos itens 1 e 2` não é o campo; o ID que segue `itens:` vale em qualquer lugar."""
+        self.conferir(False, [('→ "a tabela de 15 itens: sim nos itens 1, 2"', "OP2"), ("vale para os itens: todos", "OP2")])
+        self.conferir(True, [("vale para os itens: OP2 e DC4", "DC4"), (': "itens: todos"', "OP2"), ("(itens: todos)", "OP2"),
+                             ("texto · itens: todos", "OP2")])
+
     def conferir(self, esperado, casos):
         for campo, texto in casos:
             with self.subTest(campo=campo, texto=texto):
