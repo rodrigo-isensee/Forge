@@ -128,6 +128,7 @@ O estado fica em `.forge/run/` da cópia de trabalho principal (as worktrees som
 Chave ausente ou com valor inválido usa o padrão do modelo de projeto (`templates/projeto/.forge/config.json`).
 
 ## Limites conhecidos
+- O hook `recibo` só conhece o que o cliente gravou no transcrito: aviso gravado entre o recibo e o agente da mesma mensagem (`message.id`) não apaga o recibo, mas recibo que o transcrito não guarda (só o pensamento e a chamada) conta como ausente, e a fala volta (v052 E900.1144).
 - `git -C <outro repositório> push origin develop` é barrado mesmo que o outro repositório não seja do Forge: o push direto para a integração já é proibido em qualquer lugar, e na dúvida o hook prefere o bloqueio só nesse caso.
 - As regras de "clone do Forge" (`docs/regras/`, `tests/hooks/`...) só agem depois da ativação do hook no próprio Forge (ADR 0008, 4.4): hoje o Forge não tem `.forge/versao`. Ao ativar, a política precisa liberar `templates/projeto/` (o modelo copiado para os projetos), senão melhorar o modelo vira tarefa só do usuário.
 - Transição da autoria: assim que `autoria.jsonl` existe, o `forge-check pr` recusa pareceres sem registro (gravados antes da 0.7.0, corrigidos com `sed -i` ou editados à mão pelo usuário); regrave-os pelo papel certo. O arquivo ainda não tem rotação.
