@@ -542,10 +542,137 @@ class Entrega(Repositorio):
         (falsos / "gh").chmod(0o755)
         self.env["PATH"] = f"{falsos}{os.pathsep}{self.env.get('PATH', '')}"
 
+    def ci_verde(self, head):
+        """O CI do PR #7 verde no `head`, com a `catraca` (fora da linha do CI) vermelha; devolve quantos checks contam."""
+        agregados = [{"name": par.split("/", 1)[1].replace(" (*)", " (tests/mutantes/x.json)"), "bucket": "pass", "workflow": "CI"} for par in fc.JOBS_DO_AGREGADOR]
+        self.gh_falso(head, agregados + [{"name": "bateria (python 3.14)", "bucket": "pass", "workflow": "CI"},
+                                         {"name": "catraca", "bucket": "fail", "workflow": "Catraca"}])
+        return len(agregados) + 1
+
+    def config_do_usuario(self, *args):
+        """Grava na config global que o forge-check acha pela casa do teste."""
+        self.env["GIT_CONFIG_GLOBAL"] = str(self.home / ".gitconfig")
+        self.git("config", "--global", *args)
+
+    def origin_do_forge(self, forma="https://github.com/{}"):
+        """O `origin` no repositório do manifesto, na `forma` dada, que a config do usuário leva ao repositório local (sem rede)."""
+        url = json.loads((RAIZ / ".claude-plugin" / "plugin.json").read_text(encoding="utf-8"))["repository"]
+        url = forma.format(url.removeprefix("https://github.com/"))
+        self.git("remote", "set-url", "origin", url)
+        self.config_do_usuario(f"url.{self.tmp / 'origem.git'}.insteadOf", url)
+
+    def entregue_no_forge(self):
+        """O head do Forge enviado e com o CI verde: só o endereço da cópia decide a entrega."""
+        self.selado(arquivos="bin/app, docs/notas/, .claude-plugin/")
+        self.gravar(".claude-plugin/plugin.json", "{}\n")
+        head = self.entregar(".claude-plugin")
+        self.enviar()
+        self.ci_verde(head)
+        return head
+
+    def assert_cumpriu(self, head):
+        rc, saida = self.conferir()
+        self.assertEqual(rc, 0, saida)
+        self.assertEqual(fc.entregas_conferidas(self.pedido()), [head])
+
+    TROCA = "a config desta cópia troca o endereço dos remotos (url.*.insteadOf) ou não se lê; nada gravado. Corrigir: "
+    OUTRO = "o endereço desta cópia não é o do projeto; nada gravado. Corrigir: "
+
+    def test_copia_que_troca_enderecos_nao_grava(self):
+        """E900.1362: `insteadOf` e `pushInsteadOf` da config da cópia, direto ou por `include`, com o resto da entrega em ordem."""
+        self.selado()
+        self.entregar()
+        self.enviar()
+        incluido = self.tmp / "incluido"
+        incluido.write_text('[url "/outro/"]\n\tinsteadOf = /nenhum/\n', encoding="utf-8")
+        for chave, valor in (("url./outro/.insteadOf", "/nenhum/"), ("url./outro/.pushInsteadOf", "/nenhum/"),
+                             ("include.path", str(incluido))):
+            with self.subTest(chave):
+                self.git("config", chave, valor)
+                self.assert_nao_gravou(f"origin: {self.proj}: {self.TROCA}")
+                rc, saida = self.conferir("--so-leitura")
+                self.assertEqual(rc, 1, saida)
+                self.assertNotIn("/nenhum/", saida)  # o endereço lido não sai na mensagem
+                self.git("config", "--unset", chave)
+
+    def test_insteadof_do_usuario_segue_passando(self):
+        self.selado()
+        head = self.entregar()
+        self.enviar()
+        self.config_do_usuario("url./outro/.insteadOf", "/nenhum/")
+        self.assert_cumpriu(head)
+
+    def test_forge_com_origin_de_outro_repositorio_nao_grava(self):
+        """E900.1362: o `origin` local (com a branch enviada a ele), o `.` e o de outro dono não são o repositório do Forge."""
+        head = self.entregue_no_forge()
+        self.config_do_usuario(f"url.file://{self.tmp / 'origem.git'}.insteadOf", "https://github.com/outro/outro")  # sem rede
+        for url in (str(self.tmp / "origem.git"), ".", "https://github.com/outro/outro"):
+            with self.subTest(url):
+                self.git("remote", "set-url", "origin", url)
+                self.assert_nao_gravou(f"origin: {self.proj}: {self.OUTRO}git remote set-url origin https://github.com/")
+        self.origin_do_forge()
+        self.assert_cumpriu(head)
+
+    def test_forge_por_ssh_segue_passando(self):
+        head = self.entregue_no_forge()
+        self.origin_do_forge("git@github.com:{}.git")
+        self.assert_cumpriu(head)
+
+    def test_clone_da_area_com_outro_origin_nao_grava(self):
+        """E900.1362: o clone em `<projeto>/.forge/wt/` tem de falar com o `origin` da cópia principal."""
+        self.selado()
+        head = self.entregar()
+        self.enviar()
+        self.gravar(".forge/versao", "0.1.0\n")
+        principal, clone = self.proj, self.proj / ".forge" / "wt" / "x"
+        self.git_em(self.tmp, "clone", "-q", "-b", "melhoria/x", str(self.tmp / "origem.git"), str(clone))
+        for nome in ("docs/pedidos", "docs/briefs"):
+            shutil.copytree(principal / nome, clone / nome, dirs_exist_ok=True)
+        (clone / ".git" / "info" / "exclude").write_text("docs/pedidos/\ndocs/briefs/\n", encoding="utf-8")
+        self.proj = clone  # as conferências passam a sair do clone
+        outra = self.tmp / "outra.git"
+        self.git_em(self.tmp, "clone", "-q", "--bare", str(self.tmp / "origem.git"), str(outra))
+        self.git("remote", "set-url", "origin", str(outra))
+        self.assert_nao_gravou(f"origin: {clone}: {self.OUTRO}copie o endereço do origin da cópia principal")
+        self.git("remote", "set-url", "origin", "../../../../origem.git")  # o mesmo repositório, pelo caminho relativo
+        self.assert_cumpriu(head)
+
+    def test_config_que_nao_se_le_recusa_e_copias_sem_origin_sao_iguais(self):
+        """E900.1362: a config da cópia ilegível ou sem resposta não vale como limpa; sem `origin` nas duas, não há desvio."""
+        pareceres = fc.modulo_do_bin("forge_pareceres")
+        for efeito in ({"return_value": None}, {"side_effect": subprocess.TimeoutExpired("git", 30)}, {"side_effect": OSError}):
+            with self.subTest(str(efeito)), mock.patch.object(pareceres, "por_escopo", **efeito):
+                [(copia, motivo)] = pareceres.desvio_do_origin((self.proj, None), self.proj, False)
+                self.assertEqual(copia, str(self.proj))
+                self.assertIn(self.TROCA, motivo)
+        self.git("remote", "remove", "origin")
+        self.git_em(self.tmp, "init", "-q", "outra")
+        self.assertEqual(pareceres.desvio_do_origin((self.proj, self.tmp / "outra"), self.proj, False), [])
+
+    def test_worktree_dada_com_outro_origin_nao_grava(self):
+        """E900.1362: as provas rodam na `--worktree`: ela também tem de falar com o repositório do projeto."""
+        self.selado()
+        self.entregar()
+        self.enviar()
+        outra = self.tmp / "copia"
+        self.git_em(self.tmp, "clone", "-q", "-b", "melhoria/x", str(self.tmp / "origem.git"), str(outra))
+        self.git_em(outra, "remote", "set-url", "origin", str(self.tmp / "sumiu.git"))
+        rc, saida = self.conferir("--worktree", str(outra))
+        self.assertEqual(rc, 1, saida)
+        self.assertIn(f"origin: {outra}: {self.OUTRO}", saida)
+        self.assertEqual(fc.entregas_conferidas(self.pedido()), [])
+        self.git_em(outra, "remote", "set-url", "origin", str(self.tmp / "origem.git"))
+        self.git("config", "url./outro/.insteadOf", "/nenhum/")  # e a de quem confere, com a `--worktree` em ordem
+        rc, saida = self.conferir("--worktree", str(outra))
+        self.assertEqual(rc, 1, saida)
+        self.assertIn(f"origin: {self.proj}: {self.TROCA}", saida)
+
     def test_sem_worktree_com_o_head_no_forge_nao_cumpre(self):
         """E14.81 e G3-ENTREGA-PELO-CI (v0481 E28.1): o head traz o manifesto do Forge e a branch não tem worktree no repositório de
         quem confere (a cópia do autor é clone); o D2 local não roda: com o PR em outro head, ou o CI vermelho no head, a entrega não
-        cumpre nem é gravada; com o CI concluído e verde no head (a `catraca`, fora da linha do CI, vermelha), cumpre."""
+        cumpre nem é gravada; com o CI concluído e verde no head (a `catraca`, fora da linha do CI, vermelha), cumpre. O `origin` é o
+        do Forge (E900.1362), que a config do usuário leva ao repositório local."""
+        self.origin_do_forge()
         self.selado(arquivos="bin/app, docs/notas/, .claude-plugin/")
         self.gravar(".claude-plugin/plugin.json", "{}\n")
         head = self.entregar(".claude-plugin")
@@ -562,13 +689,11 @@ class Entrega(Repositorio):
         self.assertIn(f"pendente: CI do PR #7 no head {head[:12]} não concluído e verde: CI/bateria (python 3.14) (fail)", saida)
         self.assertIn("resultado: não cumpriu", saida)
         self.assertEqual(fc.entregas_conferidas(self.pedido()), [])
-        agregados = [{"name": par.split("/", 1)[1].replace(" (*)", " (tests/mutantes/x.json)"), "bucket": "pass", "workflow": "CI"} for par in fc.JOBS_DO_AGREGADOR]
-        self.gh_falso(head, agregados + [{"name": "bateria (python 3.14)", "bucket": "pass", "workflow": "CI"},
-                                         {"name": "catraca", "bucket": "fail", "workflow": "Catraca"}])
+        verdes = self.ci_verde(head)
         self.enviar()
         rc, saida = self.conferir("--worktree", str(self.proj))  # a cópia no head, para os PQ cmd do brief
         self.assertEqual(rc, 0, saida)
-        self.assertIn(f"prova: CI do PR #7 concluído e verde no head {head[:12]} ({len(agregados) + 1} checks", saida)
+        self.assertIn(f"prova: CI do PR #7 concluído e verde no head {head[:12]} ({verdes} checks", saida)
         self.assertEqual(fc.entregas_conferidas(self.pedido()), [head])
         self.gravar(".forge/versao", "0.1.0\n")  # um projeto com o manifesto não é o Forge: a linha só informa
         self.git("add", ".forge")

@@ -52,6 +52,8 @@ OPCOES_DE_REDE = {"ls-remote": ("--upload-pack=git-upload-pack",),
 HTTP_E_PROXY = r"^(http[.].*|remote[.].*[.]proxy(authmethod)?)$"
 PROGRAMAS_DE_REDE = (r"^(core[.](sshcommand|askpass|alternaterefscommand)|credential[.](.*[.])?helper|alias[.].*|"
                      r"remote[.].*[.]uploadpack|protocol[.](.*[.])?allow|hook[.].*[.].*)$|" + HTTP_E_PROXY)
+# E900.1362: o que troca o endereço dos remotos; na config da cópia, a entrega recusa
+TROCA_DE_ENDERECO = r"^url[.].*[.](push)?insteadof$"
 # E900.1179: as únicas chaves do ambiente do git que o `git_lido` repassa; credencial, endereço, TLS e programa seguem fora
 PROXY_DO_AMBIENTE = r"^http[.](.*[.])?proxy(authmethod)?$"
 # E1.4219: o padrão do git para a chave http que nem o usuário define; fora daqui vale o vazio, que o git lê como ausente ou recusa
@@ -504,6 +506,46 @@ def por_escopo(raiz, neutro, padrao, env, prazo):
         (usuario if escopo in (b"system", b"global", b"command") else copia).append((chave, valor))
         efetiva[chave] = valor  # na ordem do git: a última leitura vale
     return usuario, copia, efetiva
+
+
+def endereco_do_origin(copia):
+    """O repositório do `origin` da `copia`, comparável com o de outra: (host, dono, repo) nas formas de `REMOTO` (https e ssh dão o
+    mesmo), a pasta real no `origin` local (o relativo parte da cópia) ou o texto; sem `origin`, vazio."""
+    url = git_lido(copia, "remote", "get-url", "origin")[1].strip()
+    pasta = os.path.join(copia, url)
+    return repositorio_da_url(url) or (os.path.realpath(pasta) if url and os.path.isdir(pasta) else url)
+
+
+def repositorio_da_url(url):
+    """(host, dono, repo) em minúsculas, ou None fora das formas de `REMOTO`."""
+    m = REMOTO.fullmatch(url)
+    return m and tuple(x.lower() for x in m.groups())
+
+
+def desvio_do_origin(copias, principal, forge):
+    """E900.1362: [(cópia, por que o `origin` dela não serve de prova do envio)]; vazia, todas falam com o repositório do projeto. A
+    config da cópia (também por `include`) não troca endereço: `url.*.insteadOf` só vale na do usuário. No Forge, o `origin` é o
+    `repository` do manifesto do plugin que roda; no projeto, o da cópia `principal`. O endereço lido não sai na mensagem: pode
+    trazer senha."""
+    env = {k: v for k, v in os.environ.items() if not k.startswith("GIT_")}
+    if forge:
+        url = json.loads((Path(__file__).resolve().parent.parent / ".claude-plugin" / "plugin.json").read_text(encoding="utf-8"))["repository"]
+        certo, correcao = repositorio_da_url(url), f"git remote set-url origin {url}"
+    else:
+        certo, correcao = endereco_do_origin(principal), "copie o endereço do origin da cópia principal do projeto (git remote set-url origin)"
+    desvios = []
+    for copia in dict.fromkeys(str(c) for c in copias if c):
+        try:
+            lidas = por_escopo(copia, SEM_CONFIG_DA_COPIA, TROCA_DE_ENDERECO, env, 30)
+        except (OSError, subprocess.TimeoutExpired):
+            lidas = None
+        if lidas is None or lidas[1]:
+            desvios.append((copia, "a config desta cópia troca o endereço dos remotos (url.*.insteadOf) ou não se lê; nada gravado. "
+                            "Corrigir: ache a chave (git config --show-origin --get-regexp insteadof), tire-a da cópia e, se precisa "
+                            "dela, grave-a na sua (git config --global)"))
+        elif endereco_do_origin(copia) != certo:
+            desvios.append((copia, f"o endereço desta cópia não é o do projeto; nada gravado. Corrigir: {correcao}"))
+    return desvios
 
 
 def por_ambiente(pares):
