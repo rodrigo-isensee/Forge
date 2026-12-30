@@ -140,7 +140,7 @@
       "de": "    if not E_PEDIDO.search(alvo):",
       "para": "    if not (not E_PEDIDO.search(alvo)):",
       "testes": [
-        "tests.test_hooks"
+        "tests.test_portao_pelo_resultado.PortaoPeloResultado.test_a_linha_que_so_aparece_no_resultado_recusa"
       ]
     },
     {
