@@ -46,6 +46,104 @@ exec "$(dirname "$0")/gh-base" "$@"
 '''
 
 
+class Ambiente(dois_b.Ambiente):
+    def setUp(self):
+        super().setUp()
+        (self.tmp / "gh").rename(self.tmp / "gh-base")
+        (self.tmp / "gh").write_text(GH_JUNCAO, encoding="utf-8")
+        (self.tmp / "gh").chmod(0o755)
+
+    def marca(self, nome, texto=""):
+        (self.estado / nome).write_text(texto)
+
+    def assert_rc(self, r, rc):
+        self.assertEqual(r.returncode, rc, r.stderr + r.stdout)
+
+    def develop_futura(self, ordem, arquivos):
+        """Um commit da develop que o servidor só passa a mostrar na `ordem`-ésima junção; devolve o sha."""
+        antes = self.git("rev-parse", "develop")
+        for nome, texto in arquivos.items():
+            (self.proj / nome).write_text(texto)
+        self.git("add", "--", *arquivos)
+        self.git("commit", "-q", "-m", f"feat: outra entrega {ordem}")
+        sha = self.git("rev-parse", "HEAD")
+        self.git("push", "-q", "origin", f"{sha}:refs/heads/fila-{ordem}")
+        self.git("reset", "-q", "--hard", antes)
+        self.marca(f"na_juncao_{ordem}", f"git --git-dir={shlex.quote(str(self.remoto))} update-ref refs/heads/develop {sha}\n")
+        return sha
+
+    def heads_juntados(self):
+        return [c.split("--match-head-commit ")[1].split()[0] for c in self.merges()]
+
+    def traz(self, base_, head):
+        """O head traz a base? (o commit do merge do 2b está no repositório local)"""
+        return self.git("merge-base", base_, head) == base_
+
+    def assert_sem_trava(self):
+        self.assertEqual([p.read_text() for p in (self.tmp / ".forge-contrib" / "run" / "fechar-trava").iterdir()], [])
+
+
+class MescladoPorOutraSessao(Ambiente):
+    """I2312-0254 e I2312-0265: o PR que outra sessão mesclou durante os checks não vira "a develop andou" nem "nada foi mesclado"."""
+
+    def test_mesclado_durante_os_checks_pula_o_6a_e_o_6b(self):
+        self.marca("mescla_em", "pr checks")
+        self.marca("runs", "9\tcompleted\tfailure\n")  # o CI da develop já é o do merge do próprio PR
+        r = self.fechar("p1", "--ref", "melhoria/x")
+        self.assert_rc(r, 5)  # fechado; o CI do push no merge, lido no passo 8, está vermelho
+        self.assertIn("o PR #7 já consta MERGED por outra sessão;", r.stdout)
+        self.assertNotIn("[6b]", r.stdout)
+        self.assertNotIn("nada foi mesclado", r.stderr + r.stdout)
+        self.assertEqual(self.merges(), [])
+
+    def test_mesclado_durante_a_espera_do_ci_da_base_segue_para_o_passo_6(self):
+        self.marca("mescla_em", "run list")
+        self.marca("runs", "9\tcompleted\tfailure\n")
+        r = self.fechar("p1", "--ref", "melhoria/x")
+        self.assert_rc(r, 5)
+        self.assertIn("[6b]", r.stdout)
+        self.assertNotIn("nada foi mesclado", r.stderr + r.stdout)
+        self.assertEqual(self.merges(), [])
+
+    def test_ci_verde_da_base_segue_dizendo_que_esta_verde(self):
+        self.marca("mescla_em", "run list")
+        r = self.fechar("p1", "--ref", "melhoria/x")
+        self.assert_rc(r, 0)
+        self.assertIn("CI do push na develop verde no ", r.stdout.split("[6b]")[1].split("[6]")[0])
+
+    def test_mesclado_com_outro_head_continua_parando(self):
+        self.marca("mescla_em", "pr checks")
+        self.marca("head_final", "f" * 40)
+        self.marca("aberto_head", self.git("rev-parse", "melhoria/x"))
+        r = self.fechar("p1", "--ref", "melhoria/x")
+        self.assert_rc(r, 1)
+        self.assertIn("não o conferido", r.stderr)
+
+    def test_aberto_com_a_develop_vermelha_para_no_6b_como_antes(self):
+        self.marca("runs", "9\tcompleted\tfailure\n")
+        r = self.fechar("p1", "--ref", "melhoria/x")
+        self.assert_rc(r, 1)
+        self.assertIn("parou no passo 6b", r.stderr)
+        self.assertIn("nada foi mesclado", r.stderr)
+        self.assertEqual(self.merges(), [])
+
+    def test_lote_com_a_develop_vermelha_nao_le_o_estado_de_um_pr(self):
+        self.ramo_que_edita_c(2)
+        self.marca("runs", "9\tcompleted\tfailure\n")
+        r = self.fechar("--lote", "p1:melhoria/x", "p2:melhoria/p")
+        self.assert_rc(r, 1)
+        self.assertIn("parou no passo L2: a develop está vermelha", r.stderr)
+        self.assertNotIn("pr_n", r.stderr)  # o lote não tem PR: a leitura acusaria a variável vazia
+
+    def test_estado_que_nao_se_le_para_sem_mesclar(self):
+        self.marca("falha_pre")
+        r = self.fechar("p1", "--ref", "melhoria/x")
+        self.assert_rc(r, 1)
+        self.assertIn("parou no passo 6: não consegui ler a base do PR", r.stderr)
+        self.assertNotIn("[6b]", r.stdout)
+        self.assertEqual(self.merges(), [])
+
+
 class TituloDaMain(unittest.TestCase):
     """I2312-1931: o PR da main leva no título as regras que os itens com o rótulo já declararam, lidas como a catraca as lê."""
     preparar, tearDown, git, fechar = corte.Corte.setUp, corte.Corte.tearDown, corte.Corte.git, corte.Corte.fechar

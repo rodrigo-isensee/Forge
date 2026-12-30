@@ -1795,6 +1795,15 @@ estado_do_pr() {
   read -r pr_estado pr_head pr_base pr_merge <<<"$linha"
 }
 
+# ja_consta_merged (passos 6a e 6b, I2312-0254 e I2312-0265): outra sessão mesclou o PR durante os checks? A develop que andou é então o merge
+# dele, e o "nada foi mesclado" seria falso. Só pula essas duas conferências, que são de antes do merge: o passo 6 relê o PR e confere o head, a
+# base e o commit de merge. É a leitura do passo 6 (`ler_pr_antes_do_merge`): a que falha, ou mostra outro head ou outra base, para.
+ja_consta_merged() {
+  ler_pr_antes_do_merge
+  [ "${pre_estado:-OPEN}" = MERGED ] || return 1
+  echo "o PR #$pr_n já consta MERGED por outra sessão; a conferência de antes do merge não se aplica."
+}
+
 # esperar_o_merged (passo 6): depois do merge direto, relê o estado até MERGED (o GitHub pode levar um instante a gravá-lo), até o fim de
 # --espera, e para. A leitura que falha deixa o estado vazio e sai da espera: a conferência do MERGED, logo depois, usa esta leitura (não
 # relê) e para.
@@ -2073,6 +2082,7 @@ ci_antes_do_merge() {
   topo="$(remoto_exato "$alvo")" || die "parou no passo $1: não consegui ler a $alvo no servidor; nada foi mesclado"
   [ -n "$topo" ] || die "parou no passo $1: não consegui ler a $alvo no servidor (resposta vazia); nada foi mesclado"
   esperar_ci "$alvo" "$topo" "$espera_ci"
+  if [ "$1" = 6b ] && [ "$ci_st" != verde ] && ja_consta_merged; then return 0; fi
   [ "$ci_st" = verde ] || die "parou no passo $1: $(msg_ci "$alvo" "$topo"); nada foi mesclado (FECHAR-ESPERA-CI-DEVELOP)"
   echo "CI do push na $alvo verde no ${topo:0:7}."
 }
@@ -3379,8 +3389,8 @@ print(next(n.value.value for n in arvore.body if isinstance(n, ast.Assign) and i
   done
 
   passo "6a" "base de $alvo antes do merge"
-  conferir_base_no_merge
-  if [ "$item_de_lote" = 0 ]; then
+  ja_consta_merged || conferir_base_no_merge
+  if [ "${pre_estado:-OPEN}" != MERGED ] && [ "$item_de_lote" = 0 ]; then
     passo "6b" "CI do push na $alvo verde antes do merge (um item por vez, até ${espera_ci}s)"
     ci_antes_do_merge 6b
   fi
