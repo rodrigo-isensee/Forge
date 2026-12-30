@@ -66,7 +66,7 @@
       "id": "M23",
       "guarda": "INTEGRADOR-EM-LACO (E173.1): grupo de no máximo 3",
       "arquivo": "bin/forge-fechar",
-      "de": "if [ \"${#grupo[@]}\" -ge 3 ]",
+      "de": "if [ \"${#grupo[@]}\" -ge \"$por_grupo\" ]",
       "para": "if [ \"${#grupo[@]}\" -ge 4 ]",
       "testes": [
         "tests.test_fechar_laco.Laco.test_grupos_de_ate_3_em_ordem_e_o_ultimo_sozinho_sem_lote"
