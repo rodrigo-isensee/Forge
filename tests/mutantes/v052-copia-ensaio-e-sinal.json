@@ -3,132 +3,100 @@
   "executor": "unittest",
   "mutantes": [
     {
-      "id": "ES1",
-      "guarda": "vale a coluna do NSpid deste processo, não a do /proc de fora",
+      "id": "ES40",
+      "guarda": "a mescla do forge-check vazio também grava fora da cópia",
       "arquivo": "bin/forge-copia",
-      "de": "len(ficha(\"self\")[2]) - 1",
-      "para": "0",
-      "testes": ["tests.test_copia_ensaio_e_sinal.Sinal.test_o_numero_do_proc_de_fora_vira_o_daqui"]
+      "de": "    rc, saida = ler([*desvio, sys.executable,",
+      "para": "    rc, saida = ler([sys.executable,",
+      "testes": ["tests.test_copia_ensaio_e_sinal.Ensaio.test_branch_sem_pr_e_fora_da_develop_fica_nos_dois"]
     },
     {
-      "id": "ES2",
-      "guarda": "sem /proc que sirva, ninguém é apontado",
+      "id": "ES41",
+      "guarda": "o sinal que quem chamou ignora segue ignorado no ensaio",
       "arquivo": "bin/forge-copia",
-      "de": "    except (OSError, TypeError):  # TypeError: o status sem um dos campos",
-      "para": "    except ValueError:",
-      "testes": ["tests.test_copia_ensaio_e_sinal.Sinal.test_so_o_filho_vivo_conta_e_sem_proc_ninguem"]
+      "de": "if (tratador := signal.getsignal(s)) != signal.SIG_IGN}",
+      "para": "if [tratador := signal.getsignal(s)]}",
+      "testes": ["tests.test_copia_ensaio_e_sinal.Ensaio.test_o_sinal_que_quem_chamou_ignora_segue_ignorado_no_ensaio"]
     },
     {
-      "id": "ES3",
-      "guarda": "o processo que sumiu no meio da leitura não derruba a parada",
+      "id": "ES42",
+      "guarda": "o sinal apaga a pasta do ensaio antes de a ferramenta sair",
       "arquivo": "bin/forge-copia",
-      "de": "        with contextlib.suppress(OSError, TypeError):  # sumiu no meio, ou o nome não é de processo",
-      "para": "        with contextlib.suppress(ValueError):",
-      "testes": ["tests.test_copia_ensaio_e_sinal.Sinal.test_o_numero_do_proc_de_fora_vira_o_daqui"]
+      "de": "    def apagar_e_morrer(sinal, _):\n        shutil.rmtree(pasta, ignore_errors=True)",
+      "para": "    def apagar_e_morrer(sinal, _):\n        pass",
+      "testes": ["tests.test_copia_ensaio_e_sinal.Ensaio.test_a_pasta_do_ensaio_some_no_sinal_e_a_saida_e_por_ele"]
     },
     {
-      "id": "ES4",
-      "guarda": "o morto que ninguém recolheu não segura o prazo",
+      "id": "ES43",
+      "guarda": "a ferramenta sai pelo sinal que recebeu no ensaio",
       "arquivo": "bin/forge-copia",
-      "de": "            if estado not in (\"Z\", \"X\"):",
-      "para": "            if True:",
-      "testes": ["tests.test_copia_ensaio_e_sinal.Sinal.test_o_numero_do_proc_de_fora_vira_o_daqui"]
+      "de": "        signal.signal(sinal, signal.SIG_DFL)\n        os.kill(os.getpid(), sinal)",
+      "para": "        sys.exit(1)",
+      "testes": ["tests.test_copia_ensaio_e_sinal.Ensaio.test_a_pasta_do_ensaio_some_no_sinal_e_a_saida_e_por_ele"]
     },
     {
-      "id": "ES5",
-      "guarda": "o neto também conta",
+      "id": "ES25",
+      "guarda": "o status do ensaio é o da rodada real, sem o desvio dos objetos",
       "arquivo": "bin/forge-copia",
-      "de": "            pilha.append(pid)\n            if estado",
-      "para": "            if estado",
-      "testes": ["tests.test_copia_ensaio_e_sinal.Sinal.test_o_numero_do_proc_de_fora_vira_o_daqui"]
+      "de": "ler_com_aviso([*g, *COM_INDICE, *cmd])",
+      "para": "ler_com_aviso([*lido, *COM_INDICE, *cmd])",
+      "testes": ["tests.test_copia_ensaio_e_sinal.Ensaio.test_repositorio_aninhado_estragado_da_o_mesmo_motivo_nos_dois"]
     },
     {
-      "id": "ES6",
-      "guarda": "sem processo aberto, a saída não espera",
+      "id": "ES17",
+      "guarda": "o ensaio põe os objetos novos fora da cópia",
       "arquivo": "bin/forge-copia",
-      "de": "    while (vivos := abertos()) and (gasto",
-      "para": "    while (vivos := abertos()) is not None and (gasto",
-      "testes": ["tests.test_copia_ensaio_e_sinal.Sinal.test_sem_processo_aberto_a_saida_nao_espera"]
+      "de": "    with ensaio(g, real) if seco else",
+      "para": "    with ensaio(g, real) if False else",
+      "testes": ["tests.test_copia_ensaio_e_sinal.Ensaio.test_pr_mesclado_sai_nos_dois_e_o_ensaio_nao_grava"]
     },
     {
-      "id": "ES7",
-      "guarda": "passado o prazo do pedido, ainda há tempo para a força",
+      "id": "ES18",
+      "guarda": "o limpar --seco é ensaio",
       "arquivo": "bin/forge-copia",
-      "de": " < 2 * PRAZO_PARAR_S:",
-      "para": " < PRAZO_PARAR_S:",
-      "testes": ["tests.test_copia_ensaio_e_sinal.Sinal.test_um_pedido_por_processo_e_a_forca_tem_fim"]
+      "de": "avaliar(destino, base, seco=seco)",
+      "para": "avaliar(destino, base)",
+      "testes": ["tests.test_copia_ensaio_e_sinal.Ensaio.test_pr_mesclado_sai_nos_dois_e_o_ensaio_nao_grava"]
     },
     {
-      "id": "ES8",
-      "guarda": "o pedido vai uma vez a cada processo",
+      "id": "ES19",
+      "guarda": "o varrer --seco é ensaio",
       "arquivo": "bin/forge-copia",
-      "de": "vivos if gasto >= PRAZO_PARAR_S else set(vivos)",
-      "para": "vivos if True else set(vivos)",
-      "testes": ["tests.test_copia_ensaio_e_sinal.Sinal.test_um_pedido_por_processo_e_a_forca_tem_fim"]
+      "de": "conferir_entrada(caminho, dados, base, env, entregues, not apagar)",
+      "para": "conferir_entrada(caminho, dados, base, env, entregues, False)",
+      "testes": ["tests.test_copia_ensaio_e_sinal.Ensaio.test_pr_mesclado_sai_nos_dois_e_o_ensaio_nao_grava"]
     },
     {
-      "id": "ES9",
-      "guarda": "o pedido vem antes da força",
+      "id": "ES20",
+      "guarda": "o ensaio lê os objetos da cópia: o veredito é o da rodada real",
       "arquivo": "bin/forge-copia",
-      "de": "signal.SIGKILL if gasto >= PRAZO_PARAR_S else signal.SIGTERM",
-      "para": "signal.SIGKILL if True else signal.SIGTERM",
-      "testes": ["tests.test_copia_ensaio_e_sinal.Sinal.test_o_pedido_vem_antes_da_forca_e_uma_vez_so"]
+      "de": "write_bytes(os.fsencode(f\"{objetos}\\n\"))",
+      "para": "write_bytes(b\"\")",
+      "testes": ["tests.test_copia_ensaio_e_sinal.Ensaio.test_pr_mesclado_sai_nos_dois_e_o_ensaio_nao_grava"]
     },
     {
-      "id": "ES10",
-      "guarda": "o processo que já saiu não interrompe a parada",
+      "id": "ES21",
+      "guarda": "o refspec da config não cria ref na busca do PR",
       "arquivo": "bin/forge-copia",
-      "de": "            with contextlib.suppress(OSError):  # acabou de sair, ou trocou de dono",
-      "para": "            with contextlib.suppress(ValueError):",
-      "testes": ["tests.test_copia_ensaio_e_sinal.Sinal.test_um_pedido_por_processo_e_a_forca_tem_fim"]
+      "de": "\"--refmap=\", \"origin\", ref]",
+      "para": "\"origin\", ref]",
+      "testes": ["tests.test_copia_ensaio_e_sinal.Ensaio.test_refspec_da_config_nao_cria_ref_no_ensaio"]
     },
     {
-      "id": "ES11",
-      "guarda": "o Ctrl-C segue como KeyboardInterrupt",
+      "id": "ES22",
+      "guarda": "a busca do PR não dispara a limpeza do git",
       "arquivo": "bin/forge-copia",
-      "de": "    if sinal == signal.SIGINT:",
-      "para": "    if False:",
-      "testes": ["tests.test_copia_ensaio_e_sinal.Sinal.test_sem_processo_aberto_a_saida_nao_espera"]
+      "de": "\"--no-auto-gc\", ",
+      "para": "",
+      "testes": ["tests.test_copia_ensaio_e_sinal.Ensaio.test_a_busca_do_pr_nao_dispara_a_limpeza_do_git"]
     },
     {
-      "id": "ES12",
-      "guarda": "a ferramenta sai pelo próprio sinal",
+      "id": "ES23",
+      "guarda": "os objetos da worktree são os do principal",
       "arquivo": "bin/forge-copia",
-      "de": "    signal.signal(sinal, signal.SIG_DFL)\n    os.kill(os.getpid(), sinal)",
-      "para": "    sys.exit(1)",
-      "testes": ["tests.test_copia_ensaio_e_sinal.Sinal.test_parar_encerra_o_git_preso_e_so_ele"]
-    },
-    {
-      "id": "ES13",
-      "guarda": "o neto que perdeu o pai segue ao alcance",
-      "arquivo": "bin/forge-copia",
-      "de": ".prctl(36, 1, 0, 0, 0)",
-      "para": ".prctl(36, 0, 0, 0, 0)",
-      "testes": ["tests.test_copia_ensaio_e_sinal.Sinal.test_o_neto_que_perdeu_o_pai_tambem_para"]
-    },
-    {
-      "id": "ES14",
-      "guarda": "sem prctl, os sinais ainda são tratados",
-      "arquivo": "bin/forge-copia",
-      "de": "    with contextlib.suppress(OSError, AttributeError):  # sem prctl, só esse neto escapa",
-      "para": "    with contextlib.suppress(ValueError):",
-      "testes": ["tests.test_copia_ensaio_e_sinal.Sinal.test_sem_prctl_os_sinais_ainda_sao_tratados"]
-    },
-    {
-      "id": "ES15",
-      "guarda": "o sinal que quem chamou ignora segue ignorado",
-      "arquivo": "bin/forge-copia",
-      "de": "        if signal.getsignal(s) != signal.SIG_IGN:",
-      "para": "        if True:",
-      "testes": ["tests.test_copia_ensaio_e_sinal.Sinal.test_sinal_ignorado_por_quem_chamou_segue_ignorado"]
-    },
-    {
-      "id": "ES16",
-      "guarda": "o com_teto da base segue dono do sinal, com o tratador ligado",
-      "arquivo": "bin/forge-copia",
-      "de": " in (signal.SIG_DFL, parar)}",
-      "para": " in (signal.SIG_DFL,)}",
-      "testes": ["tests.test_copia_ensaio_e_sinal.Sinal.test_o_com_teto_da_base_segue_dono_do_sinal_e_devolve_o_tratador"]
+      "de": "ler([*g, \"rev-parse\", \"--git-path\", \"objects\"])[1].removesuffix(\"\\n\")",
+      "para": "\".git/objects\"",
+      "testes": ["tests.test_copia_ensaio_e_sinal.Ensaio.test_worktree_de_pr_mesclado_nao_grava_no_principal"]
     }
   ]
 }

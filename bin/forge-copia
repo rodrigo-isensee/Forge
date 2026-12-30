@@ -99,7 +99,9 @@ parada antes da nova conferência, o varrer --apagar a devolve à pasta das cóp
 COPIA-LIMPAR-SECO (limpar --seco): a mesma conferência do limpar, sem apagar nem renomear nada; sai 0 e diz que a cópia sairia,
 ou sai 2 com o motivo de ela ficar (o mesmo do limpar).
 COPIA-SECO-NAO-GRAVA (limpar e varrer --seco, v052 E900.980): nem objeto nem ref nova na cópia. O PR mesclado é buscado como na rodada
-real, para dar o mesmo veredito, mas os objetos dele vão a uma pasta temporária fora da cópia, apagada no fim.
+real, para dar o mesmo veredito, mas os objetos dele, e os da mescla do `forge-check vazio`, vão a uma pasta temporária fora da cópia,
+apagada no fim, também no SIGTERM, no SIGHUP e no Ctrl-C. O objeto que a cópia já tem não é regravado; o git só renova a hora do arquivo
+dele. Limite: o sinal que mata só a ferramenta não para o git dela, e o que estava no meio de receber um pacote pode recriar a pasta.
 COPIA-VARRER-SECO (varrer --seco): lista cada entrada da pasta das cópias (~/.forge-contrib/wt; num projeto, .forge/wt) com `sairia`
 ou `fica` e o motivo, sem apagar nem renomear nada. Antes de qualquer git que leia a árvore ou o remoto, a entrada fica se: o nome
 começa com `-` ou é protegido (`dono-*`, `base`); ela ou o .git dela é link (nunca seguido) ou não é pasta; a config local tem
@@ -167,13 +169,10 @@ COPIA-UNE-DEPS (--instalar, v049 E1.4190): a instalação própria que deu certo
 com a da cópia irmã mais nova de mesmo lockfile (na pasta das cópias ou um nível abaixo), antes de ir à espera. O principal vem antes
 (v052 E900.583): o bloco dividido só entre irmãs volta a contar inteiro na última que sobra. Não dá confiança (U8):
 não põe a marca .forge-deps nem dispensa o comando de instalação ou o deps --selar. Sem irmã que sirva: um aviso, e só o principal vale.
-COPIA-SIGTERM-LS-REMOTE (v052 E900.980): parada por SIGTERM, SIGHUP ou Ctrl-C, a ferramenta para antes os processos que ela abriu, e só
-eles: pede (SIGTERM) e, em 3 s, força (SIGKILL). Ela sai pelo mesmo sinal. O SIGKILL nela não se trata: aí os processos ficam.
 COPIA-GC-AUTO: o clone nasce com gc.auto 0 e maintenance.auto false (config local); a limpeza do git roda à parte: `git -C <cópia> gc`.
 Saída: 0 criou (ou apagou); 1 git ou instalação falhou; 2 recusou."""
 import argparse
 import contextlib
-import ctypes
 import datetime
 import errno
 import fcntl
@@ -227,7 +226,6 @@ CHAVES_DA_FILA, NOME_DA_FILA = {"v", "quando", "nome", "head", "dev", "ino", "et
 VIVO = re.compile(r"[0-9a-f]{40}\trefs/heads/\S+")  # COPIA-APAGA-AO-ENVIAR (A5): a linha do ls-remote; outra forma, nada sai
 PROTOCOLOS, SHA40 = "https:ssh", re.compile(r"[0-9a-f]{40}")  # COPIA-APAGA-AO-ENVIAR (A5, A4): o file: só no teste, que o injeta
 TETO_BASE_S = 600  # COPIA-BASE-OBJETOS: o clone e o fetch da base, fora do sandbox; o atalho põe o teto dele por fora
-PRAZO_PARAR_S = 3  # COPIA-SIGTERM-LS-REMOTE: do pedido para sair ao SIGKILL, nos processos que a ferramenta abriu
 # O que forja linha ou mexe no terminal, escrito como no repr: controles, separadores de linha e troca de direção do texto (PR1290-A1).
 CONTROLES = {n: repr(chr(n))[1:-1] for n in (*range(32), *range(127, 160), *range(0x2028, 0x202F), *range(0x2066, 0x206A))}
 MARCA = os.sep + os.path.join(".forge", "wt") + os.sep  # as cópias de um projeto: <projeto>/.forge/wt/<item>, na pasta do sandbox dele
@@ -1508,7 +1506,7 @@ def ler_nos_dois(g, *cmd):
     return rc, saida + com_indice
 
 
-def fim_do_item(copia, branch, base):
+def fim_do_item(copia, branch, base, desvio=()):
     """None se o item acabou (PR do próprio repositório MERGED ou CLOSED e nenhum OPEN; sem PR, `vazio: sim`); senão o motivo para a cópia ficar."""
     rc, saida = ler(["gh", "pr", "list", "--head", branch, "--state", "all", "--json", "state,isCrossRepository",
                      "--jq", '.[] | "\\(.state) \\(.isCrossRepository)"'], copia)
@@ -1523,7 +1521,7 @@ def fim_do_item(copia, branch, base):
     if estados:
         return None
     check = os.path.join(os.path.dirname(os.path.realpath(__file__)), "forge-check")
-    rc, saida = ler([sys.executable, "-I", check, "vazio", "--ref", branch, "--base", base, "--raiz", copia], copia)
+    rc, saida = ler([*desvio, sys.executable, "-I", check, "vazio", "--ref", branch, "--base", base, "--raiz", copia], copia)
     return None if rc == 0 and saida.startswith("vazio: sim") else "sem PR fechado e sem `vazio: sim` (forge-check vazio)"
 
 
@@ -1653,7 +1651,7 @@ def sujeira(g, real, worktree, branch, rede=None, pr_mesclado=True, sombra=False
     COPIA-GIT-ANINHADO: por fim, o fora_da_vista e, no clone, a pasta `worktrees` do git dele não vazia, link ou que não abre.
     COPIA-SECO-NAO-GRAVA: o `desvio` (do ensaio) só entra na busca do PR e nas contas de commits; o status julgaria por ele o `.git` aninhado."""
     lido = [*desvio, *g]
-    status =["status", "--porcelain", "-z", "--ignored", "-uall", *(["--ignore-submodules=all"] if sombra or rede else ["--ignore-submodules=dirty"])]  # não entra no submódulo (S2, S5); o rede só vem da sombra
+    status = ["status", "--porcelain", "-z", "--ignored", "-uall", *(["--ignore-submodules=all"] if sombra or rede else ["--ignore-submodules=dirty"])]  # não entra no submódulo (S2, S5); o rede só vem da sombra
     conferir = [(status, "mudança ou arquivo novo (ou ignorado)")]  # o ignorado some com a pasta
     if worktree:
         if commits:
@@ -1776,12 +1774,32 @@ def config_fora(g, real):
 @contextlib.contextmanager
 def ensaio(g, real):
     """COPIA-SECO-NAO-GRAVA (I2312-0732): o `desvio` da sujeira: vai antes do git `g` e leva os objetos novos a uma pasta temporária fora
-    da cópia, apagada no fim. Ele lê os da cópia pelo alternates; a busca do PR mesclado e a conta são as da rodada real, e o veredito também."""
+    da cópia, apagada no fim. Ele lê os da cópia pelo alternates; a busca do PR mesclado e a conta são as da rodada real, e o veredito também.
+    O segundo prefixo é o do `forge-check vazio`, que descarta as GIT_* herdadas: o único `git` do PATH dele põe o desvio em cada chamada.
+    No SIGTERM e no SIGHUP a ferramenta morre pelo mesmo sinal, como sem o ensaio; só apaga a pasta antes."""
     objetos = os.path.join(real, ler([*g, "rev-parse", "--git-path", "objects"])[1].removesuffix("\n"))
-    with tempfile.TemporaryDirectory(prefix="forge-copia-seco-") as pasta:
+    pasta = os.path.join(tempfile.gettempdir(), f"forge-copia-seco-{secrets.token_hex(8)}")  # o nome vem antes da pasta: o sinal já a acha
+
+    def apagar_e_morrer(sinal, _):
+        shutil.rmtree(pasta, ignore_errors=True)
+        signal.signal(sinal, signal.SIG_DFL)
+        os.kill(os.getpid(), sinal)
+    antes = {s: tratador for s in (signal.SIGTERM, signal.SIGHUP) if (tratador := signal.getsignal(s)) != signal.SIG_IGN}  # o nohup segue
+    try:
+        for s in antes:
+            signal.signal(s, apagar_e_morrer)
+        os.mkdir(pasta, 0o700)
         os.mkdir(os.path.join(pasta, "info"))
         Path(pasta, "info", "alternates").write_bytes(os.fsencode(f"{objetos}\n"))
-        yield {"desvio": ("/usr/bin/env", f"GIT_OBJECT_DIRECTORY={pasta}")}
+        desvio = ("/usr/bin/env", f"GIT_OBJECT_DIRECTORY={pasta}")
+        com_git = shlex.join([*desvio, f"PATH={os.environ.get('PATH', os.defpath)}", "git"])
+        Path(pasta, "git").write_text(f'#!/bin/sh\nexec {com_git} "$@"\n')
+        os.chmod(os.path.join(pasta, "git"), 0o700)
+        yield {"desvio": desvio}, ("/usr/bin/env", f"PATH={pasta}")
+    finally:
+        shutil.rmtree(pasta, ignore_errors=True)
+        for s, tratador in antes.items():
+            signal.signal(s, tratador)
 
 
 def avaliar(destino, base, env=None, comum=None, seco=False):
@@ -1814,14 +1832,14 @@ def avaliar(destino, base, env=None, comum=None, seco=False):
     branch = ref.strip().removeprefix("refs/heads/")  # em --detach, o symbolic-ref não imprime nada: branch vazia
     if outro_origin(g):
         return f"a cópia {real} fica: {OUTRO_ORIGIN}", None
-    with ensaio(g, real) if seco else contextlib.nullcontext({}) as so_no_ensaio:  # daqui em diante há busca na rede
+    with ensaio(g, real) if seco else contextlib.nullcontext(({}, ())) as (so_no_ensaio, no_vazio):  # daqui em diante há busca na rede
         antes = sujeira(g, real, worktree, branch, **so_no_ensaio)
         if antes:
             return antes, None
         if env:  # COPIA-VARRER-ENVIADAS: o ramo vivo do origin no lugar do fim do item
             motivo = enviada([*so_no_ensaio.get("desvio", ()), *g], real, worktree, branch, env)[0]
             return (motivo, None) if motivo else (None, (g, real, worktree, branch, solto))
-    motivo = None if solto else fim_do_item(real, branch, base)  # o clone em --detach não é de item: basta estar limpo e na origem
+        motivo = None if solto else fim_do_item(real, branch, base, no_vazio)  # o clone em --detach não é de item: basta estar limpo e na origem
     if motivo:
         return f"o item de {branch} não acabou: {motivo}; a cópia fica", None
     return None, (g, real, worktree, branch, solto)
@@ -2686,56 +2704,6 @@ def cruza_o_sandbox(*topos, copias=None):
     return None
 
 
-def abertos():
-    """COPIA-SIGTERM-LS-REMOTE: os pids vivos de quem descende deste processo, pela árvore do /proc. No sandbox o /proc numera pelo espaço
-    de fora: a linha NSpid diz o número de cada um aqui dentro, que é o que o kill entende. Sem /proc que sirva, nenhum."""
-    def ficha(pid):
-        texto = Path(f"/proc/{pid}/status").read_text(encoding="utf-8", errors="replace")
-        return [re.search(rf"^{campo}:\s*(.+)$", texto, re.M)[1].split() for campo in ("State", "PPid", "NSpid")]
-    filhos, vivos = {}, []
-    try:
-        pilha, nivel = [os.readlink("/proc/self")], len(ficha("self")[2]) - 1
-        nomes = os.listdir("/proc")
-    except (OSError, TypeError):  # TypeError: o status sem um dos campos
-        return []
-    for pid in nomes:
-        with contextlib.suppress(OSError, TypeError):  # sumiu no meio, ou o nome não é de processo
-            estado, pai, numeros = ficha(pid)
-            filhos.setdefault(pai[0], []).append((pid, estado[0], numeros))
-    while pilha:
-        for pid, estado, numeros in filhos.get(pilha.pop(), ()):
-            pilha.append(pid)
-            if estado not in ("Z", "X"):  # o morto que ninguém recolheu não segura o prazo
-                vivos.append(int(numeros[nivel]))
-    return vivos
-
-
-def parar(sinal, _=None):
-    """COPIA-SIGTERM-LS-REMOTE: o sinal que para a ferramenta para antes os processos que ela abriu, e só eles: o SIGTERM, uma vez (o git
-    apaga o temporário dele), e o SIGKILL em quem passa do prazo. Depois a ferramenta sai pelo próprio sinal, como sem este tratador."""
-    avisados, inicio = set(), time.monotonic()
-    while (vivos := abertos()) and (gasto := time.monotonic() - inicio) < 2 * PRAZO_PARAR_S:
-        for pid in vivos if gasto >= PRAZO_PARAR_S else set(vivos) - avisados:
-            with contextlib.suppress(OSError):  # acabou de sair, ou trocou de dono
-                os.kill(pid, signal.SIGKILL if gasto >= PRAZO_PARAR_S else signal.SIGTERM)
-        avisados.update(vivos)
-        time.sleep(0.05)
-    if sinal == signal.SIGINT:
-        raise KeyboardInterrupt
-    signal.signal(sinal, signal.SIG_DFL)
-    os.kill(os.getpid(), sinal)
-
-
-def ligar_parada():
-    """COPIA-SIGTERM-LS-REMOTE: liga o `parar`; o sinal que quem chamou ignora (o nohup) segue ignorado. O neto que perde o pai passa a
-    ser filho da ferramenta (PR_SET_CHILD_SUBREAPER), e o `abertos` ainda o acha."""
-    with contextlib.suppress(OSError, AttributeError):  # sem prctl, só esse neto escapa
-        ctypes.CDLL(None).prctl(36, 1, 0, 0, 0)
-    for s in (signal.SIGTERM, signal.SIGHUP, signal.SIGINT):
-        if signal.getsignal(s) != signal.SIG_IGN:
-            signal.signal(s, parar)
-
-
 def com_teto(cmd, teto):
     """O rc do comando em sessão própria, ou 124 no teto (M7): no teto e no SIGTERM ou SIGHUP (o `timeout` do atalho, que não alcança
     a outra sessão), o grupo inteiro morre, com o git neto preso num FIFO. O sinal já ignorado ou tratado por outro fica como está."""
@@ -2746,7 +2714,7 @@ def com_teto(cmd, teto):
         with contextlib.suppress(ProcessLookupError):  # sem grupo, o sinal veio dentro do Popen: morre logo depois dele
             for g in grupo:
                 os.killpg(g, signal.SIGKILL)
-    nossos = {s: antes for s in (signal.SIGTERM, signal.SIGHUP) if (antes := signal.getsignal(s)) in (signal.SIG_DFL, parar)}
+    nossos = [s for s in (signal.SIGTERM, signal.SIGHUP) if signal.getsignal(s) == signal.SIG_DFL]
     for s in nossos:
         signal.signal(s, matar)
     try:
@@ -2762,8 +2730,8 @@ def com_teto(cmd, teto):
                     raise
                 rc = 124
     finally:
-        for s, antes in nossos.items():
-            signal.signal(s, antes)
+        for s in nossos:
+            signal.signal(s, signal.SIG_DFL)
     if sinais:
         sys.exit(128 + sinais[0])
     return rc
@@ -3128,5 +3096,4 @@ def main(argv=None):
 
 if __name__ == "__main__":
     sys.stdout.reconfigure(errors="backslashreplace")  # caminho não UTF-8 sai escapado, nunca cru (COPIA-LIMPAR-NOME-NAO-UTF8)
-    ligar_parada()
     sys.exit(main())
