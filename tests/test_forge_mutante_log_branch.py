@@ -190,10 +190,11 @@ class LogPorBranch(unittest.TestCase):
         r = self.rodar(pasta)  # a spec inteira, sem --base: o sobrevivente aparece e a rodada falha
         self.assertEqual(r.returncode, 1, r.stdout + r.stderr)
 
-    def test_base_que_corta_o_teste_do_equivalente_sai_verde_e_a_entrega_recusa(self):
+    def test_base_que_corta_o_teste_vermelho_sai_verde_e_a_entrega_recusa(self):
         """Sonda S3 da revisão de segurança (e5599ba, E1.781): o `--base` num commit da branch depois da spec, com o arquivo do
-        mutante retocado, não imprime `fora do diff:` mas corta o teste que mata o equivalente declarado (`testes fora dos
-        módulos do diff:`); a rodada sai rc=0 e a entrega recusa o log por ser dirigida. A spec inteira dá o equivalente inválido."""
+        mutante retocado, não imprime `fora do diff:` mas corta o teste vermelho sem a troca (`testes fora dos módulos do
+        diff:`); a rodada sai rc=0 e a entrega recusa o log por ser dirigida. A spec inteira dá controle vermelho. O caso da
+        sonda, o equivalente falso, já não sai verde (v052 E900.956, tests/test_mutante_diz_a_verdade.py)."""
         pasta = self.base / "s3"
         (pasta / "tests" / "mutantes").mkdir(parents=True)
         (pasta / "bin").mkdir()
@@ -205,7 +206,7 @@ class LogPorBranch(unittest.TestCase):
         (pasta / "tests" / "test_lim.py").write_text(
             carga + "class T(unittest.TestCase):\n    def test_a(self):\n        self.assertEqual(lim.limite(50), 2)\n", encoding="utf-8")
         (pasta / "tests" / "test_b.py").write_text(
-            carga + "class T(unittest.TestCase):\n    def test_b(self):\n        self.assertEqual(lim.limite(11), 2)\n", encoding="utf-8")
+            carga + "class T(unittest.TestCase):\n    def test_b(self):\n        self.assertEqual(lim.limite(11), 9)\n", encoding="utf-8")
         (pasta / "tests" / "test_forge.py").write_text("import unittest\n", encoding="utf-8")
         (pasta / ".gitignore").write_text(".forge\n", encoding="utf-8")
         self.git(pasta, "init", "-q", "-b", "melhoria/s3")
@@ -213,8 +214,7 @@ class LogPorBranch(unittest.TestCase):
         self.git(pasta, "commit", "-qm", "base")
         spec = pasta / "tests" / "mutantes" / "s3.json"
         spec.write_text(json.dumps({"pedido": "x", "mutantes": [{
-            "id": "M1", "guarda": "limite", "arquivo": "bin/lim.py", "de": "x > 10", "para": "x >= 12",
-            "equivalente": "declarado equivalente sem ser, para a sonda S3",
+            "id": "M1", "guarda": "limite", "arquivo": "bin/lim.py", "de": "x > 10", "para": "x >= 60",
             "testes": ["tests.test_lim.T.test_a", "tests.test_b.T.test_b"]}]}), encoding="utf-8")
         self.git(pasta, "add", "-A")
         self.git(pasta, "commit", "-qm", "spec")
@@ -236,7 +236,7 @@ class LogPorBranch(unittest.TestCase):
         specs = {hashlib.sha256(spec.read_bytes()).hexdigest(): ("x", "tests/mutantes/s3.json")}
         motivo = carregar(CHECK, "forge_check_log_s3").motivo_da_prova(str(log), head, "mutantes", specs)
         self.assertEqual(motivo, "rodada dirigida (`--base`): a prova é a spec inteira")
-        self.assertEqual(rodar().returncode, 2)  # a spec inteira: o teste que mata o equivalente roda e o invalida
+        self.assertEqual(rodar().returncode, 2)  # a spec inteira: o teste vermelho roda e o controle o acusa
 
     def test_gravar_o_log_reconfere_a_branch_e_nao_trunca_o_log_de_outra_criado_depois_da_conferencia(self):
         """A3 da revisão de segurança (f0ce563): o log de outra branch que aparece entre a conferência e a gravação fica."""

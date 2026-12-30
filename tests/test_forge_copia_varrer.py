@@ -14,7 +14,6 @@ import tempfile
 import time
 import unittest
 from contextlib import ExitStack, redirect_stderr, redirect_stdout
-from importlib.machinery import SourceFileLoader
 from unittest import mock
 from pathlib import Path
 
@@ -22,6 +21,7 @@ sys.path.insert(0, str(Path(__file__).resolve().parent))
 import proc_legivel  # noqa: E402
 import test_forge_copia  # noqa: E402
 from ambiente_git import remoto_sem_manutencao, sem_manutencao  # noqa: E402
+from apoio_carregar import carregar  # noqa: E402
 from test_forge_copia import BIN, GH_ESTADOS, Base  # noqa: E402
 
 
@@ -274,7 +274,7 @@ class Apagar(BaseVarrer):
         """Roda o `varrer --apagar` no processo, com as funções de `trocas` (nome: side_effect) no lugar e, para cada nome de `antes`,
         a ação chamada com os mesmos argumentos logo antes da função original (a que falta no módulo não é trocada); devolve
         (rc, saída, módulo)."""
-        mod = SourceFileLoader("forge_copia_apagar", str(BIN)).load_module()
+        mod = carregar("forge_copia_apagar", BIN)
         self.addCleanup(os.chdir, os.getcwd())
         os.chdir(self.origem)
         saida = io.StringIO()
@@ -676,6 +676,63 @@ class Apagar(BaseVarrer):
         self.assertIn("fica 'w1': config do principal com include ou worktreeConfig", r.stdout)
         self.assertTrue(w.is_dir())
 
+    def test_worktreeconfig_vale_como_o_git_le(self):
+        """I2312-0781: todo valor que o git lê como verdadeiro, e o que ele não entende, tira a confiança; um só entre vários basta."""
+        mod = carregar("forge_copia_config", BIN)
+        com = "[extensions]\n\tworktreeConfig"
+        casos = {**{f"{com} = {v}\n": False for v in ("true", "TRUE", "yes", "on", "1", "2", "talvez")},
+                 f"{com}\n": False, f"{com} = yes\n\tworktreeConfig = false\n": False,
+                 "[include]\n\tpath = x\n": False, '[includeIf "gitdir:/x/"]\n\tpath = x\n': False,
+                 **{f"{com} = {v}\n": True for v in ("false", "no", "off", "0", "")}, "[core]\n\tbare = false\n": True}
+        for texto, confia in casos.items():
+            with self.subTest(config=texto):
+                (self.fora / "config").write_text(texto)
+                self.assertIs(mod.principal_confiavel(str(self.fora)), confia)
+        self.assertFalse(mod.principal_confiavel(str(self.fora / "sem-config")))
+
+    FORJADO = "c1\nforge-copia: --seco: a cópia 'x' sairia\t\x1b[2K\x85\u2028\u202e\u2066"  # PR1290-A1-REPR-NO-MOTIVO: o nome que forja linha
+    ESCAPADO = r"c1\nforge-copia: --seco: a cópia 'x' sairia\t\x1b[2K\x85\u2028\u202e\u2066"
+
+    def so_uma_linha(self, texto):
+        self.assertIn(f"{self.wt}/{self.ESCAPADO}", texto)
+        self.assertEqual(len(texto.splitlines()), 1, texto)  # o splitlines também parte no \x85 e no \u2028
+        self.assertNotRegex(texto, "[\x1b\u202e]")
+
+    def test_nome_da_pasta_nao_forja_linha_na_recusa(self):
+        d = self.novo(self.FORJADO)
+        (d / "novo").write_text("x\n")
+        r = self.copia("limpar", "--seco", str(d))
+        self.assertEqual((r.returncode, r.stdout), (2, ""))
+        self.so_uma_linha(r.stderr)
+        self.assertFica(self.varrer(), self.FORJADO, f"{self.wt}/{self.ESCAPADO} tem mudança")
+
+    def test_nome_da_pasta_nao_forja_linha_no_limpar(self):
+        d = self.novo(self.FORJADO)
+        for rc, trocas in ((1, {"pelo_lixo": lambda *_: "motivo"}), (1, {"pelo_lixo": OSError(13, "negado")}), (0, {})):
+            with self.subTest(rc=rc, trocas=trocas):
+                erro = io.StringIO()
+                with redirect_stderr(erro):
+                    saiu, saida, _ = self.no_processo(argv=("limpar", str(d)), **trocas)
+                self.assertEqual(saiu, rc, erro.getvalue())
+                self.so_uma_linha(saida + erro.getvalue())
+        self.assertFalse(d.exists())
+
+    def test_caminho_comum_sai_como_e_na_recusa(self):
+        d = self.novo("cópia de 'ação' \\n")
+        (d / "novo").write_text("x\n")
+        r = self.copia("limpar", "--seco", str(d))
+        self.assertEqual(r.stderr, f"forge-copia: recusado: a cópia {d} tem mudança ou arquivo novo (ou ignorado); ela fica\n")
+
+    def test_principal_com_worktreeconfig_yes_nao_remove_worktree(self):
+        self.git(self.origem, "config", "core.repositoryformatversion", "1")
+        self.git(self.origem, "config", "extensions.worktreeConfig", "yes")
+        w = self.wt / "w1"
+        self.copia("worktree", str(w), "--branch", "melhoria/w")
+        self.envelhecer(w)
+        r = self.apagar()
+        self.assertIn("fica 'w1': config do principal com include ou worktreeConfig", r.stdout)
+        self.assertTrue(w.is_dir())
+
 
 GH_ENVIADAS = ('#!/bin/sh\n[ -f "$GH_FALHA" ] && exit 1\n'
                'case "$*" in "pr list --state open --limit 1000 --json headRefName,headRefOid --jq "*) cat "$GH_ABERTOS"; exit 0 ;; esac\n'
@@ -910,7 +967,7 @@ class Submodulo(BaseVarrer):
     def test_ls_files_stage_que_falha_fica(self):
         """O erro do `ls-files --stage` segura a cópia; não achei estado real em que ele falhe e o `ls-files -v` passe."""
         d = self.novo("c1")
-        mod = SourceFileLoader("forge_copia_stage", str(BIN)).load_module()
+        mod = carregar("forge_copia_stage", BIN)
         original, falhas, erro = mod.ler, [], io.StringIO()
 
         def ler(cmd, cwd=None):
@@ -1037,7 +1094,7 @@ class SobraDeSubmodulo(BaseVarrer):
     def limpar_com(self, alvo, nome, efeito):
         """O limpar do clone c1 no processo, com `efeito(original, *a)` no lugar de `alvo(mod).nome`; devolve (rc, erro, cópia)."""
         d = self.novo("c1")
-        mod = SourceFileLoader("forge_copia_sobra", str(BIN)).load_module()
+        mod = carregar("forge_copia_sobra", BIN)
         dono, erro = alvo(mod), io.StringIO()
         original = getattr(dono, nome)
         self.addCleanup(os.chdir, os.getcwd())
@@ -1513,7 +1570,7 @@ class Enviadas(BaseVarrer):
     def test_git_que_decide_falhando_segura(self):
         """O reflog ou o rev-list do critério que falha: a cópia fica (a saída vazia de um git falho não solta nada)."""
         self.novo("c1")
-        ler = SourceFileLoader("forge_copia_ler", str(BIN)).load_module().ler
+        ler = carregar("forge_copia_ler", BIN).ler
         for sinal in ("-g", "--ignore-missing"):
             rc, saida, _ = self.no_processo(ler=lambda cmd, cwd=None, _s=sinal: (128, "") if _s in cmd else ler(cmd, cwd),
                                             argv=("varrer", "--enviadas", "--seco"))
@@ -2069,14 +2126,14 @@ class Entregues(Base):
 
     def copia(self, *a, cwd=None):
         """O forge-copia com o protocolo file a mais, só neste teste (A5): o origin daqui é um remoto nu local."""
-        carga = (proc_legivel.CARGA + "from importlib.machinery import SourceFileLoader\n"
-                 f"m = SourceFileLoader('forge_copia', {str(BIN)!r}).load_module()\n"
+        carga = (proc_legivel.CARGA + "from apoio_carregar import carregar\n"
+                 f"m = carregar('forge_copia', {str(BIN)!r})\n"
                  "m.PROTOCOLOS += ':file'\nsys.exit(m.main(sys.argv[1:]))")
         return subprocess.run([sys.executable, "-I", "-c", carga, *a], cwd=cwd or self.origem, env=self.env,
                               capture_output=True, text=True)
 
     def modulo(self):
-        mod = SourceFileLoader("forge_copia_entregues", str(BIN)).load_module()
+        mod = carregar("forge_copia_entregues", BIN)
         mod.PROTOCOLOS += ":file"  # A5: o file só no teste
         return mod
 
@@ -2144,8 +2201,8 @@ class Autores(unittest.TestCase):
 
     def copia(self, *a):
         """O forge-copia com o protocolo file a mais, só neste teste (A5): o origin daqui é um remoto nu local."""
-        carga = (proc_legivel.CARGA + "from importlib.machinery import SourceFileLoader\n"
-                 f"m = SourceFileLoader('forge_copia', {str(BIN)!r}).load_module()\n"
+        carga = (proc_legivel.CARGA + "from apoio_carregar import carregar\n"
+                 f"m = carregar('forge_copia', {str(BIN)!r})\n"
                  "m.PROTOCOLOS += ':file'\nsys.exit(m.main(sys.argv[1:]))")
         return subprocess.run([sys.executable, "-I", "-c", carga, *a], cwd=self.principal, env=self.env,
                               capture_output=True, text=True)
@@ -2227,7 +2284,7 @@ class Autores(unittest.TestCase):
 
     def no_processo(self, argv, **trocas):
         """Roda o forge-copia no processo, com o ambiente do teste só (AR-4) e as funções de `trocas` no lugar; (rc, saída)."""
-        mod = SourceFileLoader("forge_copia_autores", str(BIN)).load_module()
+        mod = carregar("forge_copia_autores", BIN)
         mod.PROTOCOLOS += ":file"
         self.addCleanup(os.chdir, os.getcwd())
         os.chdir(self.principal)
@@ -2242,7 +2299,7 @@ class Autores(unittest.TestCase):
         """A9: a releitura do agentes.json antes do rename também lê `autores`."""
         d = self.entregue()
         self.gravar(estado([autor()]))
-        original = SourceFileLoader("forge_copia_autores_real", str(BIN)).load_module().branches_vigentes
+        original = carregar("forge_copia_autores_real", BIN).branches_vigentes
         leituras = []
 
         def vigentes(topo, autores=False):

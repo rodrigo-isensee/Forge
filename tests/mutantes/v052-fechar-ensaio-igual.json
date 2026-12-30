@@ -1,0 +1,166 @@
+{
+  "pedido": "v052-fechar-ensaio-igual",
+  "executor": "unittest",
+  "mutantes": [
+    {
+      "id": "EI-M1",
+      "guarda": "I2312-0573: o LC_ALL do ambiente não encobre a ordem do C",
+      "arquivo": "bin/forge-fechar",
+      "de": "if [ -n \"${LC_ALL:-}\" ]; then LANG=\"$LC_ALL\"; unset \"${!LC_@}\"; export LANG; fi",
+      "para": "if false; then LANG=\"$LC_ALL\"; unset \"${!LC_@}\"; export LANG; fi",
+      "testes": [
+        "tests.test_fechar_ensaio_igual.FaixaAscii.test_o_programa_chamado_herda_a_ordem_do_c_e_a_lingua_do_lc_all"
+      ]
+    },
+    {
+      "id": "EI-M2",
+      "guarda": "I2312-0573: a ordem do C vale no script e nos programas chamados",
+      "arquivo": "bin/forge-fechar",
+      "de": "export LC_COLLATE=C\n",
+      "para": ":\n",
+      "testes": [
+        "tests.test_fechar_ensaio_igual.FaixaAscii.test_o_programa_chamado_herda_a_ordem_do_c_e_a_lingua_do_lc_all"
+      ]
+    },
+    {
+      "id": "EI-M3",
+      "guarda": "FECHAR-REF-COM-REFS: o item do lote com refs/ é recusado",
+      "arquivo": "bin/forge-fechar",
+      "de": "    case \"$br_it\" in refs/*) die",
+      "para": "    case \"$br_it\" in refs/) die",
+      "testes": [
+        "tests.test_fechar_ensaio_igual.RefComRefs.test_item_de_lote_com_ref_completa_e_recusado"
+      ]
+    },
+    {
+      "id": "EI-M4",
+      "guarda": "FECHAR-REF-COM-REFS: o --ref com refs/ é recusado",
+      "arquivo": "bin/forge-fechar",
+      "de": "case \"$ref\" in refs/*) die",
+      "para": "case \"$ref\" in refs/) die",
+      "testes": [
+        "tests.test_fechar_ensaio_igual.RefComRefs.test_ref_completa_e_recusada_no_ensaio_e_na_rodada_real"
+      ]
+    },
+    {
+      "id": "EI-M5",
+      "guarda": "FECHAR-DRYRUN-SEM-INDEX-LOCK: o ensaio confere o lock da worktree da branch",
+      "arquivo": "bin/forge-fechar",
+      "de": "  conferir_arvore_da_branch\n  conferir_pedido_do_ensaio\n",
+      "para": "  conferir_pedido_do_ensaio\n",
+      "testes": [
+        "tests.test_fechar_ensaio_igual.IndexLock.test_lock_na_worktree_da_branch_para_o_ensaio_como_a_rodada_real"
+      ]
+    },
+    {
+      "id": "EI-M6",
+      "guarda": "LOTE-0307-A: a rodada real segue conferindo o lock da worktree da branch",
+      "arquivo": "bin/forge-fechar",
+      "de": "\nconferir_arvore_da_branch\n",
+      "para": "\narvore_lock=\"\"\n",
+      "testes": [
+        "tests.test_fechar_ensaio_igual.IndexLock.test_lock_na_worktree_da_branch_para_o_ensaio_como_a_rodada_real"
+      ]
+    },
+    {
+      "id": "EI-M7",
+      "guarda": "a pasta git ilegível da worktree para antes do passo 1",
+      "arquivo": "bin/forge-fechar",
+      "de": "|| die \"parou antes do passo 1: não consegui ler a pasta git da worktree $arvore_lock\"",
+      "para": "|| true",
+      "testes": [
+        "tests.test_fechar_ensaio_igual.IndexLock.test_worktree_com_a_pasta_git_ilegivel_para_o_ensaio"
+      ]
+    },
+    {
+      "id": "EI-M8",
+      "guarda": "PROMOVER-DRYRUN-SEM-P1: o ensaio da promoção confere a versão da marca",
+      "arquivo": "bin/forge-fechar",
+      "de": "  ler_versao_da_marca  # depois do aviso",
+      "para": "  :  # depois do aviso",
+      "testes": [
+        "tests.test_fechar_ensaio_igual.PromoverP1.test_versao_que_o_p1_recusa_para_o_ensaio_com_a_frase_da_rodada_real"
+      ]
+    },
+    {
+      "id": "EI-M9",
+      "guarda": "RELEASE-EM-1H: a rodada real da promoção segue conferindo a versão da marca",
+      "arquivo": "bin/forge-fechar",
+      "de": "  ler_versao_da_marca\n",
+      "para": "  versao=0.9.0\n",
+      "testes": [
+        "tests.test_fechar_ensaio_igual.PromoverP1.test_versao_que_o_p1_recusa_para_o_ensaio_com_a_frase_da_rodada_real"
+      ]
+    },
+    {
+      "id": "EI-M10",
+      "guarda": "a marca sem versão legível para no P1",
+      "arquivo": "bin/forge-fechar",
+      "de": "  [ -n \"$versao\" ] || die \"parou no passo P1: não li a versão",
+      "para": "  true || die \"parou no passo P1: não li a versão",
+      "testes": [
+        "tests.test_fechar_ensaio_igual.PromoverP1.test_versao_que_o_p1_recusa_para_o_ensaio_com_a_frase_da_rodada_real"
+      ]
+    },
+    {
+      "id": "EI-M11",
+      "guarda": "FECHAR-DRYRUN-FETCH-SEM-REFSPEC: sem o refspec padrão, a busca pedida leva o destino",
+      "arquivo": "bin/forge-fechar",
+      "de": "  if git config --get-all remote.origin.fetch 2>/dev/null | grep -xF '+refs/heads/*:refs/remotes/origin/*' >/dev/null; then",
+      "para": "  if true; then",
+      "testes": [
+        "tests.test_fechar_ensaio_igual.BuscaSemRefspec.test_a_busca_pedida_resolve_a_parada_com_e_sem_refspec"
+      ]
+    },
+    {
+      "id": "EI-M12",
+      "guarda": "o refspec de uma branch só não conta como o padrão",
+      "arquivo": "bin/forge-fechar",
+      "de": "| grep -xF '+refs/heads/*:refs/remotes/origin/*' >/dev/null; then",
+      "para": "| grep . >/dev/null; then",
+      "testes": [
+        "tests.test_fechar_ensaio_igual.BuscaSemRefspec.test_a_busca_pedida_resolve_a_parada_com_e_sem_refspec"
+      ]
+    },
+    {
+      "id": "EI-M13",
+      "guarda": "sem a branch aqui, o ensaio pede a busca que funciona neste clone",
+      "arquivo": "bin/forge-fechar",
+      "de": "o 1c não roda (o --dry-run não busca no servidor); rode $(comando_de_busca \"$ref\") e repita\"",
+      "para": "o 1c não roda (o --dry-run não busca no servidor); rode git fetch origin $ref e repita\"",
+      "testes": [
+        "tests.test_fechar_ensaio_igual.BuscaSemRefspec.test_a_busca_pedida_resolve_a_parada_com_e_sem_refspec"
+      ]
+    },
+    {
+      "id": "EI-M14",
+      "guarda": "sem a origin/homolog, o 1c do ensaio pede a busca que funciona neste clone",
+      "arquivo": "bin/forge-fechar",
+      "de": "o 1c não roda (o --dry-run não busca no servidor); rode $(comando_de_busca homolog) e repita",
+      "para": "o 1c não roda (o --dry-run não busca no servidor); rode git fetch origin homolog e repita",
+      "testes": [
+        "tests.test_fechar_ensaio_igual.BuscaSemRefspec.test_a_busca_pedida_resolve_a_parada_com_e_sem_refspec"
+      ]
+    },
+    {
+      "id": "EI-M15",
+      "guarda": "sem a origin/homolog, o P2 do ensaio pede a busca que funciona neste clone",
+      "arquivo": "bin/forge-fechar",
+      "de": "o P2 não roda (o --dry-run não busca no servidor); rode $(comando_de_busca homolog) e repita",
+      "para": "o P2 não roda (o --dry-run não busca no servidor); rode git fetch origin homolog e repita",
+      "testes": [
+        "tests.test_fechar_ensaio_igual.BuscaSemRefspec.test_a_busca_pedida_pela_promocao_resolve_a_parada_sem_refspec"
+      ]
+    },
+    {
+      "id": "EI-M16",
+      "guarda": "o registro da branch criada mostra a busca que funciona neste clone",
+      "arquivo": "bin/forge-fechar",
+      "de": "(para conferir um head mais novo, $(comando_de_busca \"$ref\") e repita)",
+      "para": "(para conferir um head mais novo, git fetch origin $ref e repita)",
+      "testes": [
+        "tests.test_fechar_ensaio_igual.BuscaSemRefspec.test_a_busca_pedida_resolve_a_parada_com_e_sem_refspec"
+      ]
+    }
+  ]
+}

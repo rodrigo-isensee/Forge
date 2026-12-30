@@ -6,9 +6,11 @@ import stat
 import sys
 import tempfile
 import unittest
-from importlib.machinery import SourceFileLoader
 from pathlib import Path
 from unittest import mock
+
+sys.path.insert(0, str(Path(__file__).resolve().parent))  # tests/ no caminho também no modo `tests.<módulo>`
+from apoio_carregar import carregar  # noqa: E402
 
 RAIZ = Path(__file__).resolve().parent.parent
 sys.path.insert(0, str(RAIZ / "bin"))
@@ -16,7 +18,7 @@ sys.path.insert(0, str(RAIZ / "hooks"))
 import agentes  # noqa: E402
 import forge_estado as E  # noqa: E402
 
-fc = SourceFileLoader("forge_check_briefs_prontos", str(RAIZ / "bin" / "forge-check")).load_module()
+fc = carregar("forge_check_briefs_prontos", RAIZ / "bin" / "forge-check")
 
 A, B, C = ("a" * 64), ("b" * 64), ("c" * 64)
 SHA40 = "d" * 40

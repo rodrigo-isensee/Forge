@@ -26,8 +26,8 @@
       "id": "M3",
       "guarda": "o log de outra branch com o mesmo nome sanitizado recusa",
       "arquivo": "bin/forge-mutante",
-      "de": "    if dono != [f\"branch={branch}\"]:",
-      "para": "    if False:",
+      "de": "    if dono == [f\"branch={branch}\"]:",
+      "para": "    if True:",
       "testes": [
         "tests.test_forge_mutante_log_branch.LogPorBranch.test_log_de_outra_branch_com_o_mesmo_nome_sanitizado_recusa_e_fica_intacto"
       ]

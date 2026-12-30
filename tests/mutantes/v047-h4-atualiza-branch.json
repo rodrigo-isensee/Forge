@@ -26,8 +26,8 @@
       "id": "M3",
       "guarda": "H4: saída do merge-tree que não é árvore para",
       "arquivo": "bin/forge-fechar",
-      "de": "  [[ \"$arvore_mt\" =~ ^([0-9a-f]{40}|[0-9a-f]{64})$ ]] || die",
-      "para": "  [[ \"$arvore_mt\" =~ ^([0-9a-f]{40}|[0-9a-f]{64})$ ]] || true",
+      "de": "  [[ \"$3\" =~ ^([0-9a-f]{40}|[0-9a-f]{64})$ ]] || die",
+      "para": "  [[ \"$3\" =~ ^([0-9a-f]{40}|[0-9a-f]{64})$ ]] || true",
       "testes": [
         "tests.test_fechar_base_andou.Teste.test_h4_falha_de_cada_passo_do_merge_para_sem_pr"
       ]

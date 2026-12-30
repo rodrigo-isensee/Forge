@@ -12,12 +12,12 @@ import subprocess
 import sys
 import tempfile
 import unittest
-from importlib.machinery import SourceFileLoader
 from pathlib import Path
 from unittest import mock
 
 sys.path.insert(0, str(Path(__file__).resolve().parent))  # tests/ no caminho também no modo `tests.<módulo>`
 from ambiente_git import sem_git_herdado, sem_manutencao  # noqa: E402
+from apoio_carregar import carregar  # noqa: E402
 from trocar_texto import trocar  # noqa: E402
 
 RAIZ = Path(__file__).resolve().parent.parent
@@ -26,7 +26,7 @@ sys.path.insert(0, str(RAIZ / "bin"))
 import forge_comparar as C  # noqa: E402
 import test_selo_e_entrega as selo  # noqa: E402  (AE7.2: a fixture do caso do E50)
 
-fc = SourceFileLoader("forge_check_comparar", str(FORGE_CHECK)).load_module()
+fc = carregar("forge_check_comparar", FORGE_CHECK)
 CTX = {"git": fc.git, "seguro": fc.sem_controle}
 CORPUS = [{"id": "proibido", "entrada": {"tool_name": "Bash", "tool_input": {"command": "echo proibido"}}},
           {"id": "livre", "entrada": {"tool_name": "Bash", "tool_input": {"command": "echo livre"}}}]
@@ -735,7 +735,7 @@ class FamiliasGeradas(Base):
     """AE7.2: o corpus de cada lado soma as famílias de tests/comparar/geradores.py, com a semente fixa do comparador."""
 
     def test_mesma_semente_da_os_mesmos_casos_e_cada_familia_tem_os_seus(self):
-        G = SourceFileLoader("geradores_ae72", str(RAIZ / "tests" / "comparar" / "geradores.py")).load_module()
+        G = carregar("geradores_ae72", RAIZ / "tests" / "comparar" / "geradores.py")
         um, outro = G.familias(C.SEMENTE), G.familias(C.SEMENTE)
         self.assertEqual(um, outro)
         self.assertNotEqual(um, G.familias(C.SEMENTE + 1))

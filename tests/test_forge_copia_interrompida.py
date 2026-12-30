@@ -19,8 +19,8 @@ COBRE = ("bin/forge-copia",)
 # argv: o ponto da parada, a cópia, a ação feita nela logo antes da troca de nome e, depois, os argumentos do forge-copia
 ROTEIRO = proc_legivel.CARGA + f"""
 import shutil, signal, subprocess, tempfile
-from importlib.machinery import SourceFileLoader
-m = SourceFileLoader("forge_copia_interrompida", {str(varrer.BIN)!r}).load_module()
+from apoio_carregar import carregar
+m = carregar("forge_copia_interrompida", {str(varrer.BIN)!r})
 m.PROTOCOLOS += ":file"  # o origin do --entregues é um remoto nu local
 ponto, copia, acao = sys.argv[1:4]
 nome, na_janela = os.path.basename(copia), []

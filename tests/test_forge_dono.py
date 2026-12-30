@@ -14,10 +14,10 @@ import tempfile
 import time
 import unittest
 import unittest.mock
-from importlib.machinery import SourceFileLoader
 from pathlib import Path
 
 sys.path.insert(0, str(Path(__file__).resolve().parent))  # tests/ no caminho também no modo `tests.<módulo>`
+from apoio_carregar import carregar  # noqa: E402
 from test_selo_e_entrega import PEDIDO as PEDIDO_DO_SELO, Repositorio  # noqa: E402
 from test_voltas import FORGE_CHECK, Raiz  # noqa: E402
 from test_decisor import commitar, parecer_da_seguranca  # noqa: E402
@@ -267,7 +267,7 @@ class Pausa(Raiz):  # X1
 # conferência ou com `nao-passa` sem pergunta e resposta do dono. ----
 
 
-fc = SourceFileLoader("forge_check_camadas_dono", str(FORGE_CHECK)).load_module()
+fc = carregar("forge_check_camadas_dono", FORGE_CHECK)
 dono = fc.modulo_do_dono()
 
 PEDIDO_CAMADAS = "# p\n\n## Decisões do usuário (registro literal)\nDECISÃO DO DONO (2026-01-01 10:00): \"A\".\n\n## Histórico\n- 2026-01-01 09:00: aberto\n"
@@ -972,7 +972,7 @@ class SoApertaComSeguranca(unittest.TestCase):  # D5 (v0480, E173.3): o decisor 
     def setUp(self):
         self.tmp = Path(tempfile.mkdtemp(prefix="forge-d5-")).resolve()
         self.addCleanup(shutil.rmtree, self.tmp, True)
-        self.decisor = SourceFileLoader("forge_decisor_d5", str(Path(FORGE_CHECK).parent / "forge_decisor.py")).load_module()
+        self.decisor = carregar("forge_decisor_d5", Path(FORGE_CHECK).parent / "forge_decisor.py")
         self.seguranca = self.tmp / "docs" / "security"
         commitar(self.tmp, {"docs/security/ok.md": parecer_da_seguranca("Só aperta: nome\n", pedido="p")})  # A1 do #863: pelo git
 

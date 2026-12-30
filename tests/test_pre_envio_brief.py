@@ -47,10 +47,10 @@ id: exemplo
 DECISÃO DO DONO (2026-01-01): "A".
 """
 
-CATRACA = "python3 tests/catraca.py --modo pr-texto"
+CATRACA = "bin/forge-check pronto --so-corpo --corpo "
 TEXTO = "`python3 -m unittest tests.test_testes_tocados tests.test_forge.Orcamento tests.test_jarvis_nucleo tests.test_metricas_texto " \
         "tests.test_orcamento_instrucao`"
-AFETADOS = "`FORGE_PREPUSH_SUITE=afetados .githooks/pre-push`"
+AFETADOS = "| FORGE_PREPUSH_SUITE=afetados .githooks/pre-push`"
 ACHADOS = "`python3 -m unittest tests.test_forge_mutante.ConferirTodas`"
 
 
@@ -201,8 +201,7 @@ class QaLeOCiSemEsperarAConferencia(unittest.TestCase):
             for previo in (False, True):
                 with self.subTest(base=base, previo=previo), mock.patch.multiple(
                         fc, cmd_pr=vazio, tamanho_do_pr=vazio, checks_do_head=vazio, aviso_t1_do_pr=vazio, avisar_classe=vazio,
-                        isencoes_da_entrega=mock.Mock(return_value=False), promocao=mock.Mock(return_value=False),
-                        base_sem_flag_do_pr=mock.Mock(return_value=None), base_do_delta=mock.Mock(return_value=("origin/develop", None)),
+                        promocao=mock.Mock(return_value=False), base_sem_flag_do_pr=mock.Mock(return_value=None), base_do_delta=mock.Mock(return_value=("origin/develop", None)),
                         linhas_da_conferencia=mock.Mock(return_value=[self.FALTA])), redirect_stderr(io.StringIO()):
                     saida = fc.pr_da_cli(self.tmp, "p", ref="melhoria/x", base=base, branch="melhoria/x", previo=previo)
                     self.assertEqual(saida, [] if previo else [self.FALTA])
@@ -402,14 +401,14 @@ class SemPrECorpoLiteral(unittest.TestCase):
 
     def test_corpo_do_pr_em_caminho_literal(self):  # que a conformidade aceita: tests/test_conformidade_verde.py, CorpoDoPrNoBrief
         linha = self.linha(self.gerar("codigo", "E1.1"), CATRACA)
-        self.assertIn(f'`PR_BODY="$(cat {self.CORPO})" {CATRACA}`', linha)
+        self.assertIn(f"`{CATRACA}{self.CORPO}`", linha)
         self.assertIn(f"--body-file {self.CORPO}", linha)
         self.assertNotIn("<corpo do PR>", linha)
 
     def test_branch_fora_da_forma_fica_com_o_marcador(self):
         with mock.patch.object(fc, "e_o_forge", return_value=True), redirect_stderr(io.StringIO()):
             linhas = fc.pqs_de_pre_envio(RAIZ, "codigo", "", "x;rm -rf ~")
-        self.assertIn('`PR_BODY="$(cat <corpo do PR>)" ', linhas[0])
+        self.assertIn(f"`{CATRACA}<corpo do PR>`", linhas[0])
         self.assertIn("PREENCHER: o corpo do `gh pr create --body-file`", linhas[0])
         self.assertNotIn("rm -rf", linhas[0])
         self.assertIsNone(fc.corpo_do_pr("melhoria/a~1"))  # a forma do caminho aceita o `~`; a da branch (git check-ref-format), não

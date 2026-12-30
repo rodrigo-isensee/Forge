@@ -8,11 +8,11 @@ import subprocess
 import sys
 import unittest
 from contextlib import ExitStack, redirect_stderr, redirect_stdout
-from importlib.machinery import SourceFileLoader
 from pathlib import Path
 from unittest import mock
 
 sys.path.insert(0, str(Path(__file__).resolve().parent))
+from apoio_carregar import carregar  # noqa: E402
 from test_forge_copia import BIN, Base  # noqa: E402
 
 QUEM = ("-c", "user.name=t", "-c", "user.email=t@t")
@@ -43,7 +43,7 @@ class LimparWorktree(Base):
         """Roda `forge-copia limpar wt/w1` no processo, com o item acabado; para cada nome de `antes`, a ação roda com os mesmos
         argumentos logo antes da função (a que falta no módulo não é trocada); `trocas` são (objeto, nome, side_effect).
         Devolve (rc, saída e erro, argvs de todo subprocess.run)."""
-        mod = SourceFileLoader("forge_copia_limpar_worktree", str(BIN)).load_module()
+        mod = carregar("forge_copia_limpar_worktree", BIN)
         self.addCleanup(os.chdir, os.getcwd())
         os.chdir(self.origem)
         saida, argvs, run = io.StringIO(), [], subprocess.run

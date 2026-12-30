@@ -12,12 +12,12 @@ import sys
 import tempfile
 import unittest
 from contextlib import redirect_stderr
-from importlib.machinery import SourceFileLoader
 from pathlib import Path
 from unittest import mock
 
 sys.path.insert(0, str(Path(__file__).resolve().parent))
 import test_forge_copia  # noqa: E402  (pelo módulo: a classe importada pelo nome rodaria aqui de novo)
+from apoio_carregar import carregar  # noqa: E402
 
 COBRE = ("bin/forge-copia",)
 FIDEDUPERANGE = 0xC0189436  # include/uapi/linux/fs.h: _IOWR(0x94, 54, struct file_dedupe_range); só ela compara antes de unir
@@ -53,7 +53,7 @@ class Nucleo:
 
 
 def modulo():
-    return SourceFileLoader("forge_copia_unir", str(test_forge_copia.BIN)).load_module()
+    return carregar("forge_copia_unir", test_forge_copia.BIN)
 
 
 def foto(pasta):

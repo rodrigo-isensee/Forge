@@ -11,15 +11,15 @@ import subprocess
 import sys
 import tempfile
 import unittest
-from importlib.machinery import SourceFileLoader
 from pathlib import Path
 
 sys.path.insert(0, str(Path(__file__).resolve().parent))  # tests/ no caminho também no modo `tests.<módulo>`
 from ambiente_git import remoto_sem_manutencao, sem_manutencao  # noqa: E402
+from apoio_carregar import carregar  # noqa: E402
 
 RAIZ = Path(__file__).resolve().parent.parent
 FORGE_CHECK = RAIZ / "bin" / "forge-check"
-fc = SourceFileLoader("forge_check_repo_codigo_brief", str(FORGE_CHECK)).load_module()
+fc = carregar("forge_check_repo_codigo_brief", FORGE_CHECK)
 
 PEDIDO = """---
 id: exemplo

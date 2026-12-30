@@ -12,13 +12,13 @@ import sys
 import time
 import unittest
 from contextlib import redirect_stderr, redirect_stdout
-from importlib.machinery import SourceFileLoader
 from pathlib import Path
 from unittest import mock
 
 sys.path.insert(0, str(Path(__file__).resolve().parent))
 import test_forge_copia_varrer  # noqa: E402  (pelo módulo: a classe importada pelo nome rodaria aqui de novo)
 from ambiente_git import remoto_sem_manutencao, sem_manutencao  # noqa: E402
+from apoio_carregar import carregar  # noqa: E402
 
 COBRE = ("bin/forge-copia",)
 DIA = 86400
@@ -79,7 +79,7 @@ class BaseTmpPack(test_forge_copia_varrer.BaseVarrer):
 
     def etapa(self, agora=None, topo=None, pasta=None, apagar=True):
         """Só a etapa, com a hora por parâmetro: stdout e stderr juntos."""
-        mod = SourceFileLoader("forge_copia_tmp_pack", str(test_forge_copia_varrer.BIN)).load_module()
+        mod = carregar("forge_copia_tmp_pack", test_forge_copia_varrer.BIN)
         with mock.patch.dict(os.environ, self.env, clear=True), redirect_stdout(io.StringIO()) as saida, redirect_stderr(saida), self.proc():
             mod.tirar_tmp_pack(str(topo or self.origem), str(pasta or self.wt), apagar, agora or time.time())
         return saida.getvalue()
