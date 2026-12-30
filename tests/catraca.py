@@ -792,7 +792,7 @@ def _perfil_do_teste(fn, pulos_da_classe, ajudantes=None, fundo=FUNDO_DOS_AJUDAN
 
 
 def testes_da_arvore(arvore, fundo=FUNDO_DOS_AJUDANTES, teto=TETO_DAS_EXPANSOES, onde="o módulo"):
-    """{`Classe.test_x` ou `test_x`: perfil} dos testes no corpo do módulo e das classes (aninhadas inclusive). O módulo que
+    """{`Classe.test_x` ou `test_x`: perfil + (classe, def)} dos testes no corpo do módulo e das classes (aninhadas inclusive). O módulo que
     estoura o teto conta só as asserções diretas, como antes dos ajudantes: nada do que barrava deixa de barrar, e o lado que
     perde as dos ajudantes barra como "perdeu asserção" (falha fechada; tratá-lo como ilegível soltaria os testes da base)."""
     testes, orcamento = {}, [teto]
@@ -805,7 +805,7 @@ def testes_da_arvore(arvore, fundo=FUNDO_DOS_AJUDANTES, teto=TETO_DAS_EXPANSOES,
             if isinstance(filho, ast.ClassDef):
                 visita(filho, prefixo + filho.name + ".", pulos_da_classe + _pulos_dos_decoradores(filho), _metodos(filho, classes))
             elif isinstance(filho, FUNCOES) and filho.name.startswith("test_"):
-                testes[prefixo + filho.name] = _perfil_do_teste(filho, pulos_da_classe, ajudantes, fundo)
+                testes[prefixo + filho.name] = (*_perfil_do_teste(filho, pulos_da_classe, ajudantes, fundo), (prefixo, filho))
     try:
         visita(arvore, "", 0, {})
     except AjudantesDemais:
@@ -843,6 +843,20 @@ def mesmas_assercoes(antes, depois):
     return antes[0] > 0 and depois[0] == antes[0] and depois[3] == antes[3] and not afrouxamentos(antes, depois)
 
 
+def _sem_o_nome(teste):
+    prefixo, fn = teste[4]
+    return prefixo, ast.dump(type(fn)(**{**dict(ast.iter_fields(fn)), "name": ""}))
+
+
+def so_renomeado(antes, depois):
+    """O mesmo `def` (corpo, argumentos e decoradores) na mesma classe, só com outro nome, e sem perda (classe pulada, ajudante
+    afrouxado). Vale também sem asserção à vista: a que está no ajudante de outro módulo conta zero em `mesmas_assercoes`."""
+    try:
+        return not afrouxamentos(antes, depois) and _sem_o_nome(antes) == _sem_o_nome(depois)
+    except RecursionError:  # fundo demais para comparar: segue apagado (falha fechada)
+        return False
+
+
 def _testes_por_modulo(raiz, ref, modulos):
     presentes = set(listar(raiz, ref, "tests"))
     return {arq: testes_da_arvore(a, onde=f"{arq} em {ref}") for arq in modulos
@@ -851,7 +865,8 @@ def _testes_por_modulo(raiz, ref, modulos):
 
 def perdas_dos_testes(raiz, b, h):
     """[(módulo, teste, perdas)] de cada `def test_*` de `b` num módulo tocado que afrouxou em `h`. Movido de módulo vale pela
-    cópia menos afrouxada; sem cópia, o teste novo de `h` com as mesmas asserções é o renomeado (cada novo serve a um só)."""
+    cópia menos afrouxada; sem cópia, o teste novo de `h` com as mesmas asserções, ou só renomeado no mesmo módulo, é o
+    renomeado (cada novo serve a um só)."""
     modulos = [a for a in alterados(raiz, b, h) if a.endswith(".py") and a != "tests/catraca.py"]  # fora de tests/: não lido
     tb, th = _testes_por_modulo(raiz, b, modulos), _testes_por_modulo(raiz, h, modulos)
     nomes_da_base = {nome for testes in tb.values() for nome in testes}
@@ -865,6 +880,9 @@ def perdas_dos_testes(raiz, b, h):
                 perdas = min((afrouxamentos(antes, c) for c in copias), key=lambda p: (len(_duras(p)), len(p)))
             else:
                 gemeo = next((i for i, n in enumerate(novos) if mesmas_assercoes(antes, n)), None)
+                if gemeo is None:
+                    daqui = th.get(arq, {}).values()
+                    gemeo = next((i for i, n in enumerate(novos) if any(n is t for t in daqui) and so_renomeado(antes, n)), None)
                 perdas = ["foi apagado ou renomeado"] if gemeo is None else []
                 if gemeo is not None:
                     del novos[gemeo]
@@ -880,7 +898,7 @@ def _msg_afrouxado(arq, nome, perdas):
 
 
 def regra_testes_afrouxados(raiz, b, h, aprovado=None):
-    """Contra a base, barra o teste apagado (sem renomeado de mesmas asserções), pulado, esvaziado ou com asserção a menos. O valor
+    """Contra a base, barra o teste apagado (sem renomeado de mesmas asserções ou corpo), pulado, esvaziado ou com asserção a menos. O valor
     esperado trocado só barra na volta, contra o commit `aprovado` pelos revisores; na primeira entrega, `valores_para_conferir`."""
     contra_a_base = perdas_dos_testes(raiz, b, h)
     v = [_msg_afrouxado(arq, nome, _duras(perdas)) for arq, nome, perdas in contra_a_base if _duras(perdas)]
