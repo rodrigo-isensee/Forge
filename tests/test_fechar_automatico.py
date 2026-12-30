@@ -142,7 +142,9 @@ class Automatico(unittest.TestCase):
             with self.subTest(arquivo=arquivo):
                 self.setUp()
                 self.muda(arquivo)
-                self.parou(self.rodar(), arquivo)
+                r = self.rodar()
+                self.parou(r, arquivo)
+                self.assertIn("muda arquivo do portão", r.stderr)  # quem para é o RB4: o RB6 também cita o arquivo
 
     def test_renomear_arquivo_do_portao_tambem_para(self):
         self.git("switch", "-q", "develop")

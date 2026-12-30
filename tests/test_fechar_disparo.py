@@ -50,7 +50,7 @@ class Disparo(unittest.TestCase):
 
     def test_sem_o_arquivo_do_dono_o_disparo_esta_desligado(self):
         self.botao.unlink()
-        self.parou(self.rodar(), "DESLIGADA")
+        self.parou(self.rodar(), "passo 3c: a mescla automática está DESLIGADA")  # já na elegibilidade, não só na releitura do passo 6
         self.assertEqual(self.registro_de_juncoes(), [])
 
     def test_outro_texto_no_arquivo_tambem_desliga(self):
@@ -89,7 +89,7 @@ class Disparo(unittest.TestCase):
             for caso in (None, {"estado": "failure"}, {"estado": "pending"}, {"conta": "outra"}, {"veredito": "riscos-aceitos"}):
                 with self.subTest(nome=nome, caso=caso):
                     self.statuses(tres(**{nome: caso}))
-                    self.parou(self.rodar(), f"parecer-{nome} publicado não está aprovado")
+                    self.parou(self.rodar(), f"passo 3c: o parecer-{nome} publicado não está aprovado")
 
     def test_a_conta_dona_nao_distingue_caixa(self):
         self.statuses(tres(qa={"conta": "Dona"}))
