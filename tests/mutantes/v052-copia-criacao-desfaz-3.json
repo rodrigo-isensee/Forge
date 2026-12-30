@@ -67,12 +67,28 @@
       "testes": ["tests.test_copia_criacao_desfaz.EntradaFechada.test_a_criacao_parada_se_desfaz"]
     },
     {
-      "id": "CD40",
-      "guarda": "o registro na branch de outra criação fica",
+      "id": "CD48",
+      "guarda": "só o git que saiu com 0 prova o registro",
       "arquivo": "bin/forge-copia",
-      "de": "                        == (0, f\"{self.branch[0]}\\n\")]",
-      "para": "                        ]",
-      "testes": ["tests.test_copia_criacao_desfaz.DuasNoMesmoDestino.test_com_a_pasta_travada_o_git_puro_que_entra_nela_fica"]
+      "de": "        if not criada.abrir() and git(\"worktree\", \"add\", \"--no-checkout\", \"--\", real, branch) == 0:",
+      "para": "        if not criada.abrir() and [git(\"worktree\", \"add\", \"--no-checkout\", \"--\", real, branch)]:",
+      "testes": ["tests.test_copia_criacao_desfaz.DuasNoMesmoDestino.test_a_outra_na_mesma_branch_e_no_mesmo_destino_fica"]
+    },
+    {
+      "id": "CD49",
+      "guarda": "sem o registro, os arquivos nem se tentam",
+      "arquivo": "bin/forge-copia",
+      "de": "    if criada.registro and git(",
+      "para": "    if git(",
+      "testes": ["tests.test_copia_criacao_desfaz.SoODesta.test_o_registro_antigo_do_mesmo_caminho_fica"]
+    },
+    {
+      "id": "CD50",
+      "guarda": "sem registro desta chamada, nenhum se apaga",
+      "arquivo": "bin/forge-copia",
+      "de": "                if self.registro:",
+      "para": "                if True:",
+      "testes": ["tests.test_copia_criacao_desfaz.Desfaz.test_clone_parado_em_cada_ponto"]
     },
     {
       "id": "CD41",

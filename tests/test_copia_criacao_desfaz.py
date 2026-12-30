@@ -28,11 +28,11 @@ MOD = carregar("forge_copia_criacao_desfaz", copia.BIN)
 SINAIS = (signal.SIGTERM, signal.SIGHUP, signal.SIGINT)
 
 
-def ate(condicao, prazo=30):
+def ate(condicao, prazo=30, passo=0.05):
     """Espera `condicao()` valer; devolve o último valor dela."""
     fim = time.monotonic() + prazo
     while not (valor := condicao()) and time.monotonic() < fim:
-        time.sleep(0.05)
+        time.sleep(passo)
     return valor
 
 
@@ -81,9 +81,10 @@ class BaseCriacao(copia.Base):
         elif ponto == "npm-neto":  # o npm atrás de um atalho: quem grava é o neto, pelo caminho inteiro, e recria a pasta que some
             self.falso("npm", f"sh -c 'while :; do mkdir -p {self.d}/node_modules/x; : > {self.armado}; done'; exit 1")
         else:
-            # o git de verdade herda o sinal adiado pela ferramenta; o sh do falso o solta, e o trap faz o papel dele
-            depois = f": > {self.armado}; sleep 1; exit $r" if ponto == "update-ref" else prende
-            self.falso("git", ("trap '' TERM HUP INT\n" if ponto == "update-ref" else "") + f'case " $* " in *" {ponto} "*) {shutil.which("git")} "$@"; r=$?; {depois};; esac\n'
+            # nestes dois a parada espera o git: ele herda o sinal adiado pela ferramenta; o sh do falso o solta, e o trap faz o papel dele
+            espera = ponto in ("update-ref", "worktree add")
+            depois = f": > {self.armado}; sleep 1; exit $r" if espera else prende
+            self.falso("git", ("trap '' TERM HUP INT\n" if espera else "") + f'case " $* " in *" {ponto} "*) {shutil.which("git")} "$@"; r=$?; {depois};; esac\n'
                               f'exec {shutil.which("git")} "$@"')
         return env
 
@@ -145,7 +146,7 @@ class Desfaz(BaseCriacao):
         self.nada_fica_e_repetir_funciona("clone", "clone", "checkout", "switch", "npm", "npm-neto")
 
     def test_worktree_parada_em_cada_ponto(self):
-        self.nada_fica_e_repetir_funciona("worktree", "update-ref", "checkout", "worktree add", "npm", "npm-neto")
+        self.nada_fica_e_repetir_funciona("worktree", "update-ref", "worktree add", "checkout", "switch", "npm", "npm-neto")
 
     def test_os_outros_sinais_tambem_desfazem(self):
         for sinal in (signal.SIGHUP, signal.SIGINT):
@@ -191,6 +192,75 @@ class Desfaz(BaseCriacao):
         os.close(fd)
         os.waitpid(pid, 0)
         self.assertEqual(lido.decode().strip(), "True")
+
+
+class GitAindaCriando(BaseCriacao):
+    """O sinal chega com o git no meio do `worktree add` ou da gravação dos arquivos (QA da volta 1, A2 e A3)."""
+
+    def nada_fica_e_repetir_funciona(self, antes, erro):
+        self.assertIn("apaguei o que ela criou", erro)
+        self.assertEqual((os.listdir(self.wt), os.listdir(self.origem / ".git" / "worktrees"), self.refs()), ([], [], antes), erro)
+        r = self.copia(*self.args("worktree"))
+        self.assertEqual(r.returncode, 0, r.stderr)
+        self.assertEqual(self.git(self.d, "status", "--porcelain").stdout, "")
+        self.git(self.origem, "worktree", "remove", "--force", str(self.d))
+        self.git(self.origem, "branch", "-q", "-D", "melhoria/n")
+
+    def test_com_o_registro_ainda_sem_head(self):
+        """O hook segura o git com a pasta e o registro já gravados e o `HEAD` ainda não; o sinal vai só à ferramenta ou ao grupo."""
+        hook, solta = self.origem / ".git" / "hooks" / "reference-transaction", self.home.parent / "solta"
+        registro, antes = self.origem / ".git" / "worktrees" / "n1", self.refs()
+        for em_grupo in (False, True):
+            with self.subTest(em_grupo=em_grupo):
+                hook.parent.mkdir(exist_ok=True)
+                hook.write_text("#!/bin/sh\ntrap '' TERM HUP INT\n"
+                                f'if [ "$1" = prepared ] && [ ! -e {registro}/HEAD ] && [ -e {registro}/gitdir ]; then : > {self.armado}\n'
+                                f"n=0; while [ ! -e {solta} ] && [ $n -lt 600 ]; do sleep 0.05; n=$((n+1)); done; fi\n")
+                hook.chmod(0o755)
+                solta.unlink(missing_ok=True)
+                with self.preso("worktree", "nenhum") as p:
+                    self.assertEqual((os.listdir(self.d), (registro / "HEAD").exists()), ([".git"], False))
+                    (os.killpg if em_grupo else os.kill)(p.pid, signal.SIGTERM)
+                    time.sleep(0.3)
+                    solta.touch()
+                    erro = self.fim(p)
+                    self.assertEqual(p.returncode, -signal.SIGTERM, erro)
+                hook.unlink()
+                self.nada_fica_e_repetir_funciona(antes, erro)
+
+    def test_ctrl_c_no_terminal_com_os_arquivos_pela_metade(self):
+        """O Ctrl-C de um terminal chega à ferramenta e ao git juntos; repetido, porque a ordem entre os dois varia."""
+        for n in range(1500):
+            (self.origem / f"f{n:04}").write_text(f"{n}\n")
+        self.git(self.origem, "add", ".")
+        self.git(self.origem, *QUEM, "commit", "-q", "-m", "muitos")
+        self.git(self.origem, "update-ref", "refs/remotes/origin/develop", "HEAD")
+        antes, cmd = self.refs(), ["python3", *proc_legivel.programa(copia.BIN), *self.args("worktree")]
+        for vez in range(6):
+            with self.subTest(vez=vez):
+                pid, fd = pty.fork()
+                if not pid:
+                    os.chdir(self.origem)
+                    os.execvpe(cmd[0], cmd, self.env)
+                chegou = ate(lambda: (self.d / f"f{vez * 150:04}").exists(), passo=0.002)
+                os.write(fd, b"\x03")
+                lido = b""
+                with contextlib.suppress(OSError):  # EIO: o outro lado fechou
+                    while parte := os.read(fd, 1024):
+                        lido += parte
+                os.close(fd)
+                self.assertEqual((chegou, os.waitstatus_to_exitcode(os.waitpid(pid, 0)[1])), (True, -signal.SIGINT), lido)
+                self.nada_fica_e_repetir_funciona(antes, lido.decode(errors="replace"))
+
+    def test_o_git_dir_de_quem_chamou_nao_desvia_a_gravacao(self):
+        """Com o GIT_DIR do principal no ambiente, os arquivos e o `HEAD` são os da cópia nova, e o principal fica como estava."""
+        limpo = dict(self.env)
+        self.env.update(GIT_DIR=str(self.origem / ".git"), GIT_WORK_TREE=str(self.origem))
+        r = self.copia(*self.args("worktree"))
+        self.env = limpo
+        self.assertEqual(r.returncode, 0, r.stderr)
+        self.assertEqual((self.branch_de(self.d), self.branch_de(self.origem)), ("melhoria/n", "develop"))
+        self.assertEqual([self.git(p, "status", "--porcelain").stdout for p in (self.d, self.origem)], ["", ""])
 
 
 class SoODesta(BaseCriacao):
@@ -274,7 +344,7 @@ class SoODesta(BaseCriacao):
                 shutil.rmtree(self.d)
 
     def test_a_worktree_que_o_hook_reprova_sai_inteira(self):
-        """O git sai com erro e deixa a pasta: o registro novo prova que ela é desta chamada."""
+        """O git sai com erro e deixa a pasta: o registro anotado prova que ela é desta chamada."""
         hook = self.origem / ".git" / "hooks" / "post-checkout"
         hook.parent.mkdir(exist_ok=True)
         hook.write_text("#!/bin/sh\nexit 1\n")
@@ -292,6 +362,7 @@ class SoODesta(BaseCriacao):
         r = self.copia(*self.args("worktree"))
         self.assertEqual(r.returncode, 1, r.stderr)
         self.assertIn("a worktree falhou; apaguei a branch melhoria/n", r.stderr)
+        self.assertNotIn("not a git repository", r.stderr)  # sem o registro, a gravação dos arquivos nem se tenta
         self.assertEqual((os.listdir(self.wt), os.listdir(self.origem / ".git" / "worktrees")), ([], ["n1"]))
 
     def test_o_destino_em_que_outra_criacao_esta_e_recusado(self):
@@ -314,7 +385,7 @@ class SoODesta(BaseCriacao):
         self.assertEqual(os.listdir(self.wt), [])
 
     def test_o_registro_antigo_do_mesmo_caminho_e_da_mesma_branch_fica(self):
-        """Só a `foto` o separa do desta chamada: ele aponta para a pasta e está na branch de mesmo nome."""
+        """Ele aponta para a pasta e está na branch de mesmo nome: só a saída do git o separa do desta chamada."""
         self.git(self.origem, "worktree", "add", "-q", "-b", "melhoria/n", str(self.d))
         shutil.rmtree(self.d)
         self.git(self.origem, "update-ref", "-d", "refs/heads/melhoria/n")
@@ -347,7 +418,7 @@ class EntradaFechada(BaseCriacao):
 
 class DuasNoMesmoDestino(BaseCriacao):
     """A primeira `worktree` espera num ponto, outra criação entra no mesmo destino e termina, e a primeira segue ou para."""
-    ANTES_DA_PASTA, COM_A_PASTA_VAZIA = "update-ref -m", "worktree add --"
+    ANTES_DA_PASTA, COM_A_PASTA_VAZIA = "update-ref -m", "worktree add --no-checkout"
 
     def corrida(self, ponto, segunda, parar=False):
         """Devolve o código e a saída de erro da primeira, que está na branch melhoria/n."""
@@ -419,6 +490,21 @@ class DuasNoMesmoDestino(BaseCriacao):
         self.assertEqual(rc, -signal.SIGTERM, erro)
         self.assertIn("tem algo que não provo ser desta chamada, e não apaguei nada dela; a branch refs/heads/melhoria/n fica", erro)
         self.a_segunda_fica_inteira()
+
+    def test_a_outra_na_mesma_branch_e_no_mesmo_destino_fica(self):
+        """O outro usa a branch que a primeira acabou de criar: só a saída do git separa os dois registros."""
+        for parar in (False, True):
+            with self.subTest(parar=parar):
+                erro, rc = self.corrida(self.COM_A_PASTA_VAZIA, ["git", "worktree", "add", "-q", str(self.d), "melhoria/n"], parar=parar)
+                self.assertEqual(rc, -signal.SIGTERM if parar else 1, erro)
+                self.assertIn("a branch refs/heads/melhoria/n fica", erro)
+                self.assertEqual((os.listdir(self.origem / ".git" / "worktrees"), self.branch_de(self.d)), (["n1"], "melhoria/n"))
+                self.assertEqual(self.git(self.d, "status", "--porcelain").stdout, "?? de-outro\n")
+                (self.falsos / "git").unlink()
+                self.git(self.origem, "worktree", "remove", "--force", str(self.d))
+                self.git(self.origem, "branch", "-q", "-D", "melhoria/n")
+                self.armado.unlink()
+                (self.home.parent / "solta").unlink()
 
     def test_a_worktree_de_outro_lugar_na_branch_desta_chamada_fica(self):
         outra = self.wt / "outra"
@@ -499,14 +585,12 @@ with m.inteira({str(self.d)!r}) as criada:
     def test_o_que_nao_sai_e_dito_e_segura_a_branch(self):
         self.abrir()
         (self.d / "x").write_text("x\n")
-        self.criada.branch = ("refs/heads/n", "0" * 40)
-        with mock.patch.object(MOD.shutil, "rmtree"), mock.patch.object(MOD.time, "sleep"), \
-                mock.patch.object(self.criada, "registros", return_value={"n1"}), \
-                mock.patch.object(MOD, "ler", return_value=(0, "refs/heads/n\n")) as ler:
+        self.criada.branch, self.criada.registro = ("refs/heads/n", "0" * 40), "/nada/worktrees/n1"
+        with mock.patch.object(MOD.shutil, "rmtree"), mock.patch.object(MOD.time, "sleep"), mock.patch.object(MOD, "ler") as ler:
             ficou = self.criada.desfazer()
         self.assertIn("não consegui apagar tudo", ficou)
         self.assertIn("a branch refs/heads/n fica", ficou)
-        self.assertEqual([c.args[0][-2:] for c in ler.call_args_list], [["symbolic-ref", "HEAD"]])  # só a leitura: a branch não se apaga
+        ler.assert_not_called()  # a branch não se apaga
 
     def test_o_que_ainda_se_grava_no_meio_tambem_sai(self):
         self.abrir()

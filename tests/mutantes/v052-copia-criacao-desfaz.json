@@ -59,20 +59,20 @@
       "testes": ["tests.test_copia_criacao_desfaz.Pasta.test_a_ocupada_por_outro_antes_de_abrir_e_recusada_e_fica"]
     },
     {
-      "id": "CD8",
-      "guarda": "o registro de worktree nascido no meio para outra pasta fica",
+      "id": "CD46",
+      "guarda": "a parada espera o git que cria o registro",
       "arquivo": "bin/forge-copia",
-      "de": "                if os.path.realpath(os.path.join(c.parent, ler_sem_link(c))) == os.path.join(self.real, \".git\"):",
-      "para": "                if True:",
-      "testes": ["tests.test_copia_criacao_desfaz.DuasNoMesmoDestino.test_a_worktree_de_outro_lugar_na_branch_desta_chamada_fica"]
+      "de": "    with sem_sinal():  # sem os arquivos",
+      "para": "    with contextlib.nullcontext():  # sem os arquivos",
+      "testes": ["tests.test_copia_criacao_desfaz.GitAindaCriando.test_com_o_registro_ainda_sem_head"]
     },
     {
-      "id": "CD9",
-      "guarda": "o registro que já existia fica",
+      "id": "CD47",
+      "guarda": "o registro é anotado antes de os arquivos saírem",
       "arquivo": "bin/forge-copia",
-      "de": "        return achados - self.foto",
-      "para": "        return achados",
-      "testes": ["tests.test_copia_criacao_desfaz.SoODesta.test_o_registro_antigo_do_mesmo_caminho_e_da_mesma_branch_fica"]
+      "de": "\"add\", \"--no-checkout\", \"--\", real",
+      "para": "\"add\", \"--\", real",
+      "testes": ["tests.test_copia_criacao_desfaz.SoODesta.test_a_worktree_que_o_hook_reprova_sai_inteira"]
     },
     {
       "id": "CD10",
@@ -121,6 +121,14 @@
       "de": "        if criada.trava is not None:",
       "para": "        if False:",
       "testes": ["tests.test_forge_copia_unir_deps.NoInstalar.test_a_escolha_nao_deixa_fd_aberto"]
+    },
+    {
+      "id": "CD51",
+      "guarda": "o GIT_DIR de quem chamou não desvia a gravação dos arquivos",
+      "arquivo": "bin/forge-copia",
+      "de": "git(\"--git-dir\", criada.registro, \"--work-tree\", real, \"switch\"",
+      "para": "git(\"switch\"",
+      "testes": ["tests.test_copia_criacao_desfaz.GitAindaCriando.test_o_git_dir_de_quem_chamou_nao_desvia_a_gravacao"]
     }
   ]
 }

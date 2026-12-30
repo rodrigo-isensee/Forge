@@ -367,10 +367,10 @@ def filho(cmd, **mais):
 
 class Criacao:
     """COPIA-CRIACAO-INTEIRA: o que esta chamada criou, para desfazer só isso. A pasta vale pelo fd aberto e travado, nunca pelo nome; o
-    registro, por não estar na `foto`, apontar para a pasta e usar a branch desta chamada; a branch, pelo commit e por ninguém a usar."""
+    registro da worktree e o conteúdo dela, pela saída 0 do git que os criou; a branch, pelo commit e por ninguém a usar."""
 
     def __init__(self, real):
-        self.real, self.fd, self.trava, self.nova, self.branch, self.comum, self.foto = real, None, None, False, None, os.devnull, set()
+        self.real, self.fd, self.trava, self.nova, self.branch, self.registro = real, None, None, False, None, ""
 
     def abrir(self):
         """Cria a pasta, ou abre a vazia que já existia. Devolve 2 se é de outro processo; o que não abre fica para o git dizer: None."""
@@ -383,15 +383,6 @@ class Criacao:
                 fcntl.flock(self.trava, fcntl.LOCK_EX | fcntl.LOCK_NB)
                 self.fd = None if os.listdir(self.trava) else self.trava  # sem fd, nada ali é desta chamada
             return None if self.fd is not None else recusa(f"outro processo ocupou {self.real} ou cria uma cópia ali agora")
-
-    def registros(self):
-        """As pastas de administração de worktree que apontam para esta pasta, fora as da `foto`."""
-        achados = set()
-        for c in Path(self.comum, "worktrees").glob("*/gitdir"):
-            with contextlib.suppress(OSError, ValueError):  # a de outro, que sumiu ou não se lê
-                if os.path.realpath(os.path.join(c.parent, ler_sem_link(c))) == os.path.join(self.real, ".git"):
-                    achados.add(c.parent.name)
-        return achados - self.foto
 
     def tirar_pasta(self, com_conteudo):
         if not mesma(self.real, ".", self.fd):
@@ -410,15 +401,13 @@ class Criacao:
     def desfazer(self, git_falhou=False):
         """Apaga a pasta, o registro e a branch, nesta ordem: o que falha segura os seguintes. Devolve o que ficou, ou ""."""
         try:
-            if self.fd is not None:  # sem a pasta, o git da worktree nem rodou: nenhum registro é desta chamada
-                meus = [n for n in self.registros() if ler(["git", "--git-dir", os.path.join(self.comum, "worktrees", n), "symbolic-ref", "HEAD"])
-                        == (0, f"{self.branch[0]}\n")]
+            if self.fd is not None:
                 if os.fstat(self.fd).st_nlink:  # sem nome nenhum, o git já a apagou
-                    self.tirar_pasta(meus or not (git_falhou or self.branch))  # na worktree, só o registro prova que o conteúdo é desta chamada
+                    self.tirar_pasta(self.registro or not (git_falhou or self.branch))  # na worktree, só o registro prova que o conteúdo é desta chamada
                     if not git_falhou and os.listdir(self.fd):
                         raise OSError(f"{self.real} tem algo que não provo ser desta chamada, e não apaguei nada dela")
-                for nome in meus:
-                    tirar_administracao(self.comum, nome)
+                if self.registro:
+                    tirar_administracao(self.registro.rpartition("/worktrees/")[0], os.path.basename(self.registro))
             if self.branch:
                 ref, sha = self.branch
                 rc, usos = ler(["git", "worktree", "list", "--porcelain"])
@@ -548,8 +537,6 @@ def worktree(real, branch, base, criada):
         print(f"forge-copia: não criei a worktree de {branch}: {falha_do_ponto(branch, base, ponto, False)}", file=sys.stderr)
         return 1
     sha = ler(["git", "rev-parse", "--verify", "-q", f"{ponto}^{{commit}}"])[1].strip()
-    criada.comum = os.path.realpath(ler(["git", "rev-parse", "--path-format=absolute", "--git-common-dir"])[1].removesuffix("\n"))
-    criada.foto = criada.registros()
     with sem_sinal():
         ref_recusada = ler(["git", "update-ref", "-m", "forge-copia: worktree", ref, sha, ""])[0]
         criada.branch = None if ref_recusada else (ref, sha)
@@ -560,7 +547,11 @@ def worktree(real, branch, base, criada):
             print(f"forge-copia: não criei a worktree de {branch}: o git recusou criar a branch {branch} (o .git sem escrita, "
                   "como no sandbox); use forge-copia clone", file=sys.stderr)
         return 1
-    if not criada.abrir() and git("worktree", "add", "--", real, branch) == 0:
+    with sem_sinal():  # sem os arquivos, o git acaba logo: a parada espera, e nunca vê o registro pela metade nem o git a apagá-lo
+        if not criada.abrir() and git("worktree", "add", "--no-checkout", "--", real, branch) == 0:
+            criada.registro = ler(["git", "rev-parse", "--resolve-git-dir", os.path.join(real, ".git")])[1].removesuffix("\n")
+    if criada.registro and git("--git-dir", criada.registro, "--work-tree", real, "switch", "--discard-changes", "--no-recurse-submodules",
+                               branch, cwd=real) == 0:
         return 0
     print(f"forge-copia: a worktree falhou; {criada.desfazer(True) or f'apaguei a branch {branch} que criei para ela'}", file=sys.stderr)
     return 1

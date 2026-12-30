@@ -22,7 +22,7 @@
       "id": "CD17",
       "guarda": "a worktree que o git deixou ao falhar sai inteira",
       "arquivo": "bin/forge-copia",
-      "de": "self.tirar_pasta(meus or not (git_falhou or self.branch))",
+      "de": "self.tirar_pasta(self.registro or not (git_falhou or self.branch))",
       "para": "self.tirar_pasta(not (git_falhou or self.branch))",
       "testes": ["tests.test_copia_criacao_desfaz.SoODesta.test_a_worktree_que_o_hook_reprova_sai_inteira"]
     },
@@ -30,8 +30,8 @@
       "id": "CD18",
       "guarda": "na parada, o conteúdo da pasta sai",
       "arquivo": "bin/forge-copia",
-      "de": "self.tirar_pasta(meus or not (git_falhou or self.branch))",
-      "para": "self.tirar_pasta(meus)",
+      "de": "self.tirar_pasta(self.registro or not (git_falhou or self.branch))",
+      "para": "self.tirar_pasta(self.registro)",
       "testes": ["tests.test_copia_criacao_desfaz.Desfaz.test_clone_parado_em_cada_ponto"]
     },
     {
