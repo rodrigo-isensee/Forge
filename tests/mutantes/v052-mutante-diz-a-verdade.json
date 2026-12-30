@@ -96,8 +96,8 @@
       "id": "DV-M10",
       "guarda": "o aceito com os testes cortados passa pela conferência em cópia limpa",
       "arquivo": "bin/forge-mutante",
-      "de": "(\"inválido\", \"sobreviveu\") and \"testes_inteiros\" in m:",
-      "para": "(\"inválido\", \"sobreviveu\") and False:",
+      "de": "for m in d[\"mutantes\"] if \"testes_inteiros\" in m]",
+      "para": "for m in d[\"mutantes\"] if False]",
       "testes": [
         "tests.test_mutante_diz_a_verdade.CorteDosTestes.test_varias_trocas_com_teste_fora_do_diff_vermelho_sem_a_troca_e_controle_vermelho"
       ]
@@ -116,7 +116,7 @@
       "id": "DV-M12",
       "guarda": "o sinal entre dois envios encerra o mutante já enviado",
       "arquivo": "bin/forge-mutante",
-      "de": "            futuros = {}\n            try:  # a árvore se confere a cada mutante pronto: na primeira mudança, a rodada para (MUTANTE-ARVORE-MUDOU)\n                for s in anteriores:  # o SIGINT volta ao de antes: ignorado no segundo plano, segue ignorado\n                    signal.signal(s, anteriores[s] if s == signal.SIGINT else sair_pelo_sinal)\n                for s in adiados:\n                    signal.raise_signal(s)\n                for m in mutantes:\n                    futuros[pool.submit(provar, m, sha, raiz, trabalho, prazo, controles)] = m[\"id\"]\n",
+      "de": "            futuros = {}\n            try:  # a árvore se confere a cada mutante pronto: na primeira mudança, a rodada para (MUTANTE-ARVORE-MUDOU)\n                for s in anteriores:  # o SIGINT volta ao de antes: ignorado no segundo plano, segue ignorado\n                    signal.signal(s, anteriores[s] if s == signal.SIGINT else sair_pelo_sinal)\n                for s in adiados:\n                    signal.raise_signal(s)\n                for m in mutantes:\n                    futuros[pool.submit(prova, m, sha, raiz, trabalho, prazo, controles)] = m[\"id\"]\n",
       "para": "            for s in anteriores:\n                signal.signal(s, sair_pelo_sinal)\n            futuros ={pool.submit(provar, m, sha, raiz, trabalho, prazo, controles): m[\"id\"] for m in mutantes}\n            try:\n",
       "testes": [
         "tests.test_mutante_diz_a_verdade.ParadaPeloSinal.test_sinal_entre_dois_envios_encerra_o_mutante_ja_enviado"

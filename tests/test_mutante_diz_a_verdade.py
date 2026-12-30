@@ -282,12 +282,17 @@ class CorteDosTestes(unittest.TestCase):
     def git(self, *args):
         return subprocess.run(["git", *args], cwd=self.dir, env=self.env, capture_output=True, text=True, check=True).stdout
 
-    def dirigida(self, m):
-        """(código, stdout) da spec só com o mutante `m`, dirigida pelo --base."""
-        spec = Path(self._t.name) / "spec.json"
-        spec.write_text(json.dumps({"pedido": "x", "mutantes": [m]}), encoding="utf-8")
-        r = subprocess.run([sys.executable, "-I", str(FERRAMENTA), str(spec), "--base", self.base], cwd=self.dir, env=self.env,
-                           capture_output=True, text=True, timeout=300)
+    def dirigida(self, *mutantes):
+        """(código, stdout) da spec só com os `mutantes`, dirigida pelo --base."""
+        return self.dirigidas(mutantes)
+
+    def dirigidas(self, *pedidos):
+        """(código, stdout) de uma chamada com uma spec por pedido, cada uma com os seus mutantes, dirigida pelo --base."""
+        specs = [Path(self._t.name) / f"p{n}.json" for n in range(len(pedidos))]
+        for spec, mutantes in zip(specs, pedidos):
+            spec.write_text(json.dumps({"pedido": spec.stem, "mutantes": list(mutantes)}), encoding="utf-8")
+        r = subprocess.run([sys.executable, "-I", str(FERRAMENTA), *map(str, specs), "--base", self.base], cwd=self.dir,
+                           env=self.env, capture_output=True, text=True, timeout=300)
         return r.returncode, r.stdout + r.stderr
 
     def varias(self, fora, a="a = False", b="b = False"):
@@ -327,6 +332,7 @@ class CorteDosTestes(unittest.TestCase):
         codigo, saida = self.dirigida(self.varias("tests.test_verm.T.test_t", a="a = x > 26", b="b = x > 30"))
         self.assertEqual(codigo, 1, saida)
         self.assertIn("M1 · sobreviveu", saida)
+        self.assertNotIn("falta a conferência", saida)
 
     # o teste do diff só vê o PRONTO quando o módulo de fora, na mesma rodada, carregou
     APOIO = ("import os\nimport unittest\n\nos.environ['PRONTO'] = '1'\n\n\n"
@@ -430,6 +436,43 @@ class CorteDosTestes(unittest.TestCase):
         self.assertEqual(codigo, 0, saida)
         self.assertIn("M1 · morreu", saida)
         self.assertIn("testes fora dos módulos do diff: M1 · tests.test_b25.T.test_t", saida)
+
+    # sonda da segurança (A5 do 482272c): o teste de fora do M1 deixa o arquivo fora da cópia, e com ele o par do M2 sobrevive
+    FALTA = "falta a conferência em cópia limpa"
+
+    def com_estado_fora_da_copia(self):
+        """(M1, que os do diff aceitam e a conferência suja; M2, que a develop recusa com 2)."""
+        fora = "from pathlib import Path\nFORA = Path(os.path.expanduser('~/pronto'))\n"
+        do_diff = [self.do_diff(c).replace("import os\n", "import os\n" + fora, 1) for c in (
+            "FORA.write_text('1')", "self.assertEqual(limite(50 if FORA.exists() else 15), 2)")]
+        self.com_testes(test_arq=do_diff[0], test_lim2=do_diff[1])
+        return self.varias("tests.test_arq.T.test_t"), {**self.varias(""), "id": "M2", "testes": ["tests.test_lim2.T.test_t"]}
+
+    def confere_a_ordem(self, codigo, saida):
+        self.assertEqual(codigo, 2, saida)
+        self.assertRegex(saida, rf"(?m)^M1 · morreu · .* · {self.FALTA}$")
+        self.assertRegex(saida, r"(?m)^M2 · inválido · .*o par 1 morre sozinho")
+        self.assertFalse((self.tmp / "pronto").exists(), "a conferência do M1 rodou numa rodada já recusada")
+
+    def test_a_conferencia_so_roda_depois_do_veredito_de_todos_os_mutantes(self):
+        self.confere_a_ordem(*self.dirigida(*self.com_estado_fora_da_copia()))
+
+    def test_a_conferencia_so_roda_depois_das_rodadas_de_todos_os_pedidos(self):
+        self.confere_a_ordem(*self.dirigidas(*([m] for m in self.com_estado_fora_da_copia())))
+
+    def test_a_conferencia_que_passa_nao_apaga_o_sobrevivente(self):
+        sobrevive = {**self.varias("", a="a = x > 26", b="b = x > 30"), "id": "M2", "testes": [self.DO_DIFF]}
+        codigo, saida = self.dirigida(self.varias("tests.test_b25.T.test_t"), sobrevive)
+        self.assertEqual(codigo, 1, saida)
+        self.assertIn("M2 · sobreviveu", saida)
+
+    def test_a_conferencia_e_so_dos_cortados(self):
+        inteiro = {**self.varias(""), "id": "M2", "testes": [self.DO_DIFF]}
+        for mutantes, conferidos in (([self.varias("tests.test_b25.T.test_t"), inteiro], 1), ([inteiro], 0)):
+            with self.subTest(conferidos):
+                codigo, saida = self.dirigida(*mutantes)
+                self.assertEqual(codigo, 0, saida)
+                self.assertEqual((saida.count("conferido em cópia limpa"), saida.count(self.FALTA)), (conferidos,) * 2, saida)
 
     def test_teste_de_fora_que_nao_prova_recusa_o_mutante_de_varias_trocas(self):
         classe = "import unittest\n\n\nclass T(unittest.TestCase):\n"

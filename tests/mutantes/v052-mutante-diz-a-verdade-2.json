@@ -19,15 +19,15 @@
       "de": "    if classe not in (\"inválido\", \"sobreviveu\") and \"testes_inteiros\" in m:",
       "para": "    if classe not in (\"inválido\", \"sobreviveu\"):",
       "testes": [
-        "tests.test_forge_mutante.Execucao.test_equivalente_com_testes_roda_e_o_que_eles_matam_e_invalido"
+        "tests.test_mutante_diz_a_verdade.CorteDosTestes.test_a_conferencia_e_so_dos_cortados"
       ]
     },
     {
       "id": "DV-M19",
       "guarda": "a recusa da conferência em cópia limpa sai com 2",
       "arquivo": "bin/forge-mutante",
-      "de": "        if recusa:\n            return recusa\n",
-      "para": "        if False:\n            return recusa\n",
+      "de": "            codigo = principal(cortados,",
+      "para": "            principal(cortados,",
       "testes": [
         "tests.test_mutante_diz_a_verdade.CorteDosTestes.test_par_que_um_teste_fora_do_diff_mata_sozinho_e_invalido"
       ]
