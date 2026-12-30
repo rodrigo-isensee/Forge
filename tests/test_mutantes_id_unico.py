@@ -42,7 +42,7 @@ LEGADO = {nome: set(ids.split()) for nome, ids in {
     "v0457-f6": "M1 M2 M3 M4 M5 M6 M7 M8",
     "v047-conferencia-patch-dono": "M1 M2 M3 M4 M5 M6 M7 M8",
     "v047-sempre-atual": "M1 M2 M3 M4 M5 M6 M7 M8 M9 M10 M11 M12 M13 M14 M15",
-    "v0476-stack-deps": "M1 M2 M3 M4 M5 M6 M7 M8 M9 M10",
+    "v0476-stack-deps": "M1 M2 M3 M4 M5",
     "v0479-conformidade-trilha": "W1",
     "v048/v048-espera-amarela": "E9",
     "v0480-graphql-ilegivel": "GQ17 GQ18 GQ19 GQ21 GQ22 GQ23 GQ24",
