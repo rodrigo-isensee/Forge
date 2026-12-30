@@ -284,7 +284,8 @@ class SobrasDaCriacao(desfaz.BaseCriacao):
         hook.parent.mkdir(exist_ok=True)
         hook.write_text(f"#!/bin/sh\nsh -c 'echo $$ > {do_neto}; while :; do mkdir -p {self.d}/neto/x; sleep 0.05; done'\nexit 0\n")
         hook.chmod(0o755)
-        cmd = ["sh", "-c", f'"$@" & echo $! > {da_ferramenta}; wait $!; echo "saiu $?"', "sh",
+        # o shell segue vivo depois do aviso: se saísse, o terminal mandaria SIGHUP ao neto, e o teste passaria sem a guarda
+        cmd = ["sh", "-c", f'"$@" & echo $! > {da_ferramenta}; wait $!; echo "saiu $?"; exec sleep 300', "sh",
                "python3", *proc_legivel.programa(varrer.BIN), *self.args("worktree")]
         pid, fd = pty.fork()
         if not pid:
