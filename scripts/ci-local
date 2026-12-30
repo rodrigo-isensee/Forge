@@ -6,7 +6,8 @@ Uso: scripts/ci-local <número do PR> [--publicar] [--confiar]
 Modelo de confiança: o script executa, com os privilégios de quem o roda, os workflows e o código da cabeça do PR (o
 equivalente local de `pull_request_target` com checkout da cabeça). Só o portão antes da execução protege: PR de fork é
 recusado, salvo com `--confiar`. O filtro de ambiente dos passos só reduz vazamento acidental; não impede o `gh` de usar a
-credencial em disco, e o PR escreve os próprios `env:`.
+credencial em disco, e o PR escreve os próprios `env:`. O git do script usa a rede do usuário, não a da config da cópia, e a cabeça
+e a base são os commits que o GitHub informa; o git que os passos rodam é o comum.
 
 Os jobs vêm dos próprios workflows do PR (.github/workflows/ci.yml e catraca.yml): o script lê cada `run:` e o executa
 na ordem, com as mesmas variáveis de ambiente, numa worktree temporária no sha exato da cabeça do PR. Nada da lógica do
@@ -45,6 +46,9 @@ import subprocess
 import sys
 import tempfile
 from pathlib import Path
+
+sys.path.insert(0, str(Path(__file__).resolve().parent.parent / "bin"))
+import forge_sempre_atual as fsa  # noqa: E402
 
 WORKFLOWS = ("ci.yml", "catraca.yml")
 NAO_OBRIGATORIOS = set()
@@ -95,7 +99,7 @@ def recusar_publicacao(arquivos):
 def arquivos_alterados(repo_dir, base, sha):
     """Caminhos tocados entre `base` e `sha`, com nome antigo e novo (sem detecção de renomeação), separados por NUL.
     Falha fechada: se o `git diff` falhar, a publicação é recusada em vez de seguir com lista vazia."""
-    r = rodar(["git", "diff", "--name-only", "--no-renames", "-z", base, sha], cwd=repo_dir, saida=True)
+    r = git(repo_dir, "diff", "--name-only", "--no-renames", "-z", base, sha)
     if r.returncode:
         sys.exit(f"ci-local: --publicar recusado: o git diff falhou (rc {r.returncode}); não deu para conferir os arquivos do PR.")
     return [a for a in r.stdout.split("\0") if a]
@@ -369,6 +373,27 @@ def rodar(args, cwd=None, env=None, saida=False, timeout=None):
     return subprocess.run(args, cwd=cwd, env=env, text=True, capture_output=saida, timeout=timeout, check=False)
 
 
+def git(raiz, *args):
+    """git em `raiz` com a rede do usuário, sem gancho nem programa que a config da cópia define (`fsa.git_da_copia`, v052 E900.1018).
+    O `stderr` é só o que há a dizer da falha, ou vazio; config que não se lê ou que troca o endereço: 128, sem rodar."""
+    try:
+        comando, env, trocadas = fsa.git_da_copia(raiz, args, dict(os.environ))
+    except fsa.ConfigRecusada as erro:
+        return subprocess.CompletedProcess(args, 128, "", str(erro))
+    r = rodar(comando, env=env, saida=True)
+    return subprocess.CompletedProcess(args, r.returncode, r.stdout, fsa.motivo_da_rede(r.stderr, trocadas))
+
+
+def recusar_filtro(raiz):
+    """A config da cópia não pode definir filtro: ele rodaria na criação da worktree. O do usuário vale."""
+    filtros = fsa.fp.por_escopo(raiz, fsa.SEM_PROGRAMA, "^filter[.]", dict(os.environ), None)
+    if filtros is None:
+        sys.exit("ci-local: a config desta cópia não pôde ser lida.")
+    if filtros[1]:
+        sys.exit("ci-local: a config desta cópia define filtro (filter.*), que rodaria na worktree temporária; grave-o na sua "
+                 "(git config --global) e tire-o da cópia.")
+
+
 class Interrompido(BaseException):
     """INT ou TERM recebido: sobe até o `finally` do main (que limpa a worktree) e vira rc 128+sinal, sem traceback."""
 
@@ -609,12 +634,18 @@ def main(argv=None):
     sha = pr["headRefOid"]
     print(f"PR #{a.pr} ({pr['state']}): {pr['headRefName']} -> {pr['baseRefName']} @ {sha[:12]}")
 
-    for ref in (f"pull/{a.pr}/head", pr["baseRefName"]):
-        if rodar(["git", "fetch", "-q", "origin", ref], cwd=repo_dir, saida=True).returncode:
-            sys.exit(f"ci-local: não consegui buscar '{ref}' do origin.")
-    if rodar(["git", "cat-file", "-e", f"{sha}^{{commit}}"], cwd=repo_dir).returncode:
+    # O commit da base também é o que o GitHub diz, lido antes da busca: o endereço do `origin` é da cópia e não decide a base.
+    ramo = pr["baseRefName"]
+    sha_da_base = gh_json("api", f"repos/{nome_repo}/git/ref/heads/{ramo}")["object"]["sha"]
+    for ref, pedido in ((f"pull/{a.pr}/head", f"refs/pull/{a.pr}/head"), (ramo, f"+refs/heads/{ramo}:refs/remotes/origin/{ramo}")):
+        r = git(repo_dir, "fetch", "-q", "--no-tags", "--refmap=", "origin", pedido)
+        if r.returncode:
+            sys.exit(f"ci-local: não consegui buscar '{ref}' do origin." + (f" Motivo: {r.stderr}" if r.stderr else ""))
+    if git(repo_dir, "cat-file", "-e", f"{sha}^{{commit}}").returncode:
         sys.exit(f"ci-local: o sha {sha} da cabeça do PR não chegou (o PR mudou durante a busca?).")
-    base = rodar(["git", "merge-base", sha, f"origin/{pr['baseRefName']}"], cwd=repo_dir, saida=True).stdout.strip()
+    if git(repo_dir, "cat-file", "-e", f"{sha_da_base}^{{commit}}").returncode:
+        sys.exit(f"ci-local: o sha {sha_da_base} da base não chegou (o origin desta cópia é o {nome_repo}?).")
+    base = git(repo_dir, "merge-base", sha, sha_da_base).stdout.strip()
     if not base:
         sys.exit("ci-local: sem ponto de partida comum entre o PR e a base.")
 
@@ -633,8 +664,12 @@ def main(argv=None):
     raiz = tmp / "wt"
     resultados = []
     try:
-        if rodar(["git", "worktree", "add", "-q", "--detach", str(raiz), sha], cwd=repo_dir, saida=True).returncode:
+        recusar_filtro(repo_dir)
+        if git(repo_dir, "worktree", "add", "-q", "--no-checkout", "--detach", str(raiz), sha).returncode:
             sys.exit("ci-local: não consegui criar a worktree temporária.")
+        recusar_filtro(raiz)  # de novo: um `includeIf` da cópia pode valer só na pasta nova
+        if git(raiz, "reset", "-q", "--hard").returncode:
+            sys.exit("ci-local: não consegui gravar os arquivos do PR na worktree temporária.")
         os.environ.update({"GITHUB_REPOSITORY": nome_repo})  # sem segredo; PR_NUMBER, HEAD_SHA e o token vêm do `env:` de cada passo
         for arquivo in WORKFLOWS:
             caminho = raiz / ".github" / "workflows" / arquivo
@@ -648,9 +683,9 @@ def main(argv=None):
     finally:
         signal.signal(signal.SIGINT, signal.SIG_IGN)  # um segundo sinal não interrompe a limpeza
         signal.signal(signal.SIGTERM, signal.SIG_IGN)
-        rodar(["git", "worktree", "remove", "--force", str(raiz)], cwd=repo_dir, saida=True)
+        git(repo_dir, "worktree", "remove", "--force", str(raiz))
         shutil.rmtree(tmp, ignore_errors=True)
-        rodar(["git", "worktree", "prune"], cwd=repo_dir, saida=True)  # worktrees que os próprios jobs criaram em $RUNNER_TEMP
+        git(repo_dir, "worktree", "prune")  # worktrees que os próprios jobs criaram em $RUNNER_TEMP
 
     estado, descricao = status(resultados)
     print("\n" + resumo(resultados) + f"\n\nci-local: {estado} ({descricao})")

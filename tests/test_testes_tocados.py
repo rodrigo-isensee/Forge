@@ -89,7 +89,7 @@ class Mapa(unittest.TestCase):
             "bin/forge-doutor": ["test_atualizar", "test_doutor", "test_doutor_branch_atrasada", "test_doutor_custo", "test_doutor_protecao_gh", "test_doutor_relogio",
                                  "test_forge", "test_medidas_m14b", "test_novo_projeto", "test_qa_doutor_f8", "test_doutor_objetos_vazios"],  # v046 E22.1
             "bin/forge-sugerir": ["test_forge", "test_sugerir"],
-            "scripts/ci-local": ["test_ci_local", "test_forge", "test_testes_tocados"],
+            "scripts/ci-local": ["test_ci_local", "test_ci_local_rede_neutra", "test_forge", "test_testes_tocados"],
             "bin/forge": ["test_atualizar", "test_atualizar_tropecos", "test_doutor", "test_forge", "test_novo_projeto", "test_salvar_desfazer", "test_sempre_atual"],  # v047 E2.532
             "bin/forge-upgrade": ["test_atualizar", "test_atualizar_git_neutro", "test_atualizar_grava_git_neutro", "test_doutor", "test_forge", "test_migracao_0_50_5", "test_sempre_atual"],  # v0474: review A1
             "bin/forge-copia": ["test_copia_base_em_uso", "test_copia_diz_e_confere", "test_copia_limpar_corrida", "test_copia_limpar_trava", "test_forge", "test_forge_copia", "test_forge_copia_base", "test_forge_copia_deps", "test_forge_copia_em_uso", "test_forge_copia_branch_padrao", "test_forge_copia_gc", "test_forge_copia_gerados", "test_forge_copia_interrompida", "test_forge_copia_nome", "test_forge_copia_rele_status", "test_forge_copia_tmp_pack", "test_forge_copia_unir", "test_forge_copia_unir_deps",

@@ -1,0 +1,106 @@
+{
+  "pedido": "v052-ci-local-rede-neutra",
+  "executor": "unittest",
+  "mutantes": [
+    {
+      "id": "M1",
+      "guarda": "git: a config recusada não passa por sucesso",
+      "arquivo": "scripts/ci-local",
+      "de": "CompletedProcess(args, 128, \"\", str(erro))",
+      "para": "CompletedProcess(args, 0, \"\", str(erro))",
+      "testes": [
+        "tests.test_ci_local_rede_neutra.CiLocalRedeNeutra.test_config_que_nao_se_le"
+      ]
+    },
+    {
+      "id": "M2",
+      "guarda": "git: o aviso só diz a causa conhecida",
+      "arquivo": "scripts/ci-local",
+      "de": "fsa.motivo_da_rede(r.stderr, trocadas))",
+      "para": "r.stderr)",
+      "testes": [
+        "tests.test_ci_local_rede_neutra.CiLocalRedeNeutra.test_o_aviso_diz_a_chave_que_nao_valeu"
+      ]
+    },
+    {
+      "id": "M3",
+      "guarda": "a busca usa a rede do usuário",
+      "arquivo": "scripts/ci-local",
+      "de": "git(repo_dir, \"fetch\", \"-q\", \"--no-tags\", \"--refmap=\", \"origin\", pedido)",
+      "para": "rodar([\"git\", \"fetch\", \"-q\", \"--no-tags\", \"--refmap=\", \"origin\", pedido], cwd=repo_dir, saida=True)",
+      "testes": [
+        "tests.test_ci_local_rede_neutra.CiLocalRedeNeutra.test_programa_de_rede_da_copia"
+      ]
+    },
+    {
+      "id": "M4",
+      "guarda": "a busca ignora o mapa de branches da cópia",
+      "arquivo": "scripts/ci-local",
+      "de": "\"--no-tags\", \"--refmap=\", \"origin\"",
+      "para": "\"--no-tags\", \"origin\"",
+      "testes": [
+        "tests.test_ci_local_rede_neutra.CiLocalRedeNeutra.test_mapa_de_branches_da_copia"
+      ]
+    },
+    {
+      "id": "M5",
+      "guarda": "a base é pedida pelo nome inteiro",
+      "arquivo": "scripts/ci-local",
+      "de": "f\"+refs/heads/{ramo}:refs",
+      "para": "f\"+{ramo}:refs",
+      "testes": [
+        "tests.test_ci_local_rede_neutra.CiLocalRedeNeutra.test_nome_curto_tomado_por_uma_tag"
+      ]
+    },
+    {
+      "id": "M6",
+      "guarda": "a busca que falha para o script",
+      "arquivo": "scripts/ci-local",
+      "de": "if r.returncode:\n            sys.exit(f\"ci-local: não consegui buscar",
+      "para": "if False:\n            sys.exit(f\"ci-local: não consegui buscar",
+      "testes": [
+        "tests.test_ci_local_rede_neutra.CiLocalRedeNeutra.test_endereco_trocado_pela_copia"
+      ]
+    },
+    {
+      "id": "M7",
+      "guarda": "sem causa conhecida, a mensagem é a de sempre",
+      "arquivo": "scripts/ci-local",
+      "de": "if r.stderr else \"\"))",
+      "para": "if True else \"\"))",
+      "testes": [
+        "tests.test_ci_local_rede_neutra.CiLocalRedeNeutra.test_o_aviso_diz_a_chave_que_nao_valeu"
+      ]
+    },
+    {
+      "id": "M8",
+      "guarda": "a cabeça que não chegou para o script",
+      "arquivo": "scripts/ci-local",
+      "de": "if git(repo_dir, \"cat-file\", \"-e\", f\"{sha}^{{commit}}\").returncode:",
+      "para": "if False:",
+      "testes": [
+        "tests.test_ci_local_rede_neutra.CiLocalRedeNeutra.test_cabeca_que_o_origin_nao_tem"
+      ]
+    },
+    {
+      "id": "M9",
+      "guarda": "a base que não chegou para o script",
+      "arquivo": "scripts/ci-local",
+      "de": "if git(repo_dir, \"cat-file\", \"-e\", f\"{sha_da_base}^{{commit}}\").returncode:",
+      "para": "if False:",
+      "testes": [
+        "tests.test_ci_local_rede_neutra.CiLocalRedeNeutra.test_endereco_do_origin_e_de_outro_repositorio"
+      ]
+    },
+    {
+      "id": "M10",
+      "guarda": "a base é o commit que o GitHub informa",
+      "arquivo": "scripts/ci-local",
+      "de": "git(repo_dir, \"merge-base\", sha, sha_da_base)",
+      "para": "git(repo_dir, \"merge-base\", sha, f\"origin/{ramo}\")",
+      "testes": [
+        "tests.test_ci_local_rede_neutra.CiLocalRedeNeutra.test_nome_curto_tomado_por_uma_tag"
+      ]
+    }
+  ]
+}
