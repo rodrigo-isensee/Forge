@@ -63,6 +63,16 @@ CHANGELOG = "# Changelog\n\n## [Não publicado]\n\n## [0.9.0] - 2026-01-01\n### 
 MARCA = "melhoria/marca-0.9.1"
 
 
+def quadro(caso, n):
+    """O quadro do caso (sem `caso.quadro`, o padrão do forge-fechar, ~/.forge-contrib) com n cartões em Pronto fechados depois da
+    marca (v052 E900.1117)."""
+    pasta = getattr(caso, "quadro", caso.tmp / ".forge-contrib")
+    pasta.mkdir(exist_ok=True)
+    (pasta / "KANBAN.md").write_text(
+        "## Entrada\n| ID | Na coluna desde |\n|---|---|\n| E | — |\n\n## Pronto\n| ID | Na coluna desde |\n|---|---|\n"
+        + "".join(f"| C{i} | 2999-01-01T00:00:00-03:00 |\n" for i in range(n)), encoding="utf-8")
+
+
 class Corte(unittest.TestCase):
     tearDown = base.Fechar.tearDown
     git = base.Fechar.git
@@ -91,9 +101,11 @@ class Corte(unittest.TestCase):
         self.git("add", "-A", ".claude-plugin", "CHANGELOG.md", "changelog.d")
         self.git("commit", "-q", "-m", msg)
         self.git("push", "-q", "origin", "develop")
+        quadro(self, 0)
         return self.git("rev-parse", "HEAD")
 
     def fragmentos(self, n):
+        quadro(self, n)  # a versão fecha pelos cartões; os fragmentos são o texto da seção
         for i in range(n):
             (self.proj / "changelog.d" / f"item-{i}.md").write_text(f"### Adicionado\n- item {i}\n")
         self.git("add", "changelog.d")
@@ -289,13 +301,22 @@ class Corte(unittest.TestCase):
         self.assertEqual(r.returncode, 1, r.stderr + r.stdout)
         self.assertIn("parou no passo V4: o forge-contador falhou", r.stderr)
         (self.proj / ".forge" / "config.json").write_text('{"teto_versao": 2}\n')
-        self.git("rm", "-q", "-r", "changelog.d")
-        self.git("commit", "-q", "-m", "chore: sem fragmentos")
-        self.git("push", "-q", "origin", "develop")
+        self.fragmentos(2)
+        (self.tmp / ".forge-contrib" / "KANBAN.md").unlink()  # 2 fragmentos e nenhum quadro: não fecha por PRs
         r = self.fechar("--corte")
         self.assertEqual(r.returncode, 0, r.stderr + r.stdout)
+        self.assertIn("a versão fecha por cartões, não por PRs", r.stdout)
         self.assertIn("corte: sem contagem legível; nada a cortar.", r.stdout)
         self.assertEqual(self.gh("gh pr create"), [])
+
+    def test_prs_no_teto_e_cartoes_abaixo_nao_fecham(self):  # v052 E900.1117 (ordem do dono de 30/12)
+        self.fragmentos(2)
+        quadro(self, 1)
+        r = self.fechar("--corte")
+        self.assertEqual(r.returncode, 0, r.stderr + r.stdout)
+        self.assertIn("contador: 0.9.1: 1 de 2\n", r.stdout)
+        self.assertIn("corte: a 0.9.1 ainda não fecha.", r.stdout)
+        self.assertEqual((self.gh("gh pr create"), self.no_origin(MARCA)), ([], ""))
 
     def test_dry_run_le_e_nao_age(self):
         self.fragmentos(2)

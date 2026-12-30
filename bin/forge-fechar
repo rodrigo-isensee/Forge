@@ -132,7 +132,7 @@
 # --corte (CORTE-PELO-CONTADOR, D4 do estudo determinístico; ordem do dono de 24/11: corte ao chegar a 20 itens): V1 busca develop, homolog
 # e main e lê a versão do plugin.json de cada uma e o PR homolog -> main aberto. Develop à frente da homolog (a marca mesclada): sem PR da
 # main aberto, V2 roda o --promover no commit que mudou a versão na develop (com o PR aberto, espera o dono). Homolog à frente da main sem
-# PR aberto: V3 abre o PR homolog -> main (o merge é só do dono), com o corpo citando os itens da versão com o rótulo afrouxa-regra. V4 lê o bin/forge-contador da origin/develop; com N de teto ou mais, V5
+# PR aberto: V3 abre o PR homolog -> main (o merge é só do dono), com o corpo citando os itens da versão com o rótulo afrouxa-regra. V4 lê o bin/forge-contador da origin/develop com o KANBAN.md do --quadro (N são cartões, não PRs; sem ele, não corta); com N de teto ou mais, V5
 # grava a marca (forge-changelog release <versão> numa cópia sem worktree sobre a origin/develop, FECHAR-ANEXAR-SEM-WORKTREE-REMOVE), envia melhoria/marca-<versão> e abre o PR em
 # rascunho para a develop, que segue o fluxo de sempre (pareceres e --laco). Ramo da marca já no origin, nada faz. Rodar de novo retoma.
 # CORTE-MARCA-PRONTA (v0481 E13.15): a seção sai com o dia local; o corpo do PR da marca traz a linha de teto que o 1c cobra e os pareceres
@@ -2605,7 +2605,11 @@ $itens")" \
     rotulo_da_promocao "$v_hom" "$url"
   fi
   passo V4 "contador da versão na develop (bin/forge-contador)"
-  linha="$(python3 -I "$(dirname "$eu")/forge-contador" --raiz . --ref refs/remotes/origin/develop)" || die "parou no passo V4: o forge-contador falhou (nada foi cortado)"
+  # CONTADOR-CONTA-CARTOES (v052 E900.1117, ordem do dono de 30/12): a versão fecha por entregas (cartões em Pronto), nunca por PRs; sem quadro, não corta
+  if [ -f "$quadro/KANBAN.md" ]; then
+    linha="$(python3 -I "$(dirname "$eu")/forge-contador" --raiz . --ref refs/remotes/origin/develop --quadro "$quadro/KANBAN.md")" || die "parou no passo V4: o forge-contador falhou (nada foi cortado)"
+    linha="${linha%%$'\n'*}"
+  else linha="não há $quadro/KANBAN.md; a versão fecha por cartões, não por PRs (use --quadro)"; fi
   echo "contador: $linha"
   [[ "$linha" =~ ^([0-9]+\.[0-9]+\.[0-9]+):\ ([0-9]+)\ de\ ([0-9]+)$ ]] || { echo "corte: sem contagem legível; nada a cortar."; return 0; }
   v="${BASH_REMATCH[1]}"
