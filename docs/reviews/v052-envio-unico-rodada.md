@@ -3,44 +3,42 @@ tipo: review
 contrato: 1
 pedido: v052
 branch: melhoria/v052-envio-unico-rodada
-commit: 77dbcff253ae0f5eb7eaea2a137202cdc8a9b6d4
+commit: ad843b17c0460349a3cf1cf15af5cf956c87bb06
 parecer: aprovado
 revisor: forge:tech-lead
 data: 2026-12-30
 ---
-# Review: v052, envio único dos pareceres por rodada (E900.1306, PR 2032)
-
-## Achados
-- A1 (recomendado) skills/briefs-e-conferencia/autor-ate-o-merge.md:11 · "A volta só abre com os três pareceres" não cobre a rodada com menos portões nem o CI vermelho antes deles, que a linha 7 manda devolver na hora. Basta dizer "com os pareceres exigidos da rodada" e que o vermelho anterior a eles segue a linha 7.
-- A2 (recomendado) bin/forge-check:12258 · no brief, "só com a junção recusada (...) e a pedido dela" deixa em dúvida quem pede: o "ela" anterior é a junção. A skill diz "quem fecha a rodada pede". Basta "a pedido de quem fecha a rodada".
+# Review: v052, envio único dos pareceres por rodada (E900.1326, PR 2032, revalidação da volta 1)
 
 ## Parecer
-**Aprovado.** O diff faz o que o cartão pede, e a linha impressa serve aos leitores como está. Os dois achados são de redação e não devolvem o item.
+**Aprovado.** A junção deixa de cobrar o parecer herdado que segue valendo, sem mudar o critério do merge. Os dois achados de redação da rodada anterior (A1 e A2) foram corrigidos, e não há achado novo.
 
-afrouxamento real: não. As conferências e recusas da ferramenta de envio e do `parecer publicar` são as mesmas; mudam a saída impressa, uma mensagem e textos. Risco: o rc=1 aceito no reprovado vale só com a linha do veredito, como a receita já dizia.
+afrouxamento real: não. A única recusa que saiu é a do parecer herdado ainda válido, e o `forge-check pr` confere tudo de novo antes do merge. Risco: um `revalida: não` errado deixaria o envio sair sem esse parecer, mas não o merge.
 
-- ci: 77dbcff253ae0f5eb7eaea2a137202cdc8a9b6d4 verde
+- ci: ad843b17c0460349a3cf1cf15af5cf956c87bb06 verde
 
-As 10 partes da suíte, a bateria no Python 3.14, a instalação e a mutação da spec do diff passaram. Os checks pendentes esperam os pareceres e o rótulo.
+As 10 partes da suíte, a bateria no Python 3.14, a instalação e a mutação das três specs do diff passaram. Os checks pendentes esperam os pareceres e o rótulo.
 
-### A linha impressa e os seus leitores
-Passei a linha impressa e a forma escrita à mão pelos leitores, com um commit de parecer real da develop:
+### Delta lido
+`77dbcff253ae0f5eb7eaea2a137202cdc8a9b6d4..ad843b17c0460349a3cf1cf15af5cf956c87bb06`, pelo `forge-check parecer delta`. São um commit do autor e um merge da develop, que entrou sem resolução manual de conflito. O trecho da leitura neutra do git em `bin/forge-check` veio da develop.
 
-- O leitor único do `forge-check` (`PARECER_CONFERIDO`, usado pelo `pr`, pela `entrega` e pela volta), a busca do `forge-fechar` e a proteção do Histórico no hook aceitam as duas formas, com o mesmo resultado.
-- Etapa: nenhum desses leitores a usa. Quem fecha etapa pelo Histórico pede outra forma (`entregue` logo depois do id, ou `=aprovado (` seguido do id), e a linha à mão também não a fechava.
-- `afrouxamento real`: nenhum leitor em `bin/` ou `hooks/` o procura nessa linha. O `forge-abrir-pr` só o usa no texto do PR. A informação segue no parecer, onde o dono a lê para o rótulo.
-- Ganho: a linha cita o caminho do documento. Com o commit ilegível, a conferência de outra branch do pedido passa a saber que o parecer não é dela (regra K-156, já existente); na branch do próprio parecer, segue ilegível e barra.
+### O herdado na junção
+- Só sai da lista do que falta o parecer que cumpre três condições: o documento no head da branch tem o sha256 do texto publicado, não há mudança local nele, e o `parecer delta` termina em `revalida: não`.
+- A resposta do delta vem de `veredito_do_parecer`, a mesma função do `forge-check pr`. O reprovado e o aprovado de domínio mudado dão `revalida: sim` e seguem faltando.
+- Falha do delta sai antes da linha `revalida:`, e o parecer segue faltando. Publicação ilegível ou superada também não conta.
+- Publicação nova no head, com o commit fora das cópias passadas, segue recusada: o texto dela não é o que está na branch.
+- O critério do merge no `forge-check pr` não mudou: o commit do autor em `bin/forge-check` toca só `recusa_do_publicar` e o texto do brief.
 
-### Conferências mantidas
-- `forge-enviar-pareceres`: `commit_da_copia` devolve um campo a mais (o caminho) e os dois usos acompanham. Nenhuma recusa saiu nem mudou de ordem; a linha só sai depois do envio aceito.
-- `recusa_do_publicar`: a condição é a mesma. O caminho sugerido vem do frontmatter e passa por `caminho_impresso`.
-- Os testes trocados seguem os textos novos e ganham trechos; nenhum foi removido.
+### A recusa do `parecer publicar`
+A condição de recusa é a mesma. O arquivo fora da forma passa a ser lido para a mensagem dizer o caminho certo; o de fora da raiz continua sem leitura. A troca de bytes inválidos na leitura não abre brecha: a autoria compara o sha256 do texto gravado pelo papel.
+
+### Mutantes reancorados
+- `tests/mutantes/v0481-g2-1-publicar-4.json`, arquivo ausente: segue tirando só o `is_file()`, com o mesmo teste.
+- `tests/mutantes/v0481-g2-1-publicar-5.json`, arquivo sem frontmatter: muda só a âncora; a troca é a mesma, com o mesmo teste.
+- Os dois morrem no CI. As condições novas têm mutante próprio em `tests/mutantes/v052-envio-unico-rodada.json`.
 
 ### Textos
-- As duas skills e o brief dizem o mesmo: o revisor para no commit, quem fecha a rodada envia, e o parecer sozinho sai pela mesma ferramenta. As ressalvas estão em A1 e A2.
-- O rc=1 do `pr --previo` no reprovado repete o que o item 7 de `envio-de-parecer.md` já pedia; antes, o brief dizia só rc=0 e contradizia a receita.
+As duas skills e o brief concordam: a volta abre com os pareceres exigidos, o CI vermelho anterior volta na hora, quem fecha a rodada envia, e na revalidação só entram as cópias da rodada.
 
 ### O que rodei
-- `tests.test_pareceres_envio_unico`: 39 testes, OK.
-- Os dois testes da recusa do caminho e o dos passos do envio no brief: 3 testes, OK.
-- A suíte inteira e a mutação são as do CI.
+`tests.test_pareceres_envio_unico`, `tests.test_brief_envio_do_parecer` e cinco testes da recusa em `tests.test_forge_pareceres`: 50 testes, OK. A suíte inteira e a mutação são as do CI.
