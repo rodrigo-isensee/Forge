@@ -3,31 +3,35 @@ tipo: review
 contrato: 1
 pedido: v052
 branch: melhoria/v052-hook-git-limpo
-commit: 3e71d7433b9651f39dc5171bb6771763424d7439
-parecer: aprovado
+commit: 12486b4546813f2fef6afb9881c184fc34aae634
+parecer: reprovado
 revisor: forge:tech-lead
 data: 2026-12-29
 ---
-# Review: v052, o hook de parecer lê o remoto pelo git comum (PR 1986)
+# Review: v052, o hook de parecer lê o remoto pelo git comum (PR 1986, volta 1)
 
 ## Achados
-- A1 (recomendado) hooks/parecer.py:1066 · a conferência do origin e a leitura do remoto não consideram as mesmas fontes de config do git; reproduzido em repositório de brinquedo. Sugestão: usar as mesmas fontes nas duas.
+- A2 (bloqueante) bin/forge_pareceres.py:23 · a parte do usuário, nas formas ssh, ainda aceita endereço que o git lê de outro jeito; o hook passa e a leitura não fica presa ao repositório esperado. Já existia na base; o requisito da etapa pede que não ocorra. Reproduzido no hook.
+
+## Sondas
+- S1 · promoção honesta em cópia de brinquedo, origin ssh com esquema e usuário fora da forma normal (duas variantes) · espera: rc=2, recusa pelo origin · obtido: rc=0, sem recusa, nas duas
+- S2 · a mesma promoção, origin ssh sem esquema e usuário fora da forma normal · espera: rc=2, recusa pelo origin · obtido: rc=0, sem recusa
+
+## Delta lido
+`forge-check parecer delta docs/reviews/v052-hook-git-limpo.md`, intervalo 3e71d7433b96..12486b454681: `bin/forge_pareceres.py`, `hooks/parecer.py`, o fragmento, as duas specs de mutação e os dois módulos de teste.
+
+- A1 (fontes de config diferentes na conferência e na leitura): resolvido. O endereço é lido sem e com a config do ambiente, e as duas leituras precisam dar o repositório do manifesto (`hooks/parecer.py:1091`). Cada leitura tem teste e mutante próprios.
 
 ## Parecer
-Aprovado.
+Reprovado pelo A2.
 
-- Chamadas do git: as do hook passam pelo `git()` do `bin/forge-check`. O `rodar_na_promocao` ficou só com o `gh` e o script da promoção. O teste que percorre `hooks/` recusa a rede do git fora da função comum e afirma o mínimo de arquivos lidos.
-- Falha: na leitura do origin e na do remoto, código diferente de 0, prazo vencido e erro do sistema recusam com o código 2. Cada ramo tem teste de comportamento e mutante declarado.
-- Teste antigo mudado: o `ssh` falso saiu da config da cópia para a do usuário do teste, que é a que a leitura usa agora. As asserções são as mesmas, e o caso da leitura que falha segue recusado.
-- Mutante reapontado: a guarda é a mesma, a que tira as variáveis do git herdadas em `rodar_na_promocao`. O teste antigo deixou de alcançá-la, porque a leitura do remoto saiu dessa função; o novo a exercita direto. As duas specs do diff passaram no CI.
-- A1 não bloqueia: a diferença está só no que o próprio usuário define na sessão, com a mesma confiança da config global dele, que já valia antes, e é o contrato escrito do `git()` comum.
-- Script da promoção: não muda neste PR; a parte dele é da etapa E900.955 e não reprova esta entrega.
-- Tamanho: 22 linhas de código novas, um comportamento só. O critério de reversão está no PR.
+- A2, correção mínima: na forma comum, a parte do usuário passa de uma lista de caracteres proibidos para uma de permitidos (letras, dígitos, `.`, `_` e `-`), nas duas formas ssh. No https, a senha pode seguir com a regra atual, em alternativa separada. A lista de proibidos deixa passar toda regra de leitura do git que não foi lembrada. Pede teste das três variantes em `EnderecoLido` e mutante da classe nova. O detalhe das sondas foi entregue no relatório.
+- Usos da forma comum: `repositorio_do_remoto` recusa mais. Em `origin_do_forge`, o `origin` da cópia fora da forma conta como o do Forge, e os três usos dele ficam iguais ou mais restritos. Só a comparação extra com os clones da área deixa de contar um clone de endereço malformado, que é da área do próprio usuário; sem efeito prático.
+- Recusas: prazo vencido, falta de credencial e erro geral têm texto próprio, com o caminho de volta, sem o erro cru nem o endereço. O registro do git fica numa pasta temporária que some no fim. A leitura com código 0 não é recusada pelo registro.
+- Testes: os 15 do módulo passam. As formas legítimas https e ssh estão cobertas.
 
 - afrouxamento real: não
 
-Motivo: na leitura do remoto, a rede e a credencial passam a ser as do usuário, e não as da cópia; o prazo do git cai de 8 s para 5 s e a falha recusa, como antes. A única fonte a mais (A1) é do próprio usuário.
+Motivo: na conferência do endereço, a forma comum só recusa mais e a segunda leitura só acrescenta recusa; o texto novo não muda o código de saída. O A2 já existia na base.
 
-Rodado aqui: `python3 -m unittest -v tests.test_hook_parecer_git_limpo`, 7 testes, OK. A suíte e a mutação são as do CI.
-
-- ci: 3e71d7433b9651f39dc5171bb6771763424d7439 verde
+Rodado aqui: `python3 -m unittest -v tests.test_hook_parecer_git_limpo`, 15 testes, OK. O CI deste commit ainda rodava; a reprovação não depende dele.
