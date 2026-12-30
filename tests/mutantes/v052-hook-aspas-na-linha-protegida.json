@@ -4,80 +4,100 @@
   "mutantes": [
     {
       "id": "M908A",
-      "guarda": "E900.908 o old_string que não está tal e qual vale pelo trecho que casa com as aspas retas",
+      "guarda": "E900.908 a leitura das aspas do Edit entra na conferência da linha protegida",
       "arquivo": "hooks/conformidade.py",
-      "de": "[velho] if velho in depois else trechos_pelas_aspas(depois, velho)",
-      "para": "[velho] if True else trechos_pelas_aspas(depois, velho)",
+      "de": "aspas=a)) for a in (False, True))",
+      "para": "aspas=a)) for a in (False, False))",
       "testes": [
         "tests.test_historico_sem_remover_selo.HistoricoSemRemoverSelo.test_aspas_de_outra_forma_nao_tiram_a_linha"
       ]
     },
     {
       "id": "M908B",
-      "guarda": "E900.908 o texto literal vem antes da troca de aspas: a segunda edição literal na linha recusa",
+      "guarda": "E900.908 a leitura literal de antes segue recusando o que recusava",
       "arquivo": "hooks/conformidade.py",
-      "de": "[velho] if velho in depois else trechos_pelas_aspas(depois, velho)",
-      "para": "[velho] if False else trechos_pelas_aspas(depois, velho)",
+      "de": "aspas=a)) for a in (False, True))",
+      "para": "aspas=a)) for a in (True, True))",
       "testes": [
         "tests.test_historico_sem_remover_selo.HistoricoSemRemoverSelo.test_aspas_de_outra_forma_nao_tiram_a_linha"
       ]
     },
     {
       "id": "M908C",
-      "guarda": "E900.908 com replace_all, toda forma e toda ocorrência é trocada",
+      "guarda": "E900.908 o texto que está tal e qual não passa pela troca de aspas",
       "arquivo": "hooks/conformidade.py",
-      "de": "vezes = -1 if edicao.get(\"replace_all\") is True else 1",
-      "para": "vezes = -1 if False else 1",
-      "testes": [
-        "tests.test_historico_sem_remover_selo.HistoricoSemRemoverSelo.test_cada_caminho_de_escrita_que_tira_a_linha_recusa"
-      ]
-    },
-    {
-      "id": "M908D",
-      "guarda": "E900.908 sem replace_all, só a primeira ocorrência é trocada",
-      "arquivo": "hooks/conformidade.py",
-      "de": "vezes = -1 if edicao.get(\"replace_all\") is True else 1",
-      "para": "vezes = -1 if True else 1",
+      "de": "if aspas and velho not in depois:",
+      "para": "if aspas:",
       "testes": [
         "tests.test_historico_sem_remover_selo.HistoricoSemRemoverSelo.test_aspas_fora_da_linha_seguem_livres"
       ]
     },
     {
-      "id": "M908E",
-      "guarda": "E900.908 com replace_all, toda forma que casa é trocada",
+      "id": "M908D",
+      "guarda": "E900.908 a troca de aspas só vale para quem a pede",
       "arquivo": "hooks/conformidade.py",
-      "de": "for trecho in trechos if vezes < 0 else trechos[:1]:",
-      "para": "for trecho in trechos if False else trechos[:1]:",
+      "de": "if aspas and velho not in depois:",
+      "para": "if velho not in depois:",
       "testes": [
         "tests.test_historico_sem_remover_selo.HistoricoSemRemoverSelo.test_aspas_de_outra_forma_nao_tiram_a_linha"
       ]
     },
     {
-      "id": "M908F",
-      "guarda": "E900.908 sem replace_all, só a primeira forma que casa é trocada",
+      "id": "M908E",
+      "guarda": "E900.908 sem trecho que case, a edição fica como veio",
       "arquivo": "hooks/conformidade.py",
-      "de": "for trecho in trechos if vezes < 0 else trechos[:1]:",
-      "para": "for trecho in trechos if True else trechos[:1]:",
+      "de": "    if inicio < 0:\n        return velho, novo",
+      "para": "    if False:\n        return velho, novo",
+      "testes": [
+        "tests.test_historico_sem_remover_selo.HistoricoSemRemoverSelo.test_aspas_fora_da_linha_seguem_livres"
+      ]
+    },
+    {
+      "id": "M908F",
+      "guarda": "E900.908 o trecho só com a aspa que abre passa as curvas ao new_string",
+      "arquivo": "hooks/conformidade.py",
+      "de": "if abre in trecho or fecha in trecho:",
+      "para": "if fecha in trecho:",
       "testes": [
         "tests.test_historico_sem_remover_selo.HistoricoSemRemoverSelo.test_aspas_fora_da_linha_seguem_livres"
       ]
     },
     {
       "id": "M908G",
-      "guarda": "E900.908 as aspas do old_string viram retas antes de casar",
+      "guarda": "E900.908 o trecho só com a aspa que fecha passa as curvas ao new_string",
       "arquivo": "hooks/conformidade.py",
-      "de": "re.finditer(re.escape(aspas_retas(velho)), aspas_retas(texto))",
-      "para": "re.finditer(re.escape(velho), aspas_retas(texto))",
+      "de": "if abre in trecho or fecha in trecho:",
+      "para": "if abre in trecho:",
+      "testes": [
+        "tests.test_historico_sem_remover_selo.HistoricoSemRemoverSelo.test_aspas_fora_da_linha_seguem_livres"
+      ]
+    },
+    {
+      "id": "M908H",
+      "guarda": "E900.908 o trecho de aspas retas não põe curvas no new_string",
+      "arquivo": "hooks/conformidade.py",
+      "de": "if abre in trecho or fecha in trecho:",
+      "para": "if True:",
+      "testes": [
+        "tests.test_historico_sem_remover_selo.HistoricoSemRemoverSelo.test_aspas_fora_da_linha_seguem_livres"
+      ]
+    },
+    {
+      "id": "M908I",
+      "guarda": "E900.908 as aspas do pedido viram retas antes de casar",
+      "arquivo": "hooks/conformidade.py",
+      "de": "aspas_retas(texto).find(aspas_retas(velho))",
+      "para": "texto.find(aspas_retas(velho))",
       "testes": [
         "tests.test_historico_sem_remover_selo.HistoricoSemRemoverSelo.test_aspas_de_outra_forma_nao_tiram_a_linha"
       ]
     },
     {
-      "id": "M908H",
-      "guarda": "E900.908 as aspas do pedido viram retas antes de casar",
+      "id": "M908J",
+      "guarda": "E900.908 as aspas do old_string viram retas antes de casar",
       "arquivo": "hooks/conformidade.py",
-      "de": "re.finditer(re.escape(aspas_retas(velho)), aspas_retas(texto))",
-      "para": "re.finditer(re.escape(aspas_retas(velho)), texto)",
+      "de": "aspas_retas(texto).find(aspas_retas(velho))",
+      "para": "aspas_retas(texto).find(velho)",
       "testes": [
         "tests.test_historico_sem_remover_selo.HistoricoSemRemoverSelo.test_aspas_de_outra_forma_nao_tiram_a_linha"
       ]
