@@ -32,6 +32,7 @@ import apoio_versao_defasada as ap  # noqa: E402
 import guarda_git  # noqa: E402
 from guarda_git import setUpModule, tearDownModule  # noqa: E402,F401  (guarda do .git/config comum)
 from test_voltas import Raiz  # noqa: E402  (raiz sintética do CONF-CORRECAO; sem teste próprio)
+from apoio_copia_forge_check import copiar_forge_check  # noqa: E402
 from apoio_conferida import gravar_conferida  # noqa: E402  (E7: a conferida do head nos testes que não tratam dela)
 from modelo_git import copiar_modelo, pasta_temporaria  # noqa: E402  (S-SUITE-RAPIDA: repositório de partida montado uma vez)
 from apoio_forge_check_rapido import comando_do_forge_check  # noqa: E402  (S-SUITE-RAPIDA: o forge-check sem recompilar)
@@ -4553,7 +4554,7 @@ class FerramentaDefasadaNoForge(ap.ForgeFalso):
     def test_erro_na_comparacao_nao_leva_o_marcador(self):  # abuso 2
         sem_git = self.tmp / "sem-git-marcador"
         (sem_git / "bin").mkdir(parents=True)
-        shutil.copy(ap.FORGE_CHECK, sem_git / "bin" / "forge-check")
+        copiar_forge_check(sem_git / "bin")
         for nome, args in self.comandos().items():
             with self.subTest(nome):
                 r = self.check(sem_git, *args)
@@ -4574,7 +4575,7 @@ class FerramentaDefasadaNoForge(ap.ForgeFalso):
         # (1) a cópia em uso não é um clone git
         sem_git = self.tmp / "sem-git"
         (sem_git / "bin").mkdir(parents=True)
-        shutil.copy(ap.FORGE_CHECK, sem_git / "bin" / "forge-check")
+        copiar_forge_check(sem_git / "bin")
         for nome, args in self.comandos().items():
             with self.subTest(caso="sem git", comando=nome):
                 r = self.check(sem_git, *args)
@@ -4629,6 +4630,7 @@ class CopiaDoCacheSemGit(ap.ForgeFalso):
         pasta = self.tmp / nome
         (pasta / "bin").mkdir(parents=True)
         (pasta / ".claude-plugin").mkdir()
+        copiar_forge_check(pasta / "bin")
         (pasta / "bin/forge-check").write_text(codigo or self.codigo, encoding="utf-8")
         if manifesto is not None:
             (pasta / ".claude-plugin/plugin.json").write_text(json.dumps(manifesto), encoding="utf-8")
@@ -4699,7 +4701,7 @@ class FerramentaDefasadaNoProjeto(ap.Base):
         (self.plugin / "bin").mkdir(parents=True)
         (self.plugin / ".claude-plugin").mkdir()
         (self.plugin / ".claude-plugin/plugin.json").write_text(json.dumps({"name": "forge", "version": "0.20.0"}), encoding="utf-8")
-        shutil.copy(ap.FORGE_CHECK, self.plugin / "bin" / "forge-check")
+        copiar_forge_check(self.plugin / "bin")
 
     def cache(self, conteudo):
         texto = conteudo if isinstance(conteudo, str) else json.dumps(conteudo)

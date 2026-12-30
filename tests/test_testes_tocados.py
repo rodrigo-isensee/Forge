@@ -17,6 +17,7 @@ from unittest import mock
 
 sys.path.insert(0, str(Path(__file__).resolve().parent))  # tests/ no caminho também no modo `tests.<módulo>`
 from ambiente_git import ligar_git_neutro, remoto_sem_manutencao, sem_manutencao  # noqa: E402
+from apoio_copia_forge_check import copiar_forge_check  # noqa: E402
 from apoio_sandbox import exigir  # noqa: E402  (ENVIO-DO-SANDBOX: pula só no sandbox fora do CI)
 from guarda_git import setUpModule, tearDownModule  # noqa: E402,F401  (guarda do .git/config comum)
 
@@ -81,7 +82,8 @@ class Mapa(unittest.TestCase):
         casos = {
             "bin/forge-changelog": ["evals.test_erros_por_papel", "evals.test_regressao_forma", "test_changelog", "test_changelog_guarda",
                                     "test_conferir_release", "test_forge",
-                                    "test_indice_forge", "test_pre_push_afetados", "test_predicado_parecer", "test_changelog_contagens"],
+                                    "test_indice_forge", "test_pre_push_afetados", "test_predicado_parecer", "test_changelog_contagens",
+                                    "test_promover_nome_com_acento"],
             "bin/forge-placar": ["evals.test_placar", "test_forge", "test_indice_forge", "test_json_raso", "test_placar_prometido"],  # 0.43.1, frente I; v0478 E44.1, E110.5
             ".devcontainer/devcontainer.json": ["test_ambiente_recriacao", "test_forge"],  # 0.43.1, frente A; v0478 E119.1: o teste lê o postStart
             "bin/forge-doutor": ["test_atualizar", "test_doutor", "test_doutor_branch_atrasada", "test_doutor_custo", "test_doutor_protecao_gh", "test_doutor_relogio",
@@ -2336,8 +2338,9 @@ class TravaDoForgeTestes(unittest.TestCase):
         (self.dir / "tests" / "test_x.py").write_text(
             "import pathlib, unittest\nclass T(unittest.TestCase):\n    def test_a(self):\n"
             "        pathlib.Path('rodou').write_text('x')\n", encoding="utf-8")
-        for nome in ("forge-testes", "forge_apoio_testes.py", "forge_semaforo.py", "forge-check"):
+        for nome in ("forge-testes", "forge_apoio_testes.py", "forge_semaforo.py"):
             shutil.copy(FERRAMENTA.parent / nome, self.dir / "bin" / nome)
+        copiar_forge_check(self.dir / "bin")
         self.hook = self.dir / ".githooks" / "pre-push"
         self.hook.write_text(PRE_PUSH_FALSO, encoding="utf-8")
         self.hook.chmod(0o755)
