@@ -1842,8 +1842,9 @@ def linhas_de_portao(texto):
 def acrescenta_linha_de_portao(caminho, entrada, pasta):
     """M1: True se o Write/Edit/MultiEdit em `docs/pedidos/*.md` deixa alguma linha de `LINHA_DE_PORTAO` que não havia (o
     multiconjunto: trocar o arquivo, o hash ou o tipo da linha também conta; no Write, contra o arquivo de hoje; no Edit e no
-    MultiEdit, `new_string` contra `old_string`). Arquivo ilegível vale vazio (falha fechada). O alvo é o real (link de
-    arquivo ou de pasta resolvido pela pasta do hook, como no `checar_escrita`; v049 E1.113, A1 da segurança no PR 1171)."""
+    MultiEdit, `new_string` contra `old_string` e, somado a isso, o arquivo depois das edições contra o de hoje; v052
+    E900.1079). Arquivo ilegível vale vazio (falha fechada). O alvo é o real (link de arquivo ou de pasta resolvido pela
+    pasta do hook, como no `checar_escrita`; v049 E1.113, A1 da segurança no PR 1171)."""
     alvo = realpath_pela_pasta(os.path.join(str(pasta), os.path.expanduser(caminho)))
     if not re.search(r"(^|/)docs/pedidos/[^/]+\.md$", alvo):
         return False
@@ -1859,7 +1860,12 @@ def acrescenta_linha_de_portao(caminho, entrada, pasta):
     for edicao in edicoes:
         novas += linhas_de_portao(edicao.get("new_string"))
         antigas += linhas_de_portao(edicao.get("old_string"))
-    return bool(novas - antigas)
+    if novas - antigas:
+        return True
+    # só a leitura que dá o texto que o Edit grava (E900.1075): outra recusaria edição que não forma a linha
+    antes = texto_do_pedido(alvo).replace("\r\n", "\n")  # o Edit casa o trecho com a quebra simples
+    depois = edicoes_em_ordem(antes, entrada, aspas=True, quebra=True)
+    return bool(linhas_de_portao(depois) - linhas_de_portao(antes))
 
 
 @functools.lru_cache(maxsize=1)

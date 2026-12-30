@@ -1,0 +1,66 @@
+{
+  "pedido": "v052",
+  "executor": "unittest",
+  "mutantes": [
+    {
+      "id": "M1079A",
+      "guarda": "E900.1079 a conferência pelo texto da edição segue valendo",
+      "arquivo": "hooks/conformidade.py",
+      "de": "    if novas - antigas:\n        return True",
+      "para": "    if False:\n        return True",
+      "testes": [
+        "tests.test_portao_pelo_resultado.PortaoPeloResultado.test_o_que_o_texto_da_edicao_ja_recusava_segue_recusando"
+      ]
+    },
+    {
+      "id": "M1079B",
+      "guarda": "E900.1079 o resultado da edição é conferido",
+      "arquivo": "hooks/conformidade.py",
+      "de": "    return bool(linhas_de_portao(depois) - linhas_de_portao(antes))",
+      "para": "    return False",
+      "testes": [
+        "tests.test_portao_pelo_resultado.PortaoPeloResultado.test_a_linha_que_so_aparece_no_resultado_recusa"
+      ]
+    },
+    {
+      "id": "M1079C",
+      "guarda": "E900.1079 a linha que já estava no pedido não conta como nova",
+      "arquivo": "hooks/conformidade.py",
+      "de": "    return bool(linhas_de_portao(depois) - linhas_de_portao(antes))",
+      "para": "    return bool(linhas_de_portao(depois))",
+      "testes": [
+        "tests.test_portao_pelo_resultado.PortaoPeloResultado.test_edicao_que_nao_acrescenta_portao_segue_livre"
+      ]
+    },
+    {
+      "id": "M1079D",
+      "guarda": "E900.1079 a leitura casa as aspas como o Edit",
+      "arquivo": "hooks/conformidade.py",
+      "de": "    depois = edicoes_em_ordem(antes, entrada, aspas=True, quebra=True)",
+      "para": "    depois = edicoes_em_ordem(antes, entrada, aspas=False, quebra=True)",
+      "testes": [
+        "tests.test_portao_pelo_resultado.PortaoPeloResultado.test_a_linha_que_so_aparece_no_resultado_recusa"
+      ]
+    },
+    {
+      "id": "M1079E",
+      "guarda": "E900.1079 a leitura leva a quebra de linha seguinte como o Edit",
+      "arquivo": "hooks/conformidade.py",
+      "de": "    depois = edicoes_em_ordem(antes, entrada, aspas=True, quebra=True)",
+      "para": "    depois = edicoes_em_ordem(antes, entrada, aspas=True, quebra=False)",
+      "testes": [
+        "tests.test_portao_pelo_resultado.PortaoPeloResultado.test_a_linha_que_so_aparece_no_resultado_recusa"
+      ]
+    },
+    {
+      "id": "M1079F",
+      "guarda": "E900.1079 o pedido de quebra CRLF é lido como o Edit o lê",
+      "arquivo": "hooks/conformidade.py",
+      "de": "    antes = texto_do_pedido(alvo).replace(\"\\r\\n\", \"\\n\")",
+      "para": "    antes = texto_do_pedido(alvo)",
+      "testes": [
+        "tests.test_portao_pelo_resultado.PortaoPeloResultado.test_pedido_com_quebra_dupla_recusa"
+      ]
+    }
+  ]
+}
