@@ -3,17 +3,17 @@
   "executor": "unittest",
   "mutantes": [
     {
-      "id": "M1",
+      "id": "M21",
       "guarda": "comando roda com ambiente filtrado",
       "arquivo": "bin/forge-copia",
-      "de": "rc = subprocess.run(cmd, cwd=pasta, env=env_sem_credencial())",
-      "para": "rc = subprocess.run(cmd, cwd=pasta)",
+      "de": "rc = filho(cmd, cwd=pasta, env=env_sem_credencial())",
+      "para": "rc = filho(cmd, cwd=pasta)",
       "testes": [
         "tests.test_forge_copia.Instalar.test_instalacao_roda_sem_credencial_no_ambiente"
       ]
     },
     {
-      "id": "M4",
+      "id": "M24",
       "guarda": "GIT_ASKPASS sai do ambiente",
       "arquivo": "bin/forge-copia",
       "de": "\"GIT_ASKPASS\", ",
@@ -23,7 +23,7 @@
       ]
     },
     {
-      "id": "M5",
+      "id": "M25",
       "guarda": "SSH_AUTH_SOCK sai do ambiente",
       "arquivo": "bin/forge-copia",
       "de": "\"SSH_AUTH_SOCK\", ",
@@ -33,7 +33,7 @@
       ]
     },
     {
-      "id": "M6",
+      "id": "M26",
       "guarda": "GIT_CONFIG_COUNT sai do ambiente",
       "arquivo": "bin/forge-copia",
       "de": "\"GIT_CONFIG_COUNT\", ",
@@ -43,7 +43,7 @@
       ]
     },
     {
-      "id": "M7",
+      "id": "M27",
       "guarda": "GIT_CONFIG_KEY_ sai do ambiente",
       "arquivo": "bin/forge-copia",
       "de": "(\"GIT_CONFIG_KEY_\", \"GIT_CONFIG_VALUE_\")",
@@ -53,7 +53,7 @@
       ]
     },
     {
-      "id": "M8",
+      "id": "M28",
       "guarda": "GIT_CONFIG_VALUE_ sai do ambiente",
       "arquivo": "bin/forge-copia",
       "de": "(\"GIT_CONFIG_KEY_\", \"GIT_CONFIG_VALUE_\")",
@@ -63,7 +63,7 @@
       ]
     },
     {
-      "id": "M9",
+      "id": "M29",
       "guarda": "o resto do ambiente permanece",
       "arquivo": "bin/forge-copia",
       "de": "if k not in fora and not",
@@ -73,7 +73,7 @@
       ]
     },
     {
-      "id": "M10",
+      "id": "M30",
       "guarda": "detecta do python aponta o lockfile",
       "arquivo": "stacks/python/instalar.json",
       "de": "\"detecta\": [\"requirements.lock\"]",

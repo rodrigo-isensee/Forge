@@ -66,8 +66,8 @@
       "id": "M7",
       "guarda": "a falha do clone apaga a cópia e sai 1",
       "arquivo": "bin/forge-copia",
-      "de": "    if falha:\n        shutil.rmtree(real",
-      "para": "    if False:\n        shutil.rmtree(real",
+      "de": "    if falha:\n        print(f\"forge-copia: não criei {a.branch",
+      "para": "    if False:\n        print(f\"forge-copia: não criei {a.branch",
       "testes": [
         "tests.test_forge_copia.Cria.test_clone_com_base_que_nao_existe_falha_com_1"
       ]
