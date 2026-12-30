@@ -4762,6 +4762,8 @@ def linhas_de_entrega(raiz, pedido, branch, base, base_sha, etapa, desde, briefs
         tipo = next((t for t, (pasta, _) in PASTA_E_REGRA.items() if nome.startswith(pasta + "/")), None)
         if nome.startswith(ACEITES_DO_USUARIO):  # M5.1: o aceite é do usuário e nunca é parecer, ainda que o registro de autoria exista
             tipo = None
+        if modelo_de_ameacas_declarado(raiz, head, nome, declarado, ultimos):  # não é parecer: só o escopo declarado o decide
+            tipo = None
         mostrado = nome_seguro(nome)
         de_portao = etapa in ETAPAS_DE_CODIGO and tipo and not com_controle(nome)  # MP1311: em toda etapa de código
         ancorado = de_portao and parecer_ancorado(raiz, base_sha, head, nome, tipo, branch, slug, reconhecidos())
@@ -4774,8 +4776,6 @@ def linhas_de_entrega(raiz, pedido, branch, base, base_sha, etapa, desde, briefs
         if sobre_o_codigo and (not autores() or PAPEL_DO_BRIEF_DO_PARECER[tipo] in autores()) and not parecer_trazido(raiz, ultimos, head, nome):
             sobre_o_codigo = False  # E1.568 A1 (a do E50.6, A4): a barreira por papel não separa a instância autora da revisora
         isento = (ancorado or sem_peso) and autoria_do_parecer(raiz, registros, head, nome, tipo) or sobre_o_codigo
-        if modelo_de_ameacas_declarado(raiz, head, nome, declarado, ultimos):  # não é parecer: só o escopo declarado o decide
-            isento = True
         if shas and tipo not in (None, "qa") and not isento and (nome not in ultimos or blob_de(raiz, head, nome) != blob_de(raiz, ultimos[nome], nome)):  # M2
             linhas.append((f"escopo: fora (parecer não conferido ou superado) {mostrado}", True))
         elif tipo and not com_controle(nome) and autoria_do_parecer(raiz, registros, head, nome, tipo):

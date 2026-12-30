@@ -1170,7 +1170,7 @@ class AnexoDoBriefDoPortao(base.Conferencia):
         self.assert_fora(BUG_DO_QA)
 
 
-class ModeloDeAmeacasNaoEParecer(base.Conferencia):
+class ModeloDeAmeacasNaoEParecer(ComRegistro, base.Conferencia):
     """ENTREGA-MODELO-DE-AMEACAS-COMO-PARECER (v052 E900.891; ataques em docs/arquitetura/v049-entrega-ameacas-ataques.md): com um
     `parecer conferido` no Histórico, o modelo de ameaças declarado no brief não é cobrado como parecer. O brief declara inteiras as
     pastas de segurança e de review: o que segue fora é pelo M2, não pela falta de declaração."""
@@ -1208,6 +1208,18 @@ class ModeloDeAmeacasNaoEParecer(base.Conferencia):
         self.assertEqual(rc, 0, saida)
         self.assertNotIn("parecer não conferido", saida)
         self.assertIn(f'"{AMEACA}"', saida)
+
+    def test_modelo_com_registro_de_autoria_sai_pelo_brief(self):
+        """O registro de que a segurança gravou o modelo não o faz sair como parecer dela: só o brief o decide."""
+        self.preparar()
+        self.por(AMEACA)
+        (self.proj / "solto.txt").unlink()
+        self.git("checkout-index", "-a", "-f")
+        self.com_registro()
+        self.registrar(AMEACA, "seguranca")
+        rc, saida = self.conferir()
+        self.assertEqual(rc, 0, saida)
+        self.assertIn(f'escopo: ok (declarado no brief: docs/security/) "{AMEACA}"', saida)
 
     def test_modelo_fora_do_brief_segue_recusado(self):
         """A2: sem declaração, a recusa de antes fica."""
