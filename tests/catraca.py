@@ -2019,9 +2019,102 @@ def neutralizar(texto):
     return re.sub(r":{2,}", ":", re.sub(r"[|`]", "", texto))[:CORTE_DA_DECISAO]
 
 
+def fim_do_comentario(texto, a, vazia, coluna_0, estrito):
+    """Onde acaba o comentário HTML aberto em `a`, ou None na dúvida. Na coluna 0 ele vai até o fecho, ou até o fim do corpo; no meio
+    da linha não passa da linha em branco (`vazia`) e, no `estrito`, só vale o de uma linha e sem marcação dentro."""
+    if estrito and not coluna_0:
+        m = re.compile(r"<!--(?!-?>)(?:[^<`\n-]|-(?!-))*-->").match(texto, a)
+        return m.end() if m else None
+    limite = len(texto) if coluna_0 else vazia
+    p = texto.find("-->", a + 2, limite)
+    outro = texto.find("--!>", a + 2, limite if p < 0 else p)  # só até o primeiro fecho: a busca não relê o parágrafo
+    if p < 0 and outro < 0:
+        return len(texto) if coluna_0 else None
+    if estrito and (outro >= 0 or p < a + 4):  # `<!-->` e `--!>`: cada leitor de HTML fecha num ponto
+        return None
+    return outro + 4 if outro >= 0 else p + 3
+
+
+def fim_da_cerca(texto, m):
+    """Onde acaba o bloco de código que a cerca `m` abre, ou None na dúvida: a recuada só vale fechada no mesmo recuo, com todo o
+    conteúdo recuado (dentro ou fora de uma lista, a página mostra o mesmo)."""
+    recuo, cerca = m["recuo"], m["cerca"]
+    if not recuo:
+        fim = re.compile(rf"^ {{0,3}}{cerca[0]}{{{len(cerca)},}}[ \t]*$|\Z", re.M).search(texto, m.end())  # sem fecho, até o fim
+        return fim.end()
+    if set(recuo) != {" "}:
+        return None
+    linha = rf"(?![ \t]*{cerca}){recuo}.*\n|(?!{recuo})[ \t]*\n"
+    fim = re.compile(rf".*\n(?:{linha})*{recuo}{cerca}[ \t]*$", re.M).match(texto, m.end())
+    return fim.end() if fim else None
+
+
+def fim_da_etiqueta(texto, a, em_bloco, estrito):
+    """(fim, o que fica no texto) da etiqueta HTML aberta em `a`; fim None na dúvida. No `estrito`, a etiqueta de uma linha fica como
+    está escrita, e é dúvida a que tira do conteúdo a forma de lista ou o esconde (`<style>`), a de várias linhas e a malformada no
+    bloco HTML (`em_bloco`). Sem ele, a etiqueta sai, e a que muda de linha na página vira quebra."""
+    e = re.compile(r"</?[A-Za-z][\w-]*(?:\s+[A-Za-z_:][\w.:-]*(?:\s*=\s*(?:[^\s\"'=<>`]+|'[^']*'|\"[^\"]*\"))?)*\s*/?>"
+                   r"|<[A-Za-z][\w+.-]*[:@][^\s<>]*>").match(texto, a)
+    if estrito:
+        engole = re.compile(r"<(?:style|script|textarea|title|iframe|noscript|noembed|noframes|xmp|plaintext|template|pre|select|datalist"
+                            r"|object|audio|video|canvas|svg|math)\b", re.I).match(texto, a)
+        duvida = engole or texto[a + 1] in "!?" or ("\n" in e[0] if e else em_bloco)
+        fim = e.end() if e else a + 1
+        return (None if duvida else fim), texto[a:fim]
+    muda = re.compile(r"</?(?:br|p|div|li|ul|ol|h[1-6]|hr|tr|td|th|table|details|summary|blockquote)\b", re.I).match(texto, a)
+    return e.end() if e else None, "\n" if muda else ""
+
+
+def corpo_na_tela(corpo, estrito=True):
+    """O corpo do PR como ele aparece na página, para toda conferência de texto da catraca (I-232, I2312-0535 e I2312-0542): sem os
+    comentários HTML, e com o código (inline e em bloco) valendo como texto. O que esconde o resto de um jeito que daqui não se prova
+    é dúvida. `estrito` (a linha que libera: item da lista, seção, decisão): na dúvida, o corpo acaba ali. Sem ele (a linha que
+    barra: `Rótulo: sem afrouxamento`): na dúvida, o texto fica, e a etiqueta HTML sai. Uma passada só, sem voltar no texto."""
+    texto = re.sub(r"\r\n?", "\n", corpo if isinstance(corpo, str) else "")
+    # As expressões ficam nas funções, e não no módulo: o hook `parecer` carrega a catraca e o corpus conta os passos da carga.
+    margem = r"^(?:[ \t>*+-]|\d{1,9}[.)])*"
+    abre = re.compile(rf"(?P<margem>{margem})?(?P<menor><)(?=[A-Za-z/!?])|(?P<recuo>{margem})(?P<cerca>`{{3,}}(?=[^`\n]*$)|~{{3,}})"
+                      r"|`+|\\[^\w\s]", re.M)
+    codigo, branco = re.compile(r"(`+)(?!`)[^\n]+?(?<!`)\1(?!`)"), re.compile(r"\n[ \t]*(?=\n)")
+    partes, visto, i = [], 0, 0  # `visto`: até onde o texto já foi para `partes`
+    bloco = solta = aberto = vazia = -1  # até onde vão o bloco HTML, a crase sem par e o `<!--` sem fecho; a próxima linha em branco
+    while m := abre.search(texto, i):
+        inicio_da_linha, a, i, fica = m["margem"] is not None, m.start(), m.end(), None
+        if vazia < a:
+            vazia = v.start() if (v := branco.search(texto, a)) else len(texto)
+        if m["menor"]:
+            a = m.start("menor")
+            coluna_0 = a >= bloco and texto[a - 1:a] in ("", "\n")
+            if texto.startswith("<!--", a):
+                fim = fim_do_comentario(texto, a, vazia, coluna_0, estrito) if coluna_0 or a >= aberto else None
+                fica = ""
+                if fim is None:  # sem fecho no parágrafo: os outros `<!--` do meio dele também não têm
+                    aberto = vazia
+                elif coluna_0:  # o resto da linha do fecho ainda é HTML
+                    bloco = len(texto) if (p := texto.find("\n", fim)) < 0 else p
+            else:
+                fim, fica = fim_da_etiqueta(texto, a, inicio_da_linha or a < bloco, estrito)
+                bloco = max(bloco, vazia) if inicio_da_linha else bloco
+        elif m["cerca"]:
+            fim = fim_da_cerca(texto, m) if a >= bloco else None
+        elif m[0][0] == "`":
+            c = codigo.match(texto, a) if a >= max(bloco, solta) else None
+            fim = c.end() if c else i
+            solta = solta if c else max(solta, vazia)  # a crase sem par casa com outra linha do parágrafo: ali, `código` é dúvida
+        else:
+            fim = a + 1 if a < bloco else i  # no bloco HTML a barra não escapa
+        if fim is None and estrito:
+            return "".join(partes) + texto[visto:a]
+        i = fim if fim else i
+        if fim and fica is not None:
+            partes += [texto[visto:a], fica]
+            visto = fim
+    return "".join(partes) + texto[visto:]
+
+
 def decisao_declarada(corpo):
-    """A primeira linha do corpo do PR, sem os comentários HTML, que começa por LINHA_DE_DECISAO, neutralizada; None sem ela."""
-    linhas = re.sub(r"<!--.*?-->", "", corpo if isinstance(corpo, str) else "", flags=re.S).splitlines()
+    """A primeira linha do corpo do PR, como ele aparece na página, que começa por LINHA_DE_DECISAO, neutralizada; None sem ela."""
+    linhas = corpo_na_tela(corpo).splitlines()
     return next((neutralizar(l.strip()) for l in linhas if l.strip().startswith(LINHA_DE_DECISAO)), None)
 
 
@@ -2073,7 +2166,6 @@ def rotulados_da_leva(raiz, base, head, fonte, dono):
 
 # --- Lista da main (FORGE-ROTULO-PELO-TIME R3, ADR 0018): muda o rc, falha fechada ----------------------------------------
 ITEM_DA_LISTA = re.compile(r"^- #(\d+) · motivo: \S.* · pedido: \S+[ \t\r]*$", re.M)  # a linha de `item_da_lista` (bin/forge-fechar)
-COMENTARIO_DO_CORPO = re.compile(r"<!--.*?(?:-->|\Z)", re.S)  # o `<!--` sem fecho esconde o resto do corpo na tela do dono
 
 
 def da_versao(pull, intervalo, repo):
@@ -2099,7 +2191,7 @@ def falta_na_lista(texto):
 
 
 def faltas_da_lista_da_main(raiz, base, head, pr, fonte):
-    """Violações do PR para a main cujo corpo, sem os comentários HTML, não traz numa linha ITEM_DA_LISTA cada PR `da_versao` que
+    """Violações do PR para a main cujo corpo, como a página o mostra, não traz numa linha ITEM_DA_LISTA cada PR `da_versao` que
     `rotulado_no_merge`. Candidatos: os `#n` dos assuntos de base..head (todos os commits) e os PRs com o rótulo que a API devolve
     (o assunto sem `#n` não esconde o item). A leitura que falha (git, API, mais de LIMITE_DA_LEVA candidatos) é violação."""
     cod, saida = git(raiz, "log", "--format=%H%x1f%ct%x1f%s", f"{base}..{head}")
@@ -2115,7 +2207,7 @@ def faltas_da_lista_da_main(raiz, base, head, pr, fonte):
     candidatos = list(dict.fromkeys([n for *_, assunto in commits for n in NUMERO_DE_PR.findall(assunto)] + [str(n) for n in rotulados]))
     if len(candidatos) > LIMITE_DA_LEVA:
         return [falta_na_lista(f"incompleta (limite): {len(candidatos)} PRs candidatos em base..head, acima de {LIMITE_DA_LEVA}")]
-    intervalo, listados = {c[0] for c in commits}, set(ITEM_DA_LISTA.findall(COMENTARIO_DO_CORPO.sub("", pr.get("body") or "")))
+    intervalo, listados = {c[0] for c in commits}, set(ITEM_DA_LISTA.findall(corpo_na_tela(pr.get("body"))))
     faltas = []
     for n in candidatos:
         do_pr = fonte.pull(n)
@@ -2325,8 +2417,7 @@ def liberado_por_pr_mesclado_ou_none(raiz, base, head, viol, fonte, dono, falhas
 
 # --- Outros modos -----------------------------------------------------------------------------------------
 def secao(corpo, titulo):
-    corpo = re.sub(r"<!--.*?-->", "", corpo or "", flags=re.S)
-    m = re.search(rf"^##\s+{re.escape(titulo)}\s*$(.*?)(?=^##\s|\Z)", corpo, re.M | re.S)
+    m = re.search(rf"^##\s+{re.escape(titulo)}\s*$(.*?)(?=^##\s|\Z)", corpo_na_tela(corpo), re.M | re.S)
     return (m.group(1) if m else "").strip()
 
 
@@ -2381,6 +2472,7 @@ def violacoes_do_tamanho(raiz, base, head, corpo):
     """F5-TAMANHO-PELA-FERRAMENTA (DECISÃO DO DONO 30/11 08:13, o limite só no teste do GitHub): o PR acima do teto do H1 sem
     `teto: excedido, <n> linhas, <motivo>` válida no corpo barra o `pr-texto`, pela conta da abertura (`tamanho_na_abertura` do
     forge-check, com o corte sugerido); com a linha, passa e a imprime. O git que falha barra (falha fechada)."""
+    corpo = corpo_na_tela(corpo)
     fc = forge_check()
     b = base_efetiva(raiz, base, head)
     numstat = fc.contagens_do_intervalo(raiz, b, head, tres_pontos=True, estrito=True, modos=True)
@@ -2415,10 +2507,14 @@ def violacoes_do_rotulo_declarado(raiz, base, head, corpo):
     segurança) e o rótulo do dono falta no evento do PR: o corpo contradiz o check (defeito de texto, vermelho). A linha do
     modelo, com o qualificador, pede o rótulo ao dono e fica com a espera do passo de regras (amarelo; vermelho só por defeito,
     ordem do dono de 27/11). Quem pôs o rótulo, o passo de regras confere; fora do Actions (abrir o PR, `forge_pronto`), só o
-    aviso. O corpo entra em NFKC, sem caractere invisível, e a linha aceita marcação no início (lista, citação, negrito).
+    aviso. O corpo entra como a página o mostra (`corpo_na_tela`), com a entidade, o escape e o texto do link lidos, em NFKC e sem
+    caractere invisível; a linha aceita marcação (lista, também numerada, citação, título, negrito, código).
     A linha fica sem constante no módulo: o hook `parecer` carrega a catraca e o corpus conta os passos da carga."""
-    texto = re.sub(r"[\u200b-\u200d\u2060\ufeff]", "", unicodedata.normalize("NFKC", re.sub(r"<!--.*?-->", "", corpo, flags=re.S)))
-    linha = r"^[\s>*_+-]*R[óo]tulo[*_]*\s*:[*_\s]*sem\s+afrouxamento(?![*_\s]+real\s*\(catraca\))"
+    import html  # aqui, e não no módulo, pela mesma conta da carga
+    texto = re.sub(r"!?\[([^\[\]\n]*)\]\([^()\n]*\)", r"\1", corpo_na_tela(corpo, estrito=False))
+    texto = unicodedata.normalize("NFKC", html.unescape(re.sub(r"\\([!-/:-@\[-`{-~])", r"\1", texto)))
+    texto = "".join(c for c in texto if unicodedata.category(c) != "Cf" and c not in "\u034f\u115f\u1160")
+    linha = r"^(?:[^\S\n]|[>*_+~`#|-]|\d{1,9}[.)])*R[óo]tulo[*_~`]*\s*:[*_~`\s]*sem[*_~`\s]+afrouxamento(?![*_~`\s]+real\s*\(catraca\))"
     if not re.search(linha, texto, re.M | re.I):
         return []
     arquivos = [a for a in map(arquivo_da_violacao, regra_protegidos(raiz, base_efetiva(raiz, base, head), head)) if a not in DIA_A_DIA]

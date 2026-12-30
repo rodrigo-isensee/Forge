@@ -3,10 +3,10 @@
   "executor": "unittest",
   "mutantes": [
     {"id": "M20", "guarda": "o `<!--` sem fecho esconde o resto do corpo (A1 da segurança, S1)", "arquivo": "tests/catraca.py",
-     "de": "re.compile(r\"<!--.*?(?:-->|\\Z)\", re.S)", "para": "re.compile(r\"<!--.*?-->\", re.S)",
+     "de": "        return len(texto) if coluna_0 else None", "para": "        return a + 4",
      "testes": ["tests.test_catraca.ListaDaMain.test_linha_dentro_de_comentario_nao_conta"]},
     {"id": "M21", "guarda": "a lista lê o corpo sem os comentários HTML (A1 da segurança, S1)", "arquivo": "tests/catraca.py",
-     "de": "ITEM_DA_LISTA.findall(COMENTARIO_DO_CORPO.sub(\"\", pr.get(\"body\") or \"\"))", "para": "ITEM_DA_LISTA.findall(pr.get(\"body\") or \"\")",
+     "de": "ITEM_DA_LISTA.findall(corpo_na_tela(pr.get(\"body\")))", "para": "ITEM_DA_LISTA.findall(pr.get(\"body\") or \"\")",
      "testes": ["tests.test_catraca.ListaDaMain.test_linha_dentro_de_comentario_nao_conta"]},
     {"id": "M22", "guarda": "sem os eventos do PR, o rótulo no merge não se decide (falha fechada)", "arquivo": "tests/catraca.py",
      "de": "    if not isinstance(eventos, list):\n        return None", "para": "    if False:\n        return None",
