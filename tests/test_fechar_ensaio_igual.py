@@ -2,7 +2,6 @@
 
 Reaproveita o ambiente de `test_fechar` (repositório temporário, `gh`, `git` e `forge-check` falsos), sem herdar os testes dele.
 """
-import subprocess
 import sys
 import unittest
 from pathlib import Path
@@ -163,11 +162,11 @@ class BuscaSemRefspec(Ambiente, unittest.TestCase):
         return r, [b[-1] for b in pedidas]
 
     def test_a_busca_pedida_resolve_a_parada_com_e_sem_refspec(self):
-        for refspec in (None, "+refs/heads/develop:refs/remotes/origin/develop", "+refs/heads/*:refs/remotes/origin/*"):
+        for refspec in ("+refs/heads/develop:refs/remotes/origin/develop", "+refs/heads/*:refs/remotes/origin/*", None):
             with self.subTest(refspec=refspec):
                 for b in ("homolog", "melhoria/x"):
                     self.git("update-ref", "-d", f"refs/remotes/origin/{b}")
-                subprocess.run(["git", "config", "--unset-all", "remote.origin.fetch"], cwd=self.proj, env=self.env)
+                self.git("config", "--unset-all", "remote.origin.fetch")
                 if refspec:
                     self.git("config", "remote.origin.fetch", refspec)
                 r, refs = self.obedecer("p1", "--ref", "melhoria/x")
