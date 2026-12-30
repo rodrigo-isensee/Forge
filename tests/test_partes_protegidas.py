@@ -138,6 +138,21 @@ class PartesProtegidas(unittest.TestCase):
         """O `old_string` que o arquivo não tem: o resultado não mostra a linha, e as strings recusam (falha fechada)."""
         self.conferir({"velho-ausente": edit(P, "não está no pedido", REF_2)}, 2)
 
+    def test_cr_solto_separa_linha_no_pedido_e_na_parte(self):
+        """Quem lê o arquivo quebra a linha também no CR solto: a linha de portão depois dele recusa, nos dois arquivos."""
+        for caminho, texto in ((P, SO_REF), (A, PARTE)):
+            citado = {"pedido" if caminho == P else "parte": texto + "nota " + OUTRO + "\n"}
+            for linha in (OUTRO, REF_2):
+                self.conferir({"write": write(caminho, f"{texto}nota\r{linha}\n"), "edit": edit(caminho, "# ", f"nota\r{linha}\n# "),
+                               "multiedit": multi(caminho, ("# ", "#  "), ("#  ", f"nota\r{linha}\n# "))}, 2)
+            self.conferir({"so-no-resultado": edit(caminho, "nota ", "nota\r")}, 2, **citado)
+            self.conferir({"cr-sem-linha": edit(caminho, "## Hist", "nota\rnota\n## Hist"),
+                           "write-cr-sem-linha": write(caminho, texto + "nota\rnota\n")}, 0)
+
+    def test_edicao_sem_texto_novo_nao_vira_erro(self):
+        """O texto que não é str não tem linha de portão: no pedido sem linha protegida, segue livre e sem erro do hook."""
+        self.conferir({"sem-new-string": ("Edit", {"file_path": P, "old_string": "aberto"})}, 0, pedido=SEM_LINHA)
+
     def test_referencia_pelo_bash_no_pedido_sem_linha_protegida(self):
         """Só no projeto: a linha do Bash que cita a referência inteira e escreve recusa, como a do selo."""
         codigo, erro = base.executar(montar(bash(f"echo '{REF}' >> docs/pedidos/arquivo/livre.md"), False))

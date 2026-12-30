@@ -111,6 +111,36 @@
       "testes": [
         "tests.test_partes_protegidas.PartesProtegidas.test_strings_da_edicao_valem_sem_o_arquivo"
       ]
+    },
+    {
+      "id": "M1258A",
+      "guarda": "E900.1258 o CR solto separa linha na conta das linhas de portão",
+      "arquivo": "hooks/conformidade.py",
+      "de": "texto.replace(\"\\r\", \"\\n\")",
+      "para": "texto",
+      "testes": [
+        "tests.test_partes_protegidas.PartesProtegidas.test_cr_solto_separa_linha_no_pedido_e_na_parte"
+      ]
+    },
+    {
+      "id": "M1258B",
+      "guarda": "E900.1258 a leitura com o CR entra na conta",
+      "arquivo": "hooks/conformidade.py",
+      "de": "findall(texto), *com_cr])",
+      "para": "findall(texto)])",
+      "testes": [
+        "tests.test_partes_protegidas.PartesProtegidas.test_cr_solto_separa_linha_no_pedido_e_na_parte"
+      ]
+    },
+    {
+      "id": "M1258C",
+      "guarda": "E900.1258 o texto que não é str não tem linha de portão",
+      "arquivo": "hooks/conformidade.py",
+      "de": "uma não compensa a outra na conta de quem compara.\"\"\"\n    if not isinstance(texto, str):",
+      "para": "uma não compensa a outra na conta de quem compara.\"\"\"\n    if False:",
+      "testes": [
+        "tests.test_partes_protegidas.PartesProtegidas.test_edicao_sem_texto_novo_nao_vira_erro"
+      ]
     }
   ]
 }

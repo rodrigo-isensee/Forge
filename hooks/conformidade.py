@@ -1840,8 +1840,13 @@ def opcao_de_merge_que_muda_o_resultado(args):
 
 
 def linhas_de_portao(texto):
-    """O multiconjunto das linhas de `LINHA_DE_PORTAO` do texto (cada linha com a data, o arquivo e o hash dela)."""
-    return collections.Counter(LINHA_DE_PORTAO.findall(texto)) if isinstance(texto, str) else collections.Counter()
+    """O multiconjunto das linhas de `LINHA_DE_PORTAO` do texto (cada linha com a data, o arquivo e o hash dela), lido duas vezes:
+    como está e com o CR valendo quebra, como o `read_text` dos leitores o vê (v052 E900.1258). Cada leitura tem a chave
+    dela: uma não compensa a outra na conta de quem compara."""
+    if not isinstance(texto, str):
+        return collections.Counter()
+    com_cr = [("\r", linha) for linha in LINHA_DE_PORTAO.findall(texto.replace("\r", "\n"))]
+    return collections.Counter([*LINHA_DE_PORTAO.findall(texto), *com_cr])
 
 
 def acrescenta_linha_de_portao(caminho, entrada, pasta):
