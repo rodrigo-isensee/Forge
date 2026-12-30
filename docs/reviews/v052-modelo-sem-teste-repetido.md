@@ -3,39 +3,36 @@ tipo: review
 contrato: 1
 pedido: v052
 branch: melhoria/v052-modelo-sem-teste-repetido
-commit: c98e9b152537bbccc8c7aedd16a682aebb264570
+commit: 783408570d5ae7f4e7539537e4c7cdb9e3436766
 parecer: aprovado
 revisor: forge:tech-lead
 data: 2026-12-30
 ---
-# Review: v052, PR 2021 (E900.1168, parecer da E900.1195)
-
-## Achados
-- A1 (recomendado) templates/projeto/.github/workflows/ci.yml:81 · reproduzido: rodada reexecutada (`run_attempt` 2) e verde dá `ja_testada=true`, e a tentativa vermelha anterior não é vista. O comentário da linha 61 promete que vermelha nunca é passada por cima. Exija `.run_attempt == 1` ou ajuste o texto.
-- A2 (recomendado) skills/ci-cd/ci-de-projeto-privado.md:5 · o guia diz que o `ci` aceita a suíte pulada só com "só documento", e a linha 3 diz que ela roda no push de `develop`, `homolog` e `main`. Com este PR há um segundo pulo, o da árvore já testada. Atualize as duas linhas.
+# Review: v052, PR 2021 (E900.1168, revalidação da E900.1231)
 
 ## Parecer
-Aprovado. No modelo dos projetos, a junção deixa de repetir a suíte só quando a árvore do commit é a que a suíte testou no PR, com as rodadas do head verdes. Em dúvida, a suíte roda. São 52 linhas novas num arquivo, dentro do teto. Os dois achados não seguram o merge.
+Aprovado, sem achado aberto. O recomendado A3 fechou, e o modelo só pula a suíte quando o PR mesclado tem uma rodada só no head e nunca trocou de base; na dúvida, ela roda.
 
-afrouxamento real: não. Nenhum conteúdo chega à branch sem a suíte verde sobre a mesma árvore; o que sai é a segunda execução sobre conteúdo idêntico, que é o pedido do dono. O check `ci` segue exigido e recusa pulo sem prova. O que se perde é a chance de a segunda execução pegar falha que não vem do conteúdo (teste instável, serviço externo, data); o PR declara esse limite, e o A1 é um caso dele.
+afrouxamento real: não. O delta só acrescenta exigência: antes valiam várias rodadas verdes no mesmo head, agora só uma; e o PR que já trocou de base sempre roda a suíte. Nenhum conteúdo chega à branch sem a suíte verde sobre a mesma árvore, e o check `ci` segue exigido. O que se perde é a segunda execução na junção, que pegaria falha de fora do conteúdo; o changelog diz isso.
+
+### Delta lido
+`ec6c6e3f96d9836177f7bb30d8296eeb34381069..783408570d5ae7f4e7539537e4c7cdb9e3436766`: dois commits, seis arquivos (modelo de CI, guia, changelog, teste e as duas specs de mutação).
 
 ### Os pontos do brief
-**1. Só pula com a árvore igual e todas as rodadas do head verdes?** Sim, com a ressalva do A1 sobre reexecução. O nome do passo leva a árvore lida no checkout antes da suíte, e o push a compara, por linha inteira, com a árvore do próprio commit. API sem resposta, lista vazia ou cheia, rodada em curso, PR de fork, PR de outra base, dois PRs e envio direto: a suíte roda.
+**1. O A3 fechou?** Sim. O teste novo põe a rodada na base `develop-2` com a junção em `develop`: a suíte roda. A spec ganhou o mutante que tira só a comparação por linha inteira, e a mutação do CI está verde.
 
-**2. Os três testes com valor esperado trocado conferem o mesmo?** Sim. Um confere a condição da suíte por inteiro, agora com a segunda parte. Os outros dois usam o passo do agregador, que só mudou de nome; os casos e os resultados esperados são os de antes, e sem a saída nova o agregador responde como antes.
+**2. A condição está certa?** Sim.
+- **Rodada única:** a consulta exige exatamente uma rodada de PR deste workflow no head, concluída, verde e na primeira tentativa. Nenhuma, duas verdes, vermelha junto da verde ou reexecutada: a suíte roda.
+- **Base nunca trocada:** a consulta lê os eventos do PR e recusa os dois de troca, a pedida e a automática. Lista vazia, página cheia (100, que pode estar cortada) ou API sem resposta: a suíte roda. PR mesclado tem ao menos o evento da junção, então a lista vazia é mesmo dúvida.
+- **Permissão:** continua só de leitura; o comentário da permissão de PR agora cita os eventos.
 
-**3. Os dois defeitos achados no PR 2015 existem aqui?** Não.
-- **Rodada vermelha intermediária:** com três rodadas no mesmo head (verde, vermelha, verde), a suíte roda. A consulta exige todas verdes e não procura em heads mais antigos.
-- **Head no lugar do merge de teste:** com o head igual e a árvore testada diferente, a suíte roda. O head só serve para achar a rodada; o que se compara é a árvore do merge de teste.
-
-**4. Por que o A1 não bloqueia?** Reexecutar roda o mesmo commit, então falha que vem do conteúdo volta a aparecer. O vermelho que vira verde é de instabilidade ou de infraestrutura, e o próprio check do PR já o aceita no merge.
+**3. O guia diz a condição completa?** Sim: PR do próprio repositório, para aquela branch, sem troca de base, uma só rodada no head, verde e na primeira tentativa, e a árvore igual. Guia e changelog também avisam que a condição sugerida para publicar vale em push só de documento.
 
 ### O que foi conferido
-- **Testes:** `tests.test_modelo_ci` e `tests.test_modelo_sem_teste_repetido`, 49 verdes.
-- **Mutantes à mão:** a spec troca de uma vez os quatro critérios do PR mesclado. Retirei um por um, e também o do job em sucesso e o da conclusão da rodada: os testes derrubaram os seis. Retirar `length > 0` não derruba teste, mas não muda o resultado: a lista vazia vira `null` e cai na conferência de número.
-- **`gh` de verdade, só leitura:** o passo rodou sobre quatro junções da `develop` deste repositório. Achou o PR, o head e a rodada nas quatro e respondeu `false`, como esperado, porque o CI da fábrica não tem o passo da prova.
-- **`shellcheck` do passo:** só o aviso informativo que o PR já cita.
-- **CI do head:** suíte, mutação, instalação e catraca verdes.
-- **Não verificado:** o fluxo inteiro de PR e push num repositório com o modelo, as permissões num repositório privado, `actionlint` e `zizmor` (não instalados).
+- **Testes:** `tests.test_modelo_sem_teste_repetido` (18) e `tests.test_modelo_ci` (35), verdes, um por vez.
+- **API de verdade, só leitura:** os eventos de um PR já mesclado deste repositório vêm em lista, no formato que o filtro espera, com a junção entre eles.
+- **Conflito com a `develop`:** `git merge-tree` com `8a868fa30`, sem conflito.
+- **CI do head:** suíte, mutação das duas specs, instalação e catraca verdes.
+- **Não verificado:** um PR real com troca de base (nenhum entre os 100 últimos daqui; os nomes dos dois eventos na API não foram vistos num caso real) e o fluxo inteiro num repositório com o modelo.
 
-- ci: c98e9b152537bbccc8c7aedd16a682aebb264570 verde
+- ci: 783408570d5ae7f4e7539537e4c7cdb9e3436766 verde
