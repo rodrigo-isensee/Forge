@@ -120,5 +120,31 @@ class IndexLock(Ambiente, unittest.TestCase):
                 self.assert_parou(rodar("p1", "--ref", "melhoria/x"), "não consegui ler a pasta git da worktree")
 
 
+class PromoverP1(Ambiente, unittest.TestCase):
+    """PROMOVER-DRYRUN-SEM-P1: o ensaio da promoção confere a versão da marca, como o P1 da rodada real."""
+
+    def marca(self, versao):
+        (self.proj / ".claude-plugin" / "plugin.json").write_text('{\n  "name": "forge"' + versao + "\n}\n")
+        self.git("commit", "-q", "--allow-empty", "-am", "chore(release): marca")
+        self.git("push", "-q", "origin", "develop")
+        return self.git("rev-parse", "HEAD")
+
+    def test_versao_que_o_p1_recusa_para_o_ensaio_com_a_frase_da_rodada_real(self):
+        for versao, trecho in ((',\n  "version": "0.9.0-rc1"', "a versão 0.9.0-rc1 não é X.Y.Z"), ("", "não li a versão X.Y.Z")):
+            with self.subTest(versao=versao):
+                sha = self.marca(versao)
+                ensaio, real = self.ensaio("r", "--promover", sha), self.fechar("r", "--promover", sha, "--espera", "0")
+                for r in (ensaio, real):
+                    self.assert_parou(r, "parou no passo P1", trecho)
+                    self.assertNotIn("[P3]", r.stdout)
+                    self.assertEqual(self.chamadas(), [])
+                self.assertEqual(ensaio.stderr, real.stderr)
+
+    def test_versao_boa_segue_no_ensaio(self):
+        r = self.ensaio("r", "--promover", self.marca(',\n  "version": "0.9.0"'))
+        self.assertEqual(r.returncode, 0, r.stderr + r.stdout)
+        self.assertIn("[P6]", r.stdout)
+
+
 if __name__ == "__main__":
     unittest.main()
