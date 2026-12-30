@@ -7,6 +7,7 @@ import subprocess
 import sys
 import tempfile
 import unittest
+import urllib.parse
 from pathlib import Path
 from unittest import mock
 
@@ -91,15 +92,17 @@ class CiLocalRedeNeutra(unittest.TestCase):
         self.enviar(outro, base=self.sha)
         return outro
 
-    def gh(self, base=None):
-        pr = {"number": 7, "headRefOid": self.sha, "headRefName": "melhoria/x", "baseRefName": "develop", "body": "", "state": "OPEN",
+    def gh(self, base=None, ramo="develop"):
+        """O nome da base sem codificação no endereço dá outra referência, como no GitHub."""
+        pr = {"number": 7, "headRefOid": self.sha, "headRefName": "melhoria/x", "baseRefName": ramo, "body": "", "state": "OPEN",
               "author": {"login": "a"}, "isCrossRepository": False, "headRepositoryOwner": {"login": "a"}}
-        ref = {"object": {"sha": base or self.base}}
+        ref, outra = ({"object": {"sha": s}} for s in (base or self.base, self.sha))
         self.programa("gh", f"""case "$1 $2" in
  'pr view') echo '{json.dumps(pr)}';;
  'repo view') echo '{{"nameWithOwner": "a/b"}}';;
  'auth token') echo tok;;
- 'api repos/a/b/git/ref/heads/develop') echo '{json.dumps(ref)}';;
+ 'api repos/a/b/git/ref/heads/{urllib.parse.quote(ramo)}') echo '{json.dumps(ref)}';;
+ 'api repos/a/b/git/ref/heads/{ramo}') echo '{json.dumps(outra)}';;
  'api -X') : > "{self.publicou}";;
  *) exit 1;;
 esac""")
@@ -195,6 +198,90 @@ esac""")
         lateral = self.commitar()
         self.gh(base=lateral)
         return lateral
+
+    def test_base_que_anda_depois_da_leitura_do_gh(self):
+        nova = self.lateral()
+        self.gh(base=self.base)
+        self.git("push", "-q", str(self.nu), f"{nova}:refs/heads/develop", cwd=self.autor)
+        self.confere_verde()
+        self.assertEqual(self.git("rev-parse", BASE, cwd=self.rep), nova)
+        self.confere_base_certa()
+
+    def test_nome_da_base_no_endereco(self):
+        for ramo in ("versao/1", "versao/2#x", "versao/3%23x"):
+            with self.subTest(ramo=ramo):
+                self.git("push", "-q", str(self.nu), f"{self.base}:refs/heads/{ramo}", cwd=self.autor)
+                self.gh(ramo=ramo)
+                self.confere_base_certa()
+
+    # o estado local da cópia
+
+    def buscar(self):
+        self.git("fetch", "-q", str(self.nu), "refs/pull/7/head", "refs/heads/develop", cwd=self.rep)
+
+    def info(self, nome, texto):
+        (self.rep / ".git" / "info").mkdir(exist_ok=True)
+        (self.rep / ".git" / "info" / nome).write_text(texto, encoding="utf-8")
+
+    def comum_se_engana(self):
+        """O git comum, na cópia, não vê a mudança do PR; sem isso o caso não prova nada."""
+        base = self.git("merge-base", self.sha, self.base, cwd=self.rep)
+        self.assertNotIn("tests/catraca.py", self.git("diff", "--name-only", base, self.sha, cwd=self.rep))
+
+    def trocar_a_cabeca(self):
+        falsa = self.git("commit-tree", f"{self.base}^{{tree}}", "-p", self.base, "-m", "f", cwd=self.rep)
+        self.git("replace", self.sha, falsa, cwd=self.rep)
+
+    def test_commit_trocado_na_copia(self):
+        self.buscar()
+        self.trocar_a_cabeca()
+        self.comum_se_engana()
+        self.confere_base_certa()
+
+    def test_historico_enxertado_na_copia(self):
+        self.buscar()
+        self.info("grafts", f"{self.sha}\n{self.base} {self.sha}\n")
+        self.comum_se_engana()
+        self.confere_base_certa()
+
+    def test_indice_de_commits_da_copia(self):
+        self.buscar()
+        self.git("update-ref", "refs/heads/p", self.sha, cwd=self.rep)
+        self.git("commit-graph", "write", "--reachable", cwd=self.rep)
+        indice = self.rep / ".git" / "objects" / "info" / "commit-graph"
+        dados = indice.read_bytes()
+        arvore = {c: bytes.fromhex(self.git("rev-parse", f"{c}^{{tree}}", cwd=self.rep)) for c in (self.sha, self.base)}
+        self.assertEqual(dados.count(arvore[self.sha]), 1)
+        indice.chmod(0o644)
+        indice.write_bytes(dados.replace(arvore[self.sha], arvore[self.base]))
+        self.comum_se_engana()
+        self.confere_base_certa()
+
+    def test_selecao_de_arquivos_da_copia(self):
+        self.copia("core.sparseCheckout", "true")
+        self.info("sparse-checkout", "/*\n!/x\n")
+        self.git("read-tree", "-mu", "HEAD", cwd=self.rep)
+        self.assertFalse((self.rep / "x").exists(), "o git comum gravou o arquivo; o caso não prova nada")
+        self.confere_verde()
+
+    def test_o_git_dos_passos_le_os_objetos_do_pr(self):
+        """A saída do passo, com o stderr, é a mesma na cópia honesta e na que troca o commit ou o histórico."""
+        for nome in ("ci", "catraca"):
+            self.gravar(f".github/workflows/{nome}.yml", WORKFLOW.format(nome).replace("cat x", "git log -1 --format=%T.%P 2>&1"))
+        self.sha = self.commitar()
+        self.enviar(self.nu)
+        self.gh()
+        self.buscar()
+        certo = self.git("log", "-1", "--format=%T.%P", self.sha, cwd=self.rep)
+        for caso, armar in (("honesta", lambda: None), ("troca", self.trocar_a_cabeca),
+                            ("enxerto", lambda: self.info("grafts", f"{self.sha}\n"))):
+            with self.subTest(caso=caso):
+                armar()
+                r = self.rodar()
+                self.assertEqual((r.returncode, r.stderr), (0, ""), r.stdout)
+                self.assertEqual(r.stdout.splitlines()[1:5], ["--- ci: p", certo, "--- catraca: p", certo])
+            if caso == "troca":
+                self.git("replace", "-d", self.sha, cwd=self.rep)
 
     def test_mapa_de_branches_da_copia(self):
         self.git("push", "-q", str(self.nu), f"{self.sha}:refs/heads/outra", cwd=self.autor)

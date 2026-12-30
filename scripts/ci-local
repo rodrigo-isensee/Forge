@@ -7,7 +7,8 @@ Modelo de confiança: o script executa, com os privilégios de quem o roda, os w
 equivalente local de `pull_request_target` com checkout da cabeça). Só o portão antes da execução protege: PR de fork é
 recusado, salvo com `--confiar`. O filtro de ambiente dos passos só reduz vazamento acidental; não impede o `gh` de usar a
 credencial em disco, e o PR escreve os próprios `env:`. O git do script usa a rede do usuário, não a da config da cópia, e a cabeça
-e a base são os commits que o GitHub informa; o git que os passos rodam é o comum.
+e a base são os commits que o GitHub informa, lidos sem o estado local da cópia; o git que os passos rodam é o comum, com os
+objetos do PR.
 
 Os jobs vêm dos próprios workflows do PR (.github/workflows/ci.yml e catraca.yml): o script lê cada `run:` e o executa
 na ordem, com as mesmas variáveis de ambiente, numa worktree temporária no sha exato da cabeça do PR. Nada da lógica do
@@ -45,6 +46,7 @@ import signal
 import subprocess
 import sys
 import tempfile
+import urllib.parse
 from pathlib import Path
 
 sys.path.insert(0, str(Path(__file__).resolve().parent.parent / "bin"))
@@ -69,6 +71,12 @@ CHAVES_IGNORADAS = {0: ("env", "defaults"), 4: ("env", "defaults", "continue-on-
 # Ambiente dos passos por lista branca (o usuário tem credenciais de outros serviços no ambiente); fora daqui, só o que
 # o script define (RUNNER_TEMP, GITHUB_STEP_SUMMARY, CI) e o `env:` do próprio passo.
 ENV_PERMITIDO = {"PATH", "HOME", "USER", "LOGNAME", "SHELL", "LANG", "TERM", "TMPDIR", "TZ", "GITHUB_REPOSITORY"}
+# Os commits e os arquivos são os do PR, não os que o estado local da cópia põe no lugar: no git do script e, os objetos, nos passos.
+OBJETOS_REAIS = {"GIT_NO_REPLACE_OBJECTS": "1", "GIT_GRAFT_FILE": os.devnull}
+SEM_ESTADO_LOCAL = ("-c", "core.commitGraph=false", "-c", "core.sparseCheckout=false")
+# Com GIT_GRAFT_FILE no ambiente o git escreve um conselho no stderr; sem ele, a saída do passo é a de sempre.
+OBJETOS_REAIS_NOS_PASSOS = {**OBJETOS_REAIS, "GIT_CONFIG_COUNT": "1", "GIT_CONFIG_KEY_0": "advice.graftFileDeprecated",
+                            "GIT_CONFIG_VALUE_0": "false"}
 ARQUIVOS_SENSIVEIS = (".github/workflows/", "tests/catraca.py")
 
 
@@ -380,7 +388,7 @@ def git(raiz, *args):
         comando, env, trocadas = fsa.git_da_copia(raiz, args, dict(os.environ))
     except fsa.ConfigRecusada as erro:
         return subprocess.CompletedProcess(args, 128, "", str(erro))
-    r = rodar(comando, env=env, saida=True)
+    r = rodar([comando[0], *SEM_ESTADO_LOCAL, *comando[1:]], env=env | OBJETOS_REAIS, saida=True)
     return subprocess.CompletedProcess(args, r.returncode, r.stdout, fsa.motivo_da_rede(r.stderr, trocadas))
 
 
@@ -511,7 +519,7 @@ def rodar_job(job, ctx, raiz, base_sha, tmp):
             print(f"AVISO: {nome}/{passo['nome'] or 'passo'}: {aviso}", file=sys.stderr, flush=True)
         # Lista branca: o token e o resto do ambiente do usuário não entram; só chega o que o passo declara em `env:`.
         # Isso reduz vazamento acidental; não protege de PR mal-intencionado (ele escreve os `env:` e o gh lê a credencial em disco).
-        env = ambiente_minimo(os.environ)
+        env = ambiente_minimo(os.environ) | OBJETOS_REAIS_NOS_PASSOS
         env.update({"RUNNER_TEMP": str(tmp), "GITHUB_STEP_SUMMARY": str(tmp / "resumo.md"), "GITHUB_OUTPUT": str(saida), "CI": "true"})
         env.update({k: expandir(v, ctx) for k, v in passo["env"].items()})
         print(f"--- {nome}: {passo['nome'] or 'passo'}", flush=True)
@@ -636,7 +644,7 @@ def main(argv=None):
 
     # O commit da base também é o que o GitHub diz, lido antes da busca: o endereço do `origin` é da cópia e não decide a base.
     ramo = pr["baseRefName"]
-    sha_da_base = gh_json("api", f"repos/{nome_repo}/git/ref/heads/{ramo}")["object"]["sha"]
+    sha_da_base = gh_json("api", f"repos/{nome_repo}/git/ref/heads/{urllib.parse.quote(ramo)}")["object"]["sha"]
     for ref, pedido in ((f"pull/{a.pr}/head", f"refs/pull/{a.pr}/head"), (ramo, f"+refs/heads/{ramo}:refs/remotes/origin/{ramo}")):
         r = git(repo_dir, "fetch", "-q", "--no-tags", "--refmap=", "origin", pedido)
         if r.returncode:
