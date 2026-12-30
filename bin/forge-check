@@ -5130,7 +5130,7 @@ def commit_do_parecer_novo(raiz, pedido, branch, etapa):
     try:
         caminho = caminho_do_pedido(raiz, pedido)
         texto = ler_pedido_do_selo(caminho) if etapa and arquivo_existe(caminho) else ""
-    except modulo_do_bin("forge_check_provas").ParteInvalida as e:  # N3: sem as provas, o sha de reserva seria outro
+    except parte_invalida() as e:  # N3: sem as provas, o sha de reserva seria outro
         return None, e.strerror
     except (PedidoFora, OSError, UnicodeDecodeError, ValueError):
         texto = ""
@@ -12980,6 +12980,11 @@ def com_as_partes(texto, caminho):
     return modulo_do_bin("forge_check_provas").expandir_com_aviso(texto, caminho)
 
 
+def parte_invalida():
+    """A `ParteInvalida` para o `except`, sem carregar o módulo: se ele não carregou, ninguém a levantou, e `()` não pega nada (E900.958)."""
+    return getattr(sys.modules.get("forge_check_provas"), "ParteInvalida", ())
+
+
 def ler_pedido_inteiro(caminho):
     """O pedido com as partes arquivadas: a leitura de quem procura prova (selo, entrega e parecer conferidos) no `## Histórico`."""
     return com_as_partes(caminho.read_text(encoding="utf-8"), caminho)
@@ -14610,7 +14615,7 @@ def main():
     except PedidoFora as e:  # C-2: entrada ilegível em todo chamador, nunca "sem pedido"
         print(f"forge-check: --pedido fora de docs/pedidos/ das raízes: {nome_seguro(sem_controle(e))}")
         return 2
-    except modulo_do_bin("forge_check_provas").ParteInvalida as e:  # N4: o leitor sem tratamento próprio recusa, sem traceback
+    except parte_invalida() as e:  # N4: o leitor sem tratamento próprio recusa, sem traceback
         print(f"forge-check: pedido ilegível: {sem_controle(e.strerror)}")
         return 2
 
