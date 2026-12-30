@@ -6,8 +6,8 @@
       "id": "M1",
       "guarda": "COPIA-LIMPAR-SECO: o motivo do avaliar recusa com 2, também no --seco (A1)",
       "arquivo": "bin/forge-copia",
-      "de": "    motivo, copia = avaliar(destino, base)\n    if motivo:",
-      "para": "    motivo, copia = avaliar(destino, base)\n    if False:",
+      "de": "    motivo, copia = avaliar(destino, base, seco=seco)\n    if motivo:",
+      "para": "    motivo, copia = avaliar(destino, base, seco=seco)\n    if False:",
       "testes": [
         "tests.test_forge_copia.Limpar.test_a1_seco_com_trabalho_diz_o_motivo_de_ficar_e_nada_muda",
         "tests.test_forge_copia.Limpar.test_seco_com_pr_aberto_diz_o_motivo_do_limpar"
