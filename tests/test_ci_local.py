@@ -723,15 +723,15 @@ class PortoesDeSegurancaTest(unittest.TestCase):
         chamadas = []
 
         def gh(*a):
-            return {"pr": pr, "repo": {"nameWithOwner": "dona/repo"}}[a[0]]
+            return {"pr": pr, "repo": {"nameWithOwner": "dona/repo"}, "api": {"object": {"sha": "c" * 40}}}[a[0]]
 
         def rodar(args, **kw):
             chamadas.append(list(args))
             out = "/repo\n" if args[:2] == ["git", "rev-parse"] else ""
             return ci.subprocess.CompletedProcess(args, 1 if args[:2] == ["git", "fetch"] else 0, out, "")
 
-        velho = (ci.gh_json, ci.rodar)
-        ci.gh_json, ci.rodar = gh, rodar
+        velho = (ci.gh_json, ci.rodar, ci.git)
+        ci.gh_json, ci.rodar, ci.git = gh, rodar, lambda _raiz, *a: rodar(["git", *a])
         try:
             try:
                 ci.main(["7", *args])
@@ -739,7 +739,7 @@ class PortoesDeSegurancaTest(unittest.TestCase):
             except SystemExit as e:
                 erro = e
         finally:
-            ci.gh_json, ci.rodar = velho
+            ci.gh_json, ci.rodar, ci.git = velho
         return erro, chamadas
 
     def test_pr_de_fork_e_recusado_antes_de_buscar_ou_criar_worktree(self):
@@ -857,14 +857,14 @@ class PortoesDeSegurancaTest(unittest.TestCase):
             out = {"rev-parse": "/repo\n", "merge-base": "c" * 40 + "\n", "diff": ".github/workflows/ci.yml\0"}.get(args[1], "")
             return ci.subprocess.CompletedProcess(args, 0, out, "")
 
-        velho = (ci.gh_json, ci.rodar)
-        ci.gh_json = lambda *a: self.PR_BASE if a[0] == "pr" else {"nameWithOwner": "dona/repo"}
-        ci.rodar = rodar
+        velho = (ci.gh_json, ci.rodar, ci.git)
+        ci.gh_json = lambda *a: self.PR_BASE if a[0] == "pr" else {"nameWithOwner": "dona/repo", "object": {"sha": "c" * 40}}
+        ci.rodar, ci.git = rodar, lambda _raiz, *a: rodar(["git", *a])
         try:
             with self.assertRaises(SystemExit) as c:
                 ci.main(["7", "--publicar"])
         finally:
-            ci.gh_json, ci.rodar = velho
+            ci.gh_json, ci.rodar, ci.git = velho
         self.assertIn("--publicar recusado", str(c.exception.code))
         self.assertFalse([x for x in chamadas if x[:2] == ["git", "worktree"] or x[0] == "gh"])
 
@@ -913,7 +913,8 @@ class SinalTest(unittest.TestCase):
               "author": {"login": "a"}, "state": "OPEN", "isCrossRepository": False, "headRepositoryOwner": {"login": "a"}}
         gh = binp / "gh"
         gh.write_text(f"#!/bin/sh\ncase \"$1 $2\" in\n 'pr view') cat <<'J'\n{json.dumps(pr)}\nJ\n;;\n"
-                      " 'repo view') echo '{\"nameWithOwner\": \"a/b\"}';;\n 'auth token') echo tok;;\nesac\n")
+                      " 'repo view') echo '{\"nameWithOwner\": \"a/b\"}';;\n 'auth token') echo tok;;\n"
+                      f" 'api repos/a/b/git/ref/heads/develop') echo '{json.dumps({'object': {'sha': sha}})}';;\nesac\n")
         gh.chmod(0o755)
         self.repo = repo
         self.env = {**os.environ, "PATH": f"{binp}:{os.environ['PATH']}", "TMPDIR": str(self.tmp)}

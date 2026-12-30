@@ -18,6 +18,7 @@ from pathlib import Path
 
 sys.path.insert(0, str(Path(__file__).resolve().parent))
 from ambiente_git import sem_manutencao  # noqa: E402
+from apoio_copia_forge_check import copiar_forge_check  # noqa: E402
 
 RAIZ = Path(__file__).resolve().parent.parent
 HOOK = RAIZ / ".githooks" / "pre-push"
@@ -171,8 +172,9 @@ class CoberturaDaCatraca(Base):
         (repo / "bin").mkdir(parents=True)
         (repo / "hooks").mkdir()
         (repo / "tests").mkdir()
-        for nome in ("forge-mutante", "forge_apoio_testes.py", "forge_semaforo.py", "forge-check"):  # o forge-mutante carrega o apoio e o semáforo; o filtro, o forge-check
+        for nome in ("forge-mutante", "forge_apoio_testes.py", "forge_semaforo.py"):  # o forge-mutante carrega o apoio e o semáforo; o filtro, o forge-check
             shutil.copy(RAIZ / "bin" / nome, repo / "bin" / nome)
+        copiar_forge_check(repo / "bin")
         for nome in ("catraca.py", "neutralidade.py"):  # o filtro importa a catraca (a lista da classe C)
             shutil.copy(RAIZ / "tests" / nome, repo / "tests" / nome)
         (repo / "bin" / "x.py").write_text("def g(a, b):\n    if a:\n        return 1\n    return 0\n")

@@ -1,0 +1,86 @@
+{
+  "pedido": "v052-ci-local-rede-neutra",
+  "executor": "unittest",
+  "mutantes": [
+    {
+      "id": "M20",
+      "guarda": "o commit trocado na cópia não vale",
+      "arquivo": "scripts/ci-local",
+      "de": "{\"GIT_NO_REPLACE_OBJECTS\": \"1\", \"GIT_GRAFT_FILE\": os.devnull}",
+      "para": "{\"GIT_GRAFT_FILE\": os.devnull}",
+      "testes": [
+        "tests.test_ci_local_rede_neutra.CiLocalRedeNeutra.test_commit_trocado_na_copia"
+      ]
+    },
+    {
+      "id": "M21",
+      "guarda": "o histórico enxertado na cópia não vale",
+      "arquivo": "scripts/ci-local",
+      "de": "{\"GIT_NO_REPLACE_OBJECTS\": \"1\", \"GIT_GRAFT_FILE\": os.devnull}",
+      "para": "{\"GIT_NO_REPLACE_OBJECTS\": \"1\"}",
+      "testes": [
+        "tests.test_ci_local_rede_neutra.CiLocalRedeNeutra.test_historico_enxertado_na_copia"
+      ]
+    },
+    {
+      "id": "M22",
+      "guarda": "o índice de commits da cópia não vale",
+      "arquivo": "scripts/ci-local",
+      "de": "core.commitGraph=false",
+      "para": "core.commitGraph=true",
+      "testes": [
+        "tests.test_ci_local_rede_neutra.CiLocalRedeNeutra.test_indice_de_commits_da_copia"
+      ]
+    },
+    {
+      "id": "M23",
+      "guarda": "a seleção de arquivos da cópia não vale",
+      "arquivo": "scripts/ci-local",
+      "de": "core.sparseCheckout=false",
+      "para": "core.sparseCheckout=true",
+      "testes": [
+        "tests.test_ci_local_rede_neutra.CiLocalRedeNeutra.test_selecao_de_arquivos_da_copia"
+      ]
+    },
+    {
+      "id": "M24",
+      "guarda": "os passos leem os objetos do PR",
+      "arquivo": "scripts/ci-local",
+      "de": "ambiente_minimo(os.environ) | OBJETOS_REAIS_NOS_PASSOS",
+      "para": "ambiente_minimo(os.environ)",
+      "testes": [
+        "tests.test_ci_local_rede_neutra.CiLocalRedeNeutra.test_o_git_dos_passos_le_os_objetos_do_pr"
+      ]
+    },
+    {
+      "id": "M25",
+      "guarda": "a saída do passo honesto não ganha conselho do git",
+      "arquivo": "scripts/ci-local",
+      "de": "ambiente_minimo(os.environ) | OBJETOS_REAIS_NOS_PASSOS",
+      "para": "ambiente_minimo(os.environ) | OBJETOS_REAIS",
+      "testes": [
+        "tests.test_ci_local_rede_neutra.CiLocalRedeNeutra.test_o_git_dos_passos_le_os_objetos_do_pr"
+      ]
+    },
+    {
+      "id": "M26",
+      "guarda": "o nome da base vai codificado no endereço",
+      "arquivo": "scripts/ci-local",
+      "de": "{urllib.parse.quote(ramo)}",
+      "para": "{ramo}",
+      "testes": [
+        "tests.test_ci_local_rede_neutra.CiLocalRedeNeutra.test_nome_da_base_no_endereco"
+      ]
+    },
+    {
+      "id": "M27",
+      "guarda": "a base informada vale mesmo que a do remoto já tenha andado",
+      "arquivo": "scripts/ci-local",
+      "de": "if git(repo_dir, \"cat-file\", \"-e\", f\"{sha_da_base}^{{commit}}\").returncode:",
+      "para": "if git(repo_dir, \"rev-parse\", f\"refs/remotes/origin/{ramo}\").stdout.strip() != sha_da_base:",
+      "testes": [
+        "tests.test_ci_local_rede_neutra.CiLocalRedeNeutra.test_base_que_anda_depois_da_leitura_do_gh"
+      ]
+    }
+  ]
+}

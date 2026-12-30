@@ -1,0 +1,66 @@
+{
+  "pedido": "v052",
+  "executor": "unittest",
+  "mutantes": [
+    {
+      "id": "DV-M30",
+      "guarda": "a conferência só roda depois do veredito de todos os mutantes da rodada",
+      "arquivo": "bin/forge-mutante",
+      "de": "        onde += \" · falta a conferência em cópia limpa\"\n",
+      "para": "        onde += \" · falta a conferência em cópia limpa\"\n        provar_em_copia_limpa(m, sha, raiz, trabalho, prazo, controles)\n",
+      "testes": [
+        "tests.test_mutante_diz_a_verdade.CorteDosTestes.test_a_conferencia_so_roda_depois_do_veredito_de_todos_os_mutantes"
+      ]
+    },
+    {
+      "id": "DV-M31",
+      "guarda": "a conferência só roda depois das rodadas de todos os pedidos da chamada",
+      "arquivo": "bin/forge-mutante",
+      "de": "    codigo = max(principal(g, sha, prazo, processos) for g in",
+      "para": "    codigo = max(principal(g, sha, prazo, processos) or (principal(g, sha, prazo, processos, provar_em_copia_limpa) if all(\"testes_inteiros\" in m for _, d in g for m in d[\"mutantes\"]) else 0) for g in",
+      "testes": [
+        "tests.test_mutante_diz_a_verdade.CorteDosTestes.test_a_conferencia_so_roda_depois_das_rodadas_de_todos_os_pedidos"
+      ]
+    },
+    {
+      "id": "DV-M32",
+      "guarda": "a conferência que passa não apaga o código de quem não foi aceito",
+      "arquivo": "bin/forge-mutante",
+      "de": "        if codigo == 0 and any(d[\"mutantes\"] for _, d in cortados):",
+      "para": "        if any(d[\"mutantes\"] for _, d in cortados):",
+      "testes": [
+        "tests.test_mutante_diz_a_verdade.CorteDosTestes.test_a_conferencia_que_passa_nao_apaga_o_sobrevivente"
+      ]
+    },
+    {
+      "id": "DV-M33",
+      "guarda": "sem mutante cortado não há rodada de conferência, que vazia sairia 2",
+      "arquivo": "bin/forge-mutante",
+      "de": "        if codigo == 0 and any(d[\"mutantes\"] for _, d in cortados):",
+      "para": "        if codigo == 0:",
+      "testes": [
+        "tests.test_mutante_diz_a_verdade.CorteDosTestes.test_a_conferencia_e_so_dos_cortados"
+      ]
+    },
+    {
+      "id": "DV-M34",
+      "guarda": "só o mutante com os testes cortados entra na conferência",
+      "arquivo": "bin/forge-mutante",
+      "de": "[m for m in d[\"mutantes\"] if \"testes_inteiros\" in m]",
+      "para": "list(d[\"mutantes\"])",
+      "testes": [
+        "tests.test_mutante_diz_a_verdade.CorteDosTestes.test_a_conferencia_e_so_dos_cortados"
+      ]
+    },
+    {
+      "id": "DV-M35",
+      "guarda": "a rodada da conferência usa a prova em cópia limpa, não repete a do diff",
+      "arquivo": "bin/forge-mutante",
+      "de": "pool.submit(prova, m,",
+      "para": "pool.submit(provar, m,",
+      "testes": [
+        "tests.test_mutante_diz_a_verdade.CorteDosTestes.test_par_que_um_teste_fora_do_diff_mata_sozinho_e_invalido"
+      ]
+    }
+  ]
+}

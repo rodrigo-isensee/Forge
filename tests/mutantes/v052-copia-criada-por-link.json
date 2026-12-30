@@ -1,0 +1,134 @@
+{
+  "pedido": "v052-copia-criada-por-link",
+  "executor": "unittest",
+  "mutantes": [
+    {
+      "id": "M1",
+      "guarda": "a cópia com objetos de outra pasta não passa como já criada",
+      "arquivo": "hooks/agentes.py",
+      "de": "return \"usa objetos de outra pasta\" if objetos_de_fora(copia) else None",
+      "para": "return \"usa objetos de outra pasta\" if False else None",
+      "testes": ["tests.test_agentes_copia_por_link.Recusa.test_objects_por_link_recusa_o_disparo_e_a_retomada"]
+    },
+    {
+      "id": "M2",
+      "guarda": "a worktree usa os objetos do repositório da sessão",
+      "arquivo": "hooks/agentes.py",
+      "de": "    if os.path.isfile(os.path.dirname(objetos)):\n",
+      "para": "    if False:\n",
+      "testes": ["tests.test_agentes_copia_por_link.Aceita.test_worktree"]
+    },
+    {
+      "id": "M3",
+      "guarda": "a pasta objects por link conta",
+      "arquivo": "hooks/agentes.py",
+      "de": "    if os.path.islink(objetos) or tem_link(objetos):\n",
+      "para": "    if tem_link(objetos):\n",
+      "testes": ["tests.test_agentes_copia_por_link.Recusa.test_objects_por_link_recusa_o_disparo_e_a_retomada"]
+    },
+    {
+      "id": "M4",
+      "guarda": "o link dentro de objects conta",
+      "arquivo": "hooks/agentes.py",
+      "de": "    if os.path.islink(objetos) or tem_link(objetos):\n",
+      "para": "    if os.path.islink(objetos):\n",
+      "testes": ["tests.test_agentes_copia_por_link.Recusa.test_pasta_de_dentro_por_link_recusa"]
+    },
+    {
+      "id": "M5",
+      "guarda": "o item por link conta",
+      "arquivo": "hooks/agentes.py",
+      "de": "return any(i.is_symlink() or",
+      "para": "return any(False or",
+      "testes": ["tests.test_agentes_copia_por_link.Bordas.test_arquivo_por_link_recusa"]
+    },
+    {
+      "id": "M6",
+      "guarda": "o link abaixo do primeiro nível conta",
+      "arquivo": "hooks/agentes.py",
+      "de": "(i.is_dir() and tem_link(i.path))",
+      "para": "(False and tem_link(i.path))",
+      "testes": ["tests.test_agentes_copia_por_link.Bordas.test_arquivo_por_link_recusa"]
+    },
+    {
+      "id": "M7",
+      "guarda": "a pasta que some durante a leitura não é erro",
+      "arquivo": "hooks/agentes.py",
+      "de": "    with contextlib.suppress(FileNotFoundError), os.scandir(pasta) as itens:\n",
+      "para": "    with os.scandir(pasta) as itens:\n",
+      "testes": ["tests.test_agentes_copia_por_link.Bordas.test_pasta_que_some_na_leitura_nao_recusa"]
+    },
+    {
+      "id": "M8",
+      "guarda": "sem o arquivo de objetos emprestados, a cópia é própria",
+      "arquivo": "hooks/agentes.py",
+      "de": "    except FileNotFoundError:\n        return False\n    except UnicodeDecodeError:\n",
+      "para": "    except FileNotFoundError:\n        return True\n    except UnicodeDecodeError:\n",
+      "testes": ["tests.test_agentes_copia_por_link.Aceita.test_clone_comum"]
+    },
+    {
+      "id": "M9",
+      "guarda": "o caminho que não é texto UTF-8 recusa",
+      "arquivo": "hooks/agentes.py",
+      "de": "    except UnicodeDecodeError:\n        return True\n    if texto is None:",
+      "para": "    except UnicodeDecodeError:\n        return False\n    if texto is None:",
+      "testes": ["tests.test_agentes_copia_por_link.Bordas.test_alternates_que_nao_e_arquivo_ou_nao_e_texto_recusa"]
+    },
+    {
+      "id": "M10",
+      "guarda": "o alternates que não é arquivo comum recusa",
+      "arquivo": "hooks/agentes.py",
+      "de": "    if texto is None:  # não é arquivo comum",
+      "para": "    if False:  # não é arquivo comum",
+      "testes": ["tests.test_agentes_copia_por_link.Bordas.test_alternates_que_nao_e_arquivo_ou_nao_e_texto_recusa"]
+    },
+    {
+      "id": "M11",
+      "guarda": "a linha vazia não empresta nada",
+      "arquivo": "hooks/agentes.py",
+      "de": "if linha and not linha.startswith(\"#\")]\n    return not all(",
+      "para": "if not linha.startswith(\"#\")]\n    return not all(",
+      "testes": ["tests.test_agentes_copia_por_link.Bordas.test_alternates_vazio_ou_so_comentario_aceita"]
+    },
+    {
+      "id": "M12",
+      "guarda": "o comentário não empresta nada",
+      "arquivo": "hooks/agentes.py",
+      "de": "if linha and not linha.startswith(\"#\")]\n    return not all(",
+      "para": "if linha]\n    return not all(",
+      "testes": ["tests.test_agentes_copia_por_link.Bordas.test_alternates_vazio_ou_so_comentario_aceita"]
+    },
+    {
+      "id": "M13",
+      "guarda": "a base ao lado de outra pasta não a libera",
+      "arquivo": "hooks/agentes.py",
+      "de": "    return not all(da_base.fullmatch(",
+      "para": "    return not any(da_base.fullmatch(",
+      "testes": ["tests.test_agentes_copia_por_link.Recusa.test_base_e_outra_copia_juntas_recusa"]
+    },
+    {
+      "id": "M14",
+      "guarda": "só o caminho inteiro da base vale",
+      "arquivo": "hooks/agentes.py",
+      "de": "    return not all(da_base.fullmatch(",
+      "para": "    return not all(da_base.match(",
+      "testes": ["tests.test_agentes_copia_por_link.Bordas.test_nome_fora_da_forma_da_base_recusa"]
+    },
+    {
+      "id": "M15",
+      "guarda": "a base por link para outra cópia não vale: conta o caminho real",
+      "arquivo": "hooks/agentes.py",
+      "de": "fullmatch(os.path.realpath(os.path.join(objetos, linha)))",
+      "para": "fullmatch(os.path.normpath(os.path.join(objetos, linha)))",
+      "testes": ["tests.test_agentes_copia_por_link.Bordas.test_base_por_link_para_outra_copia_recusa"]
+    },
+    {
+      "id": "M16",
+      "guarda": "a base fica na pasta de estado que a ferramenta usa",
+      "arquivo": "hooks/agentes.py",
+      "de": "os.path.join(os.environ.get(\"XDG_STATE_HOME\") or",
+      "para": "os.path.join(None or",
+      "testes": ["tests.test_agentes_copia_por_link.Bordas.test_base_no_estado_do_xdg_aceita_e_no_outro_recusa"]
+    }
+  ]
+}
