@@ -68,5 +68,25 @@ class FaixaAscii(Ambiente, unittest.TestCase):
         self.assertEqual((self.estado / "localidade").read_text(), "sem C.UTF-8 C sem\n")
 
 
+class RefComRefs(Ambiente, unittest.TestCase):
+    """FECHAR-REF-COM-REFS: `refs/...` no lugar do nome da branch é recusado com o nome certo a usar, no ensaio e na rodada real."""
+
+    def test_ref_completa_e_recusada_no_ensaio_e_na_rodada_real(self):
+        for ref in ("refs/remotes/origin/melhoria/x", "refs/heads/melhoria/x"):
+            for rodar in (self.ensaio, self.fechar):
+                with self.subTest(ref=ref, rodar=rodar.__name__):
+                    r = rodar("p1", "--ref", ref)
+                    self.assert_parou(r, "--ref pede só o nome da branch")
+                    self.assertNotIn("origin/refs/", r.stderr)
+                    self.assertEqual(self.chamadas(), [])
+
+    def test_item_de_lote_com_ref_completa_e_recusado(self):
+        for rodar in (self.ensaio, self.fechar):
+            with self.subTest(rodar=rodar.__name__):
+                r = rodar("--lote", "p1:melhoria/x", "p2:refs/heads/melhoria/y")
+                self.assert_parou(r, "--lote: o item p2:refs/heads/melhoria/y pede só o nome da branch")
+                self.assertEqual(self.chamadas(), [])
+
+
 if __name__ == "__main__":
     unittest.main()

@@ -372,6 +372,7 @@ if [ "$lote" = 1 ]; then
     if [ "$ped_it" = "$item" ] || ! [[ "$ped_it" =~ ^[A-Za-z0-9][A-Za-z0-9._-]{0,79}$ ]]; then die "--lote: item fora da forma <pedido>:<branch>: $item"; fi
     git check-ref-format --branch "$br_it" >/dev/null 2>&1 || die "--lote: branch inválida no item $item"
     case "$br_it" in main|master|develop|homolog) die "--lote: a branch do item não pode ser $br_it (R-FLUXO)" ;; esac
+    case "$br_it" in refs/*) die "--lote: o item $item pede só o nome da branch, sem refs/heads/ nem refs/remotes/origin/" ;; esac
     case "$vistas" in *" $br_it "*) die "--lote: a branch $br_it aparece duas vezes" ;; esac
     vistas="$vistas$br_it "
   done
@@ -415,6 +416,8 @@ if [ "$lote" = 1 ]; then ref="lote"; fi  # só para as checagens de nome abaixo
 [ "$limpar" = 0 ] || [ "$sem_limpar" = 0 ] || die "--limpar e --sem-limpar não combinam: um só roda a limpeza, o outro a pula"
 [ "$limpar" = 0 ] || [ -z "$copia_principal" ] || die "--principal não combina com --limpar: a busca dos pareceres é do passo 1, que o --limpar não roda"
 case "$ref" in main|master|develop|homolog) die "a branch da entrega não pode ser $ref (R-FLUXO, R-VERIFY)" ;; esac
+# FECHAR-REF-COM-REFS: o nome completo viraria origin/refs/..., que não existe, e a mensagem mandaria buscar isso.
+case "$ref" in refs/*) die "--ref pede só o nome da branch, sem refs/heads/ nem refs/remotes/origin/ (recebi: $ref); nada foi feito" ;; esac
 # Branch de integração do projeto: a primeira palavra entre crases na linha do CLAUDE.md da raiz que cita "integração"; sem a linha, só a lista fixa.
 raiz_proj=$(git rev-parse --show-toplevel 2>/dev/null || true)
 if [ -n "$raiz_proj" ] && [ -f "$raiz_proj/CLAUDE.md" ]; then
