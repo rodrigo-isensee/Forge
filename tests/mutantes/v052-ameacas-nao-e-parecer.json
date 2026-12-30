@@ -56,8 +56,8 @@
       "id": "MA-M6",
       "guarda": "ENTREGA-MODELO-DE-AMEACAS-COMO-PARECER (E900.891): link e executável seguem cobrados",
       "arquivo": "bin/forge-check",
-      "de": "    if not entrada.startswith(\"100644 blob \"):\n",
-      "para": "    if False:\n",
+      "de": "    return (modo, busca) == (\"100644\", 1)\n",
+      "para": "    return busca == 1\n",
       "testes": [
         "tests.test_conferencia_dois_pedidos.ModeloDeAmeacasNaoEParecer.test_link_e_executavel_seguem_cobrados"
       ]
@@ -66,8 +66,8 @@
       "id": "MA-M7",
       "guarda": "ENTREGA-MODELO-DE-AMEACAS-COMO-PARECER (E900.891): o git que falha ao ler o texto não isenta",
       "arquivo": "bin/forge-check",
-      "de": "f\"{head}:{nome}\", \"--\", ambiente={\"LC_ALL\": \"C\"})[0] == 1\n",
-      "para": "f\"{head}:{nome}\", \"--\", ambiente={\"LC_ALL\": \"C\"})[0] != 0\n",
+      "de": "    return (modo, busca) == (\"100644\", 1)\n",
+      "para": "    return modo == \"100644\" and busca != 0\n",
       "testes": [
         "tests.test_conferencia_dois_pedidos.ModeloDeAmeacasNaoEParecer.test_git_que_falha_segue_recusado"
       ]
@@ -76,8 +76,8 @@
       "id": "MA-M8",
       "guarda": "ENTREGA-MODELO-DE-AMEACAS-COMO-PARECER (E900.891): o parecer de verdade gravado na pasta do modelo segue cobrado",
       "arquivo": "bin/forge-check",
-      "de": "    return git(raiz, \"grep\", \"-q\", \"-a\", \"-i\", \"-E\", \"-e\", LINHA_DE_PARECER,",
-      "para": "    return True or git(raiz, \"grep\", \"-q\", \"-a\", \"-i\", \"-E\", \"-e\", LINHA_DE_PARECER,",
+      "de": "    return (modo, busca) == (\"100644\", 1)\n",
+      "para": "    return modo == \"100644\"\n",
       "testes": [
         "tests.test_conferencia_dois_pedidos.ModeloDeAmeacasNaoEParecer.test_parecer_na_pasta_do_modelo_segue_cobrado"
       ]
