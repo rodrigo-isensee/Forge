@@ -9,10 +9,12 @@ Não publica, não grava status e não decide aprovação: o `forge-check pr` co
 junção: o commit só toca o documento do papel; o texto é o publicado pelo papel neste head (`forge_pareceres.vigentes`: conta dona,
 registro do `publicar`, sha256 do comentário); nenhum parecer exigido (agregado `pareceres`) ou publicado falta nem vem de duas
 cópias; e a raiz não tem mudança no índice nem operação do git em curso (cherry-pick, revert, merge ou rebase parado). O envio leva só a branch, por extenso e sem etiquetas.
-Saída: `<contexto> commit=<sha>` por parecer e `fim=ok pr=<n> pareceres=<n> envios=1 head=<sha>` (0), ou o motivo (1).
+Saída: `<contexto> commit=<sha>` por parecer, a linha `parecer conferido` de cada um, pronta para o `## Histórico` do pedido (quem
+grava é a sessão principal), e `fim=ok pr=<n> pareceres=<n> envios=1 head=<sha>` (0), ou o motivo (1).
 Reversão: apagar este arquivo; a receita volta a um envio por parecer."""
 import argparse
 import contextlib
+import datetime
 import hashlib
 import os
 import re
@@ -56,7 +58,7 @@ def git(raiz, *args):
 
 
 def commit_da_copia(raiz, copia, head, nomes):
-    """(tipo, commit, sha256 do texto) do parecer no HEAD da `copia`, trazido para a raiz sem ref: um commit só sobre o `head`, com
+    """(tipo, commit, sha256 do texto, caminho) do parecer no HEAD da `copia`, trazido para a raiz sem ref: um commit só sobre o `head`, com
     um arquivo comum, de um dos `nomes`, na pasta de um papel; senão, Recusa."""
     copia = Path(copia).resolve()
     commit = fp.git_lido(copia, "rev-parse", "HEAD")[1].strip()
@@ -72,7 +74,7 @@ def commit_da_copia(raiz, copia, head, nomes):
     if not (tipo and fp.e_parecer(nome) and campos[0].split()[1] == "100644" and arquivo in nomes):
         raise fp.Recusa(f"{str(copia)!r}: o commit {commit[:7]} não toca só o documento do papel ({' ou '.join(nomes)})")
     texto = fp.git_lido(raiz, "cat-file", "blob", f"{commit}:{nome}")[1]
-    return tipo, commit, hashlib.sha256(fp.normalizar(texto).encode()).hexdigest()
+    return tipo, commit, hashlib.sha256(fp.normalizar(texto).encode()).hexdigest(), nome
 
 
 def exigidos(raiz, head):
@@ -109,11 +111,11 @@ def juntar(raiz, pedido, copias):
         raise fp.Recusa(f"{branch}: branch protegida só muda por PR (R-FLUXO)")
     pr = fp.pr_aberto(raiz, branch, head)["number"]
     nomes = (f"{pedido}.md", f"{branch.partition('/')[2]}.md")  # os dois nomes que a receita dá ao documento
-    juntos = {tipo: (commit, sha256) for tipo, commit, sha256 in (commit_da_copia(raiz, c, head, nomes) for c in copias)}
+    juntos = {tipo: resto for tipo, *resto in (commit_da_copia(raiz, c, head, nomes) for c in copias)}
     if len(juntos) != len(copias):
         raise fp.Recusa("mais de uma cópia com o mesmo tipo de parecer; passe uma por papel")
     vigentes = fp.vigentes(raiz, pr, head, pedido)
-    for tipo, (_, sha256) in juntos.items():
+    for tipo, (_, sha256, _) in juntos.items():
         _, motivo, origem, publicado, *_ = vigentes.get(tipo, (None, "nenhum status no PR", None, None))
         if (origem, publicado) != (head, sha256):
             raise fp.Recusa(f"{fp.CONTEXTOS[tipo]}: sem publicação deste texto no head {head[:7]} ({motivo}); o papel publica antes")
@@ -137,7 +139,11 @@ def juntar(raiz, pedido, copias):
         git(raiz, *envio)
     except (fp.Recusa, subprocess.TimeoutExpired) as e:
         raise fp.Recusa(f"{e}\nos pareceres estão juntados aqui, falta só o envio: git {' '.join(envio)}") from None
+    hora = datetime.datetime.now().astimezone().strftime("%Y-%m-%d %H:%M")
+    # o caminho do documento na linha: a branch de outro item do pedido sabe que o parecer não é dela (K-156)
     return [f"{fp.CONTEXTOS[tipo]} commit={c}" for tipo, c in zip(ordem, novos)] + [
+        f"- {hora}: PR {pr} parecer conferido {c} ({tipo}, {juntos[tipo][2]}, {vigentes[tipo][0]} sobre {head}); enviado"
+        for tipo, c in zip(ordem, novos)] + [
         f"fim=ok pr={pr} pareceres={len(novos)} envios=1 head={novos[-1]}"]
 
 

@@ -1,0 +1,10 @@
+{
+  "pedido": "v052",
+  "executor": "unittest",
+  "mutantes": [
+    {"id": "EUR1", "guarda": "a linha de parecer conferido cita o commit junto na branch, não o da cópia do revisor", "arquivo": "bin/forge-enviar-pareceres", "de": "parecer conferido {c} (", "para": "parecer conferido {juntos[tipo][0]} (", "testes": ["tests.test_pareceres_envio_unico.EnvioUnico.test_imprime_a_linha_de_parecer_conferido_de_cada_papel"]},
+    {"id": "EUR2", "guarda": "a linha traz o veredito publicado, nunca um aprovado fixo", "arquivo": "bin/forge-enviar-pareceres", "de": "{vigentes[tipo][0]} sobre {head}", "para": "aprovado sobre {head}", "testes": ["tests.test_pareceres_envio_unico.EnvioUnico.test_imprime_a_linha_de_parecer_conferido_de_cada_papel"]},
+    {"id": "EUR3", "guarda": "a recusa do publicar diz o caminho do frontmatter, não a forma genérica", "arquivo": "bin/forge-check", "de": "f\".forge/pareceres/{campos.get('pedido', '<pedido>')}/{campos.get('tipo', '<tipo>')}.md\"", "para": "\".forge/pareceres/<pedido>/<tipo>.md\"", "testes": ["tests.test_forge_pareceres.Comando.test_recusa_do_caminho_diz_o_caminho_certo"]},
+    {"id": "EUR4", "guarda": "o brief do revisor não o manda enviar o parecer sozinho", "arquivo": "bin/forge-check", "de": "também o parecer sozinho; só com a junção recusada", "para": "só com o parecer sozinho na rodada ou a junção recusada", "testes": ["tests.test_brief_envio_do_parecer.EnvioComoNaSkill.test_passos_na_ordem_da_skill"]}
+  ]
+}

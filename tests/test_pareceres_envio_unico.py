@@ -130,6 +130,26 @@ class EnvioUnico(tfp.GhFalso):
         r = self.rodar("faltam: parecer-qa")
         self.assertEqual((r.returncode, self.envios()), (0, 1), r.stderr)
 
+    def test_imprime_a_linha_de_parecer_conferido_de_cada_papel(self):
+        """v052 E900.1297: a linha sai pronta para o `## Histórico`, com o commit junto (não o da cópia), e o `forge-check` a lê."""
+        self.revisor("review"), self.revisor("qa", "reprovado"), self.revisor("revisao-seguranca")
+        r = self.rodar("faltam: parecer-qa")
+        linhas = [linha for linha in r.stdout.splitlines() if linha.startswith("- ")]
+        commits = self.git("rev-list", "--reverse", f"{self.sha}..HEAD").split()
+        self.assertEqual((len(linhas), len(commits)), (3, 3), r.stdout + r.stderr)
+        for linha, tipo, c in zip(linhas, PASTA, commits):
+            with self.subTest(tipo=tipo):
+                veredito = "reprovado" if tipo == "qa" else "aprovado"
+                self.assertRegex(linha, rf"^- \d{{4}}-\d\d-\d\d \d\d:\d\d: PR 7 parecer conferido {c} "
+                                        rf"\({tipo}, {PASTA[tipo]}/v9\.md, {veredito} sobre {self.sha}\); enviado$")
+                self.assertEqual(tfp.fc().PARECER_CONFERIDO.match(linha)[1], c)
+
+    def test_parecer_sozinho_sai_pelo_mesmo_comando(self):
+        self.revisor("qa")
+        r = self.rodar()
+        self.assertEqual((r.returncode, self.envios()), (0, 1), r.stderr)
+        self.assertEqual(r.stdout.count(" parecer conferido "), 1)
+
     def test_recusa_a_falta_de_um_exigido_nao_publicado(self):
         self.revisor("review"), self.revisor("qa")
         self.recusa(self.rodar("faltam: parecer-seguranca"), "falta o commit de: parecer-seguranca")
@@ -485,6 +505,11 @@ class Receita(unittest.TestCase):
         texto = (tfp.RAIZ / "skills" / "briefs-e-conferencia" / "envio-de-parecer.md").read_text(encoding="utf-8")
         self.assertIn("forge-enviar-pareceres <pedido>", texto)
         self.assertIn("o sha do commit na cópia do revisor não serve para o `parecer conferido`", texto)
+        self.assertIn("Parecer sozinho na rodada sai pelo mesmo comando", texto)
+
+    def test_a_volta_do_autor_e_um_push_so(self):
+        texto = (tfp.RAIZ / "skills" / "briefs-e-conferencia" / "autor-ate-o-merge.md").read_text(encoding="utf-8")
+        self.assertIn("o conserto dos três portões, o do CI vermelho e o do conflito, e faz um `git push` só, no fim", texto)
 
 
 if __name__ == "__main__":

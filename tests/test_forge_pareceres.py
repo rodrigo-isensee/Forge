@@ -1905,8 +1905,11 @@ class Comando(GhFalso):
         self.recusa(self.grava(parecer(self.sha, tipo="qa"), tipo="review"), "iguais ao caminho")
         self.recusa(self.grava(parecer(self.sha, tipo="plano-tecnico"), tipo="plano-tecnico"), "iguais ao caminho")
 
+    def test_recusa_do_caminho_diz_o_caminho_certo(self):  # v052 E900.1297: a pasta com o nome da branch custava uma volta
+        self.recusa(self.grava(parecer(self.sha, pedido="v8", tipo="qa")), "use .forge/pareceres/v8/qa.md, com `pedido:`")
+
     def test_arquivo_ausente(self):
-        self.recusa(self.repo / ".forge" / "pareceres" / PEDIDO / "review.md", "use .forge/pareceres/")
+        self.recusa(self.repo / ".forge" / "pareceres" / PEDIDO / "review.md", "use .forge/pareceres/<pedido>/<tipo>.md")
 
     def test_sem_frontmatter(self):
         self.recusa(self.grava("# Review sem frontmatter\n"), "use .forge/pareceres/")
