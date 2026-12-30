@@ -46,6 +46,34 @@ class DecisaoPorJuncao(unittest.TestCase):
             "trecho-com-a-quebra": (PEDIDO, troca(" nota\n", "")),
         }, 2)
 
+    def test_pedido_com_quebra_dupla_recusa(self):
+        """v052 E900.1181: no arquivo de quebra CRLF, vale a leitura com a quebra simples somada à do texto como está."""
+        pedido = PEDIDO.replace("\n", "\r\n")
+        self.conferir({
+            "uma-ocorrencia": (pedido, troca(" nota", "")),
+            "trecho-de-duas-linhas": (pedido, troca("DO nota\n DONO", "DO DONO")),
+            "segunda-da-lista": (pedido, {"edits": [troca("aberto", "aberto hoje"), troca(" nota", "")]}),
+            "so-no-texto-como-esta": (pedido, troca("nota\r\n DONO", "DONO")),
+        }, 2)
+
+    def test_edicao_em_pedido_com_quebra_dupla_segue_livre(self):
+        pedido = PEDIDO.replace("\n", "\r\n")
+        self.conferir({
+            "fim-de-linha": (pedido, troca(" aviso", "")),
+            "duas-linhas-comuns": (pedido, troca(" aviso\nDECISÃO", " x\nDECISÃO")),
+            "longe-da-decisao-que-ja-existe": (COM_DECISAO.replace("\n", "\r\n"), troca(" aviso", "")),
+        }, 0)
+
+    def test_o_write_do_pedido_com_quebra_dupla_segue_como_antes(self):
+        """O Write grava o `content` como veio: o mesmo texto de quebra CRLF não conta decisão nova."""
+        pasta = Path(tempfile.mkdtemp(prefix="forge-juncao-"))
+        self.addCleanup(shutil.rmtree, pasta, True)
+        pedido = pasta / "docs" / "pedidos" / "p1.md"
+        pedido.parent.mkdir(parents=True)
+        texto = COM_DECISAO.replace("\n", "\r\n")
+        pedido.write_bytes(texto.encode("utf-8"))
+        self.assertFalse(conformidade.acrescenta_decisao(str(pedido), {"content": texto}))
+
     def test_apagar_sem_formar_decisao_segue_livre(self):
         self.conferir({
             "fim-de-linha": (PEDIDO, troca(" aviso", "")),

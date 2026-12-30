@@ -121,6 +121,26 @@
       "testes": [
         "tests.test_edicao_texto_vazio.EdicaoTextoVazio.test_vazio_e_muitas_trocas_convertem_de_novo"
       ]
+    },
+    {
+      "id": "M1181A",
+      "guarda": "E900.1181 a linha protegida é conferida também com a quebra simples",
+      "arquivo": "hooks/conformidade.py",
+      "de": "for texto in {antes, quebra_simples(antes)}",
+      "para": "for texto in {antes}",
+      "testes": [
+        "tests.test_edicao_texto_vazio.EdicaoTextoVazio.test_pedido_com_quebra_dupla_recusa"
+      ]
+    },
+    {
+      "id": "M1181B",
+      "guarda": "E900.1181 a leitura do texto como está segue valendo na linha protegida",
+      "arquivo": "hooks/conformidade.py",
+      "de": "for texto in {antes, quebra_simples(antes)}",
+      "para": "for texto in {quebra_simples(antes)}",
+      "testes": [
+        "tests.test_edicao_texto_vazio.EdicaoTextoVazio.test_pedido_com_quebra_dupla_recusa"
+      ]
     }
   ]
 }

@@ -46,6 +46,25 @@ class EdicaoTextoVazio(unittest.TestCase):
             "das-aspas": (pedido, troca(' "x"', "", replace_all=True)),
         }, 2)
 
+    def test_pedido_com_quebra_dupla_recusa(self):
+        """v052 E900.1181: no arquivo de quebra CRLF, vale a leitura com a quebra simples somada à do texto como está."""
+        pedido = PEDIDO.replace("\n", "\r\n")
+        self.conferir({
+            "junta-a-linha-de-cima": (pedido, troca(" \u201choje\u201d", "")),
+            "trecho-de-duas-linhas": (pedido, troca("\u201choje\u201d\n- 2026", "\u201choje\u201d 2026")),
+            "segunda-da-lista": (pedido, {"edits": [troca("item dois", "item 2"), troca(" \u201choje\u201d", "")]}),
+            "so-no-texto-como-esta": (pedido, troca("a\r\n- fim", "b\r\n- fim")),
+        }, 2)
+
+    def test_edicao_em_pedido_com_quebra_dupla_segue_livre(self):
+        pedido = PEDIDO.replace("\n", "\r\n")
+        self.conferir({
+            "fim-de-linha-comum": (pedido, troca(" com nota", "")),
+            "duas-linhas-comuns": (pedido, troca(" com nota\nitem dois", "")),
+            "texto-novo-na-linha-de-cima": (pedido, troca(" \u201choje\u201d", " ontem")),
+            "linha-nova-no-fim": (pedido, troca("- fim da lista", "- fim da lista\n- nota")),
+        }, 0)
+
     def test_apagar_longe_da_linha_protegida_segue_livre(self):
         self.conferir({
             "fim-de-linha-comum": troca(" com nota", ""),
