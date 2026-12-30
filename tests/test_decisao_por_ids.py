@@ -130,11 +130,13 @@ class NoBrief(ComPedido):
 
 class NaVolta(_SemTestesHerdados):
     """v052 E900.1244: o brief de volta traz a decisão do item do Entregar anterior e a do item citado num achado."""
-    DO_ANTERIOR = 'DECISÃO DO DONO (2026-01-03 10:00): itens: E2: "escreva em português".'
+    DO_ANTERIOR = 'DECISÃO DO DONO (2026-01-03 10:00): itens: OP5: "escreva em português".'  # OP5 não é etapa: o Entregar novo não o repete
     DO_ACHADO = 'DECISÃO DO DONO (2026-01-03 10:01): itens: OP7: "use a função f".'
     DE_OUTRO = 'DECISÃO DO DONO (2026-01-03 10:02): itens: OP8: "outro item".'
 
     def test_volta_traz_a_do_anterior_e_a_do_achado(self):
+        anterior = self.brief_anterior.read_text(encoding="utf-8")
+        self.brief_anterior.write_text(anterior.replace("- Documentação do recurso A", "- Documentação do OP5"), encoding="utf-8")
         with self.pedido.open("a", encoding="utf-8") as f:
             f.write("\n".join((self.DO_ANTERIOR, self.DO_ACHADO, self.DE_OUTRO)) + "\n")
         self.parecer(corpo="## Achados\n- A1 (bloqueante) src/app.txt:3 · o OP7 perde o erro\n")
@@ -169,11 +171,13 @@ class Casamento(unittest.TestCase):
 
     def test_forma_do_id_nao_esconde_o_item(self):
         self.conferir(True, [("itens: OP2", "**OP2**."), ("itens: `OP2`, `DC4`", "faça DC4;"), ("ITENS : op2", "OP2"), ("item: OP2", "(OP2)"),
-                             ("itens: SUG-ABC", "cartão SUG-ABC"), ("itens: [OP2]", "OP2/DC4"), ("**itens:** OP2", "OP2")])
+                             ("itens: SUG-ABC", "cartão SUG-ABC"), ("itens: [OP2]", "OP2/DC4"), ("**itens:** OP2", "OP2"),
+                             ("vale para os itens: SUG-ABC", "cartão SUG-ABC")])  # no meio da frase não há dúvida: só o ID casa
 
     def test_todos_os_da_lista_valem(self):
-        self.conferir(True, [(f"itens: {lista}", "DC4") for lista in ("OP2, DC4", "OP2 e DC4", "OP2, e DC4", "OP2; DC4", "OP2/DC4",
-                                                                    "OP2 (parcial), DC4", "OP2. itens: DC4")])
+        listas = ("OP2, DC4", "OP2 e DC4", "OP2, e DC4", "OP2; DC4", "OP2/DC4", "OP2 (parcial), DC4", "OP2. itens: DC4")
+        for campo in ("itens:", "vale para os itens:"):  # no meio da frase não há dúvida: só o ID casa
+            self.conferir(True, [(f"{campo} {lista}", "DC4") for lista in listas])
 
     def test_item_e_subitem(self):
         self.conferir(True, [("itens: OP2", "OP2.1"), ("itens: OP2.1", "OP2")])
