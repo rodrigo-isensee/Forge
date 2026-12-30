@@ -6,7 +6,7 @@
       "id": "G1",
       "guarda": "a promoção usa o git das outras ferramentas",
       "arquivo": "scripts/promover-homolog.py",
-      "de": "codigo, saida = forge_check().git(\".\", *args, bruto=True, ambiente=SEM_SUBSTITUICAO)",
+      "de": "codigo, saida = forge_check().git(\".\", *args, bruto=True, ambiente=SEM_SUBSTITUICAO | dict(ambiente))",
       "para": "codigo, saida = (lambda r: (r.returncode, r.stdout))(subprocess.run([\"git\", *args], capture_output=True))",
       "testes": [
         "tests.test_promover_git_limpo.MesmoGit.test_busca_usa_a_rede_do_usuario_com_a_mesma_saida"
@@ -116,8 +116,8 @@
       "id": "G12",
       "guarda": "o nome de chave fora do UTF-8 também se lê",
       "arquivo": "scripts/promover-homolog.py",
-      "de": "\"--name-only\", \"-z\", cru=True)",
-      "para": "\"--name-only\", \"-z\")",
+      "de": "\"--name-only\", \"-z\", cru=True, ",
+      "para": "\"--name-only\", \"-z\", ",
       "testes": [
         "tests.test_promover_git_limpo.MesmoGit.test_cada_chave_de_copia_parcial_basta"
       ]

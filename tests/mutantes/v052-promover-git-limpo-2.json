@@ -4,10 +4,10 @@
   "mutantes": [
     {
       "id": "V1",
-      "guarda": "o grupo de remotos com o nome do origin para antes da busca",
+      "guarda": "a chave que desvia a busca para antes dela",
       "arquivo": "scripts/promover-homolog.py",
-      "de": "    if \"remotes.origin\" in nomes:",
-      "para": "    if False:",
+      "de": "        if chave in nomes:",
+      "para": "        if False:",
       "testes": [
         "tests.test_promover_git_limpo.MesmoGit.test_grupo_com_o_nome_do_remoto_e_recusado_venha_de_onde_vier"
       ]
@@ -36,10 +36,130 @@
       "id": "V4",
       "guarda": "o stderr do git não chega a quem roda a promoção",
       "arquivo": "scripts/promover-homolog.py",
-      "de": "codigo, saida = forge_check().git(\".\", *args, bruto=True, ambiente=SEM_SUBSTITUICAO)",
+      "de": "codigo, saida = forge_check().git(\".\", *args, bruto=True, ambiente=SEM_SUBSTITUICAO | dict(ambiente))",
       "para": "codigo, saida = (lambda r: (r.returncode, r.stdout))(subprocess.run([\"git\", *args], stdout=subprocess.PIPE, env=os.environ | SEM_SUBSTITUICAO))",
       "testes": [
         "tests.test_promover_homolog.RefsPeloNomeInteiro.test_git_do_script_sem_o_aviso_de_descontinuado_no_stderr"
+      ]
+    },
+    {
+      "id": "V5",
+      "guarda": "a conferência lê também a config do ambiente, como a busca",
+      "arquivo": "scripts/promover-homolog.py",
+      "de": "if forge_check().GIT_CONFIG_DO_AMBIENTE.fullmatch(k)}",
+      "para": "if False}",
+      "testes": [
+        "tests.test_promover_git_limpo.MesmoGit.test_grupo_com_o_nome_do_remoto_e_recusado_venha_de_onde_vier"
+      ]
+    },
+    {
+      "id": "V6",
+      "guarda": "outro transporte no origin é recusado",
+      "arquivo": "scripts/promover-homolog.py",
+      "de": "(\"remotes.origin\", \"remote.origin.vcs\", ",
+      "para": "(\"remotes.origin\", ",
+      "testes": [
+        "tests.test_promover_git_limpo.MesmoGit.test_outra_chave_que_desvia_a_busca_e_recusada"
+      ]
+    },
+    {
+      "id": "V7",
+      "guarda": "o pacote de outro endereço é recusado",
+      "arquivo": "scripts/promover-homolog.py",
+      "de": "\"remote.origin.vcs\", \"fetch.bundleuri\")",
+      "para": "\"remote.origin.vcs\")",
+      "testes": [
+        "tests.test_promover_git_limpo.MesmoGit.test_outra_chave_que_desvia_a_busca_e_recusada"
+      ]
+    },
+    {
+      "id": "V8",
+      "guarda": "o endereço que não é o do manifesto para antes da busca",
+      "arquivo": "scripts/promover-homolog.py",
+      "de": "    if not re.fullmatch(forma, endereco, re.ASCII | re.IGNORECASE):",
+      "para": "    if False:",
+      "testes": [
+        "tests.test_promover_git_limpo.BuscaDoRepositorioCerto.test_endereco_trocado_e_recusado_venha_de_onde_vier"
+      ]
+    },
+    {
+      "id": "V9",
+      "guarda": "a letra fora do ASCII não casa com a do manifesto",
+      "arquivo": "scripts/promover-homolog.py",
+      "de": "endereco, re.ASCII | re.IGNORECASE)",
+      "para": "endereco, re.IGNORECASE)",
+      "testes": [
+        "tests.test_promover_git_limpo.FormaDoEndereco.test_o_que_o_git_le_de_outro_jeito_para"
+      ]
+    },
+    {
+      "id": "V10",
+      "guarda": "o endereço em outra caixa é o mesmo repositório",
+      "arquivo": "scripts/promover-homolog.py",
+      "de": "endereco, re.ASCII | re.IGNORECASE)",
+      "para": "endereco, re.ASCII)",
+      "testes": [
+        "tests.test_promover_git_limpo.FormaDoEndereco.test_https_e_ssh_do_repositorio_passam"
+      ]
+    },
+    {
+      "id": "V11",
+      "guarda": "o usuário do https é lista fechada",
+      "arquivo": "scripts/promover-homolog.py",
+      "de": "CREDENCIAL = r\"[A-Za-z0-9._~!$&'()*+,;=:%-]+\"",
+      "para": "CREDENCIAL = r\"[^@]+\"",
+      "testes": [
+        "tests.test_promover_git_limpo.FormaDoEndereco.test_o_que_o_git_le_de_outro_jeito_para"
+      ]
+    },
+    {
+      "id": "V12",
+      "guarda": "o usuário do ssh é lista fechada",
+      "arquivo": "scripts/promover-homolog.py",
+      "de": "USUARIO_SSH = r\"[A-Za-z0-9_][A-Za-z0-9._-]*\"",
+      "para": "USUARIO_SSH = r\"[A-Za-z0-9_][A-Za-z0-9._%-]*\"",
+      "testes": [
+        "tests.test_promover_git_limpo.FormaDoEndereco.test_o_que_o_git_le_de_outro_jeito_para"
+      ]
+    },
+    {
+      "id": "V13",
+      "guarda": "a busca ignora o mapa de branches da config",
+      "arquivo": "scripts/promover-homolog.py",
+      "de": "\"--refmap=\", \"origin\", ",
+      "para": "\"origin\", ",
+      "testes": [
+        "tests.test_promover_git_limpo.BuscaDoRepositorioCerto.test_mapa_de_branches_da_copia_nao_vale"
+      ]
+    },
+    {
+      "id": "V14",
+      "guarda": "a busca não traz tag, diga a config o que disser",
+      "arquivo": "scripts/promover-homolog.py",
+      "de": "git(\"fetch\", \"--no-tags\", ",
+      "para": "git(\"fetch\", ",
+      "testes": [
+        "tests.test_promover_git_limpo.BuscaDoRepositorioCerto.test_mapa_de_branches_da_copia_nao_vale"
+      ]
+    },
+    {
+      "id": "V15",
+      "guarda": "a homolog, base da comparação, vem da busca",
+      "arquivo": "scripts/promover-homolog.py",
+      "de": "BRANCHES_LIDAS = (\"develop\", \"homolog\", \"main\")",
+      "para": "BRANCHES_LIDAS = (\"develop\", \"main\")",
+      "testes": [
+        "tests.test_promover_git_limpo.BuscaDoRepositorioCerto.test_mapa_de_branches_da_copia_nao_vale"
+      ]
+    },
+    {
+      "id": "V16",
+      "guarda": "a main, base do forge-check pr, vem da busca",
+      "arquivo": "scripts/promover-homolog.py",
+      "de": "BRANCHES_LIDAS = (\"develop\", \"homolog\", \"main\")",
+      "para": "BRANCHES_LIDAS = (\"develop\", \"homolog\")",
+      "testes": [
+        "tests.test_promover_git_limpo.BuscaDoRepositorioCerto.test_mapa_de_branches_da_copia_nao_vale"
       ]
     }
   ]

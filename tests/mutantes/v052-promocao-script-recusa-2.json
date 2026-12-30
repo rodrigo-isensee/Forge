@@ -56,7 +56,7 @@
       "id": "M22",
       "guarda": "o script não herda GIT_*",
       "arquivo": "scripts/promover-homolog.py",
-      "de": "forge_check().git(\".\", *args, bruto=True, ambiente=SEM_SUBSTITUICAO)",
+      "de": "forge_check().git(\".\", *args, bruto=True, ambiente=SEM_SUBSTITUICAO | dict(ambiente))",
       "para": "(lambda r: (r.returncode, r.stdout))(subprocess.run([\"git\", *args], capture_output=True, env=os.environ | SEM_SUBSTITUICAO))",
       "testes": [
         "tests.test_promover_homolog.RefsPeloNomeInteiro.test_estado_local_vale_no_worktree_e_com_git_common_dir_herdado"

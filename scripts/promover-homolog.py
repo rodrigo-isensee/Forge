@@ -29,8 +29,9 @@ release, a conferência recusa o clone com `git replace`, pai enxertado, histór
 porque o forge-check não os ignora. Só essas quatro formas: objeto adulterado à mão no clone não é detectado.
 --dry-run: roda só as leituras locais dos passos 1 a 3, o forge-check pr inclusive (nenhum fetch, nenhum gh, nenhum PR, nenhuma escrita) e descreve 4 a 7.
 Todo git roda pelo `git()` do bin/forge-check ao lado, como as outras ferramentas; param a cópia parcial (clone com --filter)
-e a que define um grupo de remotos com o nome do `origin` (`remotes.origin`).
-Sem --dry-run, antes do passo 1 roda `git fetch origin` (atualiza as refs remotas; é a única escrita local).
+e a que define `remotes.origin` (grupo de remotos), `remote.origin.vcs` ou `fetch.bundleURI`, que mudam o que a busca lê.
+Sem --dry-run, antes do passo 1 busca a develop, a homolog e a main do `origin` (atualiza as refs remotas; é a única escrita local),
+e só se o endereço dele, como o git o resolve, é o `repository` do .claude-plugin/plugin.json ao lado (https ou ssh).
 Código de saída: 0 pronta para o merge direto (checks obrigatórios verdes; ou dry-run sem problema); 1 parou (inclui
 check vermelho); 3 preparada, mas o rótulo do dono por vir (rode de novo); 4 checks pendentes ou ainda sem check,
 nada a mesclar (rode de novo).
@@ -67,6 +68,11 @@ PARECERES_DA_LEVA = ("docs/devops", "docs/security")  # com --base main, os gati
 OK = {"pass", "skipping"}
 SEM_SUBSTITUICAO = {"GIT_NO_REPLACE_OBJECTS": "1", "GIT_GRAFT_FILE": os.devnull}  # os objetos como o remoto os tem
 SHA40 = re.compile(r"[0-9a-f]{40}")
+MANIFESTO = Path(__file__).resolve().parent.parent / ".claude-plugin" / "plugin.json"  # o `repository` é o único que a busca lê
+DESVIAM_A_BUSCA = ("remotes.origin", "remote.origin.vcs", "fetch.bundleuri")  # grupo de remotos, outro transporte, outro endereço
+BRANCHES_LIDAS = ("develop", "homolog", "main")  # a main é a base do forge-check pr na release
+CREDENCIAL = r"[A-Za-z0-9._~!$&'()*+,;=:%-]+"  # RFC 3986: no https, o usuário e a senha antes do `@`
+USUARIO_SSH = r"[A-Za-z0-9_][A-Za-z0-9._-]*"  # sem `%`, que o git decodifica, nem delimitador de servidor
 
 
 def parar(msg, codigo=1):
@@ -84,12 +90,13 @@ def forge_check():
     return modulo
 
 
-def git(*args, ok_vazio=False, cru=False):
+def git(*args, ok_vazio=False, cru=False, ambiente=()):
     """O `git()` do forge-check na pasta atual (E900.955), com os objetos sem substituição; ele não devolve o stderr do git.
-    `cru`: a saída sem a troca de CR e CRLF por LF do modo texto (o arquivo como o git o guarda; E1.2436)."""
+    `cru`: a saída sem a troca de CR e CRLF por LF do modo texto (o arquivo como o git o guarda; E1.2436). `ambiente`: variáveis a
+    mais, só nesta chamada."""
     comando = f"git {' '.join(args)}"
     try:
-        codigo, saida = forge_check().git(".", *args, bruto=True, ambiente=SEM_SUBSTITUICAO)
+        codigo, saida = forge_check().git(".", *args, bruto=True, ambiente=SEM_SUBSTITUICAO | dict(ambiente))
     except subprocess.TimeoutExpired:
         parar(f"{comando} passou de {LIMITE_DO_GIT_S} s")
     except OSError as erro:  # sem o git ou sem o forge-check ao lado: nunca o git direto
@@ -104,16 +111,34 @@ def git(*args, ok_vazio=False, cru=False):
 
 
 def recusar_config_da_copia():
-    """Antes de qualquer passo, a config que muda o que a promoção lê para aqui, venha do arquivo que vier. Na cópia parcial, o
-    `git()` não busca o objeto que falta, e a leitura dele pareceria arquivo ausente. Com o grupo `remotes.origin`, a busca leria os
-    remotos do grupo no lugar do `origin`."""
-    nomes = git("config", "--list", "--name-only", "-z", cru=True).stdout.split("\0")
-    if "remotes.origin" in nomes:
-        parar("a config desta cópia define remotes.origin, um grupo com o nome do remoto, e a busca não leria o origin; ache a chave "
-              "com git config --show-origin --get-all remotes.origin, tire-a e rode de novo")
+    """Antes de qualquer passo, a config que muda o que a promoção lê para aqui, venha do arquivo que vier ou do ambiente, que a busca
+    também lê. Na cópia parcial, o `git()` não busca o objeto que falta, e a leitura dele pareceria arquivo ausente. As chaves de
+    `DESVIAM_A_BUSCA` fazem a busca ler outra coisa no lugar do endereço do `origin` ou além dele."""
+    do_ambiente = {k: v for k, v in os.environ.items() if forge_check().GIT_CONFIG_DO_AMBIENTE.fullmatch(k)}
+    nomes = git("config", "--list", "--name-only", "-z", cru=True, ambiente=do_ambiente).stdout.split("\0")
+    for chave in DESVIAM_A_BUSCA:
+        if chave in nomes:
+            parar(f"a config desta cópia define {chave}, e a busca não leria só o endereço do origin; ache a chave com "
+                  f"git config --show-origin --get-all {chave}, tire-a e rode de novo")
     if any(n.endswith((".promisor", ".partialclonefilter", "extensions.partialclone")) for n in nomes):
         parar("esta cópia é parcial (a config tem partialClone, partialclonefilter ou promisor): pode faltar objeto, e a "
               "promoção não o busca durante a leitura; rode numa cópia completa (git clone sem --filter)")
+
+
+def buscar():
+    """Atualiza a develop, a homolog e a main do `origin`, só do repositório do manifesto ao lado deste script. O endereço é o que a
+    busca usa, já com o `url.*.insteadOf` e a config do ambiente; a forma aceita é uma lista fechada, sem nada que o git leia de outro
+    jeito. As branches vão por extenso e o `--refmap=` vazio ignora o mapa da config (`remote.origin.fetch`). A recusa não mostra o
+    endereço, que pode trazer credencial."""
+    repositorio = json.loads(MANIFESTO.read_text(encoding="utf-8"))["repository"]
+    servidor, _, caminho = repositorio.removeprefix("https://").partition("/")
+    forma = (rf"(https://({CREDENCIAL}@)?{re.escape(servidor)}/|ssh://({USUARIO_SSH}@)?{re.escape(servidor)}/|"
+             rf"({USUARIO_SSH}@)?{re.escape(servidor)}:){re.escape(caminho)}(\.git)?/?")
+    endereco = git("ls-remote", "--get-url", "origin", cru=True).stdout.removesuffix("\n")
+    if not re.fullmatch(forma, endereco, re.ASCII | re.IGNORECASE):
+        parar(f"o origin desta cópia não leva a {repositorio}, e a busca leria outro repositório; rode git remote set-url origin "
+              f"{repositorio} e, se a recusa seguir, tire a chave que git config --show-origin --get-regexp '^url[.]' mostrar")
+    git("fetch", "--no-tags", "--refmap=", "origin", *(f"+refs/heads/{b}:refs/remotes/origin/{b}" for b in BRANCHES_LIDAS))
 
 
 def sha_da_ref(nome):
@@ -413,7 +438,7 @@ def conferir_ref_e_versao(args):
     if args.dry_run:
         print("promover-homolog --dry-run: nada será escrito (sem fetch, sem gh, sem PR); passos 1 a 3 leem as refs locais.")
     else:
-        git("fetch", "origin")
+        buscar()
     ref, base = conferir_refs(ref, base)  # daqui em diante, o sha de cada ref: o mesmo em todas as leituras
     print("[1] refs conferidas")
     conferir_pareceres(ref, base)

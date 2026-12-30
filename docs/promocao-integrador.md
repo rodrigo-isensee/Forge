@@ -6,7 +6,9 @@ Propósito: tirar da conversa os passos determinísticos da promoção `develop`
 ```bash
 scripts/promover-homolog.py [--dry-run] [--ref origin/develop] [--base origin/homolog]
 ```
-Rode na raiz do repositório do Forge (fora dele, ou sem `.claude-plugin/plugin.json` com `"name": "forge"`, o script para). Só aceita o par `develop` → `homolog`; qualquer outro, a `main` inclusive, é recusado (`R-MAIN`, `R-FLUXO`). Antes de qualquer passo, também para na cópia parcial (`git clone --filter`) e na que define `remotes.origin`, um grupo de remotos com o nome do `origin`; a mensagem diz como corrigir.
+Rode na raiz do repositório do Forge (fora dele, ou sem `.claude-plugin/plugin.json` com `"name": "forge"`, o script para). Só aceita o par `develop` → `homolog`; qualquer outro, a `main` inclusive, é recusado (`R-MAIN`, `R-FLUXO`). Antes de qualquer passo, também para na cópia parcial (`git clone --filter`) e na que define `remotes.origin` (um grupo de remotos com o nome do `origin`), `remote.origin.vcs` ou `fetch.bundleURI`, na config ou no ambiente; a mensagem diz como corrigir.
+
+A busca lê só o repositório do Forge: o endereço do `origin`, como o git o resolve, tem de ser o `repository` do `.claude-plugin/plugin.json`, em https ou ssh; senão o script para antes dela. Ela traz só `develop`, `homolog` e `main`, sem tags, e ignora o `remote.origin.fetch` da config. Do ambiente, a busca herda só a configuração injetada (`GIT_CONFIG_COUNT` e afins, usada para proxy e credencial); as outras `GIT_*`, como a `GIT_SSH_COMMAND`, não valem: grave-as na config do seu usuário (`core.sshCommand`).
 
 ## Passos (em ordem; para no primeiro erro)
 1. Refs: `origin/develop` tem commit que `origin/homolog` não tem; senão para com "nada a promover".
@@ -20,13 +22,13 @@ Rode na raiz do repositório do Forge (fora dele, ou sem `.claude-plugin/plugin.
 Código de saída: 0 pronta para o merge direto (todos os checks obrigatórios verdes); 1 parou (nada foi mesclado; inclui check vermelho); 3 preparada, com o rótulo do dono por vir (rode de novo); 4 checks pendentes ou ainda sem check, sem comando de merge (rode de novo).
 
 ## `--dry-run`
-Roda só as leituras locais dos passos 1 a 3, o `forge-check pr` contra a `main` inclusive, sobre as refs que já existem na máquina (nenhum `git fetch`, nenhum `gh`, nenhum PR, nenhuma escrita) e descreve os passos 4 a 7. Sem `--dry-run`, o script começa por `git fetch origin`, a única escrita local (atualiza as refs remotas).
+Roda só as leituras locais dos passos 1 a 3, o `forge-check pr` contra a `main` inclusive, sobre as refs que já existem na máquina (nenhum `git fetch`, nenhum `gh`, nenhum PR, nenhuma escrita) e descreve os passos 4 a 7. Sem `--dry-run`, o script começa pela busca no `origin`, a única escrita local (atualiza as refs remotas).
 
 ## O que nunca faz
 Mescla, aplica rótulo, usa `--force` ou `--no-verify`, toca a `main`, apaga branch, dispensa parecer ou check. Erro passageiro do GitHub (502) repete só as leituras, até 3 vezes; a criação do PR nunca se repete sozinha.
 
 ## Teste
-`tests/test_promover_homolog.py` usa repositório temporário com remoto local e `gh` falso (`FORGE_GH`, que só vale com `FORGE_PROMOVER_TESTE=1`; sem a variável o script avisa e usa o `gh` real). Prova que `--dry-run` não muda refs nem árvore e não chama o `gh`, que cada passo para no seu erro, que o comando de merge só é impresso, só com os checks obrigatórios verdes e nunca com merge automático, e que o rótulo nunca é aplicado.
+`tests/test_promover_homolog.py` usa repositório temporário com remoto local atrás de um `ssh` falso, posto na config do usuário de teste (a conferência do endereço não tem exceção de teste), e `gh` falso (`FORGE_GH`, que só vale com `FORGE_PROMOVER_TESTE=1`; sem a variável o script avisa e usa o `gh` real). Prova que `--dry-run` não muda refs nem árvore e não chama o `gh`, que cada passo para no seu erro, que o comando de merge só é impresso, só com os checks obrigatórios verdes e nunca com merge automático, e que o rótulo nunca é aplicado.
 
 ## Reversão
 Se o script atrapalhar (falso vermelho que trava a promoção, ou PR aberto de forma errada), apague `scripts/promover-homolog.py`, `tests/test_promover_homolog.py` e este guia: a promoção volta ao passo a passo manual de `R-FLUXO`, que continua valendo. Critério: duas promoções seguidas em que o script atrasa em vez de poupar tempo (medida de partida: 50,9 min do check verde ao merge na 0.28.0; alvo até 10 min).

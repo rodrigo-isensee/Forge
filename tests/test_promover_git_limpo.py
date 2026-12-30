@@ -26,6 +26,12 @@ def carregar():
     return modulo
 
 
+def no_ambiente(*pares):
+    """As variáveis que injetam `pares` (chave, valor) na config do git."""
+    return {"GIT_CONFIG_COUNT": str(len(pares)),
+            **{f"GIT_CONFIG_{n}_{i}": v for i, par in enumerate(pares) for n, v in zip(("KEY", "VALUE"), par)}}
+
+
 class MesmoGit(promo.Promover):
     """A promoção usa a rede do usuário e só os objetos que a cópia já tem."""
 
@@ -52,6 +58,15 @@ class MesmoGit(promo.Promover):
         self.assertEqual((depois.returncode, depois.stdout, depois.stderr), (0, antes.stdout, antes.stderr))
         self.assertFalse(self.marca.exists())
 
+    def test_worktree_promove_com_a_mesma_saida(self):
+        self.roda()  # abre o PR falso: as duas rodadas comparadas o reusam
+        antes = self.roda()
+        self.assertEqual(antes.returncode, 0, antes.stdout + antes.stderr)
+        self.git("worktree", "add", "-q", "--no-track", "-b", "melhoria/y", str(self.tmp / "wt"), "develop")
+        self.proj = self.tmp / "wt"
+        depois = self.roda()
+        self.assertEqual((depois.returncode, depois.stdout, depois.stderr), (0, antes.stdout, antes.stderr))
+
     def test_leitura_em_texto_e_crua(self):
         (self.proj / "x.txt").write_bytes(b"\na\r\nb\rc \xff\n")
         (self.proj / "y.txt").write_bytes(b"\na\r\nb\rc \n")
@@ -66,10 +81,11 @@ class MesmoGit(promo.Promover):
             mod.git("show", "HEAD:x.txt")
 
     def test_busca_que_falha_para_com_o_comando_e_a_correcao(self):
-        self.git("remote", "set-url", "origin", str(self.tmp / "nao-existe.git"))
+        self.ssh.write_text("#!/bin/sh\nexit 1\n", encoding="utf-8")
         r = self.roda()
         self.assertEqual(r.returncode, 1, r.stdout + r.stderr)
-        self.assertIn("git fetch origin saiu com 128; confira a rede", r.stderr)
+        self.assertIn("git fetch --no-tags --refmap= origin ", r.stderr)
+        self.assertIn(" saiu com 128; confira a rede", r.stderr)
         self.assertEqual(self.gh_chamadas(), [])
 
     def test_copia_parcial_e_recusada_sem_buscar_objeto(self):
@@ -129,7 +145,162 @@ class MesmoGit(promo.Promover):
                     self.assertFalse(self.marca.exists())
                     self.assertEqual(self.gh_chamadas(), [])
             self.git("config", *arquivo, "--unset", "remotes.origin")
+        self.git("remote", "set-url", "origin", promo.ORIGEM)
         self.assertEqual(self.roda().returncode, 0, "sem a chave, a mesma cópia promove")
+        with self.subTest(onde="ambiente"):  # a busca também lê a config dele
+            r = self.roda(env=no_ambiente(("remotes.origin", "um dois")))
+            self.assertEqual((r.returncode, r.stdout), (1, ""), r.stderr)
+            self.assertIn("a config desta cópia define remotes.origin", r.stderr)
+            self.assertFalse(self.marca.exists())
+
+    def test_outra_chave_que_desvia_a_busca_e_recusada(self):
+        for chave in ("remote.origin.vcs", "fetch.bundleURI"):
+            self.git("config", chave, "x")
+            with self.subTest(chave=chave):
+                r = self.roda()
+                self.assertEqual((r.returncode, r.stdout), (1, ""), r.stderr)
+                self.assertIn(f"a config desta cópia define {chave.lower()}", r.stderr)
+            self.git("config", "--unset", chave)
+
+
+class BuscaDoRepositorioCerto(promo.Promover):
+    """A leva tem parecer reprovado: a promoção só pode sair com 0 se a base da comparação vier de outro lugar."""
+    OUTRO = "ssh://git@outro.invalid/dono/repo"
+
+    def setUp(self):
+        super().setUp()
+        self.pronta()
+        self.avancar(docs__qa__d5b_md=promo.PARECER.format(p="d5b", v="reprovado"))
+        self.git("push", "-q", "origin", "develop:refs/heads/melhoria/x")
+        self.avancar(nota_md="x\n")  # a homolog posta em `melhoria/x` esconderia o parecer reprovado
+        self.reprovada = self.git("rev-parse", "develop~1")
+        self.homolog = self.git("rev-parse", "refs/remotes/origin/homolog")
+        self.config = self.proj / ".git" / "config"
+        self.original = self.config.read_bytes()
+
+    def desviada(self):
+        """O git comum, com a config posta, deixa a homolog local onde o desvio quer; sem isso o caso não prova nada."""
+        self.git("fetch", "-q", "origin")
+        self.assertEqual(self.git("rev-parse", "refs/remotes/origin/homolog"), self.reprovada, "o caso não exercita o desvio")
+
+    def test_endereco_trocado_e_recusado_venha_de_onde_vier(self):
+        # sonda S2 da segurança (volta 2), a entrada literal:
+        # promoção completa em cópia de brinquedo, leva com parecer reprovado e o endereço do remoto trocado pela config da cópia
+        outro = self.tmp / "outro.git"
+        self.git("clone", "-q", "--bare", str(self.remoto), str(outro), cwd=self.tmp)
+        promo.remoto_sem_manutencao(outro)
+        self.git("update-ref", "refs/heads/homolog", self.reprovada, cwd=outro)
+        self.ssh.write_text(promo.SSH_FALSO.format(remoto=self.remoto, caso=f'case "$*" in *outro.invalid*) remoto="{outro}";; esac'),
+                            encoding="utf-8")
+        desvio = (f"url.{self.OUTRO}.insteadOf", promo.ORIGEM)
+        incluido = self.tmp / "incluido"
+        self.git("config", "--file", str(incluido), *desvio)
+        antigo = self.proj / ".git" / "remotes" / "origin"
+        antigo.parent.mkdir(exist_ok=True)
+
+        def na_worktree():
+            self.git("config", "extensions.worktreeConfig", "true")
+            self.git("config", "--worktree", *desvio)
+
+        def pelo_arquivo_antigo():
+            self.git("config", "--remove-section", "remote.origin")
+            antigo.write_text(f"URL: {self.OUTRO}\nPull: +refs/heads/*:refs/remotes/origin/*\n", encoding="utf-8")
+
+        casos = {"config da cópia": lambda: self.git("config", *desvio),
+                 "include": lambda: self.git("config", "include.path", str(incluido)),
+                 "config.worktree": na_worktree,
+                 "endereço do origin": lambda: self.git("remote", "set-url", "origin", self.OUTRO),
+                 "arquivo antigo de remoto": pelo_arquivo_antigo,
+                 "config do usuário": lambda: self.git("config", "--global", *desvio)}
+        for nome, desviar in casos.items():
+            with self.subTest(onde=nome):
+                desviar()
+                self.desviada()
+                self.recusada()
+            self.config.write_bytes(self.original)
+            (self.proj / ".git" / "config.worktree").unlink(missing_ok=True)
+            antigo.unlink(missing_ok=True)
+        self.git("config", "--global", "--unset", desvio[0])
+        with self.subTest(onde="ambiente"):
+            self.recusada(env=no_ambiente(desvio))
+
+    def recusada(self, **opcoes):
+        antes = self.refs()
+        r = self.roda(**opcoes)
+        self.assertEqual((r.returncode, r.stdout), (1, ""), r.stderr)
+        self.assertIn(f"o origin desta cópia não leva a {promo.REPOSITORIO}", r.stderr)
+        self.assertNotIn("outro.invalid", r.stderr)  # o endereço pode trazer credencial
+        self.assertEqual((self.refs(), self.gh_chamadas()), (antes, []))
+
+    def test_mapa_de_branches_da_copia_nao_vale(self):
+        # sonda S3 da segurança (volta 2), a entrada literal:
+        # promoção completa em cópia de brinquedo, leva com parecer reprovado e o mapa de branches da busca trocado pela config da cópia
+        develop, tags = "+refs/heads/develop:refs/remotes/origin/develop", self.git("tag", "--list")
+        main = self.git("rev-parse", "refs/remotes/origin/main")
+        self.git("tag", "v9", "develop", cwd=self.remoto)
+        for mapa in ((develop, "+refs/heads/melhoria/x:refs/remotes/origin/homolog"), (develop, "^refs/heads/homolog"),
+                     ("+refs/heads/develop:refs/remotes/origin/homolog",), ()):
+            self.config.write_bytes(self.original)
+            self.git("config", "--unset-all", "remote.origin.fetch")
+            for item in mapa:
+                self.git("config", "--add", "remote.origin.fetch", item)
+            self.git("config", "remote.origin.tagOpt", "--tags")
+            for ref in ("homolog", "main"):
+                self.git("update-ref", f"refs/remotes/origin/{ref}", self.reprovada)  # o que a busca desviada deixaria
+            with self.subTest(mapa=mapa):
+                r = self.roda()
+                self.assertEqual(r.returncode, 1, r.stdout + r.stderr)
+                self.assertIn("docs/qa/d5b.md: parecer 'reprovado'", r.stderr)
+                self.assertEqual(self.git("rev-parse", "refs/remotes/origin/homolog", "refs/remotes/origin/main").split(),
+                                 [self.homolog, main])
+                self.assertEqual(self.git("tag", "--list"), tags)
+                self.assertEqual(self.gh_chamadas(), [])
+
+
+class FormaDoEndereco(unittest.TestCase):
+    """Só a forma que o git lê como o repositório do manifesto passa; o resto para antes da busca."""
+
+    def setUp(self):
+        self.mod = carregar()
+        self.servidor, _, self.caminho = promo.REPOSITORIO.removeprefix("https://").partition("/")
+
+    def buscou(self, endereco):
+        chamadas = []
+
+        def git(*args, **_):
+            chamadas.append(args)
+            return subprocess.CompletedProcess(args, 0, f"{endereco}\n", "")
+
+        with mock.patch.object(self.mod, "git", git), redirect_stderr(io.StringIO()):
+            try:
+                self.mod.buscar()
+            except SystemExit as saida:
+                self.assertEqual((saida.code, len(chamadas)), (1, 1))
+                return False
+        self.assertEqual([c[0] for c in chamadas], ["ls-remote", "fetch"])
+        return True
+
+    def test_https_e_ssh_do_repositorio_passam(self):
+        for inicio in ("https://{}/", "https://usuario@{}/", "https://x-access-token:a%40b@{}/", "ssh://{}/", "ssh://git@{}/", "git@{}:",
+                       "{}:"):
+            for fim in ("", ".git", "/", ".git/"):
+                endereco = inicio.format(self.servidor) + self.caminho + fim
+                with self.subTest(endereco=endereco):
+                    self.assertTrue(self.buscou(endereco))
+                    self.assertTrue(self.buscou(endereco.lower()))
+
+    def test_o_que_o_git_le_de_outro_jeito_para(self):
+        s, c = self.servidor, self.caminho
+        for endereco in (f"http://{s}/{c}", f"git://{s}/{c}", f"ext::ssh {s} {c}", f"file:///{s}/{c}", f"/{s}/{c}", f"git@{s}/{c}",
+                         f"{s}/{c}", f"https://outro.invalid#@{s}/{c}", f"https://outro.invalid?@{s}/{c}",
+                         f"https://outro.invalid/@{s}/{c}", f"https://outro.invalid\\@{s}/{c}", f"ssh://outro.invalid#@{s}/{c}",
+                         f"ssh://outro.invalid%2F@{s}/{c}", f"ssh://outro.invalid:x@{s}/{c}", f"ssh://[outro.invalid]@{s}/{c}",
+                         f"[outro.invalid]@{s}:{c}", f"outro.invalid:x@{s}:{c}", f"outro.invalid#@{s}:{c}", f"-oX@{s}:{c}",
+                         f"ssh://-oX@{s}/{c}", f"https://{s}.outro.invalid/{c}", f"https://{s}/{c}2", f"https://{s}/{c}/../x",
+                         f"https://{s}/{c}?x", f"https://{s}/{c}#x", f"https://{s}/{c}\n", f" https://{s}/{c}", f"https://{s}:444/{c}",
+                         f"https://{s.replace('.', 'x', 1)}/{c}", f"https://{s}/{c.replace('s', chr(0x17f), 1)}", "origin", ""):
+            with self.subTest(endereco=endereco):
+                self.assertFalse(self.buscou(endereco))
 
 
 class GitQueNaoRoda(unittest.TestCase):
