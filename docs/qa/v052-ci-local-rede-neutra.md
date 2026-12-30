@@ -3,65 +3,63 @@ tipo: qa
 contrato: 1
 pedido: v052
 branch: melhoria/v052-ci-local-rede-neutra
-commit: 3f50e04f856647c4de7fedc2676f2d933966bab6
+commit: 96d47285c49020382ebb03d837286e0e6ca8eecb
 parecer: aprovado
-escopo: completo
+escopo: incremental
 bugs_criticos: 0
 bugs_altos: 0
 bugs_medios: 0
-bugs_baixos: 1
+bugs_baixos: 0
 data: 2026-12-30
 ---
-# QA: v052 E900.1060 (PR 1998, conferência local lê a rede do usuário)
+# QA: v052 E900.1091 (PR 1998, volta 1 da conferência local)
 
-A conferência local passa a ler a rede sem obedecer à configuração da cópia conferida. O caminho comum sai igual ao da base. Um achado baixo, recomendado.
+Revalidação do que mudou de `3f50e04f856647c4de7fedc2676f2d933966bab6` a `96d47285c49020382ebb03d837286e0e6ca8eecb`, sobre o parecer anterior deste papel. O nome da base passa a ir codificado no endereço, o achado anterior está fechado e o nome comum segue lido igual.
 
-afrouxamento real: não. A mudança só acrescenta recusas e restringe o que a configuração da cópia consegue fazer; nenhuma conferência dos testes que já existiam saiu (só os dublês acompanham a leitura nova) e o check `catraca` está verde.
+afrouxamento real: não. A mudança codifica o nome da base e faz a conferência deixar de obedecer a mais estado local da cópia; nos testes só entram casos e uma resposta a mais no dublê, sem asserção retirada; o check `catraca` do sha está verde.
 
-Linha de prova do CI. O único pendente é o que espera o parecer.
+Linha de prova do CI. Os checks do sha que não passaram são `bateria (pareceres)` e `bateria`, que esperam o parecer.
 
-- ci: 3f50e04f856647c4de7fedc2676f2d933966bab6 verde
-
-## Achados
-
-- A1 (recomendado) scripts/ci-local:639 · o nome da branch base entra sem codificação no endereço do `gh api`; com `#` no nome, o GitHub responde por outra referência (medido só em leitura). As bases do fluxo não usam esse caractere.
+- ci: 96d47285c49020382ebb03d837286e0e6ca8eecb verde
 
 ## Critério → teste → resultado
-Sem especificação de UX: os critérios são os da etapa. Comparação feita com o script da base e o do head, em repositório, casa, remoto e `gh` descartáveis.
-
 | Critério | Teste | Fronteira protegida | Resultado |
 |---|---|---|---|
-| Endereço e reescrita definidos na cópia não decidem a busca | CT-1, módulo novo | escopo local, worktree e arquivos incluídos | passou |
-| Tag e branch de mesmo nome não trocam a base | CT-2, módulo novo | nome curto, nome com forma de sha | passou |
-| Filtro e programa declarados na cópia não rodam | CT-3, módulo novo | rede, ganchos, filtro | passou |
-| Cópia comum, PR de outra pessoa e base que andou saem iguais | CT-4 | caminho honesto | passou |
-| Cada parada diz o motivo e não deixa sobra | CT-5 | falha do `gh`, da busca e da worktree; interrupção | passou |
+| Nome da base codificado no endereço (achado anterior) | `test_nome_da_base_no_endereco` e sonda abaixo | `#`, `%`, barra | passou |
+| Nome comum de base lido igual | sonda abaixo e `test_copia_honesta` | sem barra, com barra, ponto, hífen e sublinhado | passou |
+| Base informada vale mesmo que a do remoto já tenha andado | `test_base_que_anda_depois_da_leitura_do_gh` | corrida entre leitura e busca | passou |
+| Commits e arquivos são os do PR, no script e nos passos | os cinco testes novos do estado local da cópia | troca, enxerto, índice de commits, seleção de arquivos | passou |
 
-## Cenários e resultado real
+## Achado anterior, os dois heads lado a lado
+Mesmo repositório descartável e mesmo `gh` substituto, com `--publicar` e um PR que mexe na própria bateria (o certo é recusar).
 
-CT-4, saída e código iguais na base e no head: PR comum com e sem `--publicar`; PR de outra pessoa do mesmo repositório; PR de fork sem e com `--confiar`; base que andou, antes e durante a conferência; PR já fechado; chamada de subpasta; base com barra no nome; reescrita de endereço, filtro e ssh definidos pelo usuário; cópia com checkout esparso, conversão de fim de linha, proxy, poda e submódulos na configuração.
+| Nome da base | `3f50e04f8` | `96d47285c` |
+|---|---|---|
+| `develop`, `melhoria/x`, `release-1.0_x` | recusa (base certa) | recusa (base certa) |
+| `versao/2#x`, `versao/3%23x` | publica o status (base errada) | recusa (base certa) |
 
-CT-5: fora de repositório, falha de `gh pr view`, de `gh repo view` e da leitura da base, base apagada, origin inacessível ou ausente, cabeça ou base que não chegam, sem ponto comum, token ausente, publicação que falha, worktree que não se cria, passo do CI que falha e interrupção na busca. Todas com mensagem, sem pasta temporária nem worktree sobrando.
+No head, `a@b`, `a+b`, `a&b=c` e um nome acentuado também saem codificados e leem a base certa. No head anterior o substituto trata todo nome cru como outra referência, então esses quatro não valem como defeito dele.
 
-Diferenças esperadas em relação à base:
-- cópia com filtro (inclui o filtro que a instalação local de uma extensão de arquivos grandes grava) ou com reescrita de endereço própria passa a ser recusada, com o que fazer; o mesmo valor na configuração do usuário segue valendo;
-- a falha da leitura nova da base para a execução com a mensagem do `gh`;
-- a base que o GitHub informa e que não chega pela busca para a execução;
-- some a linha `fatal:` do git antes da mensagem de cabeça ausente.
+No GitHub real, só em leitura: `git/ref/heads/develop` responde a referência, e o nome desta branch com o hífen escrito como `%2D` responde a mesma referência dela. O servidor decodifica o endereço.
+
+## Estado local da cópia
+- Cópia honesta com checkout esparso em modo cone: no anterior o passo via só a seleção da cópia; no head vê a árvore inteira do PR. Nos dois sai `success`, sem stderr, e a cópia do usuário fica com a mesma seleção, os mesmos arquivos e `status` limpo. A diferença é a esperada da mudança.
+- O ambiente novo dos passos não chega à suíte que eles rodam: `tests/ambiente_git.py` tira as duas variáveis de objetos na carga (lido no código, não rodei outros módulos).
+- Merge do head sobre `origin/develop` (`1e35fd51d`) simulado sem conflito.
 
 ## Vermelho antes do verde
-`bin/forge-testes --vermelho 1fb8d59926988a5947a5658b9f87210884cfef26 --modulos test_ci_local_rede_neutra` (rodada como root):
+`bin/forge-testes --vermelho 3f50e04f856647c4de7fedc2676f2d933966bab6 --modulos test_ci_local_rede_neutra` (rodada como root):
 
 ```
-vermelho: base=1fb8d5992698 head=3f50e04f8566 módulos=test_ci_local_rede_neutra (restrito por --modulos)
-revertidos à base: changelog.d/v052-ci-local-rede-neutra.md, scripts/ci-local
-contagem: não prova (passa na base)=3; prova (API ausente)=1; prova (asserção)=11
+vermelho: base=3f50e04f8566 head=96d47285c490 módulos=test_ci_local_rede_neutra (restrito por --modulos)
+revertidos à base: docs/qa/v052-ci-local-rede-neutra.md, docs/reviews/v052-ci-local-rede-neutra.md, docs/security/v052-ci-local-rede-neutra.md, scripts/ci-local
+contagem: não prova (passa na base)=16; prova (asserção)=6
 ```
 
-Os três que passam na base são o da cópia comum e duas paradas que já existiam. No head, o módulo rodou 15 testes, todos verdes.
+Provam por asserção: o do nome da base, o do commit trocado, o do histórico enxertado, o do índice de commits, o da seleção de arquivos e o do git dos passos. O da base que anda passa no anterior: guarda o que já valia. No head, o módulo rodou 22 testes, todos verdes.
 
 ## Mutação
-`bin/forge-mutante --cobertura --base 1fb8d59926988a5947a5658b9f87210884cfef26` saiu com 0: cada condição Python mudada tem mutante declarado. A rodada é a do CI do mesmo sha: os checks `mutação (specs do diff)` de `tests/mutantes/v052-ci-local-rede-neutra.json` e `tests/mutantes/v052-ci-local-rede-neutra-2.json` passaram. Não rodei a mutação nem a suíte aqui.
+`bin/forge-mutante --cobertura --base 3f50e04f856647c4de7fedc2676f2d933966bab6` saiu com 0. A rodada é a do CI do mesmo sha: os três checks `mutação (specs do diff)` passaram. As guardas novas do estado local são declaradas nas constantes; a linha que as aplica no git do script não tem mutante próprio, e um mutante de constante só morre se ela aplicar. Não rodei a mutação nem a suíte aqui.
 
 ## Não verificado
-A conferência não foi rodada sobre um PR de verdade nem publicou status.
+A conferência não foi rodada sobre um PR de verdade nem publicou status. Não há no repositório real branch com `#` ou `%` para repetir a medida com o nome codificado.
