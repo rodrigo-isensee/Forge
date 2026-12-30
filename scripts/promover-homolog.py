@@ -28,6 +28,7 @@ As refs se leem pelo nome inteiro (`refs/remotes/origin/...`, `show-ref --verify
 release, a conferência recusa o clone com `git replace`, pai enxertado, história rasa ou commit-graph que não confere,
 porque o forge-check não os ignora. Só essas quatro formas: objeto adulterado à mão no clone não é detectado.
 --dry-run: roda só as leituras locais dos passos 1 a 3, o forge-check pr inclusive (nenhum fetch, nenhum gh, nenhum PR, nenhuma escrita) e descreve 4 a 7.
+Todo git roda pelo `git()` do bin/forge-check ao lado, como as outras ferramentas; a cópia parcial (clone com --filter) para.
 Sem --dry-run, antes do passo 1 roda `git fetch origin` (atualiza as refs remotas; é a única escrita local).
 Código de saída: 0 pronta para o merge direto (checks obrigatórios verdes; ou dry-run sem problema); 1 parou (inclui
 check vermelho); 3 preparada, mas o rótulo do dono por vir (rode de novo); 4 checks pendentes ou ainda sem check,
@@ -38,6 +39,8 @@ repetidas; sem a variável, FORGE_GH é ignorada, com aviso.
 """
 import argparse
 import ast
+import functools
+import importlib.machinery
 import importlib.util
 import json
 import os
@@ -57,6 +60,7 @@ PENDENTES = {"pending", "queued", "in_progress"}
 FORGE_CHECK = Path(__file__).resolve().parent.parent / "bin" / "forge-check"
 FORGE_ERROS = Path(__file__).resolve().parent.parent / "bin" / "forge_erros.py"  # regra 1 dos erros (P1, E14.856)
 FORGE_FECHAR = Path(__file__).resolve().parent.parent / "bin" / "forge-fechar"  # fonte única dos checks obrigatórios
+LIMITE_DO_GIT_S = 120  # os 5 s do `git()` do forge-check são os de um hook
 PENDENTE = 4  # checks pendentes ou ainda sem check: nada a mesclar
 PARECERES_DA_LEVA = ("docs/devops", "docs/security")  # com --base main, os gatilhos leem a leva inteira (P-N3)
 OK = {"pass", "skipping"}
@@ -69,20 +73,40 @@ def parar(msg, codigo=1):
     sys.exit(codigo)
 
 
+@functools.cache
+def forge_check():
+    """O bin/forge-check vizinho como módulo próprio daqui (o limite de tempo trocado não alcança outro), para usar o `git()` dele."""
+    carregador = importlib.machinery.SourceFileLoader("forge_check_promover", str(FORGE_CHECK))
+    modulo = importlib.util.module_from_spec(importlib.util.spec_from_loader(carregador.name, carregador))
+    carregador.exec_module(modulo)
+    modulo.GIT_TIMEOUT_S = LIMITE_DO_GIT_S
+    return modulo
+
+
 def git(*args, ok_vazio=False, cru=False):
-    """`cru`: a saída sem a troca de CR e CRLF por LF do modo texto (o arquivo como o git o guarda; E1.2436).
-    Fora do `fetch` (que usa o proxy e a credencial do ambiente), sem as variáveis GIT_* herdadas, como o forge-check."""
-    herdado = {k: v for k, v in os.environ.items() if args[0] == "fetch" or not k.startswith("GIT_")}
+    """O `git()` do forge-check na pasta atual (E900.955), com os objetos sem substituição; ele não devolve o stderr do git.
+    `cru`: a saída sem a troca de CR e CRLF por LF do modo texto (o arquivo como o git o guarda; E1.2436)."""
+    comando = f"git {' '.join(args)}"
     try:
-        r = subprocess.run(["git", "-c", "advice.graftFileDeprecated=false", *args], capture_output=True, text=not cru,
-                           timeout=120, env={**herdado, **SEM_SUBSTITUICAO})
+        codigo, saida = forge_check().git(".", *args, bruto=True, ambiente=SEM_SUBSTITUICAO)
     except subprocess.TimeoutExpired:
-        parar(f"git {' '.join(args)} passou de 120 s")
-    if cru:
-        r.stdout, r.stderr = r.stdout.decode("utf-8", "replace"), r.stderr.decode("utf-8", "replace")
-    if r.returncode and not ok_vazio:
-        parar(f"git {' '.join(args)}: {r.stderr.strip() or r.stdout.strip()}")
-    return r
+        parar(f"{comando} passou de {LIMITE_DO_GIT_S} s")
+    except OSError as erro:  # sem o git ou sem o forge-check ao lado: nunca o git direto
+        parar(f"{comando} não rodou: {erro}")
+    if codigo and not ok_vazio:
+        parar(f"{comando} saiu com {codigo}; confira a rede, a credencial e a configuração desta cópia")
+    texto = saida.decode("utf-8", "replace" if cru else "strict")
+    if not cru:
+        texto = texto.replace("\r\n", "\n").replace("\r", "\n")
+    return subprocess.CompletedProcess(args, codigo, texto, "")
+
+
+def recusar_copia_parcial():
+    """O `git()` não busca o objeto que falta, e a leitura dele pareceria arquivo ausente: a cópia parcial para aqui."""
+    nomes = git("config", "--list", "--name-only", "-z", cru=True).stdout.split("\0")
+    if any(n.endswith((".promisor", ".partialclonefilter", "extensions.partialclone")) for n in nomes):
+        parar("esta cópia é parcial (a config tem partialClone, partialclonefilter ou promisor): pode faltar objeto, e a "
+              "promoção não o busca durante a leitura; rode numa cópia completa (git clone sem --filter)")
 
 
 def sha_da_ref(nome):
@@ -545,6 +569,7 @@ def principal():
         nome = None
     if nome != "forge":
         parar("este não é o repositório do Forge (sem .claude-plugin/plugin.json com name forge); a promoção é do tech-lead no Forge (R-CONTRIB)")
+    recusar_copia_parcial()
     sys.exit(conferir_ref(args.conferir_ref, args.homolog) if args.conferir_ref is not None else promover(args))
 
 

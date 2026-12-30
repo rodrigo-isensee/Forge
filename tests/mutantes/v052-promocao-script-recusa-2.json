@@ -56,30 +56,10 @@
       "id": "M22",
       "guarda": "o script não herda GIT_*",
       "arquivo": "scripts/promover-homolog.py",
-      "de": " or not k.startswith(\"GIT_\")}",
-      "para": " or True}",
+      "de": "forge_check().git(\".\", *args, bruto=True, ambiente=SEM_SUBSTITUICAO)",
+      "para": "(lambda r: (r.returncode, r.stdout))(subprocess.run([\"git\", *args], capture_output=True, env=os.environ | SEM_SUBSTITUICAO))",
       "testes": [
         "tests.test_promover_homolog.RefsPeloNomeInteiro.test_estado_local_vale_no_worktree_e_com_git_common_dir_herdado"
-      ]
-    },
-    {
-      "id": "M23",
-      "guarda": "o fetch usa o ambiente",
-      "arquivo": "scripts/promover-homolog.py",
-      "de": "args[0] == \"fetch\" or ",
-      "para": "",
-      "testes": [
-        "tests.test_promover_homolog.RefsPeloNomeInteiro.test_fetch_segue_com_a_configuracao_do_ambiente"
-      ]
-    },
-    {
-      "id": "M24",
-      "guarda": "sem o aviso de descontinuado no stderr",
-      "arquivo": "scripts/promover-homolog.py",
-      "de": "\"-c\", \"advice.graftFileDeprecated=false\", ",
-      "para": "",
-      "testes": [
-        "tests.test_promover_homolog.RefsPeloNomeInteiro.test_git_do_script_sem_o_aviso_de_descontinuado_no_stderr"
       ]
     },
     {
