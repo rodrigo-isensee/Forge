@@ -17,6 +17,7 @@ from unittest import mock
 
 sys.path.insert(0, str(Path(__file__).resolve().parent))  # tests/ no caminho também no modo `tests.<módulo>`
 from ambiente_git import ligar_git_neutro, remoto_sem_manutencao, sem_manutencao  # noqa: E402
+from apoio_copia_forge_check import copiar_forge_check  # noqa: E402
 from apoio_sandbox import exigir  # noqa: E402  (ENVIO-DO-SANDBOX: pula só no sandbox fora do CI)
 from guarda_git import setUpModule, tearDownModule  # noqa: E402,F401  (guarda do .git/config comum)
 
@@ -2336,8 +2337,9 @@ class TravaDoForgeTestes(unittest.TestCase):
         (self.dir / "tests" / "test_x.py").write_text(
             "import pathlib, unittest\nclass T(unittest.TestCase):\n    def test_a(self):\n"
             "        pathlib.Path('rodou').write_text('x')\n", encoding="utf-8")
-        for nome in ("forge-testes", "forge_apoio_testes.py", "forge_semaforo.py", "forge-check"):
+        for nome in ("forge-testes", "forge_apoio_testes.py", "forge_semaforo.py"):
             shutil.copy(FERRAMENTA.parent / nome, self.dir / "bin" / nome)
+        copiar_forge_check(self.dir / "bin")
         self.hook = self.dir / ".githooks" / "pre-push"
         self.hook.write_text(PRE_PUSH_FALSO, encoding="utf-8")
         self.hook.chmod(0o755)

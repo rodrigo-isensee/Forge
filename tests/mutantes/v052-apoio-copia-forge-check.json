@@ -1,0 +1,134 @@
+{
+  "pedido": "v052",
+  "executor": "unittest",
+  "mutantes": [
+    {
+      "id": "ACF1",
+      "guarda": "a cópia leva todo forge_check_*.py da pasta, não só o módulo de hoje",
+      "arquivo": "tests/apoio_copia_forge_check.py",
+      "de": "*sorted(origem.glob(\"forge_check_*.py\"))",
+      "para": "origem / \"forge_check_base.py\"",
+      "testes": ["tests.test_apoio_copia_forge_check.CopiarForgeCheck.test_modulo_novo_na_pasta_vai_junto"]
+    },
+    {
+      "id": "ACF2",
+      "guarda": "a cópia leva só os módulos do forge-check, não os outros de bin/ (o teste que exige a falta de um deles depende disso)",
+      "arquivo": "tests/apoio_copia_forge_check.py",
+      "de": "origem.glob(\"forge_check_*.py\")",
+      "para": "origem.glob(\"forge_*.py\")",
+      "testes": ["tests.test_apoio_copia_forge_check.CopiarForgeCheck.test_modulo_novo_na_pasta_vai_junto"]
+    },
+    {
+      "id": "ACF3",
+      "guarda": "a cópia leva o script",
+      "arquivo": "tests/apoio_copia_forge_check.py",
+      "de": "(origem / \"forge-check\", *sorted",
+      "para": "(*sorted",
+      "testes": ["tests.test_apoio_copia_forge_check.CopiarForgeCheck.test_sem_origem_copia_os_de_bin"]
+    },
+    {
+      "id": "ACF4",
+      "guarda": "a cópia avulsa com shutil.copy* é acusada",
+      "arquivo": "tests/apoio_copia_forge_check.py",
+      "de": "chamada in COPIAM or",
+      "para": "False or",
+      "testes": ["tests.test_apoio_copia_forge_check.CopiaAvulsa.test_copia_avulsa_nova_e_acusada"]
+    },
+    {
+      "id": "ACF5",
+      "guarda": "ler o script sem gravar o que foi lido não é cópia",
+      "arquivo": "tests/apoio_copia_forge_check.py",
+      "de": "chamada in GRAVAM and",
+      "para": "True and",
+      "testes": ["tests.test_apoio_copia_forge_check.CopiaAvulsa.test_o_que_nao_copia_o_script_nao_e_acusado"]
+    },
+    {
+      "id": "ACF6",
+      "guarda": "gravar um texto que só cita o nome não é cópia",
+      "arquivo": "tests/apoio_copia_forge_check.py",
+      "de": "and le_arquivo(no.args[0])",
+      "para": "and True",
+      "testes": ["tests.test_apoio_copia_forge_check.CopiaAvulsa.test_o_que_nao_copia_o_script_nao_e_acusado"]
+    },
+    {
+      "id": "ACF7",
+      "guarda": "copiar outro arquivo não é cópia avulsa do forge-check",
+      "arquivo": "tests/apoio_copia_forge_check.py",
+      "de": "and cita_o_script(no.args[0], lacos)",
+      "para": "and True",
+      "testes": ["tests.test_apoio_copia_forge_check.CopiaAvulsa.test_o_que_nao_copia_o_script_nao_e_acusado"]
+    },
+    {
+      "id": "ACF8",
+      "guarda": "a cópia pelo laço que lista o forge-check é acusada",
+      "arquivo": "tests/apoio_copia_forge_check.py",
+      "de": "elif isinstance(no, ast.For) and",
+      "para": "elif False and",
+      "testes": ["tests.test_apoio_copia_forge_check.CopiaAvulsa.test_copia_avulsa_nova_e_acusada"]
+    },
+    {
+      "id": "ACF9",
+      "guarda": "o laço que não lista o forge-check não é acusado",
+      "arquivo": "tests/apoio_copia_forge_check.py",
+      "de": "and cita_o_script(no.iter, lacos)",
+      "para": "and True",
+      "testes": ["tests.test_apoio_copia_forge_check.CopiaAvulsa.test_o_que_nao_copia_o_script_nao_e_acusado"]
+    },
+    {
+      "id": "ACF10",
+      "guarda": "a constante FORGE_CHECK* conta como o script",
+      "arquivo": "tests/apoio_copia_forge_check.py",
+      "de": "or nome.startswith(\"FORGE_CHECK\")",
+      "para": "or False",
+      "testes": ["tests.test_apoio_copia_forge_check.CopiaAvulsa.test_copia_avulsa_nova_e_acusada"]
+    },
+    {
+      "id": "ACF11",
+      "guarda": "a variável do laço conta como o script",
+      "arquivo": "tests/apoio_copia_forge_check.py",
+      "de": "if nome in lacos or",
+      "para": "if False or",
+      "testes": ["tests.test_apoio_copia_forge_check.CopiaAvulsa.test_copia_avulsa_nova_e_acusada"]
+    },
+    {
+      "id": "ACF12",
+      "guarda": "a constante que não é texto não derruba a busca",
+      "arquivo": "tests/apoio_copia_forge_check.py",
+      "de": "and isinstance(n.value, str) and",
+      "para": "and True and",
+      "testes": ["tests.test_apoio_copia_forge_check.CopiaAvulsa.test_o_que_nao_copia_o_script_nao_e_acusado"]
+    },
+    {
+      "id": "ACF13",
+      "guarda": "a leitura por read_text também conta",
+      "arquivo": "tests/apoio_copia_forge_check.py",
+      "de": "in (\"read_bytes\", \"read_text\")",
+      "para": "in (\"read_bytes\",)",
+      "testes": ["tests.test_apoio_copia_forge_check.CopiaAvulsa.test_copia_avulsa_nova_e_acusada"]
+    },
+    {
+      "id": "ACF14",
+      "guarda": "a cópia é acusada pelo nome da função, que a lista de quem exige a falta usa",
+      "arquivo": "tests/apoio_copia_forge_check.py",
+      "de": "if isinstance(no, ast.FunctionDef):",
+      "para": "if False:",
+      "testes": ["tests.test_apoio_copia_forge_check.CopiaAvulsa.test_copia_avulsa_nova_e_acusada"]
+    },
+    {
+      "id": "ACF15",
+      "guarda": "o laço com mais de uma variável não derruba a busca",
+      "arquivo": "tests/apoio_copia_forge_check.py",
+      "de": "and isinstance(no.target, ast.Name) and",
+      "para": "and True and",
+      "testes": ["tests.test_apoio_copia_forge_check.CopiaAvulsa.test_o_que_nao_copia_o_script_nao_e_acusado"]
+    },
+    {
+      "id": "ACF16",
+      "guarda": "o copy() sem argumento não derruba a busca",
+      "arquivo": "tests/apoio_copia_forge_check.py",
+      "de": "isinstance(no, ast.Call) and no.args:",
+      "para": "isinstance(no, ast.Call) and True:",
+      "testes": ["tests.test_apoio_copia_forge_check.CopiaAvulsa.test_o_que_nao_copia_o_script_nao_e_acusado"]
+    }
+  ]
+}

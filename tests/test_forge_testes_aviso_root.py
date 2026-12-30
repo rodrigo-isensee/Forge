@@ -16,6 +16,7 @@ from pathlib import Path
 
 sys.path.insert(0, str(Path(__file__).resolve().parent))
 from ambiente_git import sem_git_herdado  # noqa: E402
+from apoio_copia_forge_check import copiar_forge_check  # noqa: E402
 
 COBRE = ("bin/forge-testes",)
 
@@ -37,8 +38,9 @@ class Molde(unittest.TestCase):
         self.repo = base / "repo"
         for pasta in ("bin", "hooks", "tests"):
             (self.repo / pasta).mkdir(parents=True)
-        for nome in ("forge-testes", "forge_apoio_testes.py", "forge_semaforo.py", "forge-check"):
+        for nome in ("forge-testes", "forge_apoio_testes.py", "forge_semaforo.py"):
             shutil.copy(RAIZ / "bin" / nome, self.repo / "bin" / nome)
+        copiar_forge_check(self.repo / "bin")
         (self.repo / "hooks" / "pesado.py").write_text("")  # o semáforo dá a vez na hora
         self.env = dict(AMBIENTE, HOME=str(base / "home"), FORGE_MAQUINA=str(base / "maquina"), XDG_RUNTIME_DIR=str(base))
         subprocess.run(["git", "init", "-q", "-b", "melhoria/x"], cwd=self.repo, env=AMBIENTE, check=True)
