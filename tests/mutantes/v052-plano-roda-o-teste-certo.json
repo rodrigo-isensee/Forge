@@ -1,0 +1,87 @@
+{
+  "pedido": "v052-plano-roda-o-teste-certo",
+  "executor": "unittest",
+  "mutantes": [
+    {
+      "id": "M1",
+      "guarda": "planejar: o caminho pedido sem regra leva quem o lê",
+      "arquivo": "bin/forge-testes",
+      "de": "casou = casou or LEITORES_FORA_DO_MAPA.get(caminho)",
+      "para": "casou = casou or None",
+      "testes": [
+        "tests.test_plano_roda_o_teste_certo.PlanoRodaOTesteCerto.test_lista_de_pendentes_pedida_leva_quem_a_le"
+      ]
+    },
+    {
+      "id": "M8",
+      "guarda": "planejar: a regra que o caminho já tem vale antes de quem o lê fora do mapa",
+      "arquivo": "bin/forge-testes",
+      "de": "casou = casou or LEITORES_FORA_DO_MAPA.get(caminho)",
+      "para": "casou = None or LEITORES_FORA_DO_MAPA.get(caminho)",
+      "testes": [
+        "tests.test_plano_roda_o_teste_certo.PlanoRodaOTesteCerto.test_spec_de_mutante_leva_o_teste_do_id_unico",
+        "tests.test_testes_tocados.Mapa.test_com_a_lista_sem_mapa_o_caminho_vai_para_ela_e_nao_para_a_completa"
+      ]
+    },
+    {
+      "id": "M2",
+      "guarda": "o corte do plano grande leva quem lê o arquivo sem regra",
+      "arquivo": "bin/forge-testes",
+      "de": "    regra += [m for caminho in caminhos for m in LEITORES_FORA_DO_MAPA.get(caminho, ())]",
+      "para": "    regra += []",
+      "testes": [
+        "tests.test_plano_roda_o_teste_certo.PlanoRodaOTesteCerto.test_placar_leva_os_testes_dele_no_pedido_e_no_corte"
+      ]
+    },
+    {
+      "id": "M3",
+      "guarda": "varreduras: o bin/forge-fechar leva a conferência das specs",
+      "arquivo": "bin/forge-testes",
+      "de": "if \"bin/forge-fechar\" in caminhos else ()",
+      "para": "if False else ()",
+      "testes": [
+        "tests.test_plano_roda_o_teste_certo.PlanoRodaOTesteCerto.test_fechar_leva_a_trava_por_pr_e_a_conferencia_das_specs"
+      ]
+    },
+    {
+      "id": "M4",
+      "guarda": "varreduras: outro comando não leva a conferência das specs",
+      "arquivo": "bin/forge-testes",
+      "de": "if \"bin/forge-fechar\" in caminhos else ()",
+      "para": "if True else ()",
+      "testes": [
+        "tests.test_plano_roda_o_teste_certo.PlanoRodaOTesteCerto.test_outro_comando_nao_leva_a_conferencia_das_specs"
+      ]
+    },
+    {
+      "id": "M5",
+      "guarda": "varreduras: o teste de subpasta de tests/ conta como teste tocado",
+      "arquivo": "bin/forge-testes",
+      "de": "re.compile(r\"tests/(.+\\.py|mutantes/",
+      "para": "re.compile(r\"tests/([^/]+\\.py|mutantes/",
+      "testes": [
+        "tests.test_plano_roda_o_teste_certo.PlanoRodaOTesteCerto.test_teste_de_subpasta_leva_as_varreduras"
+      ]
+    },
+    {
+      "id": "M6",
+      "guarda": "varreduras: a spec tocada leva o teste do id único",
+      "arquivo": "bin/forge-testes",
+      "de": "VARREDURAS = (\"test_mutantes_id_unico.IdUnicoNoPedido\",",
+      "para": "VARREDURAS = (",
+      "testes": [
+        "tests.test_plano_roda_o_teste_certo.PlanoRodaOTesteCerto.test_spec_de_mutante_leva_o_teste_do_id_unico"
+      ]
+    },
+    {
+      "id": "M7",
+      "guarda": "o bin/forge-fechar leva a trava por PR",
+      "arquivo": "bin/forge-testes",
+      "de": "DO_FECHAR = (\"test_fechar_trava_pr\", ",
+      "para": "DO_FECHAR = (",
+      "testes": [
+        "tests.test_plano_roda_o_teste_certo.PlanoRodaOTesteCerto.test_fechar_leva_a_trava_por_pr_e_a_conferencia_das_specs"
+      ]
+    }
+  ]
+}
