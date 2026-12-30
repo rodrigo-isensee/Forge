@@ -1839,6 +1839,11 @@ def opcao_de_merge_que_muda_o_resultado(args):
     return None
 
 
+def linhas_de_portao(texto):
+    """As linhas de `LINHA_DE_PORTAO` do texto (cada uma com a data, o arquivo e o hash dela), pela `linhas_da_forma`."""
+    return linhas_da_forma(LINHA_DE_PORTAO, texto)
+
+
 def linhas_da_forma(forma, texto):
     """O multiconjunto das linhas de `forma` no texto, a conta única da linha acrescentada e da tirada. Lê duas vezes: como
     está e com cada quebra do `splitlines()` valendo LF, como os leitores (v052 E900.1278). Cada leitura tem a chave dela:
@@ -1847,11 +1852,6 @@ def linhas_da_forma(forma, texto):
         return collections.Counter()
     do_leitor = [("splitlines", linha) for linha in forma.findall("\n".join(texto.splitlines()))]
     return collections.Counter([*forma.findall(texto), *do_leitor])
-
-
-def linhas_de_portao(texto):
-    """As linhas de `LINHA_DE_PORTAO` do texto (cada uma com a data, o arquivo e o hash dela), pela `linhas_da_forma`."""
-    return linhas_da_forma(LINHA_DE_PORTAO, texto)
 
 
 def acrescenta_linha_de_portao(caminho, entrada, pasta):
