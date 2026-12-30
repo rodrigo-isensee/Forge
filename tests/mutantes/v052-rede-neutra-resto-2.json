@@ -1,0 +1,134 @@
+{
+  "pedido": "v052-rede-neutra-resto-2",
+  "executor": "unittest",
+  "mutantes": [
+    {
+      "id": "M17",
+      "guarda": "git_do_projeto: a rede que dá certo devolve a resposta do git, não o aviso",
+      "arquivo": "bin/forge_sempre_atual.py",
+      "de": "        if rc:\n            saida = motivo_da_rede(",
+      "para": "        if True:\n            saida = motivo_da_rede(",
+      "testes": ["tests.test_rede_neutra_resto.RedeNeutraResto.test_o_aviso_da_chave_so_sai_na_falha_de_quem_a_tem"]
+    },
+    {
+      "id": "M18",
+      "guarda": "git_da_copia: a leitura local pega as opções da rede pela busca, sem rodá-la",
+      "arquivo": "bin/forge_sempre_atual.py",
+      "de": "args if rede else (\"fetch\",)",
+      "para": "args if True else (\"fetch\",)",
+      "testes": ["tests.test_rede_neutra_resto.RedeNeutraResto.test_copia_parcial_busca_pelo_usuario"]
+    },
+    {
+      "id": "M19",
+      "guarda": "git_da_copia: só ls-remote e fetch são rede",
+      "arquivo": "bin/forge_sempre_atual.py",
+      "de": "rede = args[0] in fp.OPCOES_DE_REDE",
+      "para": "rede = False",
+      "testes": ["tests.test_rede_neutra_resto.RedeNeutraResto.test_ssh_do_usuario"]
+    },
+    {
+      "id": "M20",
+      "guarda": "git_da_copia: a rede sai com as opções que vencem o uploadpack da cópia",
+      "arquivo": "bin/forge_sempre_atual.py",
+      "de": "    if rede:\n        return [*comando, *da_rede]",
+      "para": "    if False:\n        return [*comando, *da_rede]",
+      "testes": ["tests.test_rede_neutra_resto.RedeNeutraResto.test_ssh_do_usuario"]
+    },
+    {
+      "id": "M21",
+      "guarda": "git_da_copia: com o endereço trocado pela cópia, a leitura local não busca sozinha",
+      "arquivo": "bin/forge_sempre_atual.py",
+      "de": "if desvio[1] or \"--upload-pack=git-upload-pack\" in da_rede:",
+      "para": "if \"--upload-pack=git-upload-pack\" in da_rede:",
+      "testes": ["tests.test_rede_neutra_resto.RedeNeutraResto.test_leitura_local_com_o_endereco_trocado_nao_busca"]
+    },
+    {
+      "id": "M22",
+      "guarda": "motivo_da_rede: o transporte que o Forge não busca é dito",
+      "arquivo": "bin/forge_sempre_atual.py",
+      "de": "if TRANSPORTE_RECUSADO.search(saida):",
+      "para": "if False:",
+      "testes": ["tests.test_rede_neutra_resto.RedeNeutraResto.test_transporte_que_o_forge_nao_busca"]
+    },
+    {
+      "id": "M23",
+      "guarda": "TRANSPORTE_RECUSADO: https, ssh e arquivo barrados por quem chama não são transporte a trocar",
+      "arquivo": "bin/forge_sempre_atual.py",
+      "de": "'(?!(?:https?|ssh|file)')[^'\\n]*' not",
+      "para": "'[^'\\n]*' not",
+      "testes": ["tests.test_rede_neutra_resto.RedeNeutraResto.test_lista_de_protocolos_de_quem_chama"]
+    },
+    {
+      "id": "M24",
+      "guarda": "DESVIO: o segundo endereço da cópia recusa a rede",
+      "arquivo": "bin/forge_sempre_atual.py",
+      "de": "[.]insteadof|fetch[.]bundleuri)$",
+      "para": "[.]insteadof)$",
+      "testes": ["tests.test_rede_neutra_resto.RedeNeutraResto.test_segundo_endereco_da_copia"]
+    },
+    {
+      "id": "M25",
+      "guarda": "motivo_da_rede: a chave da cópia que não valeu é dita",
+      "arquivo": "bin/forge_sempre_atual.py",
+      "de": "    if trocadas:\n        return (\"a rede",
+      "para": "    if False:\n        return (\"a rede",
+      "testes": ["tests.test_rede_neutra_resto.RedeNeutraResto.test_so_a_copia_tem_o_programa"]
+    },
+    {
+      "id": "M26",
+      "guarda": "trazer_arquivos: o arquivo que não veio não é dado por trazido",
+      "arquivo": "bin/forge-atualizar",
+      "de": "trouxe = subprocess.run(comando, env=env, capture_output=True).returncode == 0",
+      "para": "trouxe = subprocess.run(comando, env=env, capture_output=True).returncode >= 0",
+      "testes": ["tests.test_rede_neutra_resto.RedeNeutraResto.test_copia_parcial_avanco_da_develop"]
+    },
+    {
+      "id": "M27",
+      "guarda": "trazer_arquivos: a config recusada não dá os arquivos por trazidos",
+      "arquivo": "bin/forge-atualizar",
+      "de": "            trouxe = False",
+      "para": "            trouxe = True",
+      "testes": ["tests.test_rede_neutra_resto.RedeNeutraResto.test_config_recusada_nao_da_os_arquivos_por_trazidos"]
+    },
+    {
+      "id": "M28",
+      "guarda": "trazer_arquivos: o que falta para quem chama",
+      "arquivo": "bin/forge-atualizar",
+      "de": "        if not trouxe:",
+      "para": "        if False:",
+      "testes": ["tests.test_rede_neutra_resto.RedeNeutraResto.test_copia_parcial_avanco_da_develop"]
+    },
+    {
+      "id": "M29",
+      "guarda": "adiantar_develop_local: sem os arquivos, não avança",
+      "arquivo": "bin/forge-atualizar",
+      "de": "if not trazer_arquivos(projeto, [(local, remota)]",
+      "para": "if False and not trazer_arquivos(projeto, [(local, remota)]",
+      "testes": ["tests.test_rede_neutra_resto.RedeNeutraResto.test_copia_parcial_avanco_da_develop"]
+    },
+    {
+      "id": "M30",
+      "guarda": "integrar_develop: sem os arquivos, não mescla",
+      "arquivo": "bin/forge-atualizar",
+      "de": "if not trazer_arquivos(projeto, [(de, para)",
+      "para": "if False and not trazer_arquivos(projeto, [(de, para)",
+      "testes": ["tests.test_rede_neutra_resto.RedeNeutraResto.test_copia_parcial_mesclagem_na_branch_do_upgrade"]
+    },
+    {
+      "id": "M31",
+      "guarda": "atualizar: projeto sem develop local não para",
+      "arquivo": "bin/forge-atualizar",
+      "de": "if git(projeto, \"rev-parse\", \"-q\", \"--verify\", local)[0] == 0 and not trazer_arquivos(",
+      "para": "if not trazer_arquivos(",
+      "testes": ["tests.test_rede_neutra_resto.RedeNeutraResto.test_atualizar_sem_develop_local_nao_para"]
+    },
+    {
+      "id": "M32",
+      "guarda": "atualizar: sem os arquivos da develop local, nada começa",
+      "arquivo": "bin/forge-atualizar",
+      "de": "local)[0] == 0 and not trazer_arquivos(",
+      "para": "local)[0] == 0 and None is trazer_arquivos(",
+      "testes": ["tests.test_rede_neutra_resto.RedeNeutraResto.test_copia_parcial_troca_para_a_develop"]
+    }
+  ]
+}

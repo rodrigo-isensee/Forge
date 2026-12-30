@@ -1,0 +1,53 @@
+{
+  "pedido": "v052-entrega-isencao-qa",
+  "executor": "unittest",
+  "mutantes": [
+    {
+      "id": "IQ-M1",
+      "guarda": "ENTREGA-POR-BRANCH-RESTO (E900.886): o pr não imprime isenção de QA à parte da classe",
+      "arquivo": "bin/forge-check",
+      "de": "    avisar_classe(raiz, ref, resolvida)\n",
+      "para": "    print(\"pr: isento de QA\", file=sys.stderr)\n    avisar_classe(raiz, ref, resolvida)\n",
+      "testes": [
+        "tests.test_isencoes.PrComIsencao.test_md_em_hooks_e_classe_c_e_nunca_isento"
+      ]
+    },
+    {
+      "id": "IQ-M2",
+      "guarda": "ENTREGA-POR-BRANCH-RESTO (E900.886): a classe C exige o QA no .md de hooks/",
+      "arquivo": "bin/forge-check",
+      "de": "\"C\": (\"review\", \"qa\", \"revisao-seguranca\")}",
+      "para": "\"C\": (\"review\", \"revisao-seguranca\")}",
+      "testes": [
+        "tests.test_isencoes.PrComIsencao.test_md_em_hooks_e_classe_c_e_nunca_isento"
+      ]
+    },
+    {
+      "id": "IQ-M3",
+      "guarda": "ENTREGA-POR-BRANCH-RESTO (E900.886): o .md comum segue sem QA, pela classe T",
+      "arquivo": "bin/forge-check",
+      "de": "PARECERES_DA_CLASSE = {\"T\": (\"review\",),",
+      "para": "PARECERES_DA_CLASSE = {\"T\": (\"review\", \"qa\"),",
+      "testes": [
+        "tests.test_isencoes.IsencaoDoDiff.test_regra_unica"
+      ]
+    }
+  ],
+  "isentas": [
+    {
+      "arquivo": "bin/forge-check",
+      "trecho": "arquivos and all(a.endswith(\".md\") and not MD_DE_CONTROLE.match(a) for a in arquivos)",
+      "motivo": "condição apagada: só decidia imprimir a frase de isenção; quem exige o QA é a classe, provada por IQ-M2"
+    },
+    {
+      "arquivo": "bin/forge-check",
+      "trecho": "isencoes_da_entrega(raiz, ref, None)",
+      "motivo": "condição apagada: só decidia imprimir a frase de isenção; quem exige o QA é a classe, provada por IQ-M2"
+    },
+    {
+      "arquivo": "bin/forge-check",
+      "trecho": "isencoes_da_entrega(raiz, ref, resolvida)",
+      "motivo": "condição apagada: só decidia imprimir a frase de isenção; quem exige o QA é a classe, provada por IQ-M2"
+    }
+  ]
+}
