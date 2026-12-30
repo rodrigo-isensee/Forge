@@ -139,7 +139,7 @@ class DocumentoUnicoNoPr(Base):
         self.assertEqual(len([l for l in dentro if ": pedido:" in l]), 1, dentro)
 
 
-ILEGIVEL = "docs/pedidos: parecer conferido 1111111: o git não lê o commit nem o pai dele; rode git fetch (VOLTAS-REVISOR-WT)"
+ILEGIVEL = f"docs/pedidos: parecer conferido 1111111: o git não lê o commit nem o pai dele; rode git fetch origin {'1' * 40} (VOLTAS-REVISOR-WT)"
 
 
 class PrevioIgnoraConferidoDeOutroPr(ComParecer):
