@@ -3,48 +3,48 @@ tipo: review
 contrato: 1
 pedido: v052
 branch: melhoria/v052-lista-fechada-sem-rede
-commit: d2350b975199a1312290c6982973e8fbddd3d847
+commit: f3b8d10b7b3830acd5bf007c4abb6c25c3669ad4
 parecer: aprovado
 revisor: forge:tech-lead
 data: 2026-12-30
 ---
-# Review: v052, PR 2005 (E900.1086, parecer da E900.1107)
+# Review: v052, PR 2005 (E900.1086, revalidação da E900.1141)
 
 ## Parecer
-Aprovado, sem achados. Com o `origin` configurado e sem resposta, a leitura da lista fechada recusa e diz o que rodar e o que corrigir. É a saída A decidida em 30/12 e a parte 2 do E9 da ADR 0019. Um comportamento só, dentro do teto de tamanho.
+Aprovado, com uma recomendação. Delta lido: `d2350b975199a1312290c6982973e8fbddd3d847..f3b8d10b7b3830acd5bf007c4abb6c25c3669ad4` (volta 1). O que veio antes foi aprovado no parecer do commit `bf7572a4b19e1a5b1047c272a3129f6bce7d1ac0` e não foi relido.
 
-afrouxamento real: não. A mudança só acrescenta uma recusa. Os casos que não recusam (sem `origin`, ou `origin` que responde) devolvem o mesmo que na base. Nenhum teste saiu, e o mutante que mudou de teste guarda a mesma linha.
+No código de produção mudou só o texto da recusa da `lista_fechada`. A condição que recusa e a leitura isolada do git são as mesmas. O resto do delta é o fragmento do changelog, três testes novos e dois mutantes que guardam o texto.
 
-### As perguntas do brief
-**1. A diferença entre sem `origin`, `origin` sem resposta e config que não se lê está certa?** Sim. O código só consulta a config quando o `ls-remote` falha, e só o código 1 do `git config` (nenhuma chave `remote.origin.*`) conta como sem `origin`. Erro de leitura e tempo esgotado dão outro código e recusam. Sondas em repositórios descartáveis, com a lista `[7]` no ref local:
+afrouxamento real: não. Nenhuma condição mudou, nenhum teste existente mudou nem saiu, e a conferência recusa nos mesmos casos do commit aprovado antes. A mensagem não ensina a pular o controle: as saídas que ela dá fazem o servidor certo responder.
 
-| Cópia | Base | Commit revisado |
-|---|---|---|
-| sem `origin` | `{7}` | `{7}` |
-| `origin` vindo de um `include` da config da cópia | `{7}` | Recusa |
-| `origin` na config da worktree | `{7}` | Recusa |
-| worktree ligada, `origin` fora do ar | `{7}` | Recusa |
-| `origin` em `http://` | `{7}` | Recusa |
-| `origin` com endereço vazio | `{7}` | Recusa |
-| `origin` só no arquivo antigo `.git/remotes` | `{7}` | `{7}` |
+## Achados
 
-O último caso segue como antes e está declarado no corpo do PR. A cópia que perde o `origin` também segue como antes; pela decisão, quem a avalia é a segurança.
+- A1 (recomendado) bin/forge_pareceres.py:604 · `origin` em http:// que responde no terminal (rc=0) é recusado, e o ramo "Se ele responder" culpa GIT_*, insteadOf e core.sshCommand; o motivo real, só https, ssh e arquivo valem, está só no ramo "Se ele falhar". Citar o protocolo também no segundo ramo
 
-**2. A recusa chega a quem chama?** Sim, pela leitura. No `forge-check pr`, `pareceres_publicados` a devolve como motivo e `publicado_no_pr` reprova com ele, também para PR que está na lista. O `parecer agregar` sai com 1 e nada grava.
+### Manter a recusa e explicar a causa cabe no desenho?
+Sim.
+- A leitura ignora de propósito a config global e as variáveis `GIT_*`, para que o ambiente não desvie o `origin` lido. Aceitá-las aqui reabriria essa decisão; explicar a causa resolve o achado bloqueante do QA sem tocar no controle.
+- O texto confere com o código. `git_lido` tira as variáveis `GIT_*`, troca a config global por vazia e fixa o programa do ssh. Da config global ele repassa a credencial, então a saída "https com a credencial na config global" é coerente com a leitura.
+- A mensagem é fixa: não mostra endereço nem saída do git.
+- Ficou longa, mas separa os dois casos (o comando falha, o comando responde) e cada um termina numa ação.
 
-**3. Os testes antigos com asserção trocada perdem cobertura?** Não.
-- **Isca e senha** (`rede_sem_isca`, `senha_sem_isca`): seguem conferindo que a isca não rodou e, na senha, que o servidor foi chamado. A leitura roda antes da conferência da isca, como na base.
-- **Acento fora do UTF-8:** as três condições continuam; só a forma da falha mudou, de None para a recusa com o texto certo.
-- **Protocolo `ext`:** ficou mais exigente. Antes aceitava qualquer retorno; agora exige a recusa, e a marca segue conferida.
-- **Os três do `origin` inalcançável:** passam de valor local ou dormente para recusa, que é o pedido. O que cobriam (ref local e dormente) está no teste novo, no caso sem `origin`.
+### O achado A1
+Sonda num repositório descartável, com um servidor http local: `git ls-remote origin refs/heads/develop` sai com 0 e devolve o commit; a `lista_fechada` recusa com a mensagem nova. Quem a segue procura uma causa que não tem. Não bloqueia: a recusa em si está certa e declarada no PR, os protocolos aceitos aparecem no texto e o caso é menos comum que os do QA.
 
-As conferências exigem o texto desta recusa, então outra recusa da mesma função não as deixa verdes.
+### Os três testes novos provam a mensagem?
+Sim. Com o código do commit aprovado antes, os três falham por asserção; com o do head, passam.
+- **Atalho na config global e programa de ssh do usuário:** primeiro provam que o git do terminal responde, depois que a conferência recusa e diz a causa e a saída. Em seguida aplicam a saída (endereço completo, ou host no `~/.ssh/config`) e a lista é lida.
+- **O programa de ssh do usuário não roda na conferência:** o registro de chamadas tem só a do terminal.
+- **Chave que a sessão não vê:** confere que o ssh padrão foi chamado, que o texto cita o sandbox e que diz a saída.
 
-**4. Trazer a develop de hoje muda o patch?** Não. Com `5aaf8f115f4a89cade139088033f58fe03ecf8c1` a junção sai sem conflito, e o `git patch-id --stable` é o mesmo antes e depois (`77b6002ce72c228d449f5fff4b20897bf5731d76`). Este PR não toca `tests/test_testes_tocados.py`, e as linhas que a develop mudou nele são de outros arquivos. A suíte da árvore junta não foi rodada aqui.
+Limite, já declarado no PR: o ssh é falso, e o https com credencial não foi rodado.
+
+### Conflito com a develop
+Nenhum. A junção com `3d13a07b73f4eca0f5899fcd822eb060df64d066` sai limpa, e o `git patch-id --stable` é o mesmo antes e depois (`fdfdae4dbb567f9ed1f168b79c59485c840e4ff2`). A suíte da árvore junta não foi rodada aqui.
 
 ### Provas
-- `python3 -m unittest tests.test_lista_fechada_sem_rede` no commit revisado: 7 testes, `OK`.
-- O mesmo arquivo contra o código da base: falham 3 dos 7 testes (sem resposta, config ilegível e sem endereço), e os 4 que fixam o que não muda passam.
+- `python3 -m unittest tests.test_lista_fechada_sem_rede` no commit revisado: 10 testes, `OK`.
+- `bin/forge-testes --vermelho d2350b975199a1312290c6982973e8fbddd3d847 --modulos test_lista_fechada_sem_rede`: `não prova (passa na base)=7; prova (asserção)=3`. Os três que provam são os novos.
 - A suíte e a mutação não foram rodadas aqui: valem as do CI do commit revisado, com as duas specs do diff verdes.
 
-- ci: d2350b975199a1312290c6982973e8fbddd3d847 verde
+- ci: f3b8d10b7b3830acd5bf007c4abb6c25c3669ad4 verde
