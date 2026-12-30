@@ -1,0 +1,38 @@
+{
+  "pedido": "v052-rede-neutra-resto-2",
+  "executor": "unittest",
+  "mutantes": [
+    {
+      "id": "M17",
+      "guarda": "git_do_projeto: a rede que dá certo devolve a resposta do git, não o aviso",
+      "arquivo": "bin/forge_sempre_atual.py",
+      "de": "if rc and trocadas:",
+      "para": "if trocadas:",
+      "testes": ["tests.test_rede_neutra_resto.RedeNeutraResto.test_o_aviso_da_chave_so_sai_na_falha_de_quem_a_tem"]
+    },
+    {
+      "id": "M18",
+      "guarda": "git_da_copia: a leitura local pega as opções da rede pela busca, sem rodá-la",
+      "arquivo": "bin/forge_sempre_atual.py",
+      "de": "args if rede else (\"fetch\",)",
+      "para": "args if True else (\"fetch\",)",
+      "testes": ["tests.test_rede_neutra_resto.RedeNeutraResto.test_copia_parcial_busca_pelo_usuario"]
+    },
+    {
+      "id": "M19",
+      "guarda": "git_da_copia: só ls-remote e fetch são rede",
+      "arquivo": "bin/forge_sempre_atual.py",
+      "de": "rede = args[0] in fp.OPCOES_DE_REDE",
+      "para": "rede = False",
+      "testes": ["tests.test_rede_neutra_resto.RedeNeutraResto.test_ssh_do_usuario"]
+    },
+    {
+      "id": "M20",
+      "guarda": "git_da_copia: a rede sai com as opções que vencem o uploadpack da cópia",
+      "arquivo": "bin/forge_sempre_atual.py",
+      "de": "    if rede:\n        return [*comando, *da_rede]",
+      "para": "    if False:\n        return [*comando, *da_rede]",
+      "testes": ["tests.test_rede_neutra_resto.RedeNeutraResto.test_ssh_do_usuario"]
+    }
+  ]
+}

@@ -250,8 +250,18 @@ def tem_remoto_develop(projeto):
 
 
 def buscar_develop(projeto):
-    """Busca a develop do remoto (sem rede ou sem remoto: segue como está). True se há origin/develop atualizada."""
-    return git(projeto, "fetch", "-q", "origin", "develop")[0] == 0 and tem_remoto_develop(projeto)
+    """Busca a develop do remoto (sem rede ou sem remoto: segue como está). True se há origin/develop atualizada.
+    A rede é a do usuário, não a da config do projeto (`fsa.git_da_copia`, v052 E900.991)."""
+    try:
+        comando, env, trocadas = fsa.git_da_copia(projeto, ("fetch", "-q", *fsa.BUSCA_DA_DEVELOP), dict(os.environ))
+    except fsa.ConfigRecusada as erro:
+        print(f"Não busquei a develop do remoto: {erro}. Segui com a que já está nesta cópia.")
+        return False
+    if subprocess.run(comando, env=env, capture_output=True).returncode != 0:
+        if trocadas:
+            print(fsa.fp.aviso_de_rede("fetch", trocadas).removeprefix("forge-check: aviso: "))
+        return False
+    return tem_remoto_develop(projeto)
 
 
 def adiantar_develop_local(projeto):

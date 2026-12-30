@@ -1,0 +1,134 @@
+{
+  "pedido": "v052-rede-neutra-resto",
+  "executor": "unittest",
+  "mutantes": [
+    {
+      "id": "M1",
+      "guarda": "git_da_copia: a config que a rede do usuário não consegue ler recusa o comando",
+      "arquivo": "bin/forge_sempre_atual.py",
+      "de": "if opcoes is None or desvio is None:",
+      "para": "if desvio is None:",
+      "testes": ["tests.test_rede_neutra_resto.RedeNeutraResto.test_config_que_nao_se_le"]
+    },
+    {
+      "id": "M2",
+      "guarda": "git_da_copia: a leitura do desvio que falha recusa o comando",
+      "arquivo": "bin/forge_sempre_atual.py",
+      "de": "if opcoes is None or desvio is None:",
+      "para": "if opcoes is None:",
+      "testes": ["tests.test_rede_neutra_resto.RedeNeutraResto.test_config_que_nao_se_le"]
+    },
+    {
+      "id": "M3",
+      "guarda": "git_da_copia: o endereço trocado pela cópia recusa a rede",
+      "arquivo": "bin/forge_sempre_atual.py",
+      "de": "if rede and desvio[1]:",
+      "para": "if False:",
+      "testes": ["tests.test_rede_neutra_resto.RedeNeutraResto.test_endereco_trocado_pela_copia"]
+    },
+    {
+      "id": "M4",
+      "guarda": "git_da_copia: a troca feita pelo usuário vale; só a da cópia recusa",
+      "arquivo": "bin/forge_sempre_atual.py",
+      "de": "if rede and desvio[1]:",
+      "para": "if rede and (desvio[0] or desvio[1]):",
+      "testes": ["tests.test_rede_neutra_resto.RedeNeutraResto.test_endereco_trocado_pelo_usuario_vale"]
+    },
+    {
+      "id": "M5",
+      "guarda": "git_da_copia: a leitura local não é recusada pelo desvio, e o motivo dito é o da rede",
+      "arquivo": "bin/forge_sempre_atual.py",
+      "de": "if rede and desvio[1]:",
+      "para": "if desvio[1]:",
+      "testes": ["tests.test_rede_neutra_resto.RedeNeutraResto.test_endereco_trocado_pela_copia"]
+    },
+    {
+      "id": "M6",
+      "guarda": "git_da_copia: a lista de protocolos de quem chama segue valendo",
+      "arquivo": "bin/forge_sempre_atual.py",
+      "de": "if \"GIT_ALLOW_PROTOCOL\" in env:",
+      "para": "if False:",
+      "testes": ["tests.test_rede_neutra_resto.RedeNeutraResto.test_lista_de_protocolos_de_quem_chama"]
+    },
+    {
+      "id": "M7",
+      "guarda": "git_da_copia: com o uploadpack da cópia, a leitura não busca sozinha",
+      "arquivo": "bin/forge_sempre_atual.py",
+      "de": "if \"--upload-pack=git-upload-pack\" in da_rede:",
+      "para": "if False:",
+      "testes": ["tests.test_rede_neutra_resto.RedeNeutraResto.test_copia_parcial_com_uploadpack_nao_busca_sozinha"]
+    },
+    {
+      "id": "M8",
+      "guarda": "git_da_copia: sem uploadpack da cópia, a cópia parcial segue buscando o que falta",
+      "arquivo": "bin/forge_sempre_atual.py",
+      "de": "novo[\"GIT_NO_LAZY_FETCH\"] = env.get(\"GIT_NO_LAZY_FETCH\", \"0\")",
+      "para": "pass",
+      "testes": ["tests.test_rede_neutra_resto.RedeNeutraResto.test_copia_parcial_busca_pelo_usuario"]
+    },
+    {
+      "id": "M9",
+      "guarda": "BUSCA_DA_DEVELOP: o mapa de branches da cópia não vale",
+      "arquivo": "bin/forge_sempre_atual.py",
+      "de": "\"--no-tags\", \"--refmap=\", \"origin\"",
+      "para": "\"--no-tags\", \"origin\"",
+      "testes": ["tests.test_rede_neutra_resto.RedeNeutraResto.test_mapa_de_branches_da_copia"]
+    },
+    {
+      "id": "M10",
+      "guarda": "SEM_PROGRAMA: a busca não roda o gancho da cópia",
+      "arquivo": "bin/forge_sempre_atual.py",
+      "de": "SEM_PROGRAMA = (\"-c\", f\"core.hooksPath={os.devnull}\", ",
+      "para": "SEM_PROGRAMA = (",
+      "testes": ["tests.test_rede_neutra_resto.RedeNeutraResto.test_gancho_da_copia"]
+    },
+    {
+      "id": "M11",
+      "guarda": "git_do_projeto: a config recusada vira falha dita, sem rodar o git",
+      "arquivo": "bin/forge_sempre_atual.py",
+      "de": "            return 128, str(erro)\n",
+      "para": "            return 0, str(erro)\n",
+      "testes": ["tests.test_rede_neutra_resto.RedeNeutraResto.test_config_que_nao_se_le"]
+    },
+    {
+      "id": "M12",
+      "guarda": "git_do_projeto: a leitura da config que passa do prazo geral encerra a rodada",
+      "arquivo": "bin/forge_sempre_atual.py",
+      "de": "            if self.restante() <= 0:\n                raise Prazo() from None",
+      "para": "            if False:\n                raise Prazo() from None",
+      "testes": ["tests.test_rede_neutra_resto.RedeNeutraResto.test_leitura_que_nao_termina_ou_nao_roda"]
+    },
+    {
+      "id": "M13",
+      "guarda": "git_do_projeto: a rede que falha diz a chave da cópia que não valeu; sem chave na cópia, vale o erro do git",
+      "arquivo": "bin/forge_sempre_atual.py",
+      "de": "if rc and trocadas:",
+      "para": "if rc:",
+      "testes": ["tests.test_rede_neutra_resto.RedeNeutraResto.test_o_aviso_da_chave_so_sai_na_falha_de_quem_a_tem"]
+    },
+    {
+      "id": "M14",
+      "guarda": "buscar_develop: a config recusada para a busca",
+      "arquivo": "bin/forge-atualizar",
+      "de": "Segui com a que já está nesta cópia.\")\n        return False",
+      "para": "Segui com a que já está nesta cópia.\")\n        return True",
+      "testes": ["tests.test_rede_neutra_resto.RedeNeutraResto.test_endereco_trocado_pela_copia"]
+    },
+    {
+      "id": "M15",
+      "guarda": "buscar_develop: a busca que falha não é dada por feita",
+      "arquivo": "bin/forge-atualizar",
+      "de": "capture_output=True).returncode != 0:\n        if trocadas:",
+      "para": "capture_output=True).returncode < 0:\n        if trocadas:",
+      "testes": ["tests.test_rede_neutra_resto.RedeNeutraResto.test_grupo_com_o_nome_do_remoto"]
+    },
+    {
+      "id": "M16",
+      "guarda": "buscar_develop: a busca que falha diz a chave da cópia que não valeu",
+      "arquivo": "bin/forge-atualizar",
+      "de": "        if trocadas:",
+      "para": "        if False:",
+      "testes": ["tests.test_rede_neutra_resto.RedeNeutraResto.test_so_a_copia_tem_o_programa"]
+    }
+  ]
+}

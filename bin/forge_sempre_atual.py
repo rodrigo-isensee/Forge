@@ -27,6 +27,7 @@ import tempfile
 import time
 from pathlib import Path
 
+import forge_pareceres as fp
 import forge_versoes as fv
 
 ESTADO = ("plugins", "data", "forge-forge", "forge", "sempre-atual")
@@ -54,6 +55,11 @@ SCRIPTS_SH = ("scripts/jarvis", "scripts/jarvis-forge", "scripts/preparar-estaca
 GANCHO_DA_SUITE = Path(__file__).resolve().parent.parent / ".githooks" / "pre-push"
 # Os `git` que a ferramenta roda num repositório (o do projeto, o temporário da origem da tag, o `forge-upgrade`) não rodam hook.
 SEM_HOOKS = {"GIT_CONFIG_COUNT": "1", "GIT_CONFIG_KEY_0": "core.hooksPath", "GIT_CONFIG_VALUE_0": os.devnull}
+# v052 E900.991: o git na cópia do projeto não roda hook, vigia nem manutenção dela, e a rede é a do usuário (`git_da_copia`).
+SEM_PROGRAMA = ("-c", f"core.hooksPath={os.devnull}", "-c", "core.fsmonitor=false", "-c", "maintenance.auto=false")
+DESVIO = r"^url[.].*[.]insteadof$"
+# A develop pelo nome inteiro e sem o mapa de branches da config (`--refmap=`): outra branch não toma o lugar dela.
+BUSCA_DA_DEVELOP = ("--no-tags", "--refmap=", "origin", "+refs/heads/develop:refs/remotes/origin/develop")
 
 # Lê o estado dos agentes com o código da versão ativa (S3 e S4); só leitura, num processo à parte e com prazo.
 LEITOR_DE_AGENTES = r'''import json, sys, time
@@ -128,6 +134,34 @@ def ambiente_dos_filhos():
     env = {k: v for k, v in os.environ.items() if k in HERDA or k.startswith(HERDA_PREFIXO)}
     env["GIT_TERMINAL_PROMPT"] = "0"
     return env
+
+
+class ConfigRecusada(Exception):
+    """A config da cópia não se lê ou troca o endereço do remoto: o git não roda."""
+
+
+def git_da_copia(raiz, args, env, prazo=None):
+    """(comando, ambiente, chaves da cópia trocadas) do git em `raiz`, com o ssh, a credencial e o proxy do usuário, nunca os da
+    config da cópia (`rede_do_usuario`). Vale também para a busca que a cópia parcial faz sozinha; ali nenhuma opção vence o
+    `uploadpack` da cópia, e com ele a busca não sai."""
+    rede = args[0] in fp.OPCOES_DE_REDE
+    opcoes, da_rede, novo, trocadas = fp.rede_do_usuario(raiz, SEM_PROGRAMA, [], args if rede else ("fetch",), env, prazo)
+    desvio = fp.por_escopo(raiz, SEM_PROGRAMA, DESVIO, env, prazo)
+    if opcoes is None or desvio is None:
+        raise ConfigRecusada("a config do projeto não pôde ser lida")
+    if rede and desvio[1]:
+        raise ConfigRecusada("a config do projeto troca o endereço do remoto (url.<endereço>.insteadOf); passe a chave para a sua "
+                             "(git config --global)")
+    if "GIT_ALLOW_PROTOCOL" in env:  # a lista de quem chama segue valendo
+        novo["GIT_ALLOW_PROTOCOL"] = env["GIT_ALLOW_PROTOCOL"]
+    comando = ["git", "-C", str(raiz), *SEM_PROGRAMA, *opcoes]
+    if rede:
+        return [*comando, *da_rede], novo, trocadas
+    if "--upload-pack=git-upload-pack" in da_rede:
+        novo["GIT_ALLOW_PROTOCOL"] = "none"
+    else:
+        novo["GIT_NO_LAZY_FETCH"] = env.get("GIT_NO_LAZY_FETCH", "0")
+    return [*comando, *args], novo, []
 
 
 def dentro(pasta, raiz):
@@ -860,9 +894,22 @@ class Rodada:
 
     # Arquivos do modelo no projeto (seção 6) ------------------------------------------------------
     def git_do_projeto(self, args, cap=PRAZO_REDE):
-        """git na raiz conferida (`self.raiz`). Na leitura local a saída é a resposta: o aviso do git não se mistura a ela."""
-        return self.rodar(["git", "-C", str(self.raiz), "-c", f"core.hooksPath={os.devnull}", *args], self.neutro, cap,
-                          so_resposta=cap == PRAZO_LEITURA)
+        """git na raiz conferida (`self.raiz`), com a rede do usuário (`git_da_copia`). Na leitura local a saída é a resposta: o
+        aviso do git não se mistura a ela."""
+        try:
+            comando, env, trocadas = git_da_copia(self.raiz, args, self.env, max(0, min(PRAZO_LEITURA, self.restante())))
+        except ConfigRecusada as erro:
+            return 128, str(erro)
+        except subprocess.TimeoutExpired:
+            if self.restante() <= 0:
+                raise Prazo() from None
+            return None, "prazo do passo"
+        except OSError as erro:
+            return -1, str(erro)
+        rc, saida = self.rodar(comando, self.neutro, cap, env, so_resposta=cap == PRAZO_LEITURA)
+        if rc and trocadas:
+            saida = fp.aviso_de_rede(args[0], trocadas).removeprefix("forge-check: aviso: ")
+        return rc, saida
 
     def projeto_recusado(self):
         """Por que o repositório do projeto não serve à branch automática, ou None (v049 E1.4023): o `.git` tem de se resolver pelo
@@ -911,7 +958,7 @@ class Rodada:
             if os.path.isfile(os.path.join(self.raiz, ".forge", "versao")):  # fora de projeto do Forge não há o que registrar
                 self.extra_modelo(recusa)
             return
-        rc, saida = self.git_do_projeto(["fetch", "--quiet", "--no-tags", "--no-recurse-submodules", "origin", "develop"])
+        rc, saida = self.git_do_projeto(["fetch", "--quiet", "--no-recurse-submodules", *BUSCA_DA_DEVELOP])
         if rc != 0:
             return self.extra_modelo("fetch: " + saida)
         rc, atual = self.git_do_projeto(["show", "origin/develop:.forge/versao"], PRAZO_LEITURA)
