@@ -16,7 +16,7 @@ No primeiro comando da sessão o Jarvis confere o sandbox do Bash com um comando
 para reabrir a sessão (no Forge, `export GH_TOKEN="$(gh auth token)"` e depois `jarvis-forge`; num projeto, o mesmo export antes de `jarvis`; o gh deve estar logado na conta do bot, papel Write e sem Admin, ADR 0009; sem o GH_TOKEN o gh fica ilegível no sandbox e o Jarvis não confere PR nem checks). O dono nunca aprova comando a
 comando nem escolhe "sempre permitir".
 
-**Versão quando ficar pronta:** a versão fecha quando a `develop` soma 20 itens integrados, sem versão
+**Versão quando ficar pronta:** a versão fecha quando a `develop` soma 20 cartões entregues, sem versão
 por dia; o Jarvis avisa o dono numa linha quando o PR da `main` fica verde (detalhe em
 `skills/trabalho-em-paralelo/ritmo-e-corte.md`).
 
