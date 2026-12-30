@@ -3,38 +3,34 @@ tipo: review
 contrato: 1
 pedido: v052
 branch: melhoria/v052-ci-local-rede-neutra
-commit: 3f50e04f856647c4de7fedc2676f2d933966bab6
+commit: 96d47285c49020382ebb03d837286e0e6ca8eecb
 parecer: aprovado
 revisor: forge:tech-lead
 data: 2026-12-30
 ---
-# Review: v052, etapa E900.1059 (PR 1998)
+# Review: v052, etapa E900.1090 (PR 1998, volta 1)
 
-## Achados
-- A1 (recomendado) tests/test_ci_local_rede_neutra.py:185 · falta o caso da base que anda entre a leitura pelo `gh` e a busca. O script acerta (sonda), mas uma mudança futura que exigisse `origin/<base>` igual ao commit informado passaria nos testes. Sugestão: um caso com a develop do remoto à frente do informado.
+Delta lido: `3f50e04f856647c4de7fedc2676f2d933966bab6..96d47285c49020382ebb03d837286e0e6ca8eecb`, pelo `forge-check parecer delta`: `scripts/ci-local`, a terceira spec de mutantes e `tests/test_ci_local_rede_neutra.py`. O parecer anterior vale para o resto.
 
 ## Parecer
-Aprovado, sem bloqueante. O diff faz o que a etapa pede: a busca do PR e da base usa a rede do usuário, pela função que já existe e que não mudou.
+Aprovado, sem achado novo. O A1 do parecer anterior está fechado.
 
-afrouxamento real: não. Nenhum controle fica mais fraco: a recusa de PR de fork e a do `--publicar` seguem iguais; a base deixa de depender do que a cópia grava; a cópia que troca o endereço da busca ou define filtro passa a ser recusada. A busca sem tags não alimentava controle nenhum.
+afrouxamento real: não. O delta só tira da cópia o poder de mudar o que é conferido. Nenhuma recusa saiu: PR de fork, `--publicar`, endereço trocado, filtro, base que não chega e falta de ponto comum seguem no script.
 
-**A base é o commit que o GitHub informa.** Decisão certa, e simples: uma leitura a mais, sem custo.
-- A cabeça é lida antes da base, e a base antes da busca. O ponto de partida comum sai de dois commits fixos, não de um nome que a cópia pode trocar.
-- A base anda no meio: a informada é ancestral da nova, chega junto, e a conferência segue com ela (sonda).
-- A base é reescrita no meio e a informada não chega: o script para, com a mensagem própria, antes de rodar qualquer passo e de publicar (sonda e teste).
-- O `gh` não informa a base: o script para antes da busca (sonda).
-- Base mais antiga que a atual não esconde arquivo do `--publicar`: a comparação só poderia ficar maior.
+**O A1, a base que anda depois da leitura.** O caso novo põe a develop do remoto à frente do commit informado, confere que a cópia recebeu a nova e que a conferência segue com a informada, no caminho comum e no `--publicar`. O mutante dele troca a guarda por "a base do remoto tem de ser igual à informada", que é a mudança que o achado temia.
 
-**A worktree temporária.** Criar sem arquivos, conferir os filtros de novo nela e só então gravar é a ordem certa: há config que só vale na pasta nova, e o teste prova isso. Cada passo que falha para o script, e a limpeza roda sempre.
+**O estado local da cópia.** Commit trocado, histórico enxertado, índice de commits e seleção de arquivos deixam de valer no git do script, num ponto só (a função `git`). As opções entram ao lado das que `git_da_copia` já põe, sem tirar nenhuma. Nos passos valem só as variáveis dos objetos, e o `env:` do passo continua vencendo. O aviso que o git escreveria no stderr é calado por uma chave de conselho, e o teste compara a saída inteira.
 
-**Os falsos de `tests/test_ci_local.py`.** Não enfraquecem os testes antigos: o `git` falso repassa cada comando ao mesmo `rodar` falso, com a mesma forma, e as conferências sobre busca, worktree e publicação seguem sem mudança. O `gh` falso só ganha a resposta da leitura nova. A proteção que esses falsos pulam é coberta pelo módulo novo, que roda o script inteiro com git de verdade.
+**O nome da base no endereço.** Codificado, com a barra mantida; o teste cobre barra, cerquilha e porcentagem.
 
-**Tamanho e guardas.** 45 linhas novas no script, um comportamento, dentro do teto. As guardas novas têm mutante declarado e teste do ramo de falha.
+**Os mutantes da terceira spec.** Os oito exercitam o conserto: um por variável, por opção, pelo ambiente dos passos (sem ele e sem calar o aviso), pela codificação e pela guarda da base. Nos casos de commit, histórico e índice, o teste antes prova que o git comum se engana na cópia; no da seleção, que o git comum não grava o arquivo.
+
+**Tamanho.** Mudança pequena no script e um comportamento só, dentro do teto.
 
 **Provas**
-- `python3 -m unittest -q tests.test_ci_local_rede_neutra`: 15 testes, OK.
-- Três sondas da base (anda, é reescrita, não é informada), em repositório descartável com `gh` falso: OK.
-- As duas specs do diff passaram na mutação do CI; suíte, instalação e catraca verdes. Pendente só o check que espera o parecer.
-- Não verificado: a conferência local sobre um PR de verdade.
+- `python3 -m unittest -q tests.test_ci_local_rede_neutra`: 22 testes, OK.
+- O mesmo módulo com as variáveis que o script agora dá aos passos: 22 testes, OK. A conferência local deste repositório não quebra o próprio teste.
+- As três specs do diff passaram na mutação do CI deste head; suíte, instalação e catraca verdes. Pendente só o check que espera o parecer.
+- Não rodado aqui: a mutação local (máquina carregada) e a conferência local sobre um PR de verdade.
 
-- ci: 3f50e04f856647c4de7fedc2676f2d933966bab6 verde
+- ci: 96d47285c49020382ebb03d837286e0e6ca8eecb verde
