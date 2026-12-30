@@ -1,0 +1,38 @@
+{
+  "pedido": "v052-mescla-automatica-2",
+  "executor": "unittest",
+  "mutantes": [
+    {
+      "id": "M17",
+      "guarda": "os pareceres publicados são exigidos na elegibilidade",
+      "arquivo": "bin/forge-fechar",
+      "de": "exigir_pareceres \"parou no passo 3c: não li os pareceres publicados do PR\"",
+      "para": ":",
+      "testes": ["tests.test_fechar_disparo.Disparo.test_cada_um_dos_tres_pareceres_publicados_e_obrigatorio"]
+    },
+    {
+      "id": "M18",
+      "guarda": "só a junção feita pelo disparo grava a linha",
+      "arquivo": "bin/forge-fechar",
+      "de": "if [ \"$automatico\" = 1 ] && [ -z \"$mesclado_por\" ]; then",
+      "para": "if [ -z \"$mesclado_por\" ]; then",
+      "testes": ["tests.test_fechar_disparo.Disparo.test_o_merge_a_mao_nao_grava_linha"]
+    },
+    {
+      "id": "M19",
+      "guarda": "uma junção automática por vez",
+      "arquivo": "bin/forge-fechar",
+      "de": "fcntl.flock(9, fcntl.LOCK_EX | fcntl.LOCK_NB)",
+      "para": "None",
+      "testes": ["tests.test_fechar_disparo.Disparo.test_uma_juncao_por_vez"]
+    },
+    {
+      "id": "M20",
+      "guarda": "riscos-aceitos publicado não é aprovado puro",
+      "arquivo": "bin/forge-fechar",
+      "de": "&& $5 == \"aprovado\")",
+      "para": ")",
+      "testes": ["tests.test_fechar_disparo.Disparo.test_cada_um_dos_tres_pareceres_publicados_e_obrigatorio"]
+    }
+  ]
+}

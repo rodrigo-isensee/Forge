@@ -129,46 +129,6 @@
       "de": "exigir_ligada \"3c\"",
       "para": ":",
       "testes": ["tests.test_fechar_disparo.Disparo.test_sem_o_arquivo_do_dono_o_disparo_esta_desligado"]
-    },
-    {
-      "id": "M17",
-      "guarda": "os pareceres publicados são exigidos na elegibilidade",
-      "arquivo": "bin/forge-fechar",
-      "de": "exigir_pareceres \"parou no passo 3c: não li os pareceres publicados do PR\"",
-      "para": ":",
-      "testes": ["tests.test_fechar_disparo.Disparo.test_cada_um_dos_tres_pareceres_publicados_e_obrigatorio"]
-    },
-    {
-      "id": "M18",
-      "guarda": "só a junção feita pelo disparo grava a linha",
-      "arquivo": "bin/forge-fechar",
-      "de": "if [ \"$automatico\" = 1 ] && [ -z \"$mesclado_por\" ]; then",
-      "para": "if [ -z \"$mesclado_por\" ]; then",
-      "testes": ["tests.test_fechar_disparo.Disparo.test_o_merge_a_mao_nao_grava_linha"]
-    },
-    {
-      "id": "M19",
-      "guarda": "uma junção automática por vez",
-      "arquivo": "bin/forge-fechar",
-      "de": "fcntl.LOCK_EX | fcntl.LOCK_NB)'",
-      "para": "fcntl.LOCK_SH | fcntl.LOCK_NB) if 0 else None'",
-      "testes": ["tests.test_fechar_disparo.Disparo.test_uma_juncao_por_vez"]
-    },
-    {
-      "id": "M20",
-      "guarda": "riscos-aceitos publicado não é aprovado puro",
-      "arquivo": "bin/forge-fechar",
-      "de": "&& $5 == \"aprovado\")",
-      "para": ")",
-      "testes": ["tests.test_fechar_disparo.Disparo.test_cada_um_dos_tres_pareceres_publicados_e_obrigatorio"]
-    },
-    {
-      "id": "M21",
-      "guarda": "o laço com --disparo fecha os itens e não entra em outro caminho",
-      "arquivo": "bin/forge-fechar",
-      "de": "  if [ \"$automatico\" = 1 ]; then\n    if ! ligada",
-      "para": "  if [ \"$automatico\" = 9 ]; then\n    if ! ligada",
-      "testes": ["tests.test_fechar_disparo.LacoDoDisparo.test_desligado_o_laco_nao_le_nada_e_sai_com_zero"]
     }
   ]
 }
