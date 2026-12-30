@@ -519,7 +519,7 @@ def endereco_do_origin(copia):
 def repositorio_da_url(url):
     """(host, dono, repo) em minúsculas, ou None fora das formas de `REMOTO`."""
     m = REMOTO.fullmatch(url)
-    return m and tuple(x.lower() for x in m.groups())
+    return tuple(x.lower() for x in m.groups()) if m else None
 
 
 def desvio_do_origin(copias, principal, forge):

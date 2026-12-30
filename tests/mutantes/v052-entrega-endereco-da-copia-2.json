@@ -6,8 +6,8 @@
       "id": "M17",
       "guarda": "repositorio_da_url: a forma lida vira (host, dono, repo)",
       "arquivo": "bin/forge_pareceres.py",
-      "de": "return m and tuple(x.lower() for x in m.groups())",
-      "para": "return None and tuple(x.lower() for x in m.groups())",
+      "de": "for x in m.groups()) if m else None",
+      "para": "for x in m.groups()) if False else None",
       "testes": [
         "tests.test_selo_e_entrega.Entrega.test_forge_por_ssh_segue_passando"
       ]
