@@ -2507,15 +2507,19 @@ def violacoes_do_rotulo_declarado(raiz, base, head, corpo):
     segurança) e o rótulo do dono falta no evento do PR: o corpo contradiz o check (defeito de texto, vermelho). A linha do
     modelo, com o qualificador, pede o rótulo ao dono e fica com a espera do passo de regras (amarelo; vermelho só por defeito,
     ordem do dono de 27/11). Quem pôs o rótulo, o passo de regras confere; fora do Actions (abrir o PR, `forge_pronto`), só o
-    aviso. O corpo entra como a página o mostra (`corpo_na_tela`), com a entidade, o escape e o texto do link lidos, em NFKC e sem
-    caractere invisível; a linha aceita marcação (lista, também numerada, citação, título, negrito, código).
+    aviso. O corpo entra em duas leituras, e a linha em qualquer uma delas barra: `antes`, só sem os comentários fechados, e `texto`,
+    como a página o mostra (`corpo_na_tela`), com a entidade, o escape e o texto do link lidos; as duas em NFKC e sem caractere
+    invisível. A linha aceita marcação (lista, também numerada, citação, título, negrito, código).
     A linha fica sem constante no módulo: o hook `parecer` carrega a catraca e o corpus conta os passos da carga."""
     import html  # aqui, e não no módulo, pela mesma conta da carga
+    k = corpo.rfind("-->") + 3  # depois do último fecho não há comentário fechado: sem o corte, a busca relê o corpo a cada `<!--`
+    antes = unicodedata.normalize("NFKC", re.sub(r"<!--.*?-->", "", corpo[:k], flags=re.S) + corpo[k:])
+    antes = re.sub(r"[\u200b-\u200d\u2060\ufeff]", "", antes)
     texto = re.sub(r"!?\[([^\[\]\n]*)\]\([^()\n]*\)", r"\1", corpo_na_tela(corpo, estrito=False))
     texto = unicodedata.normalize("NFKC", html.unescape(re.sub(r"\\([!-/:-@\[-`{-~])", r"\1", texto)))
     texto = "".join(c for c in texto if unicodedata.category(c) != "Cf" and c not in "\u034f\u115f\u1160")
-    linha = r"^(?:[^\S\n]|[>*_+~`#|-]|\d{1,9}[.)])*R[óo]tulo[*_~`]*\s*:[*_~`\s]*sem[*_~`\s]+afrouxamento(?![*_~`\s]+real\s*\(catraca\))"
-    if not re.search(linha, texto, re.M | re.I):
+    linha = r"^(?:[^\S\n]|[>*_+~`#|-]|\d{1,9}[.)])*R[óo]tulo[*_~`]*\s*:[*_~`\s]*sem[*_~`\s]+afrouxamento(?![*_\s]+real\s*\(catraca\))"
+    if not any(re.search(linha, t, re.M | re.I) for t in (antes, texto)):
         return []
     arquivos = [a for a in map(arquivo_da_violacao, regra_protegidos(raiz, base_efetiva(raiz, base, head), head)) if a not in DIA_A_DIA]
     if not arquivos:

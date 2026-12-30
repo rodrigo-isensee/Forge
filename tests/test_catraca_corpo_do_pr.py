@@ -20,6 +20,7 @@ MAIOR_CORPO = 65536  # o limite de caracteres do corpo de um PR no GitHub
 PRAZO_S = 5  # folga para o CI lento: a leitura leva décimos de segundo, e a expressão antiga levava dezenas de segundos
 ITEM = "- #12 · motivo: ordem do dono · pedido: v048\n"
 LINHA = "Rótulo: sem afrouxamento\n"
+COM_ENTIDADE = "R&oacute;tulo: sem afrouxamento\n"  # só a leitura da página a reconhece: separa essa leitura da de antes
 
 
 def falta_o_item(corpo):
@@ -135,6 +136,7 @@ class Declaracao(unittest.TestCase):
             "marca de direção": "\u200eRótulo: sem\u2066 afrouxamento\n",
             "preenchedor em branco": "\u3164Rótulo: sem afrouxamento\n",
             "entidade": "R&oacute;tulo&#58; sem&nbsp;afrouxamento\n",
+            "entidade e dois-pontos largos": "R&oacute;tulo\uff1a sem afrouxamento\n",
             "etiqueta": "<b>Rótulo</b>: <i>sem</i> afrouxamento\n",
             "etiqueta que muda de linha": "texto<br>Rótulo: sem afrouxamento\n",
             "escape": "Rótulo\\: sem afrouxamento\n",
@@ -149,7 +151,7 @@ class Declaracao(unittest.TestCase):
         self.confere({
             "comentário curto": f"<!-->\n{LINHA}-->\n",
             "fecho com exclamação": f"<!-- a --!>\n{LINHA}-->\n",
-            "fecho com exclamação, sem outro": f"<!-- a --!>\n{LINHA}",
+            "fecho com exclamação, sem outro": f"<!-- a --!>\n{COM_ENTIDADE}",
             "no meio da linha, com linha em branco": f"x <!--\n\n{LINHA}\n-->\n",
             "comentário em código": f"`<!--`\n{LINHA}`-->`\n",
             "comentário em cerca": f"```\n<!--\n```\n{LINHA}\n```\n-->\n```\n",
@@ -160,19 +162,43 @@ class Declaracao(unittest.TestCase):
     def test_linha_que_a_pagina_nao_mostra_nao_conta(self):
         self.confere({
             "comentário": f"<!--\n{LINHA}-->\n",
-            "comentário sem fecho": f"<!--\n{LINHA}",
+            "comentário sem fecho": f"<!--\n{COM_ENTIDADE}",
             "comentário no meio da linha": f"x <!--\n{LINHA}-->\n",
-            "comentário com fecho de exclamação": f"<!--\n{LINHA}--!>\n",
+            "comentário com fecho de exclamação": f"<!--\n{COM_ENTIDADE}--!>\n",
             "comentário depois de um sem fecho no parágrafo": f"x <!--\n<!--\n\n{LINHA}-->\n",
             "comentário antes de um sem fecho": f"<!--\n{LINHA}-->\n\nx <!--\n\ny\n",
-            "atributo": f"x <a title=\"\n{LINHA}\">y</a>\n",
+            "atributo": f"x <a title=\"\n{COM_ENTIDADE}\">y</a>\n",
         }, False)
+
+    def test_o_que_a_leitura_de_antes_barra_segue_barrado(self):
+        """Volta 1 do PR 2011: a leitura da página erra em alguma forma, e a linha que a catraca já barrava não depende dela."""
+        self.confere({
+            "fecho de exclamação no meio da linha (S1 do review)": f"x <!--\n{LINHA}--!>\n",
+            "cerca recuada, conteúdo na coluna 0": f" ```\n<!--\n{LINHA} ```\n",
+            "cerca de til recuada, conteúdo na coluna 0": f"   ~~~\n<!--\n{LINHA}   ~~~\n",
+            "cerca recuada fechada antes da linha": f" ```\n<!--\n ```\n\n{LINHA}",
+            "atributo que passa da linha em branco": f"x <a title=\"\n\n{LINHA}\">y</a>\n",
+            "atributo": f"x <a title=\"\n{LINHA}\">y</a>\n",
+            "comentário sem fecho": f"<!--\n{LINHA}",
+            "comentário sem fecho depois de um fechado": f"<!-- a -->\n<!--\n{LINHA}",
+            "comentário com fecho de exclamação": f"<!--\n{LINHA}--!>\n",
+            "comentário fechado antes da linha, num atributo": f"x <a title=\"\n<!-- a -->{LINHA}\">y</a>\n",
+            "acento decomposto e dois-pontos largos num atributo": "x <a title=\"\nRo\u0301tulo\uff1a sem afrouxamento\n\">y</a>\n",
+            "caractere invisível num atributo": f"x <a title=\"\n\u200b{LINHA}\">y</a>\n",
+            "modelo com imagem": "Rótulo: sem afrouxamento ![real](u) (catraca)\n",
+            "modelo com o texto de um endereço": "Rótulo: sem afrouxamento [real](u) (catraca)\n",
+            "modelo com entidade nos parênteses": "Rótulo: sem afrouxamento real &#40;catraca&#41;\n",
+            "modelo com escape": "Rótulo: sem afrouxamento real \\(catraca\\)\n",
+            "modelo com etiqueta": "Rótulo: sem afrouxamento <b>real</b> (catraca)\n",
+            "modelo com crase só no qualificador": "Rótulo: sem afrouxamento `real (catraca)`\n",
+            "modelo com hífen opcional": "Rótulo: sem afrouxamento re\u00adal (catraca)\n",
+        }, True)
 
     def test_linha_do_modelo_e_prosa_nao_contam(self):
         self.confere({
             "modelo": "Rótulo: sem afrouxamento real (catraca)\n",
             "modelo em código": "Rótulo: `sem afrouxamento real (catraca)`\n",
-            "modelo com entidade": "R&oacute;tulo: sem afrouxamento real &#40;catraca&#41;\n",
+            "modelo com entidade no nome": "R&oacute;tulo: sem afrouxamento real &#40;catraca&#41;\n",
             "prosa": "A linha `Rótulo: sem afrouxamento` barra.\n",
         }, False)
 
