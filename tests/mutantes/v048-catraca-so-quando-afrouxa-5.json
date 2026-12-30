@@ -6,18 +6,18 @@
       "id": "CSA30",
       "guarda": "commit depois do status fora das pastas de parecer encerra a busca da origem",
       "arquivo": "tests/catraca.py",
-      "de": "        if cod or not all(p.startswith(PARECERES) for p in nomes.split(\"\\0\") if p):\n            break",
+      "de": "        if cod or not all(p.startswith(PARECERES) and fp.e_parecer(p) for p in nomes.split(\"\\0\") if p):\n            break",
       "para": "        if False:\n            break",
       "testes": [
-        "tests.test_catraca_so_quando_afrouxa.SoQuandoAfrouxa.test_a6_head_do_pr_que_nao_e_o_conferido_nem_o_segundo_pai_nao_vale"
+        "tests.test_catraca_dispensa_igual.DispensaIgual.test_pasta_aceita_so_nas_outras_ferramentas_continua_fora"
       ]
     },
     {
       "id": "CSA31",
       "guarda": "entre os commits da origem vale o status mais novo",
       "arquivo": "tests/catraca.py",
-      "de": "return max(achados, key=lambda a: a[0])[1:]",
-      "para": "return min(achados, key=lambda a: a[0])[1:]",
+      "de": "novo = max(achados, key=lambda a: a[0])",
+      "para": "novo = min(achados, key=lambda a: a[0])",
       "testes": [
         "tests.test_catraca_so_quando_afrouxa.SoQuandoAfrouxa.test_a12_parecer_commitado_depois_do_status_mantem_a_dispensa"
       ]
@@ -56,8 +56,8 @@
       "id": "CSA35",
       "guarda": "nomes de reflexão contam como carga (A9)",
       "arquivo": "tests/catraca.py",
-      "de": "| {\"getattr\", \"globals\", \"vars\", \"locals\", \"__dict__\", \"__getattribute__\"})",
-      "para": "| set())",
+      "de": "| {\"getattr\", \"globals\", \"vars\", \"locals\", \"__dict__\", \"__getattribute__\"}",
+      "para": "| set()",
       "testes": [
         "tests.test_catraca_so_quando_afrouxa.SoQuandoAfrouxa.test_a9_guarda_lida_rodada_ou_por_reflexao_pede_o_rotulo"
       ]

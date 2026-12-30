@@ -1515,7 +1515,10 @@ DINAMICOS = frozenset({"exec", "eval", "compile", "__import__", "__builtins__", 
                       | {"Popen", "run", "call", "check_call", "check_output", "getoutput", "getstatusoutput", "system", "popen",
                          "execv", "execve", "execl", "execle", "execlp", "execlpe", "execvp", "execvpe", "spawnv", "spawnve", "spawnl",
                          "spawnle", "spawnlp", "spawnvp"}  # criam processo (A9: a guarda rodada de fora)
-                      | {"getattr", "globals", "vars", "locals", "__dict__", "__getattribute__"})  # reflexão: chegam a exec sem o nome
+                      | {"getattr", "globals", "vars", "locals", "__dict__", "__getattribute__"}  # reflexão: chegam a exec sem o nome
+                      | {"posix_spawn", "posix_spawnp", "fork", "forkpty", "startfile", "create_subprocess_exec",
+                         "create_subprocess_shell", "exec_module", "load_module", "__globals__", "__subclasses__", "f_globals",
+                         "f_locals", "f_builtins", "attrgetter", "methodcaller"})  # os mesmos três fins, por outro nome (v052 E900.947)
 LINHA_AFROUXA = re.compile(r"^\s*afrouxa\s*:", re.M | re.I)
 
 
@@ -1529,13 +1532,21 @@ def forge_pareceres():
 
 
 def _usos(arvore):
-    """Módulos importados (uma vez cada) e nomes que carregam código (DINAMICOS, contados) de uma árvore de sintaxe."""
+    """Módulos importados (uma vez cada) e nomes que carregam código (DINAMICOS, contados) de uma árvore de sintaxe. O nome conta
+    como nome ou atributo e, em chave própria (`indireto`: trocar um pelo outro também é uso a mais), como item de `import`, texto
+    entre colchetes e atributo de `case`; o texto solto, que o hook usa como dado, não."""
     usos = Counter()
     for no in ast.walk(arvore):
         if isinstance(no, (ast.Import, ast.ImportFrom)):
             modulos = [no.module] if isinstance(no, ast.ImportFrom) else [a.name for a in no.names]
             usos.update({f"import {'.' * getattr(no, 'level', 0)}{m}": 1 for m in modulos})
         usos.update(n for n in (getattr(no, "id", None), getattr(no, "attr", None)) if n in DINAMICOS)
+        indiretos = [*getattr(no, "kwd_attrs", ())]
+        if isinstance(no, ast.alias):
+            indiretos.append(no.name)
+        if isinstance(no, ast.Subscript) and isinstance(no.slice, ast.Constant):
+            indiretos.append(no.slice.value)
+        usos.update(f"indireto {n}" for n in indiretos if n in DINAMICOS)
     return usos
 
 
@@ -1576,15 +1587,22 @@ def dia_a_dia_sem_afrouxar(raiz, b, h, sha, dia):
 def origem_do_parecer(raiz, fp, repo, contas, sha, contexto):
     """(origem, status): o status `contexto` mais novo das `contas` entre o head do PR (`sha`) e os ancestrais de 1.º pai dos
     quais o diff até `sha` fica só em PARECERES (os portões commitam o parecer depois do Revisar-sha, como a herança do
-    `vigentes`); o 1.º commit com outro arquivo encerra a busca, e o status dele e dos anteriores não vale. Sem status: levanta."""
-    achados = []
+    `vigentes`); o 1.º commit com outro arquivo encerra a busca, e o status dele e dos anteriores não vale. O arquivo também tem de
+    ser parecer para as outras ferramentas: `e_parecer` e `so_pareceres_a_frente`, com as pastas recusadas do forge-check (v052
+    E900.947). Sem status, ou com o comentário dele apontado por mais de um status (`repetido`): levanta."""
+    achados, fc = [], forge_check()
     for c in git(raiz, "rev-list", "--first-parent", "--max-count=50", sha)[1].split():
         cod, nomes = git(raiz, "diff", "--no-renames", "--name-only", "-z", c, sha)
-        if cod or not all(p.startswith(PARECERES) for p in nomes.split("\0") if p):
+        if cod or not all(p.startswith(PARECERES) and fp.e_parecer(p) for p in nomes.split("\0") if p):
+            break
+        if fc.so_pareceres_a_frente(raiz, c, sha)[0] is not None:
             break
         achados += [(fp.quando(s), c, s) for s in fp.statuses_de(raiz, repo, c)
                     if s.get("context") == contexto and fp.login(s.get("creator")) in contas]
-    return max(achados, key=lambda a: a[0])[1:]
+    novo = max(achados, key=lambda a: a[0])
+    if fp.repetido(novo[2], achados):
+        raise fp.Recusa("comentário apontado por mais de um status do contexto")
+    return novo[1:]
 
 
 def parecer_publicado_nao_afrouxa(raiz, ramo, sha, fp):

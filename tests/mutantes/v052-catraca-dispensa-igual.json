@@ -1,0 +1,138 @@
+{
+  "pedido": "v052-catraca-dispensa-igual",
+  "executor": "unittest",
+  "mutantes": [
+    {
+      "id": "CDI1",
+      "guarda": "o arquivo tem de ser parecer para o predicado único (`e_parecer`)",
+      "arquivo": "tests/catraca.py",
+      "de": "all(p.startswith(PARECERES) and fp.e_parecer(p) for p in",
+      "para": "all(p.startswith(PARECERES) for p in",
+      "testes": [
+        "tests.test_catraca_dispensa_igual.DispensaIgual.test_pasta_recusada_depois_do_parecer_pede_o_rotulo"
+      ]
+    },
+    {
+      "id": "CDI2",
+      "guarda": "o que só as outras ferramentas aceitam (docs/devops/) continua fora da dispensa",
+      "arquivo": "tests/catraca.py",
+      "de": "all(p.startswith(PARECERES) and fp.e_parecer(p) for p in",
+      "para": "all(fp.e_parecer(p) for p in",
+      "testes": [
+        "tests.test_catraca_dispensa_igual.DispensaIgual.test_pasta_aceita_so_nas_outras_ferramentas_continua_fora"
+      ]
+    },
+    {
+      "id": "CDI3",
+      "guarda": "o commit que o `so_pareceres_a_frente` do forge-check recusa encerra a busca do status",
+      "arquivo": "tests/catraca.py",
+      "de": "        if fc.so_pareceres_a_frente(raiz, c, sha)[0] is not None:",
+      "para": "        if False:",
+      "testes": [
+        "tests.test_catraca_dispensa_igual.DispensaIgual.test_a_lista_e_a_do_forge_check",
+        "tests.test_catraca_dispensa_igual.DispensaIgual.test_parecer_apagado_ou_link_depois_do_status_pede_o_rotulo"
+      ]
+    },
+    {
+      "id": "CDI4",
+      "guarda": "o comentário apontado por mais de um status não vale",
+      "arquivo": "tests/catraca.py",
+      "de": "    if fp.repetido(novo[2], achados):",
+      "para": "    if False:",
+      "testes": [
+        "tests.test_catraca_dispensa_igual.DispensaIgual.test_status_antigo_regravado_depois_do_reprovado_pede_o_rotulo"
+      ]
+    },
+    {
+      "id": "CDI5",
+      "guarda": "o nome de DINAMICOS trazido por `import` conta, com ou sem `as`",
+      "arquivo": "tests/catraca.py",
+      "de": "        if isinstance(no, ast.alias):",
+      "para": "        if False:",
+      "testes": [
+        "tests.test_catraca_dispensa_igual.Usos.test_formas_indiretas_contam"
+      ]
+    },
+    {
+      "id": "CDI6",
+      "guarda": "o texto entre colchetes conta",
+      "arquivo": "tests/catraca.py",
+      "de": "        if isinstance(no, ast.Subscript) and isinstance(no.slice, ast.Constant):",
+      "para": "        if False:",
+      "testes": [
+        "tests.test_catraca_dispensa_igual.Usos.test_formas_indiretas_contam"
+      ]
+    },
+    {
+      "id": "CDI7",
+      "guarda": "só a chave constante tem valor a ler; a de nome ou faixa não derruba a leitura",
+      "arquivo": "tests/catraca.py",
+      "de": "isinstance(no, ast.Subscript) and isinstance(no.slice, ast.Constant):",
+      "para": "isinstance(no, ast.Subscript):",
+      "testes": [
+        "tests.test_catraca_dispensa_igual.Usos.test_texto_e_nome_comum_nao_contam"
+      ]
+    },
+    {
+      "id": "CDI8",
+      "guarda": "o texto solto, fora dos colchetes, é dado e não conta",
+      "arquivo": "tests/catraca.py",
+      "de": "        if isinstance(no, ast.Subscript) and isinstance(no.slice, ast.Constant):\n            indiretos.append(no.slice.value)",
+      "para": "        if isinstance(no, ast.Constant):\n            indiretos.append(no.value)",
+      "testes": [
+        "tests.test_catraca_dispensa_igual.Usos.test_texto_e_nome_comum_nao_contam"
+      ]
+    },
+    {
+      "id": "CDI9",
+      "guarda": "o atributo lido por `case` conta",
+      "arquivo": "tests/catraca.py",
+      "de": "        indiretos = [*getattr(no, \"kwd_attrs\", ())]",
+      "para": "        indiretos = []",
+      "testes": [
+        "tests.test_catraca_dispensa_igual.Usos.test_formas_indiretas_contam"
+      ]
+    },
+    {
+      "id": "CDI10",
+      "guarda": "a forma indireta conta em chave própria e não cobre o uso direto novo",
+      "arquivo": "tests/catraca.py",
+      "de": "usos.update(f\"indireto {n}\" for n in indiretos if n in DINAMICOS)",
+      "para": "usos.update(n for n in indiretos if n in DINAMICOS)",
+      "testes": [
+        "tests.test_catraca_dispensa_igual.Usos.test_trocar_a_forma_indireta_pela_direta_e_uso_a_mais"
+      ]
+    },
+    {
+      "id": "CDI12",
+      "guarda": "só o nó de colchetes tem chave a ler",
+      "arquivo": "tests/catraca.py",
+      "de": "isinstance(no, ast.Subscript) and isinstance(no.slice, ast.Constant):",
+      "para": "isinstance(no.slice, ast.Constant):",
+      "testes": [
+        "tests.test_catraca_dispensa_igual.Usos.test_o_que_contava_segue_contando"
+      ]
+    },
+    {
+      "id": "CDI13",
+      "guarda": "na forma indireta, só o nome de DINAMICOS conta",
+      "arquivo": "tests/catraca.py",
+      "de": "for n in indiretos if n in DINAMICOS)",
+      "para": "for n in indiretos if True)",
+      "testes": [
+        "tests.test_catraca_dispensa_igual.Usos.test_texto_e_nome_comum_nao_contam"
+      ]
+    },
+    {
+      "id": "CDI11",
+      "guarda": "os outros nomes de processo, carga e reflexão estão em DINAMICOS",
+      "arquivo": "tests/catraca.py",
+      "de": "                      | {\"posix_spawn\", \"posix_spawnp\", \"fork\", \"forkpty\", \"startfile\", \"create_subprocess_exec\",",
+      "para": "                      | {\"create_subprocess_exec\",",
+      "testes": [
+        "tests.test_catraca_dispensa_igual.Usos.test_formas_indiretas_contam",
+        "tests.test_catraca_dispensa_igual.DispensaIgual.test_uso_indireto_novo_no_hook_pede_o_rotulo"
+      ]
+    }
+  ]
+}
