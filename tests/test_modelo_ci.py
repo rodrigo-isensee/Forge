@@ -55,7 +55,7 @@ class SuitePesada(unittest.TestCase):
         self.assertIn("  pull_request:\n    types: [opened, synchronize, reopened]\n", ler())
 
     def test_suite_pula_so_quando_a_deteccao_diz_documento(self):
-        self.assertIn("    needs: [mudanca]\n    if: needs.mudanca.outputs.so_documento != 'true'\n", ler())
+        self.assertIn("    needs: [mudanca]\n    if: needs.mudanca.outputs.so_documento != 'true' && needs.mudanca.outputs.ja_testada != 'true'\n", ler())
 
     def test_comando_vem_da_stack_sem_nome_de_ferramenta(self):
         self.assertIn("          {{COMANDO_PRONTO}}\n", ler())
@@ -119,7 +119,7 @@ class Deteccao(unittest.TestCase):
 class CheckObrigatorio(unittest.TestCase):
     def agregar(self, mudanca, so_documento, suite):
         env = ambiente_limpo(MUDANCA=mudanca, SO_DOCUMENTO=so_documento, SUITE=suite)
-        return subprocess.run(["bash", "-c", script("Suíte verde ou só documento")], env=env).returncode == 0
+        return subprocess.run(["bash", "-c", script("Suíte verde ou pulo provado")], env=env).returncode == 0
 
     def test_ci_e_unico_e_roda_sempre(self):
         texto = ler()
