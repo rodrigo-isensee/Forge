@@ -1017,7 +1017,8 @@ def tem_link(pasta):
 def objetos_de_fora(copia):
     """I2312-0620: se o clone lê objetos do git de outra pasta: `.git/objects` por link, link dentro dele ou `info/alternates`
     que cite algo além da base da ferramenta (`<estado>/forge/objetos/<16 hex>.git/objects`, a do forge-copia, que o agente não
-    escreve). A worktree (`.git` arquivo) usa os do repositório da sessão, já conferido pelo `repositorio_proprio`."""
+    escreve). A worktree (`.git` arquivo) usa os do repositório da sessão, já conferido pelo `repositorio_proprio`. Limite: não vê
+    a cópia que busca objetos sob demanda (clone parcial) noutra pasta local, forma que o forge-copia não cria."""
     objetos = os.path.join(copia, ".git", "objects")
     if os.path.isfile(os.path.dirname(objetos)):
         return False
@@ -1037,27 +1038,40 @@ def objetos_de_fora(copia):
     return not all(da_base.fullmatch(os.path.realpath(os.path.join(objetos, linha))) for linha in citadas)
 
 
+def problema_nos_objetos(hook, copia):
+    """Por que os objetos da `copia` não servem, ou None. Os que não se conseguem examinar (leitura, conteúdo malformado, pastas
+    fundas demais) também não: o erro fica registrado. A pasta que o git apaga durante a leitura não é erro (`tem_link`)."""
+    try:
+        return "usa objetos de outra pasta" if objetos_de_fora(copia) else None
+    except (OSError, ValueError, RecursionError) as erro:
+        hook.registrar_erro(erro)
+        return "não deixa conferir os objetos"
+
+
 def copia_sumida(hook, texto, forma=COPIA_JA_CRIADA):
-    """COPIA-APAGA-AO-ENVIAR (M10 e M14 do v049): a cópia (na `forma` da linha do brief; no disparo, só a "já criada", que a
-    "(novo)" o autor ainda cria) que o brief nomeia e que sumiu, ou None. Sumiu: não existe,
+    """COPIA-APAGA-AO-ENVIAR (M10 e M14 do v049): a recusa da cópia (na `forma` da linha do brief; no disparo, só a "já criada",
+    que a "(novo)" o autor ainda cria) que o brief nomeia e que sumiu, ou None. Sumiu: não existe,
     é link, não é o topo de uma cópia do repositório da sessão (a pasta recriada pelo Write cai no git do quadro) ou não está
-    na `Branch:` do brief. A que está no lugar com objetos de outra pasta (`objetos_de_fora`) também não serve. O brief de
+    na `Branch:` do brief. A que está no lugar com problema nos objetos também não serve: renomeada (nada se perde; o `forge-copia
+    limpar` a segura com PR aberto) e recriada no mesmo caminho, o mesmo brief volta a passar. O brief de
     parecer, sem a frase ou sem a branch passa. Só lê o disco e o git local (ADR 0003)."""
     cabecalho = texto.split("\n## ", 1)[0]
     m, branch = forma.search(texto), campo_do_brief(cabecalho, "Branch")
     if not (m and branch) or campo_do_brief(cabecalho, "Etapa") in ETAPAS_DE_PARECER:
         return None
     copia, fc = m.group(1), forge_check()
+    nome = f"`{sem_controle(copia)[-56:]}`"  # o fim do caminho cabe na mensagem
     if not os.path.islink(copia) and fc.repositorio_proprio(copia, str(hook.raiz)) \
             and fc.git(copia, "branch", "--show-current") == (0, branch):
-        if objetos_de_fora(copia):
-            return f"`{sem_controle(copia)[-56:]}` usa objetos de outra pasta; crie outra com `forge-copia clone`"
+        problema = problema_nos_objetos(hook, copia)
+        if problema:
+            return f"{nome} {problema}; renomeie-a e crie outra no mesmo caminho com `forge-copia clone`: o brief segue valendo"
         return None
-    return f"`{sem_controle(copia)[-56:]}` sumiu ou saiu da branch {sem_controle(branch)[:40]}"  # o fim do caminho cabe na mensagem
+    return f"{nome} sumiu ou saiu da branch {sem_controle(branch)[:40]}; rode `forge-check brief gerar --volta`, sem retomar"
 
 
 def recusa_da_copia(hook, textos_dos_briefs, forma=COPIA_JA_CRIADA):
-    """M10: a recusa (R-BRIEF) da primeira cópia sumida, com a volta pelo brief novo, ou None. O erro libera (registrado)."""
+    """M10: a recusa (R-BRIEF) da primeira cópia que não serve, com a correção, ou None. O erro libera (registrado)."""
     try:
         sumida = next(filter(None, (copia_sumida(hook, texto, forma) for texto in textos_dos_briefs)), None)
     except Exception as erro:  # noqa: BLE001 - sem prova da pasta, o disparo segue (o selo já barrou o brief falso)
@@ -1065,7 +1079,7 @@ def recusa_da_copia(hook, textos_dos_briefs, forma=COPIA_JA_CRIADA):
         return None
     if sumida is None:
         return None
-    return f"rode `forge-check brief gerar --volta`, sem retomar: a cópia {sumida}"
+    return f"a cópia {sumida}"
 
 
 def textos_do_autor(hook, autores, aid):

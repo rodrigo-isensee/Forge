@@ -17,6 +17,46 @@
       "de": "(i.is_dir() and tem_link(i.path))",
       "para": "(i.is_dir() and True)",
       "testes": ["tests.test_agentes_copia_por_link.Aceita.test_clone_comum"]
+    },
+    {
+      "id": "M19",
+      "guarda": "a leitura que falha recusa",
+      "arquivo": "hooks/agentes.py",
+      "de": "    except (OSError, ValueError, RecursionError) as erro:\n        hook.registrar_erro(erro)\n        return \"não deixa",
+      "para": "    except (ValueError, RecursionError) as erro:\n        hook.registrar_erro(erro)\n        return \"não deixa",
+      "testes": ["tests.test_agentes_copia_por_link.Recusa.test_objetos_que_nao_se_examinam_recusam"]
+    },
+    {
+      "id": "M20",
+      "guarda": "o caminho malformado (byte NUL) recusa",
+      "arquivo": "hooks/agentes.py",
+      "de": "    except (OSError, ValueError, RecursionError) as erro:\n        hook.registrar_erro(erro)\n        return \"não deixa",
+      "para": "    except (OSError, RecursionError) as erro:\n        hook.registrar_erro(erro)\n        return \"não deixa",
+      "testes": ["tests.test_agentes_copia_por_link.Recusa.test_objetos_que_nao_se_examinam_recusam"]
+    },
+    {
+      "id": "M21",
+      "guarda": "as pastas fundas demais recusam",
+      "arquivo": "hooks/agentes.py",
+      "de": "    except (OSError, ValueError, RecursionError) as erro:\n        hook.registrar_erro(erro)\n        return \"não deixa",
+      "para": "    except (OSError, ValueError) as erro:\n        hook.registrar_erro(erro)\n        return \"não deixa",
+      "testes": ["tests.test_agentes_copia_por_link.Bordas.test_pastas_fundas_demais_recusam_e_registram"]
+    },
+    {
+      "id": "M22",
+      "guarda": "o problema nos objetos chega à recusa",
+      "arquivo": "hooks/agentes.py",
+      "de": "        if problema:\n            return f\"{nome} {problema};",
+      "para": "        if False:\n            return f\"{nome} {problema};",
+      "testes": ["tests.test_agentes_copia_por_link.Recusa.test_objects_por_link_recusa_o_disparo_e_a_retomada"]
+    },
+    {
+      "id": "M23",
+      "guarda": "a cópia sem problema nos objetos não é recusada",
+      "arquivo": "hooks/agentes.py",
+      "de": "        if problema:\n            return f\"{nome} {problema};",
+      "para": "        if True:\n            return f\"{nome} {problema};",
+      "testes": ["tests.test_agentes_copia_por_link.Aceita.test_clone_comum"]
     }
   ]
 }

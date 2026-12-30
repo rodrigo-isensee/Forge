@@ -6,8 +6,8 @@
       "id": "M1",
       "guarda": "a cópia com objetos de outra pasta não passa como já criada",
       "arquivo": "hooks/agentes.py",
-      "de": "        if objetos_de_fora(copia):\n",
-      "para": "        if False:\n",
+      "de": "return \"usa objetos de outra pasta\" if objetos_de_fora(copia) else None",
+      "para": "return \"usa objetos de outra pasta\" if False else None",
       "testes": ["tests.test_agentes_copia_por_link.Recusa.test_objects_por_link_recusa_o_disparo_e_a_retomada"]
     },
     {
