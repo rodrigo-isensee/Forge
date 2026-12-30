@@ -30,16 +30,16 @@
       "id": "M4",
       "guarda": "fonte de tetos ausente não derruba o brief",
       "arquivo": "bin/forge_tamanho.py",
-      "de": "return json.loads(texto_lido(ler, nome) or \"{}\")",
-      "para": "return json.loads(texto_lido(ler, nome))",
+      "de": "    except (TypeError, ValueError):",
+      "para": "    except ValueError:",
       "testes": ["tests.test_folga_dos_tetos.FolgaDosTetos.test_fonte_ausente_ou_ilegivel_nao_da_teto_e_a_outra_segue"]
     },
     {
       "id": "M5",
       "guarda": "fonte de tetos ilegível não derruba o brief",
       "arquivo": "bin/forge_tamanho.py",
-      "de": "    except ValueError:\n        return {}",
-      "para": "    except ValueError:\n        raise",
+      "de": "    except (TypeError, ValueError):",
+      "para": "    except TypeError:",
       "testes": ["tests.test_folga_dos_tetos.FolgaDosTetos.test_fonte_ausente_ou_ilegivel_nao_da_teto_e_a_outra_segue"]
     },
     {

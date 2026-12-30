@@ -37,8 +37,8 @@
       "id": "M4",
       "guarda": "PQ-ENTREGA-COM-FORGE-CHECK-VIGENTE: o brief de codigo sem Cobre nao le a etapa (segue o vigente)",
       "arquivo": "bin/forge-check",
-      "de": "comando = forge_check_da_entrega(raiz, dados[\"etapas\"][coberta][1] if coberta else \"\")",
-      "para": "comando = forge_check_da_entrega(raiz, dados[\"etapas\"][coberta][1] if True else \"\")",
+      "de": "texto_da_coberta = dados[\"etapas\"].get(coberta, (\"\", \"\"))[1]",
+      "para": "texto_da_coberta = dados[\"etapas\"][coberta][1]",
       "testes": [
         "tests.test_pq_entrega_do_head.Gerar.test_8_sem_cobre_segue_o_vigente_sem_quebrar"
       ]

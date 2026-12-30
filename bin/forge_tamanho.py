@@ -212,8 +212,8 @@ def texto_lido(ler, nome):
 def ler_tetos(ler, nome):
     """O JSON de uma fonte de tetos; vazio se ela falta (projeto sem tetos) ou não se lê (o teste que a usa na recusa já reprova)."""
     try:
-        return json.loads(texto_lido(ler, nome) or "{}")
-    except ValueError:
+        return json.loads(texto_lido(ler, nome))
+    except (TypeError, ValueError):  # TypeError: o None da fonte ausente
         return {}
 
 
