@@ -1,5 +1,5 @@
-"""M13 (LOTE-FORGE-CHECK-0.28.0, D-M13 = A): uma regra só de isenção (`isencoes_da_entrega`), usada pelo `forge-check pr`, pelo hook
-`parecer` e pelo `brief gerar`. Diff só de `.md` comum isento de QA e sempre com review; `.md` de controle sem isenção. Sem rede."""
+"""M13 e P5: quem dispensa o QA é a classe da entrega, e só ela. Diff só de `.md` comum é classe T (sem QA, sempre com review); `.md` de
+controle é classe C e exige os dois. O `forge-check pr` não imprime isenção à parte (ENTREGA-POR-BRANCH-RESTO, v052 E900.886). Sem rede."""
 import os
 import shutil
 import subprocess
@@ -57,25 +57,29 @@ class Repo(unittest.TestCase):
         if com_review:
             self.commitar({"docs/reviews/p1.md": REVIEW.format(c=head)}, "review")
 
-    def pr(self, conferir=True):
-        if conferir:  # E7: a conferida do head (o teste é da isenção); sem parecer nenhum, o pedido gravado daria o `uso:` (rc 2)
+    def pr(self, conferir=True, base=("--base", "develop")):
+        if conferir:  # E7: a conferida do head (o teste é da classe); sem parecer nenhum, o pedido gravado daria o `uso:` (rc 2)
             gravar_conferida(self.tmp / "home", self.tmp, "p1")
-        r = subprocess.run([sys.executable, str(FORGE_CHECK), "--raiz", str(self.tmp), "pr", "p1", "--base", "develop"],
+        r = subprocess.run([sys.executable, str(FORGE_CHECK), "--raiz", str(self.tmp), "pr", "p1", *base],
                            capture_output=True, text=True, env=dict(os.environ, HOME=str(self.tmp / "home")), timeout=60)
         return r.returncode, r.stdout, r.stderr
 
 
 class IsencaoDoDiff(unittest.TestCase):
+    def exigidos(self, *nomes):
+        classe = fc.classe_das_mudancas([fc.Mudanca(n) for n in nomes], fc.carregar_catraca(), lambda _: (21, False))[0]
+        return fc.pareceres_exigidos(classe, False, [])
+
     def test_regra_unica(self):
-        self.assertEqual(fc.isencoes_do_diff(["docs/x.md", "README.md"]), {"qa"})
+        self.assertEqual(self.exigidos("docs/x.md", "README.md"), ["review"])
         for controle in ("agents/x.md", "skills/a/SKILL.md", "stacks/s/agents/x.md", "stacks/s/skills/y/SKILL.md", "docs/regras/R-X.md",
                          "stacks/s/seguranca.md", "stacks/s/pronto.md", "templates/projeto/README.md", "templates/projeto/docs/x.md",
-                         "CLAUDE.md", ".claude/CLAUDE.md"):
+                         "CLAUDE.md", ".claude/CLAUDE.md", "hooks/LEIAME.md"):
             with self.subTest(controle=controle):
-                self.assertEqual(fc.isencoes_do_diff(["docs/x.md", controle]), set())
-        self.assertEqual(fc.isencoes_do_diff(["docs/x.md", "src/a.py"]), set())
-        self.assertEqual(fc.isencoes_do_diff(["stacks/s/README.md", "docs/guia/CLAUDE-notas.md"]), {"qa"})
-        self.assertEqual(fc.isencoes_do_diff([]), set())
+                self.assertIn("qa", self.exigidos("docs/x.md", controle))
+        self.assertIn("qa", self.exigidos("docs/x.md", "src/a.py"))
+        self.assertEqual(self.exigidos("stacks/s/README.md", "docs/guia/CLAUDE-notas.md"), ["review"])
+        self.assertIn("qa", self.exigidos())
 
 
 class PrComIsencao(Repo):
@@ -83,7 +87,8 @@ class PrComIsencao(Repo):
         self.entrega({"docs/x.md": "# x\n"})
         rc, saida, erro = self.pr()
         self.assertEqual(rc, 0, saida)
-        self.assertIn("pr: isento de QA", erro)
+        self.assertIn("pr: classe T (só documentação", erro)
+        self.assertNotIn("isento de QA", erro)
 
     def test_md_comum_sem_review_reprova_pela_r_review(self):
         self.entrega({"docs/x.md": "# x\n"}, com_review=False)
@@ -101,6 +106,18 @@ class PrComIsencao(Repo):
                 self.assertEqual(rc, 1)
                 self.assertIn("qa: sem parecer para o pedido `p1` (R-QA)", saida)
                 self.assertNotIn("isento de QA", erro)
+
+    def test_md_em_hooks_e_classe_c_e_nunca_isento(self):
+        """`hooks/` está fora do MD_DE_CONTROLE e dentro dos controles do Forge: a classe exige o QA, e nada diz o contrário, com
+        `--base` ou sem."""
+        self.entrega({"hooks/LEIAME.md": "# x\n"})
+        for base in (("--base", "develop"), ()):
+            with self.subTest(base=base):
+                rc, saida, erro = self.pr(base=base)
+                self.assertEqual(rc, 1)
+                self.assertIn("pr: classe C (", erro)
+                self.assertIn("qa: sem parecer para o pedido `p1` (R-QA)", saida)
+                self.assertNotIn("isento de QA", saida + erro)
 
     def test_md_e_codigo_exigem_tudo(self):  # P5: com mais de 20 linhas de código (classe N); até 20, a entrega é T (tests/test_classe_risco.py)
         self.entrega({"docs/x.md": "# x\n", "src/app.py": "".join(f"v{i}\n" for i in range(21))})

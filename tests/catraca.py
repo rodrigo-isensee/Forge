@@ -79,7 +79,11 @@ def git(raiz, *args):
 
 
 def ler(raiz, ref, caminho):
-    cod, saida = git(raiz, "show", f"{ref}:{caminho}")
+    try:
+        cod, saida = git(raiz, "show", f"{ref}:{caminho}")
+    except UnicodeDecodeError as e:
+        e.arquivo = caminho  # a mesma exceção segue; só ganha o nome que a mensagem diz (`linha_de_comando`)
+        raise
     return None if cod else saida
 
 
@@ -179,6 +183,20 @@ def msg_diff(base, head):
     return msg("R-CONFORMIDADE", f"{SEM_LISTA} entre {base} e {head} (o `git diff` falhou)",
                "sem a lista a catraca não sabe o que mudou, e lista vazia deixaria passar mudança em arquivo protegido",
                f"confira se a base e o head existem no clone (`git fetch`) e rode de novo; {NAO_LIBERAVEL}", ADR)
+
+
+def msg_fora_do_utf8(arquivo):
+    """O texto que não se decodifica, sem mostrar o conteúdo; sem o nome (`None`), o que falhou foi outra leitura do git."""
+    oque = f"o arquivo {neutralizar(arquivo)} não está em UTF-8" if arquivo else "um nome ou conteúdo lido do git não está em UTF-8"
+    return msg("R-CONFORMIDADE", f"{oque} (na base ou no head)", "a catraca lê os arquivos como UTF-8 e, sem a leitura, não confere as regras",
+               f"salve o arquivo em UTF-8 e envie de novo; {NAO_LIBERAVEL}", ADR)
+
+
+def msg_nao_declarada(faltam, todas):
+    """O rótulo só libera a regra declarada no título (I-230). Sugere `todas`: a marca só com as que faltam deixaria de declarar as outras."""
+    return msg("R-CONFORMIDADE", f"o título do PR não declara {', '.join(sorted(faltam))}, e o rótulo `{ROTULO}` só libera regra declarada",
+               "o título diz ao dono, antes do rótulo, quais regras ele libera",
+               f"corrija a violação ou ponha no título `[{ROTULO}: {' '.join(sorted(todas))}]` e peça o rótulo ao dono", ADR)
 
 
 def violacao_de_git(e):
@@ -2840,7 +2858,7 @@ def argumentos(argv=None):
 
 def _main(a):
     PRAZO.reiniciar()  # o prazo da API vale por execução
-    raiz = Path(a.raiz).resolve()
+    raiz, avisos = Path(a.raiz).resolve(), []  # avisos: a causa da recusa, sem contar como violação
     if a.modo == "regras" and a.autor == DEPENDABOT and so_troca_sha_de_acoes(raiz, base_efetiva(raiz, a.base, a.head), a.head):
         resumo(a.modo, ["PR do dependabot que só troca SHA de ações em workflows: passa sem rótulo (ADR 0008); os pareceres, não (E14.727)"])
         return 0
@@ -2872,6 +2890,9 @@ def _main(a):
             declaradas = {i for m in re.finditer(r"\[afrouxa-regra\b([^\]]*)", os.environ.get("PR_TITULO", ""))
                           for i in re.findall(r"\bR-[A-Z]+(?:-[A-Z]+)*\b", m.group(1))}
             declaradas = declaradas or {"R-CONFORMIDADE"}
+            liberaveis = {x.split(":", 1)[0] for x in viol if x not in custo}
+            if liberaveis - declaradas:  # só diz a causa: quem recusa é a linha de baixo
+                avisos.append(msg_nao_declarada(liberaveis - declaradas, liberaveis))
             custo += [x for x in viol if x.split(":", 1)[0] not in declaradas]  # regra não declarada no título
             dono, liberado, falhas = cfg.get("dono"), None, []  # E47.6: consulta sem resposta tira a espera do rótulo
             if not custo and eventos is not None:
@@ -2909,9 +2930,9 @@ def _main(a):
                 return 0
     if a.modo == "pareceres" and viol and so_espera:
         return espera("falta o parecer aprovado", viol)
-    for v in viol:
+    for v in viol + avisos:
         print(v)
-    resumo(titulo, viol)
+    resumo(titulo, viol + avisos)
     return 1 if viol else 0
 
 
@@ -2924,5 +2945,17 @@ def espera(motivo, viol):
     return ESPERA
 
 
+def linha_de_comando():
+    """O `main` com o arquivo fora do UTF-8 dito como violação, no rc 1 que a exceção já dava. Quem importa o `main` (forge-abrir-pr)
+    segue recebendo a exceção."""
+    try:
+        return main()
+    except UnicodeDecodeError as e:
+        texto = msg_fora_do_utf8(getattr(e, "arquivo", None))
+        print(texto)
+        resumo("catraca", [texto])
+        return 1
+
+
 if __name__ == "__main__":
-    sys.exit(main())
+    sys.exit(linha_de_comando())
