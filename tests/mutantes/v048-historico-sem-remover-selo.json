@@ -76,8 +76,8 @@
       "id": "HS-M8",
       "guarda": "o replace_all troca todas as ocorrências, como o Edit",
       "arquivo": "hooks/conformidade.py",
-      "de": "if edicao.get(\"replace_all\") is True else",
-      "para": "if edicao.get(\"replace_all\") is False else",
+      "de": "todas = edicao.get(\"replace_all\") is True",
+      "para": "todas = edicao.get(\"replace_all\") is False",
       "testes": [
         "tests.test_historico_sem_remover_selo.HistoricoSemRemoverSelo.test_cada_caminho_de_escrita_que_tira_a_linha_recusa"
       ]

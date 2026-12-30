@@ -75,6 +75,7 @@ FRASE_DO_DONO = "DECISÃO DO DONO"
 ABRE_A_DECISAO = r"^\s*(?:(?:[-*+>_]|\d+[.)])\s*)*(?:\d{4}-\d{2}-\d{2}(?:[ T]\d{2}:\d{2})?:\s*)?"
 LINHA_DE_DECISAO = re.compile(rf"{ABRE_A_DECISAO}{re.escape(FRASE_DO_DONO)}(?![^\W_])")
 ASPAS_RETAS = str.maketrans("\u201c\u201d\u2018\u2019", "\"\"''")  # S2: o Edit do Claude Code casa as curvas com as retas
+TROCAS_NAS_RETAS = 1000  # v052 E900.1075: trocas de um replace_all a partir das quais o texto é convertido de novo
 LINHA_COM_A_FRASE = re.compile(rf"(?m)^.*{re.escape(FRASE_DO_DONO)}.*$")  # S1: as linhas do `split("\\n")` com a frase
 CORRIGIR_DECISAO = ("quem grava é a ferramenta: `forge-check anotar <pedido> --tipo decisao --confere <critério> --literal "
                     "\"<fala do dono>\"` (R-DECISAO)")
@@ -1941,15 +1942,20 @@ def remove_linha_protegida(caminho, entrada, pasta):
         return False
     if "content" not in entrada:  # Edit e MultiEdit: as edições em ordem sobre o arquivo de hoje
         # a edição que o hook não lê dá None, sem linha protegida: as de hoje faltam, e recusa (falha fechada)
-        # as duas leituras, a literal e a das aspas do Edit (v052 E900.908): uma que tire a linha já recusa
-        return any(protegidas - linhas_protegidas(edicoes_em_ordem(antes, entrada, aspas=a)) for a in (False, True))
+        # três leituras: a literal, a das aspas do Edit (v052 E900.908) e a dela com a quebra (v052 E900.1075); uma que
+        # tire a linha já recusa, e o conjunto confere uma vez só as que dão o mesmo texto
+        leituras = ((False, False), (True, False), (True, True))
+        return any(protegidas - linhas_protegidas(depois) for depois in
+                   {edicoes_em_ordem(antes, entrada, aspas=a, quebra=q) for a, q in leituras})
     return bool(protegidas - linhas_protegidas(entrada.get("content")))
 
 
-def edicoes_em_ordem(depois, entrada, literal=False, aspas=False):
+def edicoes_em_ordem(depois, entrada, literal=False, aspas=False, quebra=False):
     """O texto depois das edições do Edit ou do MultiEdit, aplicadas em ordem; None se o hook não lê uma delas ou, com
     `literal`, se um `old_string` não está no texto (o Edit casa aspas sem ser literal: quem chama cai nas strings). Com
-    `aspas`, o que não está tal e qual é trocado como o Edit troca (`troca_pelas_aspas`)."""
+    `aspas`, o que não está tal e qual é trocado como o Edit troca (`troca_pelas_aspas`). Com `quebra`, o `new_string`
+    vazio leva junto a quebra de linha que segue o trecho, se ele não termina em quebra e o texto tem os dois juntos."""
+    retas = None  # o texto com as aspas retas: convertido na 1.ª vez que faz falta e mantido a cada troca
     for edicao in entrada.get("edits") if isinstance(entrada.get("edits"), list) else [entrada]:
         velho, novo = (edicao.get("old_string"), edicao.get("new_string")) if isinstance(edicao, dict) else (None, None)
         if not (isinstance(velho, str) and isinstance(novo, str)):
@@ -1957,16 +1963,37 @@ def edicoes_em_ordem(depois, entrada, literal=False, aspas=False):
         if literal and velho not in depois:
             return None
         if aspas and velho not in depois:
-            velho, novo = troca_pelas_aspas(depois, velho, novo)
-        depois = depois.replace(velho, novo) if edicao.get("replace_all") is True else depois.replace(velho, novo, 1)
+            retas = aspas_retas(depois) if retas is None else retas
+            velho, novo = troca_pelas_aspas(depois, retas, velho, novo)
+        if quebra and not novo and not velho.endswith("\n") and velho + "\n" in depois:
+            velho += "\n"
+        todas = edicao.get("replace_all") is True
+        retas = retas_depois_da_troca(retas, depois, velho, novo, todas)
+        depois = depois.replace(velho, novo) if todas else depois.replace(velho, novo, 1)
     return depois
 
 
-def troca_pelas_aspas(texto, velho, novo):
+def retas_depois_da_troca(retas, texto, velho, novo, todas):
+    """v052 E900.1075: `retas` (o `texto` com as aspas retas, nas mesmas posições) depois da mesma troca, sem converter o
+    texto de novo: corta as duas nos mesmos pontos. None (converta quando precisar) se não há o que manter, se `velho` é
+    vazio ou se as trocas chegam a `TROCAS_NAS_RETAS`, quando converter sai mais barato."""
+    if retas is None or not velho:
+        return None
+    partes = texto.split(velho, TROCAS_NAS_RETAS if todas else 1)
+    if len(partes) > TROCAS_NAS_RETAS:
+        return None
+    iguais, inicio = [], 0
+    for parte in partes:
+        iguais.append(retas[inicio:inicio + len(parte)])
+        inicio += len(parte) + len(velho)
+    return aspas_retas(novo).join(iguais)
+
+
+def troca_pelas_aspas(texto, retas, velho, novo):
     """v052 E900.908: o par que o Edit troca quando `velho` só está no `texto` com aspas de outra forma: o 1.º trecho que
-    casa com as aspas retas (`aspas_retas` troca letra por letra e mantém as posições) e `novo` com as aspas curvas do
-    trecho (abre no começo ou depois de espaço, `(`, `[`, `{` ou travessão; senão, fecha). Sem trecho, o par como veio."""
-    inicio = aspas_retas(texto).find(aspas_retas(velho))
+    casa em `retas` (o `texto` com as aspas retas, nas mesmas posições) e `novo` com as aspas curvas do trecho (abre no
+    começo ou depois de espaço, `(`, `[`, `{` ou travessão; senão, fecha). Sem trecho, o par como veio."""
+    inicio = retas.find(aspas_retas(velho))
     if inicio < 0:
         return velho, novo
     trecho = texto[inicio:inicio + len(velho)]
