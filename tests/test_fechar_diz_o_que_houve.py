@@ -29,6 +29,7 @@ COBRE = ("bin/forge-fechar",)
 # $ESTADO/falha_pre: a leitura do PR de antes do merge (base, estado e head) falha.
 # $ESTADO/ao_ver "<trecho>": na 1.ª chamada que traz o trecho, outra sessão age ($ESTADO/outra_sessao, um sh).
 # $ESTADO/falha_releitura: a leitura só do estado (a que a parada faz) falha.
+# $ESTADO/catraca_do_pronto_roda: depois do `pr ready`, a rodada nova da catraca segue rodando (no falso da base, ela já nasce verde).
 GH_JUNCAO = r'''#!/usr/bin/env bash
 if [ -f "$ESTADO/ao_ver" ] && [[ "$*" == *"$(cat "$ESTADO/ao_ver")"* ]]; then rm "$ESTADO/ao_ver"; sh "$ESTADO/outra_sessao"; fi
 if [ -f "$ESTADO/falha_releitura" ] && [[ "$*" == *"--json state --jq .state" ]]; then exit 1; fi
@@ -45,6 +46,10 @@ fi
 if [ -f "$ESTADO/head_novo_vermelho" ] && [[ "$2" == *"/check-runs?"* ]] && [[ "$2" != *"$(cat "$ESTADO/head_novo_vermelho")"* ]]; then
   echo "gh $*" >> "$REGISTRO"
   printf 'bateria\t901\tcompleted\tfailure\t77\nbateria (python 3.14)\t902\tcompleted\tsuccess\t77\ncatraca\t903\tcompleted\tsuccess\t77\n'; exit 0
+fi
+if [ -f "$ESTADO/catraca_do_pronto_roda" ] && [[ "$2" == *"/check-runs?"* ]] && grep -q '^gh pr ready' "$REGISTRO"; then
+  echo "gh $*" >> "$REGISTRO"
+  printf 'catraca\t9999\tin_progress\t-\n'; exit 0
 fi
 exec "$(dirname "$0")/gh-base" "$@"
 '''
@@ -374,6 +379,15 @@ class OutraSessaoNoPasso6(Ambiente):
     def test_juntado_no_pr_ready(self):
         self.marca("pre", "develop true")
         self.junta_e_segue_ate_o_fim("pr ready")
+
+    def test_juntado_no_pr_ready_com_a_catraca_ainda_rodando(self):
+        self.marca("pre", "develop true")
+        self.marca("catraca_do_pronto_roda")
+        self.junta_e_segue_ate_o_fim("pr ready")
+        chamadas = self.chamadas()
+        depois = chamadas[chamadas.index("gh pr ready melhoria/x"):]
+        self.assertEqual(len([c for c in depois if "/check-runs?" in c]), 1)  # uma leitura da catraca, sem gastar o prazo
+        self.assertFalse([c for c in depois if "mergeStateStatus" in c])  # quem saiu foi a espera da catraca, não a do CLEAN
 
     def test_juntado_na_leitura_dos_check_runs_nao_e_posto_em_pronto(self):
         self.marca("pre", "develop true")
