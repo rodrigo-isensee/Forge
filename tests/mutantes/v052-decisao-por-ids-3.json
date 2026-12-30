@@ -28,7 +28,7 @@
       "guarda": "a aplicavel ja copiada nao se repete",
       "arquivo": "bin/forge_decisao_ids.py",
       "de": "com_itens(fontes, aplicaveis, texto) if d not in aplicaveis]",
-      "para": "com_itens(fontes, aplicaveis, texto)]",
+      "para": "com_itens(fontes, aplicaveis, texto) if True]",
       "testes": [
         "tests.test_decisao_por_ids.NoBrief.test_a_ja_copiada_inteira_nao_se_repete"
       ]
@@ -38,7 +38,7 @@
       "guarda": "a presente no brief nao vira aviso",
       "arquivo": "bin/forge_decisao_ids.py",
       "de": "in curtas if inicio not in presentes]",
-      "para": "in curtas]",
+      "para": "in curtas if True]",
       "testes": [
         "tests.test_decisao_por_ids.NoBrief.test_conferencia_aceita_a_referencia_e_a_copia_inteira"
       ]
