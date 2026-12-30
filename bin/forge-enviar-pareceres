@@ -8,7 +8,7 @@ e este comando traz os commits (cherry-pick: autor e mensagem de cada papel) e f
 Não publica, não grava status e não decide aprovação: o `forge-check pr` confere depois, como hoje. Tudo se confere antes da
 junção: o commit só toca o documento do papel; o texto é o publicado pelo papel neste head (`forge_pareceres.vigentes`: conta dona,
 registro do `publicar`, sha256 do comentário); nenhum parecer exigido (agregado `pareceres`) ou publicado falta nem vem de duas
-cópias; e a raiz não tem mudança no índice nem operação do git em curso (cherry-pick, revert, merge ou rebase parado). O envio leva só a branch, por extenso e sem etiquetas.
+cópias, salvo o herdado que segue valendo (`herdado`), que não pede cópia; e a raiz não tem mudança no índice nem operação do git em curso (cherry-pick, revert, merge ou rebase parado). O envio leva só a branch, por extenso e sem etiquetas.
 Saída: `<contexto> commit=<sha>` por parecer, a linha `parecer conferido` de cada um, pronta para o `## Histórico` do pedido (quem
 grava é a sessão principal), e `fim=ok pr=<n> pareceres=<n> envios=1 head=<sha>` (0), ou o motivo (1).
 Reversão: apagar este arquivo; a receita volta a um envio por parecer."""
@@ -87,6 +87,20 @@ def exigidos(raiz, head):
     return set(re.findall(r"parecer-[a-z]+", texto))
 
 
+def herdado(raiz, tipo, sha256, nomes):
+    """O parecer publicado antes (o texto do `sha256`) segue valendo no head, sem commit novo (v052 E900.1322): é um dos `nomes` da pasta
+    do papel, sem mudança local, e o `parecer delta` do `forge-check` ao lado termina em `revalida: não` (na falha, essa linha não sai)."""
+    pasta = {t: p for p, t in TIPO_DA_PASTA.items()}[tipo]
+    for doc in (f"{pasta}/{nome}" for nome in nomes):
+        texto = fp.git_lido(raiz, "cat-file", "blob", f"HEAD:{doc}")[1]
+        if (hashlib.sha256(fp.normalizar(texto).encode()).hexdigest() == sha256
+                and not fp.git_lido(raiz, "diff-index", "--quiet", "HEAD", "--", doc)[0]):
+            r = subprocess.run([sys.executable, "-I", str(Path(__file__).resolve().parent / "forge-check"), "parecer", "delta", doc],
+                               cwd=raiz, stdin=subprocess.DEVNULL, capture_output=True, text=True, timeout=300)
+            return r.stdout.rstrip("\n").rpartition("\n")[2].startswith("revalida: não ")
+    return False
+
+
 def sem_operacao_em_curso(raiz):
     """Recusa a raiz com operação do git parada: a junção falharia e o `--abort` dela desfaria a da pessoa (v052 E900.168)."""
     cod, saida = fp.git_lido(raiz, "rev-parse", *(x for marca in EM_CURSO for x in ("--git-path", marca)))
@@ -121,6 +135,7 @@ def juntar(raiz, pedido, copias):
             raise fp.Recusa(f"{fp.CONTEXTOS[tipo]}: sem publicação deste texto no head {head[:7]} ({motivo}); o papel publica antes")
     publicados = {fp.CONTEXTOS[tipo] for tipo, lido in vigentes.items() if lido[2] == head}
     falta = (exigidos(raiz, head) | publicados) - {fp.CONTEXTOS[tipo] for tipo in juntos}
+    falta -= {fp.CONTEXTOS[tipo] for tipo, lido in vigentes.items() if herdado(raiz, tipo, lido[3], nomes)}
     if falta:
         raise fp.Recusa(f"falta o commit de: {', '.join(sorted(falta))}; nada foi enviado")
     ordem = [tipo for tipo in fp.CONTEXTOS if tipo in juntos]

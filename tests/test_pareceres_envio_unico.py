@@ -209,6 +209,42 @@ class EnvioUnico(tfp.GhFalso):
         r = self.rodar()
         self.assertEqual((r.returncode, self.envios()), (0, 1), r.stderr)
 
+    def seguranca_da_rodada_anterior(self, mudou, commitado=None):
+        """A segurança publicou e enviou no commit anterior; o conserto mudou o arquivo `mudou`; só review e QA revalidam no head novo.
+        `commitado`: o texto do documento na branch, se não for o publicado."""
+        origem = self.sha
+        texto = tfp.parecer(origem, tipo="revisao-seguranca")
+        self.publicar_status("revisao-seguranca", texto, sha=origem)
+        self.outros = {origem: [[self.statuses[0]]]}
+        self.commitar(self.repo, "docs/security/v9.md", commitado or texto, "revisao-seguranca")
+        (self.repo / mudou).parent.mkdir(exist_ok=True)
+        enviado = self.git("rev-parse", "HEAD")
+        self.codigo_novo(mudou)
+        self.estado(pr_view=self.estado()["pr_view"] | {"commits": [{"oid": c} for c in (origem, enviado, self.sha)]})
+        self.revisor("review"), self.revisor("qa")
+        del self.statuses[0]
+        return texto
+
+    def test_parecer_herdado_que_segue_valendo_nao_falta(self):
+        """v052 E900.1322: o conserto só de teste deixa a segurança em `revalida: não`; os outros dois saem num envio só."""
+        self.seguranca_da_rodada_anterior("tests/test_app.py")
+        r = self.rodar("faltam: parecer-seguranca")
+        self.assertEqual((r.returncode, self.envios()), (0, 1), r.stderr)
+        self.assertIn("pareceres=2 envios=1", r.stdout)
+        self.assertNotIn("parecer-seguranca", r.stdout)
+
+    def test_parecer_herdado_com_o_dominio_mudado_falta(self):
+        texto = self.seguranca_da_rodada_anterior("bin/app.py")
+        self.recusa(self.rodar("faltam: parecer-seguranca"), "falta o commit de: parecer-seguranca")
+        # o `commit:` trocado só na árvore, sem commit, não o faz valer
+        doc = self.repo / "docs" / "security" / "v9.md"
+        doc.write_text(re.sub(r"(?m)^commit: .*$", f"commit: {self.sha}", texto), encoding="utf-8")
+        self.recusa(self.rodar("faltam: parecer-seguranca"), "falta o commit de: parecer-seguranca")
+
+    def test_parecer_herdado_diferente_do_publicado_falta(self):
+        self.seguranca_da_rodada_anterior("tests/test_app.py", commitado=tfp.parecer(self.sha, tipo="revisao-seguranca") + "\nAdendo.\n")
+        self.recusa(self.rodar("faltam: parecer-seguranca"), "falta o commit de: parecer-seguranca")
+
     def test_git_herdado_de_um_hook_nao_troca_a_raiz(self):
         self.os_tres()
         r = self.rodar(GIT_DIR=str(self.nu))

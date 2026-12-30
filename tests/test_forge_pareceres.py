@@ -1908,6 +1908,19 @@ class Comando(GhFalso):
     def test_recusa_do_caminho_diz_o_caminho_certo(self):  # v052 E900.1297: a pasta com o nome da branch custava uma volta
         self.recusa(self.grava(parecer(self.sha, pedido="v8", tipo="qa")), "use .forge/pareceres/v8/qa.md, com `pedido:`")
 
+    def test_recusa_fora_da_forma_diz_o_caminho_certo(self):  # v052 E900.1322: pasta com o nome da branch, `docs/qa/` ou sem pasta
+        for nome in (f".forge/pareceres/{BRANCH}/qa.md", "docs/qa/v9.md", ".forge/pareceres/qa.md", "qa.md"):
+            with self.subTest(nome=nome):
+                arq = self.repo / nome
+                arq.parent.mkdir(parents=True, exist_ok=True)
+                arq.write_text(parecer(self.sha, tipo="qa"), encoding="utf-8")
+                self.recusa(arq, f"use .forge/pareceres/{PEDIDO}/qa.md, com `pedido:`")
+
+    def test_recusa_fora_da_raiz_nao_le_o_arquivo(self):
+        fora = self.tmp / "fora.md"
+        fora.write_text(parecer(self.sha, pedido="segredo", tipo="qa"), encoding="utf-8")
+        self.recusa(fora, "use .forge/pareceres/<pedido>/<tipo>.md")
+
     def test_arquivo_ausente(self):
         self.recusa(self.repo / ".forge" / "pareceres" / PEDIDO / "review.md", "use .forge/pareceres/<pedido>/<tipo>.md")
 

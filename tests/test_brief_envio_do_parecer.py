@@ -27,7 +27,7 @@ class EnvioComoNaSkill(trilha.Base):
             copia = f".forge/pareceres/trilha/{tipo}.md"
             passos = ("na sua cópia", f"grave pelo Write o mesmo texto em `{copia}`", f"`forge-check parecer publicar {copia}`",
                       "se ele recusar, não commite", "um commit só do parecer (`git add <caminho>`)", ANEXO, "pare no commit, sem push",
-                      "relate a cópia", "também o parecer sozinho", "só com a junção recusada", "a pedido dela", "`git push origin melhoria/x`",
+                      "relate a cópia", "também o parecer sozinho", "só com a junção recusada", "a pedido de quem fecha a rodada", "`git push origin melhoria/x`",
                       "`git pull --rebase origin melhoria/x`")
             self.assertEqual([passo for passo in passos if passo not in linha], [])
             posicoes = [linha.index(passo) for passo in passos]

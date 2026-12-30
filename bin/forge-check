@@ -5244,7 +5244,8 @@ def recusa_do_publicar(raiz, arquivo):
     except ValueError:
         rel_arq = ""
     m = PARECER_A_PUBLICAR.fullmatch(rel_arq)
-    texto = p.read_text(encoding="utf-8") if m and p.is_file() else ""
+    # fora da forma o texto também se lê: a recusa diz o caminho certo, montado do frontmatter
+    texto = p.read_text(encoding="utf-8", errors="replace") if rel_arq and p.is_file() else ""
     campos = ler_frontmatter(texto)[0] or {}
     if not m or campos.get("pedido") != m.group(1) or campos.get("tipo") != m.group(2) or m.group(2) not in PAPEL_DO_PARECER:
         certo = caminho_impresso(f".forge/pareceres/{campos.get('pedido', '<pedido>')}/{campos.get('tipo', '<tipo>')}.md")
@@ -12264,7 +12265,7 @@ ENVIO_DO_PARECER = ("- envio: na sua cópia (a do `## Ler`), uma ação por cham
                     "se ele recusar, não commite: relate; um commit só do parecer (`git add <caminho>`), com `pedido: {pedido}` no frontmatter "
                     "(o id do pedido, nunca o nome da branch, que o `forge-check docs` recusa), mais `docs/engineering/achados-recorrentes.md` "
                     "só se a classe do achado se repete; pare no commit, sem push, e relate a cópia: quem fecha a rodada junta os pareceres "
-                    "e envia uma vez, também o parecer sozinho; só com a junção recusada (ela recusa o commit com 2 arquivos) e a pedido dela, "
+                    "e envia uma vez, também o parecer sozinho; só com a junção recusada (ela recusa o commit com 2 arquivos) e a pedido de quem fecha a rodada, "
                     "`git push origin {branch}`; atrás do remoto, `git pull --rebase origin {branch}` e o push de novo (nunca merge nem "
                     "`--force`; R-VERIFY)")
 
