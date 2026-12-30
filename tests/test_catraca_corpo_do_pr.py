@@ -63,6 +63,8 @@ class ItemDaLista(unittest.TestCase):
             "comentário no bloco HTML, com linha em branco": f"<div>\n<!--\n\n-->\n{ITEM}",
             "comentário curto": f"<!-->\n<style>\n-->\n{ITEM}</style>\n",
             "fecho com exclamação": f"<!-- a --!>\n<style>\n-->\n{ITEM}</style>\n",
+            "comentário curto, sem outra marca": f"<!-->\n{ITEM}",
+            "item entre o fecho com exclamação e o comum": f"<!-- a --!>\n{ITEM}-->\n",
         }, True)
 
     def test_codigo_que_nao_e_codigo_na_pagina_nao_protege_a_marcacao(self):
@@ -71,6 +73,7 @@ class ItemDaLista(unittest.TestCase):
             "barra no bloco HTML": f"<div>\\<style>\n{ITEM}</div>\n",
             "crase sem par na linha de cima": f"a ` b\nc ` <style> ` d\n{ITEM}",
             "cerca no bloco HTML": f"<div>\n```\n\n```\n<style>\n{ITEM}",
+            "style dentro da cerca no bloco HTML": f"<div>\n```\n\n<style>\n```\n{ITEM}",
             "cerca recuada que fecha antes": f"  ```\n```\n<style>\n```\n{ITEM}",
             "resto da linha do comentário": f"<!-- a -->`<style>`\n{ITEM}",
             "crase escapada": f"\\`<style>\\`\n{ITEM}",
@@ -84,6 +87,7 @@ class ItemDaLista(unittest.TestCase):
             "sozinho": ITEM,
             "fim de linha do navegador": ITEM.replace("\n", "\r\n"),
             "depois de comentário fechado": f"<!-- nota\n<style> -->\n{ITEM}",
+            "depois de comentário e de style citado na linha de baixo": f"<!-- a -->\n`<style>`\n{ITEM}",
             "depois de comentário na linha": f"## Título <!-- nota -->\n{ITEM}",
             "depois de style citado em código": f"Usa `<style>` e ``a ` <!--``.\n{ITEM}",
             "depois de cerca com style": f"```html\n<style>\n<!--\n```\n{ITEM}",
