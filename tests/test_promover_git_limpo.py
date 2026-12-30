@@ -239,7 +239,7 @@ class BuscaDoRepositorioCerto(promo.Promover):
         main = self.git("rev-parse", "refs/remotes/origin/main")
         self.git("tag", "v9", "develop", cwd=self.remoto)
         for mapa in ((develop, "+refs/heads/melhoria/x:refs/remotes/origin/homolog"), (develop, "^refs/heads/homolog"),
-                     ("+refs/heads/develop:refs/remotes/origin/homolog",), ()):
+                     ("+refs/heads/develop:refs/remotes/origin/homolog",), ("+refs/heads/develop:refs/heads/lado",), ()):
             self.config.write_bytes(self.original)
             self.git("config", "--unset-all", "remote.origin.fetch")
             for item in mapa:
@@ -254,6 +254,7 @@ class BuscaDoRepositorioCerto(promo.Promover):
                 self.assertEqual(self.git("rev-parse", "refs/remotes/origin/homolog", "refs/remotes/origin/main").split(),
                                  [self.homolog, main])
                 self.assertEqual(self.git("tag", "--list"), tags)
+                self.assertEqual(self.git("for-each-ref", "refs/heads/lado"), "", "a busca gravou onde o mapa da cópia mandou")
                 self.assertEqual(self.gh_chamadas(), [])
 
 
