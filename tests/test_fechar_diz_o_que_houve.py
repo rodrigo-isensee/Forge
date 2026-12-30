@@ -260,6 +260,52 @@ class MescladoPorOutraSessao(Ambiente):
         self.assertEqual(self.merges(), [])
 
 
+class EnsaioELogDo2b(Ambiente):
+    """FECHAR-2B-DRYRUN-E-LOG: o ensaio para onde o 2b real para pelo patch, e o log só diz que os pareceres valem para o head que subiu."""
+
+    def setUp(self):
+        super().setUp()
+        self.ramo_que_edita_c(5)
+
+    def test_patch_mudado_para_o_ensaio_com_a_frase_da_rodada_real(self):
+        self.base_anda({"c": self.texto({3: "da base\n"})})
+        frases = []
+        for extra in (("--dry-run",), ()):
+            with self.subTest(modo=extra or "real"):
+                r = self.fechar("p1", "--ref", "melhoria/p", *extra)
+                self.assert_rc(r, 1)
+                frases.append([l for l in r.stderr.splitlines() if "parou no passo 2b: o merge de origin/develop muda o patch de melhoria/p" in l])
+                self.nada_enviado()
+        self.assertEqual(len(frases[0]), 1)
+        self.assertEqual(frases[0], frases[1])
+
+    def test_patch_igual_segue_no_ensaio(self):
+        self.base_anda({"outro.md": "x\n"})
+        r = self.fechar("p1", "--ref", "melhoria/p", "--dry-run")
+        self.assert_rc(r, 0)
+        self.nada_enviado()
+
+    def test_comparacao_que_falha_para_o_ensaio(self):
+        self.base_anda({"outro.md": "x\n"})
+        self.marca("falha_merge_base", "1")
+        r = self.fechar("p1", "--ref", "melhoria/p", "--dry-run")
+        self.assert_rc(r, 1)
+        self.assertIn("não consegui achar o ponto de partida de melhoria/p na base", r.stderr)
+        self.assertIn("parou no passo 2b do --dry-run: não conferi o 2b", r.stderr)
+
+    def test_envio_recusado_nao_deixa_no_log_um_head_que_nao_subiu(self):
+        self.base_anda({"outro.md": "x\n"})
+        gancho = self.remoto / "hooks" / "pre-receive"
+        gancho.parent.mkdir(exist_ok=True)
+        gancho.write_text("#!/bin/sh\nexit 1\n")
+        gancho.chmod(0o755)
+        r = self.fechar("p1", "--ref", "melhoria/p")
+        self.assert_rc(r, 1)
+        self.assertIn("o envio do merge foi recusado", r.stderr)
+        self.assertNotIn("valem para", r.stdout)
+        self.nada_enviado()
+
+
 class TituloDaMain(unittest.TestCase):
     """I2312-1931: o PR da main leva no título as regras que os itens com o rótulo já declararam, lidas como a catraca as lê."""
     preparar, tearDown, git, fechar = corte.Corte.setUp, corte.Corte.tearDown, corte.Corte.git, corte.Corte.fechar

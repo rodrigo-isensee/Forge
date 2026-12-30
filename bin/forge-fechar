@@ -1857,18 +1857,12 @@ conflito_com() {
 # lida do servidor), sem nada à mão; a branch local (e a worktree dela, por fast-forward, só limpa) anda junto; o envio é `git push origin` de
 # sempre (pre-push; sem forçar nem pular o hook: R-VERIFY) e a cadeia recomeça no head novo com --trazida (pareceres, 1c, PR e merge presos a
 # ele). Falha de escrita ou do envio para (falha fechada); não volta a quem chama.
-# FECHAR-2B-HEAD-NOVO-E-ROTULO-EM-LACO (v049 E1.544): antes de escrever, confere que o merge não muda o patch (o patch-id do diff contra a
-# base é o mesmo antes e depois) e grava a linha "pareceres de <head conferido> valem para <head novo>"; patch mudado para sem enviar.
+# FECHAR-2B-HEAD-NOVO-E-ROTULO-EM-LACO (v049 E1.544): só roda depois que a motivo_parada_2b viu o patch igual (parada_pelo_patch); com o envio
+# aceito, grava a linha "pareceres de <head conferido> valem para <head novo>".
 trazer_a_base() {
-  local novo ramo="refs/heads/$ref" rc=0 mb antes depois
-  [[ "$arvore_mt" =~ ^([0-9a-f]{40}|[0-9a-f]{64})$ ]] || die "parou no passo 2b: o merge-tree não devolveu uma árvore; nada foi aberto"
-  mb="$(git merge-base "$remoto_sha" "$1")" || die "parou no passo 2b: não consegui achar o ponto de partida de $ref na base; nada foi enviado nem aberto"
-  antes="$(patch_de "$mb" "$remoto_sha")" || die "parou no passo 2b: não consegui comparar o patch de $ref antes do merge de $base; nada foi enviado nem aberto"
-  depois="$(patch_de "$1" "$arvore_mt")" || die "parou no passo 2b: não consegui comparar o patch de $ref depois do merge de $base; nada foi enviado nem aberto"
-  [ "$antes" = "$depois" ] || die "parou no passo 2b: o merge de $base muda o patch de $ref (o diff contra a base não é o mesmo do head conferido $remoto_sha), e os pareceres dele não valem para o head novo; nada foi enviado nem aberto. Traga a base (git merge $base, git push origin $ref), peça aos revisores a revalidação pelo delta e rode de novo"
+  local novo ramo="refs/heads/$ref" rc=0
   novo="$(git commit-tree "$arvore_mt" -p "$remoto_sha" -p "$1" -m "Merge $base em $ref (forge-fechar, merge-tree limpo)")" \
     || die "parou no passo 2b: não consegui criar o commit de merge; nada foi aberto"
-  echo "pareceres de $remoto_sha valem para $novo (merge da base sem mudança no patch)."
   if [ "$so_remota" = 1 ]; then
     :  # sem a branch local: só o envio do commit (o recomeço lê o head do servidor)
   elif [ -n "$arvore_lock" ] && test -d "$arvore_lock"; then
@@ -1879,6 +1873,7 @@ trazer_a_base() {
   fi
   echo "merge limpo de $base em $ref: $novo (árvore do merge-tree); envio com o pre-push de sempre."
   git push origin "$novo:$ramo" || die "parou no passo 2b: o envio do merge foi recusado; o commit $novo não subiu (nada foi aberto); confira e envie com git push origin $ref"
+  echo "pareceres de $remoto_sha valem para $novo (merge da base sem mudança no patch)."  # só depois do envio: o recusado não tem head novo
   echo "recomeço a cadeia no head novo $novo."
   em_fundo env FORGE_FECHAR_LOTE_PAI="$$" FORGE_FECHAR_TRAVA_DE="${trava_de:-$$}" bash "$eu" "${args_originais[@]}" --trazida || rc=$?
   exit "$rc"
@@ -1940,7 +1935,7 @@ conferir_base() {
 motivo_parada_2b() {
   local comuns
   case "$ref" in melhoria/*) ;; *) return 0 ;; esac
-  rotulo_no_pr_aberto || return 0
+  rotulo_no_pr_aberto || { parada_pelo_patch "$2" "$3" "$4"; return; }
   comuns="$(arquivos_em_comum "$2" "$3" "$4")" \
     || { echo "forge-fechar: parou no passo 2b: não consegui comparar os arquivos de $ref com os que a base andou; nada foi enviado nem mesclado" >&2; return 1; }
   if [ -z "$comuns" ]; then
@@ -1948,6 +1943,16 @@ motivo_parada_2b() {
   else
     printf '%s' "$1, mas o PR aberto já tem o rótulo afrouxa-regra e arquivo em comum com o que a base andou ($(printf '%s\n' "$comuns" | paste -sd, - | sed 's/,/, /g')): trazer a base enviaria um head novo e o rótulo, aplicado antes dele, deixaria de valer na catraca; nada foi enviado nem mesclado. Traga a base (git merge $base, git push origin $ref), peça ao dono que reaplique o rótulo no head novo e rode de novo com --esperar-rotulo"
   fi
+}
+# parada_pelo_patch <head> <base> <merge> (FECHAR-2B-HEAD-NOVO-E-ROTULO-EM-LACO e FECHAR-2B-DRYRUN-E-LOG): a frase da parada se o merge muda o
+# patch (o patch-id do diff contra a base antes e depois); senão, nada. O 2b real e o ensaio a leem; leitura que falha para (sai com 1).
+parada_pelo_patch() {
+  local mb antes depois
+  [[ "$3" =~ ^([0-9a-f]{40}|[0-9a-f]{64})$ ]] || die "parou no passo 2b: o merge-tree não devolveu uma árvore; nada foi aberto"
+  mb="$(git merge-base "$1" "$2")" || die "parou no passo 2b: não consegui achar o ponto de partida de $ref na base; nada foi enviado nem aberto"
+  antes="$(patch_de "$mb" "$1")" || die "parou no passo 2b: não consegui comparar o patch de $ref antes do merge de $base; nada foi enviado nem aberto"
+  depois="$(patch_de "$2" "$3")" || die "parou no passo 2b: não consegui comparar o patch de $ref depois do merge de $base; nada foi enviado nem aberto"
+  [ "$antes" = "$depois" ] || printf '%s' "o merge de $base muda o patch de $ref (o diff contra a base não é o mesmo do head conferido $1), e os pareceres dele não valem para o head novo; nada foi enviado nem aberto. Traga a base (git merge $base, git push origin $ref), peça aos revisores a revalidação pelo delta e rode de novo"
 }
 # ensaio_2b <head> (--dry-run, FECHAR-DRYRUN-DIVERGE-DO-REAL): depois do merge_para_o_1c, a base andada sem conflito (sha_1c é o merge) lê a
 # lista de PRs de $ref e os rótulos do aberto (só leitura, os mesmos `ler` do real) e para com a frase do real; leitura que falha sai com 1.
@@ -1959,7 +1964,7 @@ ensaio_2b() {
     || { echo "forge-fechar: parou no passo 2b do --dry-run: não conferi o 2b (não consegui ler os PRs de $ref); nada foi aberto nem mesclado" >&2; return 1; }
   n="$(git rev-list --count "$base" --not "$1")" || { echo "forge-fechar: parou no passo 2b do --dry-run: não conferi o 2b (não consegui contar os commits da base)" >&2; return 1; }
   parada="$(motivo_parada_2b "a base andou $n commit$([ "$n" -eq 1 ] || echo s) sem conflito com $ref" "$1" "$base" "$sha_1c")" \
-    || { echo "forge-fechar: parou no passo 2b do --dry-run: não conferi o 2b (não consegui ler os rótulos do PR aberto); nada foi aberto nem mesclado" >&2; return 1; }
+    || { echo "forge-fechar: parou no passo 2b do --dry-run: não conferi o 2b (não consegui ler os rótulos do PR aberto) ou o patch do merge: o motivo está na linha acima; nada foi aberto nem mesclado" >&2; return 1; }
   [ -z "$parada" ] || die "parou no passo 2b: $parada"
 }
 # rotulo_no_pr_aberto (FECHAR-2B-SEM-ROTULO-PERDIDO, I-013): o PR aberto de $ref (da lista do passo 3, já sem fork, outra base nem 2.º aberto) já tem o rótulo afrouxa-regra? A
