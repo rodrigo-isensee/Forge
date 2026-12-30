@@ -1,0 +1,46 @@
+{
+  "pedido": "v052-recibo-le-a-fala-certa",
+  "executor": "unittest",
+  "mutantes": [
+    {
+      "id": "M1",
+      "guarda": "texto de mensagem que também aciona ferramenta, em outro registro, não é fala final",
+      "arquivo": "hooks/recibo.py",
+      "de": "        and id_da_mensagem(registro) not in com_ferramenta",
+      "para": "        and True",
+      "testes": [
+        "tests.test_recibo_le_a_fala_certa.ReciboNaMensagemPartida.test_aviso_entre_o_recibo_e_o_agente_da_mesma_mensagem_cala"
+      ]
+    },
+    {
+      "id": "M2",
+      "guarda": "só a mensagem com tool_use deixa de fechar; a fala final de outra mensagem fecha o turno",
+      "arquivo": "hooks/recibo.py",
+      "de": "for r in registros if blocos(r, \"tool_use\")} - {None}",
+      "para": "for r in registros if True} - {None}",
+      "testes": [
+        "tests.test_recibo_le_a_fala_certa.ReciboNaMensagemPartida.test_fala_final_de_outra_mensagem_nao_da_recibo_ao_agente_depois_do_aviso"
+      ]
+    },
+    {
+      "id": "M3",
+      "guarda": "registros sem id não viram a mesma mensagem",
+      "arquivo": "hooks/recibo.py",
+      "de": "blocos(r, \"tool_use\")} - {None}",
+      "para": "blocos(r, \"tool_use\")}",
+      "testes": [
+        "tests.test_recibo_le_a_fala_certa.ReciboNaMensagemPartida.test_mensagens_sem_id_seguem_como_mensagens_distintas"
+      ]
+    },
+    {
+      "id": "M4",
+      "guarda": "id que não é texto vale como ausente",
+      "arquivo": "hooks/recibo.py",
+      "de": "return id_ if isinstance(id_, str) else None",
+      "para": "return id_ if True else None",
+      "testes": [
+        "tests.test_recibo_le_a_fala_certa.ReciboNaMensagemPartida.test_mensagens_sem_id_seguem_como_mensagens_distintas"
+      ]
+    }
+  ]
+}
