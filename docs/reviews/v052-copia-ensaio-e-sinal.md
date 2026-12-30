@@ -3,48 +3,40 @@ tipo: review
 contrato: 1
 pedido: v052
 branch: melhoria/v052-copia-ensaio-e-sinal
-commit: f1175a36af7978a15c3481f1f3a2c44d0799045b
+commit: 6a97cac747e7fe1f5ee90ea4419060fcfe9dbe2f
 parecer: aprovado
 revisor: forge:tech-lead
 data: 2026-12-30
 ---
-# Review: v052, E900.1035 (PR 1993)
-
-## Achados
-- A1 (recomendado) bin/forge-copia:1840 · o desvio na conta do `varrer --enviadas --seco` não tem mutante declarado nem teste com PR mesclado nesse modo; sem ele, a conta não leria os objetos do PR, que só estão na pasta temporária. Visto na leitura, não reproduzido.
+# Review: v052, E900.1054 (PR 1993)
 
 ## Parecer
-Aprovado. O ensaio dá o veredito da rodada real e não grava objeto nem ref na cópia. Li o diff inteiro contra a develop, não só o que mudou desde o parecer anterior.
+Aprovado, sem achado novo. É revalidação: li só o delta `f1175a36a..6a97cac74` em `bin/forge-copia`, no teste, na spec de mutantes e no fragmento do changelog. O que o parecer anterior aprovou não mudou.
 
-### Achados do parecer anterior (head 7e47f17f1)
-- **A1, fechado:** o `fim_do_item` roda dentro do ensaio, e o `forge-check vazio` recebe um PATH em que o único `git` é o temporário, com o desvio. Os dois casos da branch enviada sem PR (fica e sai) comparam o ensaio com a rodada real na mesma cópia.
-- **A2, fechado:** a linha do `status` voltou a ser a da develop.
+### Achado do parecer anterior (head f1175a36a)
+- **A1, fechado:** `test_enviadas_com_pr_mesclado_da_o_mesmo_veredito_nos_dois` põe o ramo vivo um commit além da cópia, só alcançável com os objetos do PR. Compara o `--enviadas --seco` com o `--enviadas --apagar` na mesma cópia e confere que o ensaio não grava nela. O mutante novo que tira o desvio dessa conta está em `tests/mutantes/v052-copia-ensaio-e-sinal.json`, e a mutação da spec está verde no CI.
 
-### A parada saiu
-Não há no diff nada da parada: nem busca de processos, nem prazo, nem tratador geral de sinal. O `com_teto` é igual ao da develop. O único tratador novo é o do ensaio.
+### A opção do alternates está no lugar certo
+- **Alcance:** a opção entra em `head_do_pr_mesclado`, que concentra a busca do PR, e vale nas três chamadas de rede da função, no ensaio e na rodada real. As contas de commits que vêm depois não consultam as refs do alternates.
+- **Por que não no conjunto comum:** a criação da base de objetos clona com `--reference-if-able` e depende do comportamento padrão. Num repositório descartável, o mesmo clone com `--reference` ficou com 4 KB de objetos no padrão e 2944 KB com a opção: ele deixa de aproveitar os objetos locais e baixa tudo de novo.
+- **Consistência:** é o mesmo valor que `bin/forge_pareceres.py` já usa. O comentário no código diz o motivo do lugar.
+- **Veredito:** a opção só muda o que o git anuncia ao buscar, não o que a conta decide.
 
-### O `git` temporário
-- **Alcance:** o prefixo com o PATH trocado entra só na chamada do `forge-check vazio`, e só no ensaio. Na rodada real ele é vazio.
-- **Dentro da chamada:** o `vazio` só chama `git`, sem `gh` nem outro programa; o `git` temporário devolve o PATH original antes de abrir o verdadeiro.
-- **Falha:** se o `git` temporário não rodar, o `vazio` não responde sim e a cópia fica.
+### A recusa com dois-pontos na pasta temporária
+- Sai 2, sem nada na saída padrão, antes de avaliar qualquer cópia, no `limpar` e no `varrer`; a mensagem diz a correção.
+- Lê a mesma `tempfile.gettempdir()` que o ensaio usa para criar a pasta, então a conferência e o uso não divergem.
+- A rodada real não passa por ela. Dois mutantes declarados cobrem os dois lados da condição.
 
-### O tratador de sinal
-- Existe do início ao fim do ensaio; na saída, o tratador de antes volta. O sinal que quem chamou ignora segue ignorado.
-- Apaga a pasta e encerra pelo mesmo sinal, com teste para SIGTERM, SIGHUP e Ctrl-C, no `limpar` e no `varrer`.
-
-### O limite declarado é aceitável
-Até a E900.1030, o git que sobrevive à ferramenta pode recriar a pasta temporária. Reproduzi com o git recebendo um pacote: ele falhou, deixou um resto pequeno na pasta temporária e nenhum arquivo novo na cópia. O objetivo do item se mantém, a ajuda e o PR dizem o limite, e na develop o mesmo git gravaria na própria cópia.
-
-### Specs antigas
-Cinco specs acompanham o texto novo do código. Numa delas, a guarda do `--entregues` sem o PR mesclado é provada por outro teste; o teste citado antes segue na suíte, sem mudança.
+### Ajuda e changelog
+A ajuda diz a recusa e o limite da pasta de objetos sem escrita; o fragmento do changelog diz a recusa.
 
 ### Junção com a develop
-Com 6435b0994cb6b2b3548c2bc5822642bf4af38316, o `git merge-tree` sai sem conflito.
+Com 1fb8d59926988a5947a5658b9f87210884cfef26, o `git merge-tree` sai sem conflito.
 
 ## Provas
-- `python3 -m unittest -q tests.test_copia_ensaio_e_sinal`: 14 testes, OK, em 16,7 s.
+- `python3 -m unittest -v tests.test_copia_ensaio_e_sinal`: 17 testes, OK, em 19,3 s.
 - A suíte e a mutação (seis specs do diff) são as do CI, verdes neste head; não rodei nenhuma das duas aqui.
 
-afrouxamento real: não. Nenhuma cópia que ficava passa a sair; a busca do PR grava menos do que antes; nenhuma asserção saiu.
+afrouxamento real: não. Nenhuma cópia que ficava passa a sair: a opção só restringe a busca do PR, a recusa só acrescenta uma parada ao ensaio, e nenhuma asserção nem mutante saiu.
 
-- ci: f1175a36af7978a15c3481f1f3a2c44d0799045b verde
+- ci: 6a97cac747e7fe1f5ee90ea4419060fcfe9dbe2f verde
