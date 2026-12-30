@@ -3,60 +3,54 @@ tipo: qa
 contrato: 1
 pedido: v052
 branch: melhoria/v052-leitura-neutra
-commit: 111dd90d8e8e8bbec81abe02da313e11a5b93728
+commit: 6d795d3cc6da339184f77b4e20e50d736807dc29
 parecer: aprovado
-escopo: completo
+escopo: incremental
 bugs_criticos: 0
 bugs_altos: 0
-bugs_medios: 1
-bugs_baixos: 1
+bugs_medios: 0
+bugs_baixos: 0
 data: 2026-12-30
 ---
-# QA: v052, leitura da cópia com pasta comum neutra (PR 2026, E900.1255)
+# QA: v052, leitura da cópia com pasta comum neutra (PR 2026, E900.1284)
 
-Aprovado, sem bloqueante. Dois defeitos recomendados, reproduzidos em repositórios de teste.
+Aprovado, sem achado no delta `111dd90d..6d795d3c`.
 
-afrouxamento real: não. Nenhum controle atual fica mais fraco: os `status` de `bin/` e `hooks/` que li passam `--ignore-submodules=dirty` e os `diff` sem a opção que conferi comparam dois commits. O A1 muda a resposta do `git()` sem essa opção, caminho que não achei em uso.
+afrouxamento real: não. Contra o head aprovado, o `worktree add` passa a zerar os filtros (mais forte), o `worktree list` segue como antes e as três chaves novas (`core.attributesfile`, `core.sparsecheckout`, `core.sparsecheckoutcone`) são dado, com resposta igual à do git cru; os programas apontados pelo arquivo de atributos não rodam.
 
-- ci: 111dd90d8e8e8bbec81abe02da313e11a5b93728 verde
+- ci: 6d795d3cc6da339184f77b4e20e50d736807dc29 verde
 
-Lido por `gh pr checks 2026`: suíte (10 partes), instalação, verificações longas, catraca (conferência) e mutação das specs do diff passam; `bateria` e `catraca` esperam parecer e rótulo. Os estados de parecer (`pareceres`, `parecer-seguranca`) não são CI e não entram nesta linha.
-
-## Achados
-- A1 (recomendado) bin/forge_git.py:177 · os `core.*` por `-c` chegam ao submódulo no `status` sem `--ignore-submodules`: `core.filemode=false` só no submódulo sai `M sub` (git puro e base: limpo); `core.excludesfile` ou `filemode=false` no projeto de cima escondem mudança do submódulo
-- A2 (recomendado) bin/forge_git.py:248 · a correção indicada para reftable falha quando há worktree ligada: `git refs migrate --ref-format=files` responde `migrating repositories with worktrees is not supported yet` (git 2.53.0); a mensagem não diz que antes é preciso removê-las
+Lido por `gh pr checks 2026` no head: suíte (10 partes), instalação, verificações longas, catraca e mutação das cinco specs do diff passam; `bateria`, `bateria (pareceres)` e `pareceres` esperam este parecer.
 
 ## Critério → teste → resultado
 | Critério | Teste | Fronteira protegida | Resultado |
 |---|---|---|---|
-| CA-1 repositório comum e worktree: resposta igual à do git puro ou recusa clara | CT-01, `CopiaComum` | subpasta, sem commit, raso, `--shared`, sparse | passou, com a ressalva do A1 no submódulo |
-| CA-2 configuração estranha | CT-02, `ConfigMudadaDepoisDaLeitura` | include, `config.worktree`, `core.*` | passou; diferenças esperadas abaixo |
-| CA-3 nu, sha256 e reftable recusam com motivo e sem estrago | CT-03, `RecusasNovas` | pasta `.git`, layout `.bare`, worktree de nu | passou; A2 na correção indicada |
-| CA-4 `forge-mutante --trecho` funciona | CT-04 | pasta temporária ainda sem repositório | passou |
-| CA-5 nenhum controle mais fraco | CT-05 | chamadores de `status` e `diff` | passou |
+| Cópia esparsa suja, limpa e com recorte: igual ao git cru | `test_copia_esparsa_acusa_o_arquivo_mudado_fora_do_recorte`, `test_modo_cone_da_copia_segue_valendo`, sonda | recorte por pasta, por padrão (arquivo, negado, glob), índice esparso, arquivo fora do recorte | passou |
+| O arquivo de atributos da cópia volta a valer (fim de linha) | `test_arquivo_de_atributos_da_copia_vale_e_nao_roda_programa`, sonda | LF e CRLF, config local e `config.worktree`, caminho absoluto e com `~` | passou |
+| A dica do reftable aparece quando deve | `RecusasNovas`, sonda | reftable, sha256, `files`, worktree ligada | passou; o A2 do parecer anterior está corrigido |
+| Cópia comum, worktree e clone, limpos e sujos: nada mudou | `CopiaComum`, sonda | sem recorte | passou |
 
-## Cenários e resultado real
-Sondas: `git()` do head contra `git -C` puro, `HOME` falso, em repositórios descartáveis.
+## Comparações feitas
+`git()` do head lido antes do git cru (que regrava o índice), `HOME` falso, repositório novo a cada caso, git 2.53.0.
 
-- CT-01, iguais ao git puro: sujo na raiz e em subpasta, `diff`, `merge-tree` com conflito, `packed-refs`, worktree ligada (caminho absoluto e relativo), `--separate-git-dir`, sem commit, raiz e `.git` por link, clone raso, `--shared`, `alternates` relativo, sparse sem cone, sparse-index, fora de repositório, submódulo limpo e sujo.
-- CT-02, iguais: `core.autocrlf` (também por `include` e `config.worktree`), `filemode`, `excludesfile`, `quotepath`, `attributesfile`. Diferentes por a config da cópia deixar de valer: `status.showUntrackedFiles=no`, `status.renames=false`, `diff.noprefix`, `core.abbrev`. São esperadas pelo objetivo; a frase do PR de que a cópia comum responde como o git sem proteção é mais larga que o real.
-- CT-03: nu, pasta `.git`, raiz do layout `.bare`, sha256 e reftable saem 128 com motivo e `Corrigir:`; `rev-parse` e `log` seguem; os arquivos do repositório nu ficam os mesmos e sha256 e reftable seguem limpos no git puro. Worktree de repositório nu e do layout `.bare` respondem igual.
-- Projeto comum que cai na recusa sem querer: quem tem `init.defaultRefFormat=reftable` na config global (todo repositório novo é recusado, reproduzido) ou criou o repositório em sha256. São os casos que o PR declara. `safe.bareRepository=explicit` não recusa a cópia comum.
-- `diff` e `merge-tree` entre commits em repositório nu respondiam no git puro e agora saem 128: declarado no PR.
-- CT-04: `bin/forge-mutante --conferir --base 8a868fa30419639c5442d002aaf29ddb0b61013c --trecho <patch de uma linha>` terminou com `conferidas: o trecho de cada spec do diff está no lugar`, rc 0.
-- Acessibilidade e E2E de tela: não se aplicam.
+- Esparsa: 1358 comparações, 0 diferenças, em cópia comum, worktree ligada, clone e clone `--sparse`; sem recorte e com seis recortes; limpo, mudado fora e dentro do recorte, novo, apagado e preparado; `status`, `diff`, `ls-files -t`, `sparse-checkout list` e `worktree list`.
+- Atributos: 288 comparações de `status` e `diff`, 0 diferenças.
+- Reftable: o `status` sai 128 com `Corrigir:`, também na worktree ligada; com ela, o `git refs migrate` falha como a dica avisa; removida, migra e o `status` sai 0. No `files` não há mensagem. `worktree list` no reftable responde igual ao git cru.
+- Nota, sem achado: pelo `git()`, o `worktree add` cria a pasta presa à pasta neutra, que some (comentário em `bin/forge-check`, `GIT_LISTAGEM`); não vi chamador em `bin/` nem em `hooks/`.
+- O achado do submódulo do parecer anterior foi para as ideias e não é recontado aqui.
 
 ## Testes e mutação
-- `python3 -m unittest tests.test_leitura_neutra` no head: `Ran 27 tests in 4.608s`, `OK`. Os outros módulos e a suíte: só o CI (máquina carregada).
-- Mutação: não rodei à mão; vale o CI do sha, check-runs `mutação (specs do diff)` das quatro specs, todos verdes. `forge-mutante --cobertura --base 8a868fa30419639c5442d002aaf29ddb0b61013c`: rc 0, sem linha descoberta.
-- O mutante da spec `v048-git-neutro-3.json` declarado equivalente (ambiente sem transporte na rede): aceito, porque `rede_do_usuario` regrava as duas variáveis (`bin/forge_pareceres.py:572`).
+- `python3 -m unittest tests.test_leitura_neutra` no head: `Ran 31 tests in 17.194s`, `OK`.
+- `bin/forge-mutante --cobertura --base 111dd90d8e8e8bbec81abe02da313e11a5b93728`: a única condição Python mudada (`bin/forge-check:705`) tem mutante; as chaves novas da expressão têm um mutante cada em `tests/mutantes/v052-leitura-neutra-3.json`. Mutação: vale o CI do sha, não rodei à mão.
 
-Vermelho antes do verde (rodado como root), saída de `bin/forge-testes --vermelho 8a868fa30419639c5442d002aaf29ddb0b61013c --modulos test_leitura_neutra`:
+Vermelho antes do verde (como root), saída de `bin/forge-testes --vermelho 111dd90d8e8e8bbec81abe02da313e11a5b93728 --modulos test_leitura_neutra`:
 
 ```
-vermelho: base=8a868fa30419 head=111dd90d8e8e módulos=test_leitura_neutra (restrito por --modulos)
-revertidos à base: bin/forge-check, bin/forge_git.py, changelog.d/v052-leitura-neutra.md, tests/apoio_copia_forge_check.py
-contagem: não prova (passa na base)=14; prova (API ausente)=1; prova (asserção)=11; prova (exceção)=1
+vermelho: base=111dd90d8e8e head=6d795d3cc6da módulos=test_leitura_neutra (restrito por --modulos)
+revertidos à base: bin/forge-check, bin/forge_git.py, docs/qa/v052-leitura-neutra.md, docs/reviews/v052-leitura-neutra.md, docs/security/v052-leitura-neutra.md
+CopiaComum.test_arquivo_de_atributos_da_copia_vale_e_nao_roda_programa · H=ok · B=falha · prova (asserção)
+CopiaComum.test_copia_esparsa_acusa_o_arquivo_mudado_fora_do_recorte · H=ok · B=falha · prova (asserção)
+CopiaComum.test_modo_cone_da_copia_segue_valendo · H=ok · B=falha · prova (asserção)
+CopiaComum.test_worktree_add_nao_roda_o_filtro_da_copia · H=ok · B=falha · prova (asserção)
+contagem: não prova (passa na base)=27; prova (asserção)=4
 ```
-
-Os 27 passam no head; 13 provam a mudança e os 14 restantes guardam o que já valia.
