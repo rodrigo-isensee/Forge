@@ -66,7 +66,7 @@
       "id": "M7",
       "guarda": "FECHAR-TRAVA-POR-PR (v049 E1.158): o recomeço do 2b herda a trava do pai",
       "arquivo": "bin/forge-fechar",
-      "de": "if [ \"$trazida\" = 1 ] && [ \"$pid\" = \"$PPID\" ] && [ \"${FORGE_FECHAR_LOTE_PAI:-}\" = \"$PPID\" ]; then",
+      "de": "if [ \"$trazida$repetida\" != 00 ] && [ \"$pid\" = \"${FORGE_FECHAR_TRAVA_DE:-$PPID}\" ] && [ \"${FORGE_FECHAR_LOTE_PAI:-}\" = \"$PPID\" ]; then",
       "para": "if false; then",
       "testes": [
         "tests.test_fechar_trava_pr.TravaPorPr.test_recomeco_do_2b_herda_a_trava_do_pai"
