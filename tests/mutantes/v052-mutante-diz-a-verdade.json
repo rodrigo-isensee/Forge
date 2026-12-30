@@ -101,6 +101,36 @@
       "testes": [
         "tests.test_mutante_diz_a_verdade.CorteDosTestes.test_varias_trocas_com_teste_fora_do_diff_vermelho_sem_a_troca_e_controle_vermelho"
       ]
+    },
+    {
+      "id": "DV-M11",
+      "guarda": "o sinal antes de a rodada começar espera o try que apaga a pasta",
+      "arquivo": "bin/forge-mutante",
+      "de": "signal.pthread_sigmask(signal.SIG_BLOCK, {*SINAIS_DE_PARADA, signal.SIGINT})",
+      "para": "signal.pthread_sigmask(signal.SIG_BLOCK, set())",
+      "testes": [
+        "tests.test_mutante_diz_a_verdade.ParadaPeloSinal.test_sinal_antes_de_a_rodada_comecar_apaga_a_pasta_e_devolve_os_tratadores"
+      ]
+    },
+    {
+      "id": "DV-M12",
+      "guarda": "o sinal entre dois envios encerra o mutante já enviado",
+      "arquivo": "bin/forge-mutante",
+      "de": "            futuros = {}\n            try:  # a árvore se confere a cada mutante pronto: na primeira mudança, a rodada para (MUTANTE-ARVORE-MUDOU)\n                signal.pthread_sigmask(signal.SIG_SETMASK, mascara)  # antes do 1.º envio: os testes herdam a máscara\n                for m in mutantes:\n                    futuros[pool.submit(provar, m, sha, raiz, trabalho, prazo, controles)] = m[\"id\"]\n",
+      "para": "            signal.pthread_sigmask(signal.SIG_SETMASK, mascara)\n            futuros = {pool.submit(provar, m, sha, raiz, trabalho, prazo, controles): m[\"id\"] for m in mutantes}\n            try:\n",
+      "testes": [
+        "tests.test_mutante_diz_a_verdade.ParadaPeloSinal.test_sinal_entre_dois_envios_encerra_o_mutante_ja_enviado"
+      ]
+    },
+    {
+      "id": "DV-M13",
+      "guarda": "os testes do mutante nascem sem sinal bloqueado",
+      "arquivo": "bin/forge-mutante",
+      "de": "                signal.pthread_sigmask(signal.SIG_SETMASK, mascara)  # antes do 1.º envio: os testes herdam a máscara\n",
+      "para": "",
+      "testes": [
+        "tests.test_mutante_diz_a_verdade.ParadaPeloSinal.test_os_testes_do_mutante_nascem_sem_sinal_bloqueado"
+      ]
     }
   ]
 }

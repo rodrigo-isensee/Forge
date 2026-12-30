@@ -1,0 +1,2 @@
+### Corrigido
+- `forge-mutante` só diz que provou o que provou e, ao parar, deixa a pasta limpa: o mutante morto pelo sinal não conta como pronto; o sinal antes de a rodada começar também apaga a pasta temporária e sai com motivo; com `--base`, o equivalente declarado roda com todos os testes, e o mutante de várias trocas tem o controle e cada par conferidos sem o corte; o log de prova vazio ou cortado segue recusado, agora com a orientação de apagá-lo; a leitura da condição editada, na `--cobertura` e na catraca, fica mais estrita (v052 E900.956).

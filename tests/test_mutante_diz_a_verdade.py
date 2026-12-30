@@ -42,17 +42,21 @@ class ParadaPeloSinal(unittest.TestCase):
         self.addCleanup(self._t.cleanup)
         for s in (signal.SIGTERM, signal.SIGHUP, signal.SIGINT):  # o teste vermelho não deixa o tratador para os outros
             self.addCleanup(signal.signal, s, signal.getsignal(s))
-        self.addCleanup(signal.pthread_sigmask, signal.SIG_SETMASK, signal.pthread_sigmask(signal.SIG_BLOCK, []))
+        self.mascara = signal.pthread_sigmask(signal.SIG_BLOCK, [])
+        self.addCleanup(signal.pthread_sigmask, signal.SIG_SETMASK, self.mascara)
         self.addCleanup(self.f.ABORTAR.clear)
+        for s in (signal.SIGTERM, signal.SIGHUP, signal.SIGINT):  # descarta o sinal que ficou pendente no teste vermelho
+            self.addCleanup(signal.signal, s, signal.SIG_IGN)
 
     def rodada(self, provar, quantos=2):
         """(código da saída pelo sinal, stdout) de uma `principal` com o `provar` dublê, em série."""
         specs = [(b"{}", {"pedido": "x", "mutantes": [mutante(f"M{n}") for n in range(1, quantos + 1)]})]
         with mock.patch.object(self.f, "git", return_value=""), mock.patch.object(self.f, "provar", provar), \
                 mock.patch.object(self.f, "anotar"), mock.patch.object(self.f.tempfile, "tempdir", self._t.name), \
-                mock.patch("sys.stdout", new_callable=io.StringIO) as saida, self.assertRaises(SystemExit) as parou:
+                mock.patch("sys.stdout", new_callable=io.StringIO) as saida, \
+                self.assertRaises((SystemExit, KeyboardInterrupt)) as parou:  # o Ctrl-C cru reprova sem parar a suíte
             self.f.principal(specs, "a" * 40, 5)
-        return parou.exception.code, saida.getvalue()
+        return getattr(parou.exception, "code", None), saida.getvalue()
 
     def test_o_mutante_morto_pelo_sinal_nao_conta_como_pronto(self):
         encerrar, acabou = self.f.encerrar_todos, threading.Event()
@@ -74,6 +78,58 @@ class ParadaPeloSinal(unittest.TestCase):
             codigo, saida = self.rodada(provar)
         self.assertEqual(codigo, 128 + signal.SIGTERM)
         self.assertIn("com 1 de 2 mutantes prontos; nada foi provado", saida)
+
+    def test_sinal_antes_de_a_rodada_comecar_apaga_a_pasta_e_devolve_os_tratadores(self):
+        criar = tempfile.mkdtemp
+        for sinal in (signal.SIGTERM, signal.SIGHUP, signal.SIGINT):
+            with self.subTest(sinal.name):
+                for s, tratador in ((signal.SIGTERM, signal.SIG_DFL), (signal.SIGHUP, signal.SIG_DFL),
+                                    (signal.SIGINT, signal.default_int_handler)):
+                    signal.signal(s, tratador)
+
+                def criar_e_sinalizar(*args, **nomeados):
+                    pasta = criar(*args, **nomeados)
+                    os.kill(os.getpid(), sinal)
+                    return pasta
+
+                chamados = []
+                with mock.patch.object(self.f.tempfile, "mkdtemp", criar_e_sinalizar):
+                    codigo, saida = self.rodada(lambda m, *_: chamados.append(m["id"]))
+                self.assertEqual(codigo, 128 + sinal)
+                self.assertIn(f"parou pelo sinal (saída {128 + sinal}) com 0 de 2 mutantes prontos; nada foi provado", saida)
+                self.assertEqual((chamados, os.listdir(self._t.name)), ([], []))
+                self.assertEqual([signal.getsignal(s) for s in (signal.SIGTERM, signal.SIGHUP)], [signal.SIG_DFL] * 2)
+                self.assertEqual(signal.pthread_sigmask(signal.SIG_BLOCK, []), self.mascara)
+
+    def test_sinal_entre_dois_envios_encerra_o_mutante_ja_enviado(self):
+        encerrou, enviar = [], self.f.concurrent.futures.ThreadPoolExecutor.submit
+
+        def enviar_e_sinalizar(pool, *args):
+            futuro = enviar(pool, *args)
+            os.kill(os.getpid(), signal.SIGTERM)
+            return futuro
+
+        def provar(m, *_):
+            encerrou.append(self.f.ABORTAR.wait(5))
+            return f"{m['id']} · morreu · lib.py:2", 0, True
+
+        with mock.patch.object(self.f.concurrent.futures.ThreadPoolExecutor, "submit", enviar_e_sinalizar):
+            codigo, saida = self.rodada(provar)
+        self.assertEqual(codigo, 128 + signal.SIGTERM)
+        self.assertEqual(encerrou, [True])
+        self.assertIn("com 0 de 2 mutantes prontos; nada foi provado", saida)
+        self.assertEqual(os.listdir(self._t.name), [])
+
+    def test_os_testes_do_mutante_nascem_sem_sinal_bloqueado(self):  # o filho herda a máscara: bloqueado, não morreria
+        mascaras = []
+
+        def provar(m, *_):
+            mascaras.append(signal.pthread_sigmask(signal.SIG_BLOCK, []))
+            os.kill(os.getpid(), signal.SIGTERM)
+            return f"{m['id']} · morreu · lib.py:2", 0, True
+
+        self.rodada(provar, quantos=1)
+        self.assertEqual(mascaras, [self.mascara])
 
 
 class CondicaoEditada(unittest.TestCase):
