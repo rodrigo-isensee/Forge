@@ -1,0 +1,4 @@
+{"pedido": "v052-fechar-diz-o-que-houve", "executor": "unittest", "mutantes": [
+  {"id": "DQH-M21", "guarda": "I2312-1931: título sem ID na marca conta como R-CONFORMIDADE, como na catraca", "arquivo": "bin/forge-fechar", "de": "(-[A-Z]+)*\\b' || echo R-CONFORMIDADE", "para": "(-[A-Z]+)*\\b' || true", "testes": ["tests.test_fechar_diz_o_que_houve.TituloDaMain.test_titulo_traz_as_regras_dos_itens_sem_repetir"]},
+  {"id": "DQH-M22", "guarda": "I2312-1931: sem item com o rótulo, o corpo não ganha a linha das regras", "arquivo": "bin/forge-fechar", "de": "  [ -z \"$regras\" ] || linhas_itens=", "para": "  false || linhas_itens=", "testes": ["tests.test_fechar_diz_o_que_houve.TituloDaMain.test_sem_item_com_o_rotulo_ou_sem_leitura_o_titulo_nao_ganha_marca"]}
+]}

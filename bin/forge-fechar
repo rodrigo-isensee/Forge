@@ -2485,8 +2485,15 @@ item_da_lista() {
   echo "aviso: o título do #$1 não traz o motivo ([afrouxa-regra: ...], sem <, > nem crase) e o pedido ((<pedido> E<n>)); preencha a linha dele no PR da main." >&2
   echo "- #$1 · preencha à mão o motivo e o pedido de origem (a catraca do PR da main segura até lá)"
 }
+# regras_do_titulo <título> (I2312-1931): os IDs que a marca `[afrouxa-regra: ...]` do título declara, um por linha, como a catraca os lê
+# (I-230); sem marca ou sem ID nela, R-CONFORMIDADE, a que a catraca supõe. A linha `Regras declaradas...` do corpo os traz sem repetir, e o
+# V3 põe os mesmos no título do PR da main: sem eles, a catraca não solta ali a regra que o dono já soltou no item. O rótulo segue do dono.
+regras_do_titulo() {
+  grep -oE '\[afrouxa-regra\b[^]]*' <<<"$1" | grep -oE '\bR-[A-Z]+(-[A-Z]+)*\b' || echo R-CONFORMIDADE
+}
+readonly LINHA_DAS_REGRAS="Regras declaradas nos títulos deles: "
 itens_com_rotulo() {
-  local lista n oid titulo r achados="" nao_li="" linhas_itens=""
+  local lista n oid titulo r achados="" nao_li="" linhas_itens="" regras=""
   lista="$(ler "$gh" pr list --base develop --state merged --label afrouxa-regra --limit 500 --json number,mergeCommit,title \
     --jq '.[] | "\(.number) \(.mergeCommit.oid // "-") \(.title)"')" \
     || { echo "aviso: não li os itens com o rótulo afrouxa-regra da $1; confira à mão no PR da main." >&2
@@ -2494,8 +2501,9 @@ itens_com_rotulo() {
   while read -r n oid titulo; do
     [ -n "$n" ] || continue
     r=0; na_versao "$oid" || r=$?
-    case $r in 0) achados="$achados #$n"; linhas_itens="$linhas_itens$(item_da_lista "$n" "$titulo")"$'\n' ;; 2) nao_li="$nao_li #$n" ;; esac
+    case $r in 0) achados="$achados #$n"; linhas_itens="$linhas_itens$(item_da_lista "$n" "$titulo")"$'\n'; regras="$regras$(regras_do_titulo "$titulo")"$'\n' ;; 2) nao_li="$nao_li #$n" ;; esac
   done <<<"$lista"
+  [ -z "$regras" ] || linhas_itens="$linhas_itens"$'\n'"$LINHA_DAS_REGRAS$(printf '%s' "$regras" | LC_ALL=C sort -u | paste -sd, - | sed 's/,/, /g')"$'\n'
   if [ -z "$nao_li" ]; then echo "Itens da versão com o rótulo afrouxa-regra:${achados:- nenhum}."; printf '%s' "$linhas_itens"; return 0; fi
   echo "aviso: não li na homolog e na main o merge commit de$nao_li (afrouxa-regra, $1); confira à mão no PR da main." >&2
   echo "Itens da versão com o rótulo afrouxa-regra:${achados:+$achados;} não li$nao_li (confira à mão)."
@@ -2516,7 +2524,7 @@ abrir_pedido_da_marca() {
 }
 # corte_da_versao (CORTE-PELO-CONTADOR, D4 do estudo determinístico): ver o cabeçalho. Volta com 0; o que para sai pelo die ou pelo código do --promover.
 corte_da_versao() {
-  local v_dev v_hom v_main pr_main marca linha v rc=0 tmp url ramo r
+  local v_dev v_hom v_main pr_main marca linha v rc=0 tmp url ramo r itens regras titulo_main
   passo V1 "versões da develop, da homolog e da main no servidor e o PR homolog -> main aberto"
   git fetch -q --no-tags origin "+refs/heads/develop:refs/remotes/origin/develop" "+refs/heads/homolog:refs/remotes/origin/homolog" \
     "+refs/heads/main:refs/remotes/origin/main" || die "parou no passo V1: não busquei develop, homolog e main do origin (nada foi feito)"
@@ -2543,10 +2551,13 @@ corte_da_versao() {
   fi
   if [ "$v_hom" != "$v_main" ] && [ -z "$pr_main" ]; then
     passo V3 "PR homolog -> main da $v_hom (o merge é só do dono, R-MAIN)"
-    if [ "$seco" = 1 ]; then echo "  rodaria: $gh pr create --base main --head homolog --title 'release $v_hom'"; return 0; fi
-    url="$(criar_pr --base main --head homolog --title "release $v_hom" --body "Versão $v_hom, promovida para a homolog pelo commit da marca (forge-fechar --corte). O merge é só do dono (R-MAIN).
+    itens="$(itens_com_rotulo "$v_hom")"
+    regras="$(sed -n "s/^$LINHA_DAS_REGRAS//p" <<<"$itens")"
+    titulo_main="release $v_hom${regras:+ [afrouxa-regra: $regras]}"
+    if [ "$seco" = 1 ]; then echo "  rodaria: $gh pr create --base main --head homolog --title '$titulo_main'"; return 0; fi
+    url="$(criar_pr --base main --head homolog --title "$titulo_main" --body "Versão $v_hom, promovida para a homolog pelo commit da marca (forge-fechar --corte). O merge é só do dono (R-MAIN).
 
-$(itens_com_rotulo "$v_hom")")" \
+$itens")" \
       || die "parou no passo V3: não abri o PR homolog -> main da $v_hom; rode o mesmo comando"
     echo "PR da main aberto: $url (só o dono mescla)"
     rotulo_da_promocao "$v_hom" "$url"
