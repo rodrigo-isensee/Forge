@@ -83,8 +83,9 @@ Uso: forge-mutante SPEC [SPEC ...] [--rev REV] [--base SHA] [--ids M1,M2] [--pra
            trecho uma vez dentro do nó, cada isenta cobre uma condição só, e a
            base nova que desloca a linha não solta a isenta. A apagada uma vez com menos de 8 não brancos (`a if m else b`)
            não comporta o trecho: vale o que a contém, único no arquivo da base, na linha que a saída aponta
-           (com o mesmo texto em mais de uma linha, a que o diff tocou). Limite: se o diff toca duas ou mais cópias da
-           mesma condição curta, não dá para saber qual saiu: nenhuma isenta vale e ela segue `apagada`.
+           (com o mesmo texto em mais de uma linha, a que o diff tocou). Limite: a condição curta repetida só aceita isenta
+           se o diff toca uma cópia só, e as outras seguem com o comando (o `if` e o corpo) igual; na dúvida de qual
+           saiu, nenhuma isenta vale e ela segue `apagada`.
            `linha_base`, de specs antigas, é aceita e ignorada. Para a condição `sem mutante`, cada mutante cujo `de` toca o nó sai `por quê · arq:L · <spec>:<id> · <motivo>`
            (o `de` repetido, curto ou a troca fora do nó). O mutante declarado equivalente não prova a condição: coberta
            só por ele sai `só equivalente · arq:L · <spec>:<id> · …`. A condição nova de raiz and/or, sem par na base, pede
@@ -957,6 +958,22 @@ def descontar_editadas(velhas, novas, falta):
     return pares
 
 
+def comandos(fonte, texto):
+    """O `ast.dump` do comando mais interno (o `if` com o corpo) de cada cópia da condição `texto`, na ordem de `condicoes`."""
+    arvore, dono = ast.parse(fonte), {}
+    for comando in ast.walk(arvore):  # de fora para dentro: o mais interno fica
+        if isinstance(comando, ast.stmt):
+            dono.update((id(no), comando) for no in ast.walk(comando))
+    return [ast.dump(dono[id(no)]) for no in nos_de_condicao(arvore) if ast.unparse(no) == texto]
+
+
+def so_saiu(qual, velhos, novos):
+    """Dos `comandos` da base, saiu só o de índice `qual`, sem gêmeo no head, e os outros seguem iguais? Não olha as linhas
+    do diff, que o alinhamento do git pode pôr na cópia que ficou."""
+    saiu = velhos[qual]
+    return saiu not in novos and Counter(velhos) == Counter([*novos, saiu])
+
+
 def operandos_sem_credito(k, grupos, arquivo, depois, ini, fim, cache):
     """(folhas da condição `k` do head, bytes [ini, fim], sem crédito de mutante com teste, {id da folha: equivalentes
     que a creditam}, [(mutante, motivo)] dos que a tocam e não creditam). Os pares do mutante vão juntos (A1) e o texto
@@ -1038,12 +1055,15 @@ def analisar_com_textos(arquivo, hunks, antes, depois, mutantes, isentas, usadas
             saida.append(f"sem mutante · {arquivo}:{ini} · {' '.join(texto.split())[:60]}")
             saida += [f"por quê · {arquivo}:{ini} · {espec}:{m['id']} · {motivo}" for espec, m in mutantes
                       if (motivo := por_que_nao_cobre(m, arquivo, depois, de, ate))]
-    # entre as de mesmo texto, a 1.ª que o diff tocou; com 2+ tocadas o texto não diz qual saiu, e a curta não aceita isenta
+    # entre as de mesmo texto, a 1.ª que o diff tocou; a repetida que é curta em alguma cópia só aceita isenta sem dúvida de qual
+    # saiu: uma cópia tocada, e as outras com o comando igual (`so_saiu`)
     faltam = [c for c in reversed(velhas) if falta[c[0]]]
     tocadas = [c for c in faltam if any(toca(c, h[0]) for h in hunks)]
     copias = Counter(c[0] for c in tocadas)
     for texto, ini, fim, de, ate in {c[0]: c for c in faltam + tocadas}.values():
-        incerta = copias[texto] > 1 and curta(antes.encode("utf-8"), de, ate)
+        nos = [c[3:] for c in velhas if texto == c[0]]
+        incerta = len(nos) > 1 and any(curta(antes.encode("utf-8"), *no) for no in nos) and not (
+            copias[texto] == 1 and so_saiu(nos.index((de, ate)), comandos(antes, texto), comandos(depois, texto)))
         # 2+ apagadas: pelo texto não
         motivo = None if incerta else isenta(isentas, usadas, arquivo, antes, de, ate, falta[texto] == 1)
         textos[len(saida)] = (" ".join(texto.split()), falta[texto])  # a isenta não começa com `apagada`: fica

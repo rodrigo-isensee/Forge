@@ -44,22 +44,102 @@
     },
     {
       "id": "TC19",
-      "guarda": "uma cópia tocada só não é dúvida",
+      "guarda": "a cópia única na base não é dúvida, mesmo sem linha tocada",
       "arquivo": "bin/forge-mutante",
-      "de": "incerta = copias[texto] > 1 and",
-      "para": "incerta = copias[texto] > 0 and",
+      "de": "incerta = len(nos) > 1 and",
+      "para": "incerta = len(nos) > 0 and",
       "testes": [
-        "tests.test_mutante_tres_casos.TresCasos.test_condicao_curta_apagada_aceita_a_isenta_com_o_trecho_que_a_contem"
+        "tests.test_mutante_tres_casos.TresCasos.test_nome_curto_sem_duvida_de_qual_saiu_segue_aceitando_a_isenta"
       ]
     },
     {
       "id": "TC20",
       "guarda": "a recusa é só da condição curta",
       "arquivo": "bin/forge-mutante",
-      "de": "> 1 and curta(antes.encode(\"utf-8\"), de, ate)",
-      "para": "> 1",
+      "de": "> 1 and any(curta(antes.encode(\"utf-8\"), *no) for no in nos) and not (",
+      "para": "> 1 and not (",
       "testes": [
         "tests.test_mutante_tres_casos.TresCasos.test_condicao_longa_com_duas_copias_tocadas_segue_aceitando_a_isenta"
+      ]
+    },
+    {
+      "id": "TC22",
+      "guarda": "basta uma cópia curta, não só a mostrada",
+      "arquivo": "bin/forge-mutante",
+      "de": "any(curta(antes.encode(\"utf-8\"), *no) for no in nos)",
+      "para": "any(curta(antes.encode(\"utf-8\"), de, ate) for no in nos)",
+      "testes": [
+        "tests.test_mutante_tres_casos.TresCasos.test_nome_curto_repetido_na_duvida_de_qual_saiu_nao_aceita_isenta"
+      ]
+    },
+    {
+      "id": "TC23",
+      "guarda": "a repetida sem dúvida segue aceitando a isenta",
+      "arquivo": "bin/forge-mutante",
+      "de": "for no in nos) and not (\n            copias[texto] == 1 and so_saiu(",
+      "para": "for no in nos) and not (\n            False and so_saiu(",
+      "testes": [
+        "tests.test_mutante_tres_casos.TresCasos.test_nome_curto_sem_duvida_de_qual_saiu_segue_aceitando_a_isenta"
+      ]
+    },
+    {
+      "id": "TC24",
+      "guarda": "só uma cópia tocada pelo diff",
+      "arquivo": "bin/forge-mutante",
+      "de": "            copias[texto] == 1 and so_saiu(",
+      "para": "            so_saiu(",
+      "testes": [
+        "tests.test_mutante_tres_casos.TresCasos.test_nome_curto_repetido_na_duvida_de_qual_saiu_nao_aceita_isenta"
+      ]
+    },
+    {
+      "id": "TC25",
+      "guarda": "a que saiu é a mostrada e as outras seguem iguais",
+      "arquivo": "bin/forge-mutante",
+      "de": "copias[texto] == 1 and so_saiu(nos.index((de, ate)), comandos(antes, texto), comandos(depois, texto)))",
+      "para": "copias[texto] == 1)",
+      "testes": [
+        "tests.test_mutante_tres_casos.TresCasos.test_nome_curto_repetido_na_duvida_de_qual_saiu_nao_aceita_isenta"
+      ]
+    },
+    {
+      "id": "TC26",
+      "guarda": "a que saiu não tem gêmea no head",
+      "arquivo": "bin/forge-mutante",
+      "de": "return saiu not in novos and Counter(velhos)",
+      "para": "return Counter(velhos)",
+      "testes": [
+        "tests.test_mutante_tres_casos.TresCasos.test_nome_curto_repetido_na_duvida_de_qual_saiu_nao_aceita_isenta"
+      ]
+    },
+    {
+      "id": "TC27",
+      "guarda": "as cópias que ficaram seguem com o comando igual",
+      "arquivo": "bin/forge-mutante",
+      "de": "saiu not in novos and Counter(velhos) == Counter([*novos, saiu])",
+      "para": "saiu not in novos",
+      "testes": [
+        "tests.test_mutante_tres_casos.TresCasos.test_nome_curto_repetido_na_duvida_de_qual_saiu_nao_aceita_isenta"
+      ]
+    },
+    {
+      "id": "TC28",
+      "guarda": "o comando em volta da condição, não a condição sozinha",
+      "arquivo": "bin/forge-mutante",
+      "de": "        if isinstance(comando, ast.stmt):\n            dono",
+      "para": "        if True:\n            dono",
+      "testes": [
+        "tests.test_mutante_tres_casos.TresCasos.test_nome_curto_sem_duvida_de_qual_saiu_segue_aceitando_a_isenta"
+      ]
+    },
+    {
+      "id": "TC29",
+      "guarda": "só as cópias do mesmo texto entram na conta",
+      "arquivo": "bin/forge-mutante",
+      "de": "for no in nos_de_condicao(arvore) if ast.unparse(no) == texto]",
+      "para": "for no in nos_de_condicao(arvore)]",
+      "testes": [
+        "tests.test_mutante_tres_casos.TresCasos.test_nome_curto_sem_duvida_de_qual_saiu_segue_aceitando_a_isenta"
       ]
     },
     {

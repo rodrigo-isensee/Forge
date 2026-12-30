@@ -145,6 +145,40 @@ class TresCasos(unittest.TestCase):
                     self.assertEqual(self.apagar(antes, trecho, depois=depois),
                                      (1, [*novas, "apagada · curto.py:1(base)", "isenta velha · tests/mutantes/x.json: curto.py"]))
 
+    def test_nome_curto_repetido_na_duvida_de_qual_saiu_nao_aceita_isenta(self):
+        """Sondas S1 a S3 da segurança (E900.1304) e outras passagens da mesma conta: o diff não toca a que saiu, ou a que
+        ficou muda. Cada isenta casaria com a cópia mostrada."""
+        log, nega, meio = "if m:\n    log()\n", "if m:\n    nega()\n", "a = 1\nb = 2\nc = 3\n"
+        texto = '"""\n' + nega + '"""\n'  # só insere as aspas: a condição sai sem linha tocada
+        curta, longa = "x = 1 if not okay else 2\n", "y = 1 if not (okay) else 2\n"
+        partida = "if not (\n\n        okay):\n    log()\n"
+        for nome, antes, trecho, depois, linha in (
+                ("S1: a 2.ª vira texto", log + meio + nega, log, log + meio + texto, 1),
+                ("S2: idem, a 1.ª na linha mexida", "x = 1 if m else 2\n" + meio + nega, "x = 1 if m else 2",
+                 "x = 3 if m else 2\n" + meio + texto, 1),
+                ("S3: a mostrada é longa e a que saiu, curta", curta + meio + longa + meio + curta.replace("x", "w"), "not (okay)",
+                 curta + meio + longa.replace("1", "3") + meio + "w = 1\n", 5),
+                ("a 1.ª só perde a linha em branco de dentro", partida + meio + "if not okay:\n    nega()\n", "not (\n\n        okay)",
+                 partida.replace("\n\n", "\n") + meio + '"""\nif not okay:\n    nega()\n"""\n', 1),
+                ("a 1.ª sai e o corpo da 2.ª muda", log + nega, nega, "log()\n" + nega.replace("()", "(2)"), 3),
+                ("a que ficou é igual à que saiu", log + log + "fim()\n", log + "fim()", "log()\n" + log + "fim(2)\n", 3),
+                ("a 1.ª sai e a 2.ª muda de lugar", log + meio + nega + meio, log, "log()\n" + meio + meio + nega, 1)):
+            with self.subTest(nome):
+                self.assertEqual(self.apagar(antes, trecho, depois=depois),
+                                 (1, [f"apagada · curto.py:{linha}(base)", "isenta velha · tests/mutantes/x.json: curto.py"]))
+
+    def test_nome_curto_sem_duvida_de_qual_saiu_segue_aceitando_a_isenta(self):
+        log, nega, meio = "if m:\n    log()\n", "if m:\n    nega()\n", "a = 1\nb = 2\nc = 3\n"
+        for nome, antes, depois, linha in (
+                ("cópia única que vira texto", nega, '"""\n' + nega + '"""\n', 1),
+                ("a 3.ª de quatro, com outra condição antes", "if n:\n    sobe()\n" + log + meio + log + meio + nega + meio + log,
+                 "if n:\n    sobe()\n" + log + meio + log + meio + "nega()\n" + meio + log, 13),
+                ("a função da que ficou muda de nome", "def f(m):\n    if m:\n        log()\n" + meio + nega,
+                 "def g(m):\n    if m:\n        log()\n" + meio + "nega()\n", 7)):
+            antes, trecho, depois = (x.replace("nega", f"nega_{linha}") for x in (antes, nega, depois))  # a isenta já na base não vale
+            with self.subTest(nome):
+                self.assertEqual(self.apagar(antes, trecho, depois=depois), (0, [f"isenta · curto.py:{linha}(base)"]))
+
     def test_condicao_longa_com_duas_copias_tocadas_segue_aceitando_a_isenta(self):
         self.assertEqual(self.apagar("x = 1 if abcd.efg else 2\ny = 1 if abcd.efg else 9\n", "abcd.efg",
                                      depois="x = 3 if abcd.efg else 2\ny = 1\n"), (0, ["isenta · curto.py:1(base)"]))
