@@ -2652,6 +2652,24 @@ parar_na_copia_da_branch() {
     die "parou antes do passo 1: a cópia $1 está na branch $ref e daqui a limpeza ficaria pendente (código 3). Rode o mesmo comando de outra cópia do Forge que não seja worktree desta (a principal ou um clone da develop: bin/forge-copia clone <pasta> --origem \"\$(git remote get-url origin)\" --d2 --base origin/develop); de lá o passo 1 lê a branch do servidor e o passo 7 apaga este clone, se limpo e mesclado. Nada foi feito."
   fi
 }
+# conferir_arvore_da_branch: define arvore_lock, a worktree de $ref, e para se ela tem lock ou é a cópia principal. A rodada real e o ensaio
+# chamam a mesma (FECHAR-DRYRUN-SEM-INDEX-LOCK).
+# Lock órfão (LOTE-0307-A): um `index.lock` na pasta git da worktree da branch (resto de envio que morreu com a tarefa) trava o avanço da branch
+# sem aviso. Só lê e avisa: nunca apaga o lock (quem apaga é o dono ou o Jarvis, depois de conferir que nenhum git está rodando).
+conferir_arvore_da_branch() {
+  local pasta_git mtime_lock idade_lock="desconhecida"
+  arvore_lock="$(git worktree list --porcelain | awk -v b="refs/heads/$ref" '$1=="worktree"{w=substr($0,10)} $1=="branch" && $2==b {print w}')"
+  if [ -n "$arvore_lock" ] && [ -d "$arvore_lock" ]; then  # pasta já apagada (registro órfão): o passo 7 a deixa pendente
+    pasta_git="$(git -C "$arvore_lock" rev-parse --git-dir 2>/dev/null)" || die "parou antes do passo 1: não consegui ler a pasta git da worktree $arvore_lock"
+    case "$pasta_git" in /*) ;; *) pasta_git="$arvore_lock/$pasta_git" ;; esac
+    if [ -e "$pasta_git/index.lock" ]; then
+      mtime_lock="$(stat -c %Y "$pasta_git/index.lock" 2>/dev/null || stat -f %m "$pasta_git/index.lock" 2>/dev/null || echo "")"
+      [[ "$mtime_lock" =~ ^[0-9]+$ ]] && idade_lock="$(( ($(date +%s) - mtime_lock) / 60 )) min"
+      die "parou antes do passo 1: há um lock do git na worktree de $ref: $pasta_git/index.lock (idade: $idade_lock). Nada foi apagado. Confira que nenhum git está rodando nela e, só então, rode: rm $(printf '%q' "$pasta_git/index.lock")"
+    fi
+  fi
+  parar_na_copia_da_branch "$arvore_lock"
+}
 # conferir_pedido_do_ensaio (FECHAR-DRYRUN-PEDIDO, v049 E1.4242): o ensaio só segue com um pedido que o passo 1 real acharia: o arquivo dele nas
 # raízes de pedidos (`criterios`, só leitura, acha-o com a mesma busca do `pr` e recebe o --raiz-pedidos; aqui só conta se o arquivo abre) ou o
 # slug da própria branch, com um pedido só nos briefs dela. Nome com barra (a branch, um caminho) nenhum parecer leva. Resposta que não se lê recusa.
@@ -2672,7 +2690,7 @@ conferir_pedido_do_ensaio() {
   die "parou antes do passo 1 do --dry-run: $(printf '%q' "$pedido") não é um pedido que a rodada real acharia ($saida). Nada foi feito; rode de novo com o id do pedido (o nome de docs/pedidos/<id>.md) no lugar dele e a branch só no --ref: forge-fechar <id> --ref $ref --dry-run; se o pedido mora em outra pasta, acrescente --raiz-pedidos <pasta>"
 }
 if [ "$seco" = 1 ]; then
-  parar_na_copia_da_branch "$(git worktree list --porcelain | awk -v b="refs/heads/$ref" '$1=="worktree"{w=substr($0,10)} $1=="branch" && $2==b {print w}')"
+  conferir_arvore_da_branch
   conferir_pedido_do_ensaio
   echo "forge-fechar --dry-run: nada será executado além do 1c, que só lê (sem a branch local, ela nasce da origin/$ref só para o 1c e sai no fim)."
   # Só leitura local: o passo 1 real passa o nome da branch local (FECHAR-REF-POR-NOME), o número do PR só existe depois do passo 3 (o --dry-run não chama gh nem o servidor, salvo as leituras do 2b em ensaio_2b).
@@ -2909,20 +2927,7 @@ so_parecer_ausente() {
   [ "$n" -gt 0 ]
 }
 
-# Lock órfão (LOTE-0307-A): um `index.lock` na pasta git da worktree da branch (resto de envio que morreu com a tarefa) trava o avanço da branch
-# sem aviso. Só lê e avisa: nunca apaga o lock (quem apaga é o dono ou o Jarvis, depois de conferir que nenhum git está rodando).
-arvore_lock="$(git worktree list --porcelain | awk -v b="refs/heads/$ref" '$1=="worktree"{w=substr($0,10)} $1=="branch" && $2==b {print w}')"
-if [ -n "$arvore_lock" ] && [ -d "$arvore_lock" ]; then  # pasta já apagada (registro órfão): o passo 7 a deixa pendente
-  pasta_git="$(git -C "$arvore_lock" rev-parse --git-dir 2>/dev/null)" || die "parou antes do passo 1: não consegui ler a pasta git da worktree $arvore_lock"
-  case "$pasta_git" in /*) ;; *) pasta_git="$arvore_lock/$pasta_git" ;; esac
-  if [ -e "$pasta_git/index.lock" ]; then
-    mtime_lock="$(stat -c %Y "$pasta_git/index.lock" 2>/dev/null || stat -f %m "$pasta_git/index.lock" 2>/dev/null || echo "")"
-    idade_lock="desconhecida"
-    [[ "$mtime_lock" =~ ^[0-9]+$ ]] && idade_lock="$(( ($(date +%s) - mtime_lock) / 60 )) min"
-    die "parou antes do passo 1: há um lock do git na worktree de $ref: $pasta_git/index.lock (idade: $idade_lock). Nada foi apagado. Confira que nenhum git está rodando nela e, só então, rode: rm $(printf '%q' "$pasta_git/index.lock")"
-  fi
-  parar_na_copia_da_branch "$arvore_lock"
-fi
+conferir_arvore_da_branch
 
 # FECHAR-BUSCA-PARECERES-CITADOS (v0478 E132.1): os commits de `parecer conferido <sha40>` do `## Histórico` do pedido (o de
 # ~/.forge-contrib, senão o da cópia principal deste repositório) que esta cópia não lê vêm só por leitura, sem ref nova nem FETCH_HEAD:

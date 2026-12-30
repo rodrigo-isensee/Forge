@@ -88,5 +88,37 @@ class RefComRefs(Ambiente, unittest.TestCase):
                 self.assertEqual(self.chamadas(), [])
 
 
+class IndexLock(Ambiente, unittest.TestCase):
+    """FECHAR-DRYRUN-SEM-INDEX-LOCK: o `index.lock` na worktree da branch para o ensaio com a frase da rodada real."""
+
+    def setUp(self):
+        super().setUp()
+        self.arvore = self.tmp / "wt-x"
+        self.git("worktree", "add", "-q", str(self.arvore), "melhoria/x")
+        self.lock = Path(self.git("-C", str(self.arvore), "rev-parse", "--absolute-git-dir")) / "index.lock"
+
+    def test_lock_na_worktree_da_branch_para_o_ensaio_como_a_rodada_real(self):
+        self.lock.write_text("")
+        ensaio, real = self.ensaio("p1", "--ref", "melhoria/x"), self.fechar("p1", "--ref", "melhoria/x")
+        for r in (ensaio, real):
+            self.assert_parou(r, "parou antes do passo 1: há um lock do git na worktree de melhoria/x", f"rm {self.lock}")
+            self.assertNotIn("[1]", r.stdout)
+        self.assertTrue(self.lock.exists())  # só avisa: nunca apaga
+
+    def test_worktree_sem_lock_ou_com_a_pasta_apagada_segue_no_ensaio(self):
+        for caso in ("sem lock", "pasta apagada"):
+            with self.subTest(caso=caso):
+                if caso == "pasta apagada":
+                    base.shutil.rmtree(self.arvore)
+                r = self.ensaio("p1", "--ref", "melhoria/x")
+                self.assertEqual(r.returncode, 0, r.stderr + r.stdout)
+
+    def test_worktree_com_a_pasta_git_ilegivel_para_o_ensaio(self):
+        (self.arvore / ".git").write_text("gitdir: /nao/existe\n")
+        for rodar in (self.ensaio, self.fechar):
+            with self.subTest(rodar=rodar.__name__):
+                self.assert_parou(rodar("p1", "--ref", "melhoria/x"), "não consegui ler a pasta git da worktree")
+
+
 if __name__ == "__main__":
     unittest.main()
