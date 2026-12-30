@@ -6,8 +6,8 @@
       "id": "M908A",
       "guarda": "E900.908 a leitura das aspas do Edit entra na conferência da linha protegida",
       "arquivo": "hooks/conformidade.py",
-      "de": "aspas=a)) for a in (False, True))",
-      "para": "aspas=a)) for a in (False, False))",
+      "de": "leituras = ((False, False), (True, False), (True, True))",
+      "para": "leituras = ((False, False), (False, False), (False, True))",
       "testes": [
         "tests.test_historico_sem_remover_selo.HistoricoSemRemoverSelo.test_aspas_de_outra_forma_nao_tiram_a_linha"
       ]
@@ -16,8 +16,8 @@
       "id": "M908B",
       "guarda": "E900.908 a leitura literal de antes segue recusando o que recusava",
       "arquivo": "hooks/conformidade.py",
-      "de": "aspas=a)) for a in (False, True))",
-      "para": "aspas=a)) for a in (True, True))",
+      "de": "leituras = ((False, False), (True, False), (True, True))",
+      "para": "leituras = ((True, False), (True, False), (True, True))",
       "testes": [
         "tests.test_historico_sem_remover_selo.HistoricoSemRemoverSelo.test_aspas_de_outra_forma_nao_tiram_a_linha"
       ]
@@ -86,8 +86,8 @@
       "id": "M908I",
       "guarda": "E900.908 as aspas do pedido viram retas antes de casar",
       "arquivo": "hooks/conformidade.py",
-      "de": "aspas_retas(texto).find(aspas_retas(velho))",
-      "para": "texto.find(aspas_retas(velho))",
+      "de": "inicio = retas.find(aspas_retas(velho))",
+      "para": "inicio = texto.find(aspas_retas(velho))",
       "testes": [
         "tests.test_historico_sem_remover_selo.HistoricoSemRemoverSelo.test_aspas_de_outra_forma_nao_tiram_a_linha"
       ]
@@ -96,8 +96,8 @@
       "id": "M908J",
       "guarda": "E900.908 as aspas do old_string viram retas antes de casar",
       "arquivo": "hooks/conformidade.py",
-      "de": "aspas_retas(texto).find(aspas_retas(velho))",
-      "para": "aspas_retas(texto).find(velho)",
+      "de": "inicio = retas.find(aspas_retas(velho))",
+      "para": "inicio = retas.find(velho)",
       "testes": [
         "tests.test_historico_sem_remover_selo.HistoricoSemRemoverSelo.test_aspas_de_outra_forma_nao_tiram_a_linha"
       ]

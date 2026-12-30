@@ -96,8 +96,8 @@
       "id": "M920J",
       "guarda": "E900.920 a linha que só fica completa depois da edição recusa",
       "arquivo": "hooks/conformidade.py",
-      "de": "    return bool(novas - antigas or linhas_de_portao(edicoes_em_ordem(antes, entrada)) - linhas_de_portao(antes))",
-      "para": "    return bool(novas - antigas or False)",
+      "de": "    return bool(linhas_de_portao(depois) - linhas_de_portao(antes))",
+      "para": "    return False",
       "testes": [
         "tests.test_partes_protegidas.PartesProtegidas.test_linha_montada_em_trechos_recusa"
       ]
@@ -106,8 +106,8 @@
       "id": "M920K",
       "guarda": "E900.920 as strings da edição seguem valendo quando o arquivo não mostra a linha",
       "arquivo": "hooks/conformidade.py",
-      "de": "    return bool(novas - antigas or linhas_de_portao(edicoes_em_ordem(antes, entrada)) - linhas_de_portao(antes))",
-      "para": "    return bool(False or linhas_de_portao(edicoes_em_ordem(antes, entrada)) - linhas_de_portao(antes))",
+      "de": "    if novas - antigas:\n        return True",
+      "para": "    if False:\n        return True",
       "testes": [
         "tests.test_partes_protegidas.PartesProtegidas.test_strings_da_edicao_valem_sem_o_arquivo"
       ]

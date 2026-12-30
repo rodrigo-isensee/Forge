@@ -1,0 +1,126 @@
+{
+  "pedido": "v052",
+  "executor": "unittest",
+  "mutantes": [
+    {
+      "id": "M1075A",
+      "guarda": "E900.1075 a leitura com a quebra de linha entra na conferência da linha protegida",
+      "arquivo": "hooks/conformidade.py",
+      "de": "leituras = ((False, False), (True, False), (True, True))",
+      "para": "leituras = ((False, False), (True, False), (True, False))",
+      "testes": [
+        "tests.test_edicao_texto_vazio.EdicaoTextoVazio.test_a_linha_protegida_junta_a_de_cima_recusa"
+      ]
+    },
+    {
+      "id": "M1075B",
+      "guarda": "E900.1075 a leitura das aspas sem a quebra segue recusando o que recusava",
+      "arquivo": "hooks/conformidade.py",
+      "de": "leituras = ((False, False), (True, False), (True, True))",
+      "para": "leituras = ((False, False), (True, True), (True, True))",
+      "testes": [
+        "tests.test_edicao_texto_vazio.EdicaoTextoVazio.test_as_leituras_de_antes_seguem_recusando"
+      ]
+    },
+    {
+      "id": "M1075C",
+      "guarda": "E900.1075 a quebra só sai junto para a leitura que a pede",
+      "arquivo": "hooks/conformidade.py",
+      "de": "if quebra and not novo and not velho.endswith(\"\\n\") and velho + \"\\n\" in depois:",
+      "para": "if not novo and not velho.endswith(\"\\n\") and velho + \"\\n\" in depois:",
+      "testes": [
+        "tests.test_edicao_texto_vazio.EdicaoTextoVazio.test_as_leituras_de_antes_seguem_recusando"
+      ]
+    },
+    {
+      "id": "M1075D",
+      "guarda": "E900.1075 a quebra só sai junto com o new_string vazio",
+      "arquivo": "hooks/conformidade.py",
+      "de": "if quebra and not novo and not velho.endswith(\"\\n\") and velho + \"\\n\" in depois:",
+      "para": "if quebra and not velho.endswith(\"\\n\") and velho + \"\\n\" in depois:",
+      "testes": [
+        "tests.test_edicao_texto_vazio.EdicaoTextoVazio.test_apagar_longe_da_linha_protegida_segue_livre"
+      ]
+    },
+    {
+      "id": "M1075E",
+      "guarda": "E900.1075 o trecho que termina em quebra não leva outra",
+      "arquivo": "hooks/conformidade.py",
+      "de": "if quebra and not novo and not velho.endswith(\"\\n\") and velho + \"\\n\" in depois:",
+      "para": "if quebra and not novo and velho + \"\\n\" in depois:",
+      "testes": [
+        "tests.test_edicao_texto_vazio.EdicaoTextoVazio.test_apagar_longe_da_linha_protegida_segue_livre"
+      ]
+    },
+    {
+      "id": "M1075F",
+      "guarda": "E900.1075 sem a quebra depois do trecho, sai só o trecho",
+      "arquivo": "hooks/conformidade.py",
+      "de": "if quebra and not novo and not velho.endswith(\"\\n\") and velho + \"\\n\" in depois:",
+      "para": "if quebra and not novo and not velho.endswith(\"\\n\"):",
+      "testes": [
+        "tests.test_edicao_texto_vazio.EdicaoTextoVazio.test_o_texto_previsto_e_o_que_o_edit_grava"
+      ]
+    },
+    {
+      "id": "M1075G",
+      "guarda": "E900.1075 o replace_all troca todas as ocorrências na leitura",
+      "arquivo": "hooks/conformidade.py",
+      "de": "depois = depois.replace(velho, novo) if todas else",
+      "para": "depois = depois.replace(velho, novo) if False else",
+      "testes": [
+        "tests.test_edicao_texto_vazio.EdicaoTextoVazio.test_o_texto_previsto_e_o_que_o_edit_grava"
+      ]
+    },
+    {
+      "id": "M1075H",
+      "guarda": "E900.1075 o texto com as aspas retas é convertido uma vez por leitura",
+      "arquivo": "hooks/conformidade.py",
+      "de": "retas = aspas_retas(depois) if retas is None else retas",
+      "para": "retas = aspas_retas(depois) if True else retas",
+      "testes": [
+        "tests.test_edicao_texto_vazio.EdicaoTextoVazio.test_o_texto_e_convertido_uma_vez_e_acompanha_as_trocas"
+      ]
+    },
+    {
+      "id": "M1075I",
+      "guarda": "E900.1075 sem texto convertido, não há o que manter",
+      "arquivo": "hooks/conformidade.py",
+      "de": "if retas is None or not velho:",
+      "para": "if not velho:",
+      "testes": [
+        "tests.test_edicao_texto_vazio.EdicaoTextoVazio.test_o_texto_previsto_e_o_que_o_edit_grava"
+      ]
+    },
+    {
+      "id": "M1075J",
+      "guarda": "E900.1075 o old_string vazio não corta o texto",
+      "arquivo": "hooks/conformidade.py",
+      "de": "if retas is None or not velho:",
+      "para": "if retas is None:",
+      "testes": [
+        "tests.test_edicao_texto_vazio.EdicaoTextoVazio.test_vazio_e_muitas_trocas_convertem_de_novo"
+      ]
+    },
+    {
+      "id": "M1075K",
+      "guarda": "E900.1075 muitas trocas convertem de novo em vez de cortar o texto",
+      "arquivo": "hooks/conformidade.py",
+      "de": "if len(partes) > TROCAS_NAS_RETAS:",
+      "para": "if False:",
+      "testes": [
+        "tests.test_edicao_texto_vazio.EdicaoTextoVazio.test_vazio_e_muitas_trocas_convertem_de_novo"
+      ]
+    },
+    {
+      "id": "M1075L",
+      "guarda": "E900.1075 sem replace_all, o texto convertido acompanha só a 1.ª troca",
+      "arquivo": "hooks/conformidade.py",
+      "de": "texto.split(velho, TROCAS_NAS_RETAS if todas else 1)",
+      "para": "texto.split(velho, TROCAS_NAS_RETAS if True else 1)",
+      "testes": [
+        "tests.test_edicao_texto_vazio.EdicaoTextoVazio.test_vazio_e_muitas_trocas_convertem_de_novo"
+      ]
+    }
+  ]
+}
