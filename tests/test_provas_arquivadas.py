@@ -26,6 +26,7 @@ import test_agente_encerra as encerra  # noqa: E402  (os módulos, não as class
 import test_fechar_sha_conferido as fechar  # noqa: E402
 import test_forge_fechar as auxiliares  # noqa: E402
 import test_selo_e_entrega as base  # noqa: E402
+from ambiente_git import sem_manutencao  # noqa: E402
 
 COBRE = ("bin/forge_check_provas.py", "bin/forge-fechar", "bin/forge-placar", "bin/forge_governanca.py", "bin/forge_voltas.py", "hooks/agentes.py")
 RAIZ, fc = base.RAIZ, base.fc
@@ -526,7 +527,8 @@ class NoFechamento(unittest.TestCase):
         self.parte, _ = arquivar(self.pedido, "- 2026-11-23")
 
     def le(self):
-        return subprocess.run(["git", "cat-file", "-e", f"{self.sha}^{{commit}}"], cwd=self.proj, env=self.env, capture_output=True).returncode == 0
+        return subprocess.run(["git", "cat-file", "-e", f"{self.sha}^{{commit}}"], cwd=self.proj, env=sem_manutencao(self.env),
+                              capture_output=True).returncode == 0
 
     def test_parecer_citado_na_parte_e_buscado(self):
         self.assertFalse(self.le())

@@ -3026,7 +3026,7 @@ print(*citados - {p for p, _, _ in fc.conferidos_do_historico(raiz, texto)}, sep
 # da origin pelo sha40, depois da cópia --principal (branch do parecer já apagada na origin). Os que faltam em todas viram aviso; o
 # veredito segue do forge-check pr (VOLTAS-REVISOR-WT). O pedido vem com as provas arquivadas (v052 E900.929); a parte que não confere para aqui.
 buscar_pareceres_citados() {
-  local d fonte texto="" falta=() fontes=(origin)
+  local d fonte texto="" falta=() fontes=(origin) forge_check_provas="${eu%/*}/forge_check_provas.py"
   if [ -n "$copia_principal" ]; then
     copia_principal="$(cd "$copia_principal" 2>/dev/null && git rev-parse --show-toplevel 2>/dev/null)" \
       || die "parou antes do passo 1: --principal pede a pasta de uma cópia git (nada foi aberto nem buscado)"
@@ -3034,7 +3034,7 @@ buscar_pareceres_citados() {
   fi
   for d in "${HOME:-}/.forge-contrib" "$(git rev-parse --path-format=absolute --git-common-dir)/.."; do
     [ -f "$d/docs/pedidos/$pedido.md" ] || continue
-    texto="$(python3 -I -c "$RODAR_CONFERIDO" "$raiz_do_script/bin/forge_check_provas.py" "$(blob_conferido bin/forge_check_provas.py)" \
+    texto="$(python3 -I -c "$RODAR_CONFERIDO" "$forge_check_provas" "$(blob_conferido "bin/${forge_check_provas##*/}")" \
       "$d/docs/pedidos/$pedido.md")" || die "parou antes do passo 1: não li o pedido $pedido com as provas arquivadas (motivo acima); nada foi aberto nem buscado"
     break
   done

@@ -16,7 +16,7 @@
       "id": "AF2",
       "guarda": "o leitor das partes só roda igual ao da develop conferida",
       "arquivo": "bin/forge-fechar",
-      "de": "\"$(blob_conferido bin/forge_check_provas.py)\"",
+      "de": "\"$(blob_conferido \"bin/${forge_check_provas##*/}\")\"",
       "para": "\"\"",
       "testes": [
         "tests.test_provas_arquivadas.NoFechamento.test_leitor_diferente_da_develop_conferida_nao_roda"
