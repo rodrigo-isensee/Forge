@@ -1,0 +1,166 @@
+{
+ "pedido": "v052",
+ "executor": "unittest",
+ "mutantes": [
+  {
+   "id": "CSR9",
+   "guarda": "conflito ou erro no merge de teste do head anterior deixa a prova falsa",
+   "arquivo": ".github/workflows/ci.yml",
+   "de": "\"$BASE_SHA\" \"$1\") || return 1",
+   "para": "\"$BASE_SHA\" \"$1\") || true",
+   "testes": [
+    "tests.test_ci_workflow.ReaproveitaSoDeEnvioSoDeParecer.test_merge_de_teste_com_conflito_ou_erro_roda_a_suite"
+   ]
+  },
+  {
+   "id": "CSR10",
+   "guarda": "conflito ou erro no merge de teste deste envio deixa a prova falsa",
+   "arquivo": ".github/workflows/ci.yml",
+   "de": "\"$BASE_SHA\" \"$HEAD_SHA\") || return 1",
+   "para": "\"$BASE_SHA\" \"$HEAD_SHA\") || true",
+   "testes": [
+    "tests.test_ci_workflow.ReaproveitaSoDeEnvioSoDeParecer.test_merge_de_teste_com_conflito_ou_erro_roda_a_suite"
+   ]
+  },
+  {
+   "id": "CSR11",
+   "guarda": "compara o merge de teste, não os heads",
+   "arquivo": ".github/workflows/ci.yml",
+   "de": "--no-renames \"$testado\" \"$atual\"",
+   "para": "--no-renames \"$1\" \"$HEAD_SHA\"",
+   "testes": [
+    "tests.test_ci_workflow.ReaproveitaSoDeEnvioSoDeParecer.test_merge_de_teste_diferente_do_testado_roda_a_suite"
+   ]
+  },
+  {
+   "id": "CSR12",
+   "guarda": "lista de heads que falha deixa a prova falsa",
+   "arquivo": ".github/workflows/ci.yml",
+   "de": "\"^$1\" \"^$BASE_SHA\") || return 1",
+   "para": "\"^$1\" \"^$BASE_SHA\") || true",
+   "testes": [
+    "tests.test_ci_workflow.ReaproveitaSoDeEnvioSoDeParecer.test_lista_de_heads_que_falha_depois_da_prova_roda_a_suite"
+   ]
+  },
+  {
+   "id": "CSR13",
+   "guarda": "só o vermelho mais novo que a prova conta",
+   "arquivo": ".github/workflows/ci.yml",
+   "de": "\"$ANTES\" \"^$1\" \"^$BASE_SHA\"",
+   "para": "\"$ANTES\" \"^$BASE_SHA\"",
+   "testes": [
+    "tests.test_ci_workflow.ReaproveitaSoDeEnvioSoDeParecer.test_vermelho_de_antes_da_prova_nao_conta"
+   ]
+  },
+  {
+   "id": "CSR14",
+   "guarda": "a rodada de um commit da develop não conta",
+   "arquivo": ".github/workflows/ci.yml",
+   "de": "\"$ANTES\" \"^$1\" \"^$BASE_SHA\"",
+   "para": "\"$ANTES\" \"^$1\"",
+   "testes": [
+    "tests.test_ci_workflow.ReaproveitaSoDeEnvioSoDeParecer.test_develop_trazida_sem_mudar_o_merge_de_teste_reaproveita"
+   ]
+  },
+  {
+   "id": "CSR15",
+   "guarda": "lista de rodadas ilegível depois da prova roda a suíte",
+   "arquivo": ".github/workflows/ci.yml",
+   "de": "[ -n \"$runs\" ] || return 1",
+   "para": "true || return 1",
+   "testes": [
+    "tests.test_ci_workflow.ReaproveitaSoDeEnvioSoDeParecer.test_resposta_de_erro_ou_cortada_depois_da_prova_conta_como_reprovada"
+   ]
+  },
+  {
+   "id": "CSR16",
+   "guarda": "rodada reprovada depois da prova roda a suíte",
+   "arquivo": ".github/workflows/ci.yml",
+   "de": "ci-reaproveita.py reprovados)\" = 0 ] || return 1",
+   "para": "ci-reaproveita.py reprovados)\" = 0 ] || true",
+   "testes": [
+    "tests.test_ci_workflow.ReaproveitaSoDeEnvioSoDeParecer.test_rodada_reprovada_depois_da_prova_roda_a_suite"
+   ]
+  },
+  {
+   "id": "CSR17",
+   "guarda": "o verde só vale sem rodada reprovada mais nova",
+   "arquivo": ".github/workflows/ci.yml",
+   "de": "sem_reprovada \"$sha\" || break",
+   "para": "true || break",
+   "testes": [
+    "tests.test_ci_workflow.ReaproveitaSoDeEnvioSoDeParecer.test_rodada_reprovada_depois_da_prova_roda_a_suite"
+   ]
+  },
+  {
+   "id": "CSR18",
+   "guarda": "parte reprovada em rodada aberta encerra a espera",
+   "arquivo": ".github/workflows/ci.yml",
+   "de": "[ \"${reprovados:-0}\" = 0 ] || break",
+   "para": "true || break",
+   "testes": [
+    "tests.test_ci_workflow.ReaproveitaSoDeEnvioSoDeParecer.test_parte_reprovada_em_rodada_aberta_encerra_a_espera"
+   ]
+  },
+  {
+   "id": "CSR19",
+   "guarda": "resposta cortada pela paginação não prova ausência de vermelho",
+   "arquivo": "scripts/ci-reaproveita.py",
+   "de": "dados.get(\"total_count\", 0) > len(dados[chave])",
+   "para": "dados[chave] is None",
+   "testes": [
+    "tests.test_ci_workflow.ReaproveitaSoDeEnvioSoDeParecer.test_resposta_de_erro_ou_cortada_depois_da_prova_conta_como_reprovada"
+   ]
+  },
+  {
+   "id": "CSR20",
+   "guarda": "a lista de rodadas passa pela conferência de resposta inteira",
+   "arquivo": "scripts/ci-reaproveita.py",
+   "de": "ids_do_ci(inteira(dados, \"workflow_runs\"), repo)",
+   "para": "ids_do_ci(dados, repo)",
+   "testes": [
+    "tests.test_ci_workflow.ReaproveitaSoDeEnvioSoDeParecer.test_resposta_de_erro_ou_cortada_depois_da_prova_conta_como_reprovada"
+   ]
+  },
+  {
+   "id": "CSR21",
+   "guarda": "head sem rodada não conta como resposta ilegível",
+   "arquivo": "scripts/ci-reaproveita.py",
+   "de": " or \"nenhum\"",
+   "para": " or \"\"",
+   "testes": [
+    "tests.test_ci_workflow.ReaproveitaSoDeEnvioSoDeParecer.test_pareceres_em_sequencia_usam_a_rodada_do_codigo"
+   ]
+  },
+  {
+   "id": "CSR22",
+   "guarda": "parte cancelada conta como reprovada",
+   "arquivo": "scripts/ci-reaproveita.py",
+   "de": "not in (None, \"success\", \"skipped\")",
+   "para": "not in (None, \"success\", \"skipped\", \"cancelled\")",
+   "testes": [
+    "tests.test_ci_workflow.ReaproveitaSoDeEnvioSoDeParecer.test_rodada_reprovada_depois_da_prova_roda_a_suite"
+   ]
+  },
+  {
+   "id": "CSR23",
+   "guarda": "parte pulada não conta como reprovada",
+   "arquivo": "scripts/ci-reaproveita.py",
+   "de": "not in (None, \"success\", \"skipped\")",
+   "para": "not in (None, \"success\")",
+   "testes": [
+    "tests.test_ci_workflow.ReaproveitaSoDeEnvioSoDeParecer.test_rodada_reprovada_depois_da_prova_roda_a_suite"
+   ]
+  },
+  {
+   "id": "CSR24",
+   "guarda": "só os jobs da suíte contam como reprovados",
+   "arquivo": "scripts/ci-reaproveita.py",
+   "de": "if JOBS.match(j.get(\"name\", \"\")) and j.get(\"conclusion\") not in",
+   "para": "if j.get(\"conclusion\") not in",
+   "testes": [
+    "tests.test_ci_workflow.ReaproveitaSoDeEnvioSoDeParecer.test_rodada_reprovada_depois_da_prova_roda_a_suite"
+   ]
+  }
+ ]
+}
