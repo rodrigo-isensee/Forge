@@ -8,7 +8,9 @@
    "arquivo": "templates/projeto/.github/workflows/ci.yml",
    "de": " and .[0].run_attempt == 1",
    "para": "",
-   "testes": ["tests.test_modelo_sem_teste_repetido.Juncao.test_rodada_reexecutada_ate_ficar_verde_roda"]
+   "testes": [
+    "tests.test_modelo_sem_teste_repetido.Juncao.test_rodada_reexecutada_ate_ficar_verde_roda"
+   ]
   },
   {
    "id": "M16",
@@ -16,7 +18,9 @@
    "arquivo": "templates/projeto/.github/workflows/ci.yml",
    "de": "grep -qxF \"suíte verde na árvore $arvore, PR $numero para $RAMO\"",
    "para": "grep -qF \"suíte verde na árvore $arvore\"",
-   "testes": ["tests.test_modelo_sem_teste_repetido.Juncao.test_rodada_de_outro_pr_ou_de_outra_base_roda"]
+   "testes": [
+    "tests.test_modelo_sem_teste_repetido.Juncao.test_rodada_de_outro_pr_ou_de_outra_base_roda"
+   ]
   },
   {
    "id": "M17",
@@ -24,7 +28,9 @@
    "arquivo": "templates/projeto/.github/workflows/ci.yml",
    "de": "para ${{ github.base_ref }}",
    "para": "para ${{ github.ref_name }}",
-   "testes": ["tests.test_modelo_sem_teste_repetido.Juncao.test_o_nome_do_passo_da_suite_e_o_que_o_push_procura"]
+   "testes": [
+    "tests.test_modelo_sem_teste_repetido.Juncao.test_o_nome_do_passo_da_suite_e_o_que_o_push_procura"
+   ]
   },
   {
    "id": "M18",
@@ -32,7 +38,9 @@
    "arquivo": "templates/projeto/.github/workflows/ci.yml",
    "de": "PR ${{ github.event.pull_request.number }}",
    "para": "PR ${{ github.run_number }}",
-   "testes": ["tests.test_modelo_sem_teste_repetido.Juncao.test_o_nome_do_passo_da_suite_e_o_que_o_push_procura"]
+   "testes": [
+    "tests.test_modelo_sem_teste_repetido.Juncao.test_o_nome_do_passo_da_suite_e_o_que_o_push_procura"
+   ]
   },
   {
    "id": "M19",
@@ -40,7 +48,59 @@
    "arquivo": "templates/projeto/.github/workflows/ci.yml",
    "de": "git rev-parse 'HEAD^{tree}'",
    "para": "git rev-parse 'HEAD'",
-   "testes": ["tests.test_modelo_sem_teste_repetido.Juncao.test_o_nome_do_passo_da_suite_e_o_que_o_push_procura"]
+   "testes": [
+    "tests.test_modelo_sem_teste_repetido.Juncao.test_o_nome_do_passo_da_suite_e_o_que_o_push_procura"
+   ]
+  },
+  {
+   "id": "M20",
+   "guarda": "lista de eventos vazia é dúvida",
+   "arquivo": "templates/projeto/.github/workflows/ci.yml",
+   "de": "length > 0 and length < 100",
+   "para": "length < 100",
+   "testes": [
+    "tests.test_modelo_sem_teste_repetido.Juncao.test_eventos_vazios_ou_com_pagina_cheia_roda"
+   ]
+  },
+  {
+   "id": "M21",
+   "guarda": "troca de base pedida no PR",
+   "arquivo": "templates/projeto/.github/workflows/ci.yml",
+   "de": ".event != \"base_ref_changed\" and ",
+   "para": "",
+   "testes": [
+    "tests.test_modelo_sem_teste_repetido.Juncao.test_pr_que_trocou_de_base_roda"
+   ]
+  },
+  {
+   "id": "M22",
+   "guarda": "troca de base automática",
+   "arquivo": "templates/projeto/.github/workflows/ci.yml",
+   "de": " and .event != \"automatic_base_change_succeeded\"",
+   "para": "",
+   "testes": [
+    "tests.test_modelo_sem_teste_repetido.Juncao.test_pr_que_trocou_de_base_roda"
+   ]
+  },
+  {
+   "id": "M23",
+   "guarda": "sem a confirmação da base não pula",
+   "arquivo": "templates/projeto/.github/workflows/ci.yml",
+   "de": "             [ \"$base\" = mesma ] &&\n",
+   "para": "",
+   "testes": [
+    "tests.test_modelo_sem_teste_repetido.Juncao.test_pr_que_trocou_de_base_roda"
+   ]
+  },
+  {
+   "id": "M24",
+   "guarda": "o nome do passo vale pela linha inteira",
+   "arquivo": "templates/projeto/.github/workflows/ci.yml",
+   "de": "grep -qxF",
+   "para": "grep -qF",
+   "testes": [
+    "tests.test_modelo_sem_teste_repetido.Juncao.test_base_com_nome_que_comeca_igual_roda"
+   ]
   }
  ]
 }
