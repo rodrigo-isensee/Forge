@@ -19,7 +19,7 @@
       "de": "avaliar(real, base, env, comum if entregues else None, seco)",
       "para": "avaliar(real, base, env, comum if False else None, seco)",
       "testes": [
-        "tests.test_forge_copia_varrer.Entregues.test_config_trocada_depois_da_conferencia_nao_roda_na_copia"
+        "tests.test_forge_copia_varrer.Entregues.test_sem_pr_mesclado_nem_gh_na_copia"
       ]
     },
     {

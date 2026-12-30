@@ -228,12 +228,18 @@ class Sinal(varrer.BaseVarrer):
                          [(s, MOD.parar) for s in (signal.SIGTERM, signal.SIGHUP, signal.SIGINT)])
 
     def test_o_com_teto_da_base_segue_dono_do_sinal_e_devolve_o_tratador(self):
-        antes = signal.signal(signal.SIGTERM, MOD.parar)
-        self.addCleanup(signal.signal, signal.SIGTERM, antes)
-        with self.assertRaises(SystemExit) as saida:
-            MOD.com_teto(["/bin/sh", "-c", f"kill -TERM {os.getpid()}; exec sleep 300"], 60)
-        self.assertEqual(saida.exception.code, 128 + signal.SIGTERM)
-        self.assertIs(signal.getsignal(signal.SIGTERM), MOD.parar)
+        roteiro = f"""import os, signal, sys
+sys.path.insert(0, {str(Path(__file__).resolve().parent)!r})
+from apoio_carregar import carregar
+m = carregar("forge_copia_com_teto", {str(varrer.BIN)!r})
+m.ligar_parada()
+try:
+    m.com_teto(["/bin/sh", "-c", f"kill -TERM {{os.getpid()}}; exec sleep 300"], 60)
+finally:
+    print(signal.getsignal(signal.SIGTERM) is m.parar, flush=True)
+"""
+        r = subprocess.run([sys.executable, "-B", "-I", "-c", roteiro], env=self.env, capture_output=True, text=True, timeout=60)
+        self.assertEqual((r.returncode, r.stdout), (128 + signal.SIGTERM, "True\n"), r.stderr)
 
 
 class Ensaio(varrer.BaseVarrer):
