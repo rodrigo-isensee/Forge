@@ -3,48 +3,48 @@ tipo: review
 contrato: 1
 pedido: v052
 branch: melhoria/v052-copia-criacao-desfaz
-commit: 0463cbc284cde191867a02c1a6d3468ca0a8158e
+commit: a29105be75a0744108e4e84ac9febdd40a498777
 parecer: aprovado
 revisor: forge:tech-lead
 data: 2026-12-30
 ---
-# Review: v052, etapa E900.1239 (PR 2010, volta 3)
+# Review: v052, etapa E900.1260 (PR 2010, volta 4)
 
-Delta lido, por `forge-check parecer delta`: de `c8f3ae82c112a1e9c0d1db3ff873cdadc7b56852` a `0463cbc284cde191867a02c1a6d3468ca0a8158e`, 5 arquivos (`bin/forge-copia`, três specs de mutantes e `tests/test_copia_criacao_desfaz.py`). O parecer anterior, aprovado, está no commit `0df35041b`.
+Delta lido, por `forge-check parecer delta`: de `0463cbc284cde191867a02c1a6d3468ca0a8158e` a `a29105be75a0744108e4e84ac9febdd40a498777`, 3 arquivos (`bin/forge-copia`, uma linha; `tests/mutantes/v052-copia-criacao-desfaz-4.json`; `tests/test_copia_criacao_desfaz.py`). O parecer anterior, aprovado, está no commit `b98808d48`.
 
 ## Achados
 - A3 (recomendado) bin/forge-copia:379 · continua dos pareceres anteriores e não barra: destino com pastas intermediárias que não existiam; a parada tira só a última, e as de cima ficam, vazias. O corpo do PR declara isso; fica para a E900.1030.
-- A5 (recomendado) bin/forge-copia:235 · do git 2.54 em diante, o hook declarado na config (`hook.<nome>.command`) para o post-checkout deixa de rodar na criação por worktree; só o arquivo da pasta de hooks roda. O corpo do PR declara isso; fica para a E900.1030.
+- A5 (recomendado) bin/forge-copia:235 · continua do parecer anterior e não barra: do git 2.54 em diante, o hook declarado na config (`hook.<nome>.command`) para o post-checkout não roda na criação por worktree. O corpo do PR declara isso; fica para a E900.1030.
 
 ## Parecer
-Aprovado. O A4 fechou, e o delta não trouxe bloqueante.
+Aprovado. O delta não trouxe bloqueante.
 
-afrouxamento real: não. Nenhuma recusa nem conferência ficou mais fraca. O hook do projeto volta a ser o de quem chamou, com o mesmo que recebia na `develop`, e o que reprova segue barrando a criação. O A5 só alcança um git mais novo que o usado aqui (2.53.0), e a fábrica não declara hook pela config.
+afrouxamento real: não. O hook que o git rodaria continua a rodar, e o que reprova segue barrando a criação. Com os hooks desligados, o git também não roda nenhum: a criação só deixou de falhar por engano.
 
-**O A4.** Rodei a mesma criação com o `git worktree add` puro, com a ferramenta da `develop` e com a deste head, em repositório de mentira, com `core.hooksPath` na pasta relativa `.githooks` e um hook diferente em quem chama e na branch nova. Comparei o hook que rodou, os argumentos, a pasta, os arquivos, as variáveis `GIT_*`, o `HEAD` e o `git status` vistos por ele, e o índice da cópia:
+**A linha do caminho do hook.** Comparei o `git worktree add` puro com este head em repositório de mentira, com 11 valores de `core.hooksPath` e 4 pastas de chamada (raiz, subpasta, link para a subpasta e outra worktree): 44 casos. Nos 44, o código de saída é o mesmo e roda o mesmo hook, ou nenhum, com os mesmos argumentos, pasta, arquivos, `PATH` e variáveis `GIT_*`.
 
-| Chamada feita de | Hook que rodou nos três | Resultado |
+| `core.hooksPath` | Este head e o git | Código anterior e o git |
 |---|---|---|
-| raiz do repositório | o de quem chamou | igual |
-| subpasta | o de quem chamou | igual |
-| outra worktree, com hook próprio | o dela | igual |
-| repositório com checkout esparso | o de quem chamou | igual |
-| repositório sem o arquivo do hook | nenhum | igual |
+| absoluto, ou com `~` | igual | igual |
+| absoluto que passa por um link | igual | `$0` diferente |
+| `/dev/null` | igual, sem hook | a criação falhava |
+| pasta vazia, inexistente, valor vazio ou hook sem execução | igual, sem hook | igual |
+| relativo ou padrão, da raiz ou de outra worktree | igual | igual, salvo `$0` com `../` |
+| relativo ou padrão, da subpasta ou do link para ela | mesmo arquivo; `$0` traz `sub/../` no meio | igual, salvo `$0` com `../` |
 
-Com o hook que reprova, a `develop` sai 1 e deixa a pasta; este head sai 1 e não deixa nada, como o corpo do PR declara.
+A última linha é a única diferença, só no texto do `$0`: a pasta existe, o caminho leva ao mesmo arquivo e o nome final é o mesmo. O corpo do PR a declara. Não barra.
 
-**A troca de `switch` por `read-tree` no teste existente.** Prova o mesmo momento e não enfraquece: o falso do git prende a criação depois que o comando que grava os arquivos terminou, e esse comando agora é o `read-tree`. As afirmações do teste não mudaram, e ele exige que o ponto seja alcançado: com o nome antigo, falharia em vez de passar sem provar. O `switch` continua no teste do clone, que ainda o usa. A parada durante o hook, momento novo, tem teste próprio.
+**Os testes novos falham sem o conserto.** Com `bin/forge-copia` de `0463cbc28`, `test_com_os_hooks_desligados_a_copia_nasce_como_no_git` falha (sai 1, `Invalid path '/dev/null/post-checkout'`) e `test_o_hook_que_e_um_link_recebe_o_proprio_nome` falha nas duas formas do caminho (`nome despacho`).
 
-**Os limites do corpo do PR** são aceitáveis: nenhum apaga o que não é desta chamada sem que o corpo o diga, e cada um diz o que sobra.
+**O teste de comparação não imprime mais os valores.** Com um valor-canário no ambiente e uma diferença plantada no que o hook recebe, o teste anterior falha e mostra o canário; o deste head também falha, mas mostra só os nomes das variáveis (`GIT_CANARIO`, `GIT_PREFIX`).
 
 **Tamanho.** 140 adições e 10 remoções em `bin/forge-copia`: 150 linhas, no teto.
 
-**Develop de hoje.** Trazer `8a868fa30419639c5442d002aaf29ddb0b61013c` não dá conflito (`git merge-tree`), e o que entrou nela não toca os arquivos da cópia.
+**Develop de hoje.** Trazer `39ed8b27e8a119f590bde30b9298a324d00798a0` não dá conflito (`git merge-tree`).
 
 **Provas**
-- `python3 -m unittest -q tests.test_copia_criacao_desfaz`: 45 testes, OK.
-- `python3 -m unittest -q tests.test_forge_copia.Worktree`: 5 testes, OK.
+- `python3 -m unittest -q tests.test_copia_criacao_desfaz`: 47 testes, OK.
 - CI deste head: suíte, instalação, mutação das specs do diff e catraca verdes; pendente só a bateria, que espera o parecer.
 - Não rodado aqui: a suíte inteira e a mutação; valem as do CI.
 
-- ci: 0463cbc284cde191867a02c1a6d3468ca0a8158e verde
+- ci: a29105be75a0744108e4e84ac9febdd40a498777 verde
