@@ -61,6 +61,16 @@
       "testes": [
         "tests.test_mutante_tres_casos.TresCasos.test_condicao_longa_com_duas_copias_tocadas_segue_aceitando_a_isenta"
       ]
+    },
+    {
+      "id": "TC21",
+      "guarda": "só a condição curta casa com o trecho que a contém",
+      "arquivo": "bin/forge-mutante",
+      "de": "not in usadas and curta(dados, ini, fim):",
+      "para": "not in usadas:",
+      "testes": [
+        "tests.test_mutante_tres_casos.TresCasos.test_condicao_de_oito_caracteres_segue_pedindo_o_trecho_dentro_dela"
+      ]
     }
   ]
 }
