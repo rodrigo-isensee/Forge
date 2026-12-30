@@ -73,5 +73,47 @@ class ParadaPeloSinal(unittest.TestCase):
         self.assertIn("com 1 de 2 mutantes prontos; nada foi provado", saida)
 
 
+class CondicaoEditada(unittest.TestCase):
+    """A condição editada guarda da velha um nome ou número do programa; palavra da linguagem não é relação."""
+
+    @classmethod
+    def setUpClass(cls):
+        cls.f = carregar()
+
+    def linhas(self, velhas, novas, *mutantes):
+        """A análise de um hunk só, que troca as condições `velhas` pelas `novas`."""
+        antes, depois = ("".join(f"if {c}:\n    pass\n" for c in lado) for lado in (velhas, novas))
+        hunk = (range(1, 2 * len(velhas) + 1), range(1, 2 * len(novas) + 1))
+        return self.f.analisar("lib.py", [hunk], antes, depois, [("x.json", m) for m in mutantes], [], set())
+
+    def test_nome_ou_numero_do_programa_em_comum_e_edicao(self):
+        for velha, nova in (("alfa is None", "alfa is not None"), ("alfa > 100", "beta >= 100")):
+            with self.subTest(nova):
+                m = mutante(de=f"if {nova}:", para=f"if not ({nova}):")
+                self.assertEqual(self.linhas([velha], [nova], m),
+                                 ["coberta · lib.py:1 · x.json:M1 · declarado, não provado"])
+
+    def test_sem_nome_do_programa_em_comum_a_velha_sai_apagada(self):
+        for velha, nova in (("alfa is None", "beta is None"), ("not alfa", "not beta"), ("alfa is True", "beta is not True")):
+            with self.subTest(nova):
+                m = mutante(de=f"if {nova}:", para=f"if gama or {nova}:")
+                self.assertEqual(self.linhas([velha], [nova], m),
+                                 ["coberta · lib.py:1 · x.json:M1 · declarado, não provado", f"apagada · lib.py:1(base) · {velha}"])
+
+    def test_sem_nome_do_programa_em_comum_a_nova_pede_mutante_por_operando(self):
+        m = mutante(de="beta is None and gama", para="beta is None")
+        saida = self.linhas(["alfa is None"], ["beta is None and gama"], m)
+        self.assertIn("sem mutante · lib.py:1 · operando beta is None", saida)
+        self.assertIn("apagada · lib.py:1(base) · alfa is None", saida)
+
+    def test_o_par_sem_nome_em_comum_fica_gasto_e_nao_solta_outro(self):
+        # `not alfa in beta` pareia primeiro com `not gama in delta` (2 palavras da linguagem); desfazer o par antes de
+        # parear as outras daria a `beta` um par que ela não tinha, e a análise passaria a aceitar mais
+        velhas, novas = ["not alfa in beta", "gama"], ["not gama in delta", "beta"]
+        saida = self.linhas(velhas, novas)
+        self.assertCountEqual([x for x in saida if x.startswith("apagada")],
+                              ["apagada · lib.py:1(base) · not alfa in beta", "apagada · lib.py:3(base) · gama"])
+
+
 if __name__ == "__main__":
     unittest.main()

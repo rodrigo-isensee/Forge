@@ -11,6 +11,46 @@
       "testes": [
         "tests.test_mutante_diz_a_verdade.ParadaPeloSinal.test_o_mutante_morto_pelo_sinal_nao_conta_como_pronto"
       ]
+    },
+    {
+      "id": "DV-M2",
+      "guarda": "a condição editada guarda um nome ou número do programa",
+      "arquivo": "bin/forge-mutante",
+      "de": " - set(keyword.kwlist))",
+      "para": " - set())",
+      "testes": [
+        "tests.test_mutante_diz_a_verdade.CondicaoEditada.test_sem_nome_do_programa_em_comum_a_velha_sai_apagada"
+      ]
+    },
+    {
+      "id": "DV-M3",
+      "guarda": "a nova sem nome em comum com a velha pede mutante por operando",
+      "arquivo": "bin/forge-mutante",
+      "de": "            if nome_em_comum(sairam[i][0], do_hunk[j][0]):",
+      "para": "            if True:",
+      "testes": [
+        "tests.test_mutante_diz_a_verdade.CondicaoEditada.test_sem_nome_do_programa_em_comum_a_nova_pede_mutante_por_operando"
+      ]
+    },
+    {
+      "id": "DV-M4",
+      "guarda": "a velha sem nome em comum com a nova volta à falta e sai apagada",
+      "arquivo": "bin/forge-mutante",
+      "de": "    falta += sem_nome\n",
+      "para": "",
+      "testes": [
+        "tests.test_mutante_diz_a_verdade.CondicaoEditada.test_sem_nome_do_programa_em_comum_a_velha_sai_apagada"
+      ]
+    },
+    {
+      "id": "DV-M5",
+      "guarda": "o par sem nome em comum fica gasto e não solta outro",
+      "arquivo": "bin/forge-mutante",
+      "de": "falta[v[0]] and parecidas(v[0], n[0]):",
+      "para": "falta[v[0]] and nome_em_comum(v[0], n[0]):",
+      "testes": [
+        "tests.test_mutante_diz_a_verdade.CondicaoEditada.test_o_par_sem_nome_em_comum_fica_gasto_e_nao_solta_outro"
+      ]
     }
   ]
 }

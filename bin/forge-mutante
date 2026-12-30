@@ -64,8 +64,8 @@ Uso: forge-mutante SPEC [SPEC ...] [--rev REV] [--base SHA] [--ids M1,M2] [--pra
            âncora muda) e o `: x` da chave complexa não são guarda. Nada do diff é importado nem executado; lê o commit
            com `git show`, nunca a árvore. Cobrir é ter o trecho `de` do mutante, único no arquivo, com a troca dentro
            do nó da condição, `de` de 8+ caracteres e, em Python, troca que muda o `ast`. A condição editada (a velha
-           sai e uma nova com nome ou número em comum entra no mesmo hunk; pareia antes a de mais nomes em comum, não a
-           da mesma posição) é coberta pelo mutante da nova; a nova sem relação deixa a velha como `apagada`. A apagada cujo texto idêntico (espaços normalizados)
+           sai e uma nova com nome ou número em comum entra no mesmo hunk, sem contar palavra da linguagem; pareia antes a
+           de mais nomes em comum, não a da mesma posição) é coberta pelo mutante da nova; a nova sem relação deixa a velha como `apagada`. A apagada cujo texto idêntico (espaços normalizados)
            entra coberta noutro arquivo do mesmo diff sai `movida · arq:L(base) · destino:L` e não pede isenta; cada
            coberta serve a uma apagada. `isentas` na spec do diff (até 8 somadas):
            [{"arquivo", "trecho" exato com 8+ não brancos e dentro do nó, "motivo" de 20+ caracteres}] libera a
@@ -157,6 +157,7 @@ import importlib.util
 import io
 import itertools
 import json
+import keyword
 import os
 import re
 import shutil
@@ -898,6 +899,11 @@ def parecidas(velha, nova):
     return len(set(re.findall(r"\w+", velha)) & set(re.findall(r"\w+", nova)))
 
 
+def nome_em_comum(velha, nova):
+    """A nova guarda um nome ou número do programa da velha? Palavra da linguagem (`keyword`) não é nome."""
+    return bool(set(re.findall(r"\w+", velha)) & set(re.findall(r"\w+", nova)) - set(keyword.kwlist))
+
+
 def descontar_editadas(velhas, novas, falta):
     """Desconta de `falta` cada velha do hunk editada numa nova do mesmo hunk: o par de mais nomes e números em comum
     primeiro (a ordem no hunk só desempata), cada velha e cada nova num par só, nunca abaixo de zero (cópias da velha).
@@ -956,10 +962,15 @@ def analisar_com_textos(arquivo, hunks, antes, depois, mutantes, isentas, usadas
         raise ValueError(f"{arquivo}: mais de {MAXIMO_DE_CONDICOES} condições (somados os operandos de and/or)")
     de_novas, de_velhas = Counter(c[0] for c in novas), Counter(c[0] for c in velhas)
     mudadas = [c for c in novas if de_novas[c[0]] > de_velhas[c[0]] and any(toca(c, h[1]) for h in hunks)]
-    falta, saida, editadas = de_velhas - de_novas, [], set()
+    falta, saida, editadas, sem_nome = de_velhas - de_novas, [], set(), Counter()
     for velho, novo in hunks:
-        do_hunk = [c for c in mudadas if toca(c, novo)]
-        editadas |= {do_hunk[j][3] for j in descontar_editadas([c for c in velhas if toca(c, velho)], do_hunk, falta)}
+        do_hunk, sairam = [c for c in mudadas if toca(c, novo)], [c for c in velhas if toca(c, velho)]
+        for j, i in descontar_editadas(sairam, do_hunk, falta).items():
+            if nome_em_comum(sairam[i][0], do_hunk[j][0]):
+                editadas.add(do_hunk[j][3])
+            else:  # o par fica gasto (não solta outro) e a velha volta à falta no fim
+                sem_nome[sairam[i][0]] += 1
+    falta += sem_nome
     grupos = {}  # (spec, id): (mutante, pares juntos): o --cobertura parte o mutante em um por par, a catraca não
     for espec, m in mutantes:
         grupos.setdefault((espec, m["id"]), (m, []))[1].extend(trocas(m))
