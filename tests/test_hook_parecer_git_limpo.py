@@ -107,7 +107,7 @@ class EnderecoLido(saida.Promocao):
         self.pronta()
         self.marcar()
         repo = "github.com/rodrigo-isensee/Forge"
-        subprocess.run(["git", "clone", "-q", "--mirror", str(self.remoto), str(self.proj / f"git@{repo}")], check=True, env=self.env)
+        self.git("clone", "-q", "--mirror", str(self.remoto), str(self.proj / f"git@{repo}"))
         for url in (f"https://outro.invalid#@{repo}", f"https://outro.invalid?@{repo}", f"ssh://outro.invalid#@{repo}",
                     f"ssh://outro.invalid?@{repo}", "outro.invalid#@github.com:rodrigo-isensee/Forge",
                     f"git@{repo}"):  # a última, sem o `:`, é uma pasta para o git
