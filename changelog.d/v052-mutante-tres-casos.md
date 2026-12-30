@@ -1,0 +1,2 @@
+### Alterado
+- forge-mutante: três recusas que não eram falha de teste deixam de reprovar (decisão do dono de 30/12, v052 E900.1223). O arquivo de `tests/evals/` conta como teste: a cobertura não o cobra e a spec não o aceita como alvo. A condição de menos de 8 caracteres apagada uma vez (`a if m else b`) aceita a isenta cujo trecho a contém inteira e é único no arquivo da base. O id repetido só é recusado entre specs que rodam juntas: as partes `<nome>.json` e `<nome>-<n>.json`, as que o diff traz e as passadas na mesma chamada

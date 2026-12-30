@@ -1,0 +1,140 @@
+"""v052 E900.1223 (MUTANTE-DEFEITOS-TRIADOS, decisão do dono de 30/12, item 1): três recusas do `forge-mutante` que não eram
+falha de teste. Cada caso tem o controle da recusa vizinha, que continua. Repositórios descartáveis; `python -I`, ambiente limpo."""
+import json
+import os
+import subprocess
+import sys
+import tempfile
+import unittest
+from pathlib import Path
+
+sys.path.insert(0, str(Path(__file__).resolve().parent))
+from ambiente_git import sem_manutencao  # noqa: E402
+from guarda_git import setUpModule, tearDownModule  # noqa: E402,F401  (guarda do .git/config comum)
+
+COBRE = ("bin/forge-mutante",)
+FERRAMENTA = Path(__file__).resolve().parent.parent / "bin" / "forge-mutante"
+LIB = "def f(x):\n    return x > 10\n"
+MOTIVO = "o ramo saiu junto com o modo antigo, sem guarda"
+
+
+def spec(arquivo="lib.py", de="x > 10", pedido="x", isentas=()):
+    return json.dumps({"pedido": pedido, "isentas": list(isentas), "mutantes": [
+        {"id": "M1", "guarda": "limite", "arquivo": arquivo, "de": de, "para": "x >= 10", "testes": ["tests.test_lib.T.test_a"]}]})
+
+
+class TresCasos(unittest.TestCase):
+    def setUp(self):
+        pasta = tempfile.TemporaryDirectory()
+        self.addCleanup(pasta.cleanup)
+        self.dir = Path(pasta.name) / "repo"
+        self.dir.mkdir()
+        self.env = sem_manutencao({"PATH": os.environ.get("PATH", "/usr/bin:/bin"), "HOME": pasta.name, "LC_ALL": "C.UTF-8",
+                                   "GIT_CONFIG_GLOBAL": os.devnull, "GIT_CONFIG_NOSYSTEM": "1",
+                                   **{f"GIT_{quem}_{o}": "t@example.invalid" for quem in ("AUTHOR", "COMMITTER")
+                                      for o in ("NAME", "EMAIL")}})
+        self.git("init", "-q")
+        self.commit({"lib.py": LIB, "tests/test_lib.py":
+                     "import unittest\nclass T(unittest.TestCase):\n    def test_a(self):\n        pass\n"})
+
+    def git(self, *args):
+        return subprocess.run(["git", *args], cwd=self.dir, env=self.env, capture_output=True, text=True, check=True).stdout
+
+    def commit(self, arquivos):
+        """Grava e commita; devolve o commit de antes (o `--base` do que entrou agora)."""
+        for nome, texto in arquivos.items():
+            alvo = self.dir / nome
+            alvo.parent.mkdir(parents=True, exist_ok=True)
+            alvo.write_text(texto, encoding="utf-8")
+        self.git("add", "--", *arquivos)
+        self.git("commit", "-q", "-m", "x")
+        return self.git("rev-list", "-2", "HEAD").split()[-1]
+
+    def rodar(self, *args):
+        """(código, linhas do stdout sem a `base=`, stderr)."""
+        r = subprocess.run([sys.executable, "-I", str(FERRAMENTA), *args], cwd=self.dir, env=self.env, capture_output=True,
+                           text=True, timeout=60)
+        return r.returncode, [x for x in r.stdout.splitlines() if not x.startswith("base=")], r.stderr
+
+    # caso 1 (I2312-1932): o arquivo de avaliação é teste
+    def test_avaliacao_nao_e_cobrada_na_cobertura_e_o_codigo_ao_lado_e(self):
+        guarda = "def g(x):\n    if x > 77:\n        return 1\n"
+        base = self.commit({"tests/evals/test_x.py": guarda})
+        self.assertEqual(self.rodar("--cobertura", "--base", base)[:2], (0, []))
+        base = self.commit({"evals/x.py": guarda, "tests/apoio_x.py": guarda})  # controle: fora de tests/evals/, cobra
+        self.assertEqual(self.rodar("--cobertura", "--base", base)[:2],
+                         (1, ["sem mutante · evals/x.py:2 · x > 77", "sem mutante · tests/apoio_x.py:2 · x > 77"]))
+
+    def test_avaliacao_nao_e_alvo_de_mutacao_e_o_codigo_ao_lado_e(self):
+        self.commit({"tests/evals/test_x.py": LIB, "tests/apoio_x.py": LIB, "tests/mutantes/x.json": spec("tests/evals/test_x.py")})
+        codigo, _, erro = self.rodar("--conferir", "--todas")
+        self.assertEqual(codigo, 2)
+        self.assertIn("M1: arquivo de teste não se muta", erro)
+        self.commit({"tests/mutantes/x.json": spec("tests/apoio_x.py")})
+        self.assertEqual(self.rodar("--conferir", "--todas")[0], 0)
+
+    # caso 2 (ISENTA-NOME-CURTO, I2312-0192): a condição curta apagada
+    def apagar(self, antes, *trechos, depois="z = 0\n"):
+        """Tipos de linha da cobertura do commit que troca `antes` por `depois`, com uma isenta por trecho."""
+        self.commit({"curto.py": antes})
+        isentas = [{"arquivo": "curto.py", "trecho": t, "motivo": MOTIVO} for t in trechos]
+        base = self.commit({"curto.py": depois, "tests/mutantes/x.json": spec(isentas=isentas)})
+        codigo, linhas, _ = self.rodar("--cobertura", "--base", base)
+        return codigo, [" · ".join(x.split(" · ")[:2]) for x in linhas if not x.startswith("spec ")]
+
+    def test_condicao_curta_apagada_aceita_a_isenta_com_o_trecho_que_a_contem(self):
+        self.assertEqual(self.apagar("a = 1\nz = 'sim' if m else 'não'\n", "'sim' if m else"), (0, ["isenta · curto.py:2(base)"]))
+
+    def test_condicao_curta_sem_isenta_que_a_contenha_segue_apagada(self):
+        velha = "isenta velha · tests/mutantes/x.json: curto.py"
+        curta = "z = 'sim' if m else 'não'\n"
+        for nome, antes, trecho in (("trecho ao lado", curta, "else 'não'"), ("começa depois do nó", curta, " else 'não'\n"),
+                                    ("trecho repetido", curta + "# " + curta, "'sim' if m else"),
+                                    ("trecho ausente", curta, "'sim' if outro else"),
+                                    ("sete no nó, só parte", "z = 'sim' if abc.dez else 'não'\n", "'sim' if abc.d")):
+            with self.subTest(nome):
+                self.assertEqual(self.apagar(antes, trecho), (1, ["apagada · curto.py:1(base)", velha]))
+        with self.subTest("sem isenta"):
+            self.assertEqual(self.apagar(curta), (1, ["apagada · curto.py:1(base)"]))
+
+    def test_condicao_de_oito_caracteres_segue_pedindo_o_trecho_dentro_dela(self):
+        antes = "z = 'sim' if abcd.efg else 'não'\n"
+        self.assertEqual(self.apagar(antes, "'sim' if abcd.efg else"),
+                         (1, ["apagada · curto.py:1(base)", "isenta velha · tests/mutantes/x.json: curto.py"]))
+        self.assertEqual(self.apagar(antes, "abcd.efg"), (0, ["isenta · curto.py:1(base)"]))
+
+    def test_isenta_da_condicao_curta_cobre_uma_so(self):
+        codigo, linhas = self.apagar("y = ('a' if p else 'b'), ('c' if q else 'd')\n", "'a' if p else 'b'), ('c' if q else")
+        self.assertEqual((codigo, sorted(x.split(" · ")[0] for x in linhas)), (1, ["apagada", "isenta"]))
+
+    def test_condicao_curta_nova_ou_apagada_duas_vezes_nao_ganha_a_isencao(self):
+        velha = "isenta velha · tests/mutantes/x.json: curto.py"
+        curta = "z = 'sim' if m else 'não'\n"
+        self.assertEqual(self.apagar("z = 0\n", "'sim' if m else", depois=curta), (1, ["sem mutante · curto.py:1", velha]))
+        self.assertEqual(self.apagar(curta + "y = 'a' if m else 'b'\n", "'sim' if m else 'não'"), (1, ["apagada · curto.py:1(base)", velha]))
+
+    # caso 3 (I2312-0886, CONFERIR-TODAS-RUIDO-DE-ID-REPETIDO): só colide quem roda junto
+    def test_specs_do_pedido_que_nao_rodam_juntas_podem_repetir_o_id(self):
+        self.commit({"tests/mutantes/x-a.json": spec()})
+        base = self.commit({"tests/mutantes/x-b.json": spec()})
+        self.assertEqual(self.rodar("--conferir", "--base", base)[:2], (0, ["conferidas: o trecho de cada spec do diff está no lugar"]))
+        self.assertEqual(self.rodar("--conferir", "--todas")[:2], (0, ["conferidas: 2 specs, o trecho de cada mutante no lugar"]))
+
+    def test_na_mesma_rodada_o_id_repetido_segue_recusado(self):
+        nomes = ("tests/mutantes/x-a.json", "tests/mutantes/x-b.json")
+        base = self.commit({n: spec() for n in nomes})  # as duas no diff
+        repetido = "{}: id de mutante repetido: M1 (também em {})"
+        self.assertEqual(self.rodar("--conferir", "--base", base)[:2],
+                         (1, [repetido.format(*nomes), repetido.format(*reversed(nomes))]))
+        codigo, _, erro = self.rodar(*nomes)
+        self.assertEqual(codigo, 2)
+        self.assertIn("id de mutante repetido entre as specs: M1", erro)
+        parte = "tests/mutantes/x-a-2.json"  # a outra parte da mesma spec, com a primeira fora do diff
+        base = self.commit({parte: spec()})
+        self.assertEqual(self.rodar("--conferir", "--base", base)[:2], (1, [repetido.format(parte, nomes[0])]))
+        self.assertEqual(self.rodar("--conferir", "--todas")[:2],
+                         (1, [repetido.format(parte, nomes[0]), repetido.format(nomes[0], parte)]))
+
+
+if __name__ == "__main__":
+    unittest.main()

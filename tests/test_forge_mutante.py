@@ -2366,11 +2366,11 @@ class ConferirIdRepetido(unittest.TestCase):
         return subprocess.run([sys.executable, "-I", str(FERRAMENTA), "--conferir", *args], cwd=self.dir, env=self.env,
                               capture_output=True, text=True, timeout=120)
 
-    def test_ataque_1_todas_com_m1_em_duas_specs_do_pedido_sai_1_com_as_duas_specs(self):
-        self.salvar({**self.spec("a"), **self.spec("b")})
+    def test_ataque_1_todas_com_m1_em_duas_specs_do_pedido_sai_1_com_as_duas_specs(self):  # v052 E900.1223: só as que rodam juntas
+        self.salvar({**self.spec("a"), **self.spec("a-2")})
         r = self.conferir("--todas", "--rev", "HEAD")
         self.assertEqual((r.returncode, r.stderr), (1, ""), r.stdout)
-        self.assertEqual(r.stdout, self.REPETIDO.format("a", "b") + self.REPETIDO.format("b", "a"))
+        self.assertEqual(r.stdout, self.REPETIDO.format("a-2", "a") + self.REPETIDO.format("a", "a-2"))
 
     def test_spec_dividida_conta_como_o_mesmo_pedido(self):  # `x-2.json` com pedido `x-2` é do pedido `x`
         self.salvar({**self.spec("x"), **self.spec("x-2", pedido="x-2")})
@@ -2381,10 +2381,10 @@ class ConferirIdRepetido(unittest.TestCase):
     def test_ataque_2_base_acusa_a_spec_do_diff_contra_a_que_ja_esta_no_rev(self):
         self.salvar(self.spec("a"))
         base = self.rodar_git("rev-parse", "HEAD").strip()
-        self.salvar(self.spec("b"))
+        self.salvar(self.spec("a-2"))
         r = self.conferir("--base", base, "--rev", "HEAD")
         self.assertEqual(r.returncode, 1, r.stdout + r.stderr)
-        self.assertEqual(r.stdout.splitlines()[1:], [self.REPETIDO.format("b", "a").strip()])
+        self.assertEqual(r.stdout.splitlines()[1:], [self.REPETIDO.format("a-2", "a").strip()])
 
     def test_base_na_arvore_acusa_a_spec_nova_ainda_sem_commit(self):
         self.salvar(self.spec("a"))
@@ -2404,12 +2404,12 @@ class ConferirIdRepetido(unittest.TestCase):
     def test_base_compara_com_a_arvore_sem_rev_e_com_o_commit_com_rev(self):
         self.salvar(self.spec("a"))
         base = self.rodar_git("rev-parse", "HEAD").strip()
-        self.salvar(self.spec("b"))
+        self.salvar(self.spec("a-2"))
         (self.dir / "tests" / "mutantes" / "a.json").unlink()  # apagada só na árvore
         self.assertEqual(self.conferir("--base", base).returncode, 0)
         r = self.conferir("--base", base, "--rev", "HEAD")
         self.assertEqual(r.returncode, 1, r.stdout + r.stderr)
-        self.assertIn(self.REPETIDO.format("b", "a"), r.stdout)
+        self.assertIn(self.REPETIDO.format("a-2", "a"), r.stdout)
 
     def test_ataque_3_pedidos_diferentes_nao_acusam(self):
         self.salvar({**self.spec("a"), **self.spec("b", pedido="y")})

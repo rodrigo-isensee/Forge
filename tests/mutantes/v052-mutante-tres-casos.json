@@ -1,0 +1,146 @@
+{
+  "pedido": "v052-mutante-tres-casos",
+  "executor": "unittest",
+  "mutantes": [
+    {
+      "id": "TC1",
+      "guarda": "arquivo de tests/evals/ não se cobra na cobertura",
+      "arquivo": "bin/forge-mutante",
+      "de": "changelog\\.d/.*|{AVALIACOES}.*",
+      "para": "changelog\\.d/.*",
+      "testes": [
+        "tests.test_mutante_tres_casos.TresCasos.test_avaliacao_nao_e_cobrada_na_cobertura_e_o_codigo_ao_lado_e"
+      ]
+    },
+    {
+      "id": "TC2",
+      "guarda": "só a apagada uma vez ganha o trecho que a contém",
+      "arquivo": "bin/forge-mutante",
+      "de": "if pelo_texto and id(i) not in usadas and len(",
+      "para": "if id(i) not in usadas and len(",
+      "testes": [
+        "tests.test_mutante_tres_casos.TresCasos.test_condicao_curta_nova_ou_apagada_duas_vezes_nao_ganha_a_isencao"
+      ]
+    },
+    {
+      "id": "TC3",
+      "guarda": "isenta usada não cobre outra condição curta",
+      "arquivo": "bin/forge-mutante",
+      "de": "if pelo_texto and id(i) not in usadas and len(",
+      "para": "if pelo_texto and len(",
+      "testes": [
+        "tests.test_mutante_tres_casos.TresCasos.test_isenta_da_condicao_curta_cobre_uma_so"
+      ]
+    },
+    {
+      "id": "TC4",
+      "guarda": "com 8 não brancos o trecho tem de caber no nó",
+      "arquivo": "bin/forge-mutante",
+      "de": ".split())) < 8:\n        todas",
+      "para": ".split())) < 9:\n        todas",
+      "testes": [
+        "tests.test_mutante_tres_casos.TresCasos.test_condicao_de_oito_caracteres_segue_pedindo_o_trecho_dentro_dela"
+      ]
+    },
+    {
+      "id": "TC5",
+      "guarda": "o trecho que contém a curta é único no arquivo",
+      "arquivo": "bin/forge-mutante",
+      "de": "return len(todas) == 1 and cabe(ini, fim - ini",
+      "para": "return len(todas) >= 1 and cabe(ini, fim - ini",
+      "testes": [
+        "tests.test_mutante_tres_casos.TresCasos.test_condicao_curta_sem_isenta_que_a_contenha_segue_apagada"
+      ]
+    },
+    {
+      "id": "TC6",
+      "guarda": "o trecho ausente não casa",
+      "arquivo": "bin/forge-mutante",
+      "de": "return len(todas) == 1 and cabe(ini, fim - ini",
+      "para": "return cabe(ini, fim - ini",
+      "testes": [
+        "tests.test_mutante_tres_casos.TresCasos.test_condicao_curta_sem_isenta_que_a_contenha_segue_apagada"
+      ]
+    },
+    {
+      "id": "TC7",
+      "guarda": "o trecho contém a condição curta",
+      "arquivo": "bin/forge-mutante",
+      "de": "return len(todas) == 1 and cabe(ini, fim - ini, todas[0], todas[0] + len(trecho))",
+      "para": "return len(todas) == 1",
+      "testes": [
+        "tests.test_mutante_tres_casos.TresCasos.test_condicao_curta_sem_isenta_que_a_contenha_segue_apagada"
+      ]
+    },
+    {
+      "id": "TC8",
+      "guarda": "o trecho contém a condição curta inteira",
+      "arquivo": "bin/forge-mutante",
+      "de": "cabe(ini, fim - ini, todas[0]",
+      "para": "cabe(ini, 0, todas[0]",
+      "testes": [
+        "tests.test_mutante_tres_casos.TresCasos.test_condicao_curta_sem_isenta_que_a_contenha_segue_apagada"
+      ]
+    },
+    {
+      "id": "TC9",
+      "guarda": "a parte <nome>-<n>.json é da mesma spec",
+      "arquivo": "bin/forge-mutante",
+      "de": "return m.group(1) if m else os.path.basename(nome).removesuffix",
+      "para": "return m.group(1) if False else os.path.basename(nome).removesuffix",
+      "testes": [
+        "tests.test_mutante_tres_casos.TresCasos.test_na_mesma_rodada_o_id_repetido_segue_recusado"
+      ]
+    },
+    {
+      "id": "TC10",
+      "guarda": "as specs do diff rodam juntas",
+      "arquivo": "bin/forge-mutante",
+      "de": "(n in juntas or nome_sem_parte(n)",
+      "para": "(nome_sem_parte(n)",
+      "testes": [
+        "tests.test_mutante_tres_casos.TresCasos.test_na_mesma_rodada_o_id_repetido_segue_recusado"
+      ]
+    },
+    {
+      "id": "TC11",
+      "guarda": "as partes da mesma spec rodam juntas",
+      "arquivo": "bin/forge-mutante",
+      "de": "(n in juntas or nome_sem_parte(n) == nome_sem_parte(spec))",
+      "para": "(n in juntas)",
+      "testes": [
+        "tests.test_mutante_tres_casos.TresCasos.test_na_mesma_rodada_o_id_repetido_segue_recusado"
+      ]
+    },
+    {
+      "id": "TC12",
+      "guarda": "o --todas não junta specs de nomes diferentes",
+      "arquivo": "bin/forge-mutante",
+      "de": "() if todas else proprias)",
+      "para": "() if False else proprias)",
+      "testes": [
+        "tests.test_mutante_tres_casos.TresCasos.test_specs_do_pedido_que_nao_rodam_juntas_podem_repetir_o_id"
+      ]
+    },
+    {
+      "id": "TC13",
+      "guarda": "o --base junta as do diff",
+      "arquivo": "bin/forge-mutante",
+      "de": "() if todas else proprias)",
+      "para": "() if True else proprias)",
+      "testes": [
+        "tests.test_mutante_tres_casos.TresCasos.test_na_mesma_rodada_o_id_repetido_segue_recusado"
+      ]
+    },
+    {
+      "id": "TC14",
+      "guarda": "arquivo de tests/evals/ não se muta",
+      "arquivo": "bin/forge-mutante",
+      "de": "if m[\"arquivo\"].startswith(AVALIACOES):",
+      "para": "if False:",
+      "testes": [
+        "tests.test_mutante_tres_casos.TresCasos.test_avaliacao_nao_e_alvo_de_mutacao_e_o_codigo_ao_lado_e"
+      ]
+    }
+  ]
+}
