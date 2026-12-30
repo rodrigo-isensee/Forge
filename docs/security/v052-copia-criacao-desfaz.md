@@ -3,49 +3,48 @@ tipo: revisao-seguranca
 contrato: 1
 pedido: v052
 branch: melhoria/v052-copia-criacao-desfaz
-commit: f92448a1b3702a8e2f3b6e230c7290e0af70d17c
-parecer: reprovado
+commit: d3215c50fef5415bbdcff381852c8278fc06a691
+parecer: aprovado
 revisor: forge:security-engineer
 data: 2026-12-30
 ---
-# Review de segurança: v052, E900.1137 (PR 2010)
+# Review de segurança: v052, E900.1171 (PR 2010, volta 1)
 
-Reprovado por um defeito provado: com duas worktrees pedidas no mesmo destino, a segunda, recusada ou parada, pode apagar o registro da primeira. O apagar da pasta e o envio do sinal estão corretos.
+Aprovado. Os dois achados da rodada anterior estão fechados. Dos limites declarados, um ainda apaga o que é de outra criação, num caso raro, sem ganho para um atacante (A3).
 
-Gatilhos: nenhum da lista; o bloqueante é defeito de comportamento provado (`R-SEGURANCA`, `R-REVIEW`).
+Gatilhos: nenhum da lista (`R-SEGURANCA`).
 
-- ci: f92448a1b3702a8e2f3b6e230c7290e0af70d17c verde
+Delta lido: `bin/forge-copia`, de `f92448a1b3702a8e2f3b6e230c7290e0af70d17c` a `d3215c50fef5415bbdcff381852c8278fc06a691`, com os testes e as specs de mutação dele.
+
+- ci: d3215c50fef5415bbdcff381852c8278fc06a691 verde
 
 ## Achados
-- A1 (bloqueante) bin/forge-copia:415 · reproduzido: sem a pasta travada por esta chamada, o desfazer ainda apaga todo registro de worktree novo que aponta para o destino, também o de outra criação. A primeira worktree deixa de ser um repositório. Na develop, a mesma sonda não a afeta.
-- A2 (recomendado) bin/forge-copia:385 · reproduzido: com a entrada padrão fechada, a pasta abre no descritor 0, que o código lê como "sem pasta" (também em 413). A criação sai com 2, culpa outro processo e deixa a pasta vazia. Na develop, a mesma chamada cria a cópia.
+- A3 (recomendado) bin/forge-copia:414 · não explorável: reproduzido: se outro processo do mesmo usuário usa o git puro, no mesmo destino e na branch que esta chamada acabou de criar, o desfazer toma a worktree dele por sua e a apaga. É o limite (b) do PR.
 
 ## Sondas
 
 ## Detalhe dos achados
-**A1, severidade média, esforço P, dono: autor do `bin/forge-copia`.**
-- Sequência: a segunda chamada tira a `foto` dos registros; a primeira cria a worktree no mesmo destino; a segunda encontra a pasta ocupada e recusa. O registro da primeira não está na `foto` e aponta para o destino, então `registros()` o devolve e a linha 415 o apaga. O mesmo ocorre se a segunda recebe um sinal nesse intervalo.
-- Efeito: os arquivos e a branch da primeira ficam, mas o git deixa de reconhecer a pasta dela, e o que só estava no índice se perde. A mensagem diz apenas que a branch da segunda foi apagada.
-- Alcance: só entre processos do mesmo usuário, sem fronteira de privilégio. A sonda alargou o intervalo com um git de teste; a frequência sem isso não foi medida.
-- Correção mínima: na linha 415, só percorrer `registros()` quando `self.fd is not None`. Sem a pasta travada, nenhum registro é provadamente desta chamada. Pede um teste para a recusa e outro para o sinal.
-
-**A2, severidade baixa, esforço P, mesmo dono.** Falha fechada, sem perda de dado. Correção mínima: comparar com `None` nas linhas 385 e 413.
-
-As duas correções foram aplicadas numa cópia descartável: as sondas de A1 e A2 passaram, e os 27 testes de `tests/test_copia_criacao_desfaz.py` seguiram verdes.
+- **A1 fechado.** Sem a pasta aberta e travada, nenhum registro é tocado (`bin/forge-copia:413`). Com ela, só conta o registro cujo `HEAD` está na branch desta chamada (`bin/forge-copia:414-415`), e na worktree o conteúdo só sai com esse registro (`bin/forge-copia:417`). Prova: os testes de `DuasNoMesmoDestino`, com recusa e com parada.
+- **A2 fechado.** A comparação é com `None` (`bin/forge-copia:385` e `413`). Prova: os testes de `EntradaFechada`.
+- **A3, severidade baixa.** Dono: autor do `bin/forge-copia`.
+  - Condição: o outro processo precisa escolher a branch e o destino desta chamada, no intervalo entre a criação da branch e a da worktree, sem passar pela ferramenta. Pela ferramenta, a segunda criação é recusada, porque a branch já existe.
+  - Por que não é explorável: quem faz isso já é o mesmo usuário e já pode apagar os mesmos arquivos. Não há fronteira de privilégio nem ganho.
+  - Efeito: some a worktree do outro, com o que ele não tiver commitado.
 
 ## Respostas às perguntas
-1. **Apagar por caminho.** Link simbólico dentro da cópia sai sem levar o alvo, porque o conteúdo é apagado pelo descritor aberto sem seguir link (`bin/forge-copia:382`). Pasta trocada no meio, por outra pasta ou por um link para fora da área, é recusada por dispositivo e inode, e nada se apaga. Pelo nome só sai pasta vazia. O destino segue conferido contra a área das cópias antes da criação (`bin/forge-copia:329-333`). A falha está no registro da worktree (A1), não na pasta.
-2. **Sinal só ao processo que a chamada abriu.** Sim. O número vem do próprio filho, por um canal que só ele herda (`bin/forge-copia:354-365`). Sem terminal, o sinal vai ao grupo criado para ele. Com terminal, esse grupo não existe, o envio não acha alvo e só o filho direto é encerrado. Um processo vizinho seguiu vivo na sonda.
+1. **O desfazer ainda pode apagar algo que não é desta chamada?** Sim, em dois casos estreitos, os limites (a) e (b) abaixo. Fora deles, nos caminhos lidos e testados, o que é de outro fica, com aviso na parada.
+2. **Os três limites declarados são exploráveis?** Não. Todos exigem um processo do mesmo usuário.
+   - (a) `clone`, arquivo que outro grava na pasta já aberta: sai junto na parada. Reproduzido, com a parada durante a instalação. Exige gravar na pasta de uma cópia que ainda está nascendo.
+   - (b) `worktree`, mesma branch e mesmo destino: é o A3.
+   - (c) parada com o registro ainda sem `HEAD`: a pasta, o registro e a branch ficam, com aviso. Simulado tirando o `HEAD` do registro. Sobra para limpar à mão, sem perda.
 
 ## Há afrouxamento real de controle?
-**afrouxamento real: não.** Nenhuma recusa saiu, e há uma nova, a do destino ocupado. As specs de mutação anteriores só acompanham o texto novo das linhas, com as mesmas guardas, e a lista de ids legados encolheu. O A1 é defeito do desfazer, não controle enfraquecido.
+**afrouxamento real: não.** Nenhuma recusa saiu, e o desfazer passou a exigir mais prova para apagar. Os dois mutantes que mudaram de teste mantêm a guarda, e há oito mutantes novos, um por condição da volta.
 
 ## Provas
-- `tests.test_copia_criacao_desfaz` na cópia de revisão: 27 testes, `OK`.
-- A1, recusa: segunda chamada com código 1, nenhum registro restante, e `git status` na primeira worktree com código 128. Na develop: registro presente e código 0.
-- A1, sinal: mesma perda, com a mensagem "apaguei o que ela criou".
-- A2: código 2 no commit revisado e 0 na develop.
+- `tests.test_copia_criacao_desfaz` na cópia de revisão: 36 testes, `OK`.
+- Seis sondas próprias em repositórios fictícios: as dos limites (a), (b) e (c), a segunda criação pela ferramenta e a troca de branch durante a instalação, em que tudo fica, com aviso.
 - Suíte e mutação: verdes no CI do commit revisado; só segue pendente o status que espera os pareceres.
 
 ## Riscos aceitos e ferramentas
-Nenhum risco aceito. Ferramentas: leitura do diff, sondas em pasta temporária com repositórios fictícios e o teste do diff. Suíte e mutação só no CI.
+Nenhum risco aceito. Ferramentas: leitura do diff, as sondas e o teste do diff. Suíte e mutação só no CI.
