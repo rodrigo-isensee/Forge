@@ -243,9 +243,16 @@ class RecusasNovas(Base):
         self.confere(self.repo("s", "--object-format=sha256"), *STATUS)
 
     def test_reftable(self):
-        if self.cru("init", "-q", "--ref-format=reftable", self.tmp / "sonda", em=self.tmp, certo=False)[0]:
-            self.skipTest("o git daqui não cria reftable")
-        self.confere(self.repo("t", "--ref-format=reftable"), *STATUS)
+        declarada = self.repo("declarada")  # só a config que o git grava: vale também no git que não cria reftable
+        arquivo = declarada / ".git" / "config"
+        texto = arquivo.read_text(encoding="utf-8")
+        self.assertIn("version = 0", texto)
+        arquivo.write_text(texto.replace("version = 0", "version = 1") + "[extensions]\n\trefstorage = reftable\n", encoding="utf-8")
+        cod, saida, erro = self.ler(*STATUS, em=declarada)
+        self.assertEqual((cod, saida), (128, ""))
+        self.assertIn("git refs migrate", erro)
+        if self.cru("init", "-q", "--ref-format=reftable", self.tmp / "sonda", em=self.tmp, certo=False)[0] == 0:
+            self.confere(self.repo("t", "--ref-format=reftable"), *STATUS)
 
     def test_repositorio_nu(self):
         nu = self.tmp / "nu.git"
