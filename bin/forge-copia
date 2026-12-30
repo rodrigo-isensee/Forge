@@ -102,6 +102,8 @@ COPIA-SECO-NAO-GRAVA (limpar e varrer --seco, v052 E900.980): nem objeto nem ref
 real, para dar o mesmo veredito, mas os objetos dele, e os da mescla do `forge-check vazio`, vão a uma pasta temporária fora da cópia,
 apagada no fim, também no SIGTERM, no SIGHUP e no Ctrl-C. O objeto que a cópia já tem não é regravado; o git só renova a hora do arquivo
 dele. Limite: o sinal que mata só a ferramenta não para o git dela, e o que estava no meio de receber um pacote pode recriar a pasta.
+Outro: com a pasta de objetos da cópia sem permissão de escrita, o ensaio diz que ela sairia e a rodada real, que não grava o PR, a segura.
+Com `:` no caminho da pasta temporária (TMPDIR), o --seco recusa (sai 2) sem julgar cópia nenhuma.
 COPIA-VARRER-SECO (varrer --seco): lista cada entrada da pasta das cópias (~/.forge-contrib/wt; num projeto, .forge/wt) com `sairia`
 ou `fica` e o motivo, sem apagar nem renomear nada. Antes de qualquer git que leia a árvore ou o remoto, a entrada fica se: o nome
 começa com `-` ou é protegido (`dono-*`, `base`); ela ou o .git dela é link (nunca seguido) ou não é pasta; a config local tem
@@ -209,6 +211,7 @@ BLINDADO = ("--no-lazy-fetch", "--no-optional-locks", "-c", "core.fsmonitor=fals
 BLINDADO += ("-c", "log.showSignature=false", "-c", "core.untrackedCache=false")  # nem o gpg.program da cópia no `stash list` (J5)
 BLINDADO += ("--no-replace-objects",)  # COPIA-LIMPAR-PYCACHE: o `git replace` da cópia não troca a árvore nem o commit conferidos
 BLINDADO += ("-c", "core.commitGraph=false")  # COPIA-LEVE-DISCO (v049 E1.4095): o histórico vem dos objetos, não do índice de commits gravado
+BLINDADO += ("-c", "core.alternateRefsCommand=true")  # COPIA-SECO-NAO-GRAVA: o alternates do ensaio não roda programa da config
 COM_INDICE = ("-c", "core.commitGraph=true")  # depois do BLINDADO, religa o índice onde o erro dele já segurava: nada passa a sair por isso
 AMBIENTE = ("PATH=/usr/bin:/bin", "LANG=C.UTF-8", "GIT_CONFIG_NOSYSTEM=1", "GIT_CONFIG_GLOBAL=/dev/null", "GIT_ATTR_NOSYSTEM=1",
             "GIT_NO_REPLACE_OBJECTS=1", "GIT_TERMINAL_PROMPT=0", "GIT_ALLOW_PROTOCOL=none")  # COPIA-VARRER-APAGAR (A7): nada herdado (AR-3)
@@ -3030,6 +3033,8 @@ def main(argv=None):
         return selar(a.seco)
     if a.modo == "base":
         return base_de_objetos(a.desligar)
+    if a.seco and os.pathsep in tempfile.gettempdir():  # o PATH do ensaio se partiria nele, e o veredito não seria o da rodada real
+        return recusa("--seco: a pasta temporária tem `:` no caminho, e o ensaio não roda nela; aponte o TMPDIR para uma sem `:` e repita")
     if a.modo == "varrer":
         return varrer(a.base, a.apagar, a.enviadas, a.entregues) if a.seco or a.apagar else recusa("o varrer roda com --seco ou --apagar")
     if a.modo == "limpar":

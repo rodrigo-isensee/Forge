@@ -97,6 +97,38 @@
       "de": "ler([*g, \"rev-parse\", \"--git-path\", \"objects\"])[1].removesuffix(\"\\n\")",
       "para": "\".git/objects\"",
       "testes": ["tests.test_copia_ensaio_e_sinal.Ensaio.test_worktree_de_pr_mesclado_nao_grava_no_principal"]
+    },
+    {
+      "id": "ES44",
+      "guarda": "a conta do varrer --enviadas --seco lê os objetos do PR na pasta do ensaio",
+      "arquivo": "bin/forge-copia",
+      "de": "enviada([*so_no_ensaio.get(\"desvio\", ()), *g], real",
+      "para": "enviada(g, real",
+      "testes": ["tests.test_copia_ensaio_e_sinal.Ensaio.test_enviadas_com_pr_mesclado_da_o_mesmo_veredito_nos_dois"]
+    },
+    {
+      "id": "ES45",
+      "guarda": "o alternates do ensaio não roda programa da config",
+      "arquivo": "bin/forge-copia",
+      "de": "BLINDADO += (\"-c\", \"core.alternateRefsCommand=true\")",
+      "para": "BLINDADO += ()",
+      "testes": ["tests.test_copia_ensaio_e_sinal.Ensaio.test_o_alternates_do_ensaio_nao_roda_programa_da_config"]
+    },
+    {
+      "id": "ES46",
+      "guarda": "o ensaio recusa a pasta temporária com dois-pontos no caminho",
+      "arquivo": "bin/forge-copia",
+      "de": "    if a.seco and os.pathsep in tempfile.gettempdir():",
+      "para": "    if a.seco and False:",
+      "testes": ["tests.test_copia_ensaio_e_sinal.Ensaio.test_dois_pontos_na_pasta_temporaria_recusa_sem_veredito"]
+    },
+    {
+      "id": "ES47",
+      "guarda": "a recusa da pasta temporária com dois-pontos é só do ensaio: a rodada real não a usa",
+      "arquivo": "bin/forge-copia",
+      "de": "    if a.seco and os.pathsep in tempfile.gettempdir():",
+      "para": "    if True and os.pathsep in tempfile.gettempdir():",
+      "testes": ["tests.test_copia_ensaio_e_sinal.Ensaio.test_dois_pontos_na_pasta_temporaria_recusa_sem_veredito"]
     }
   ]
 }

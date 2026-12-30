@@ -128,9 +128,46 @@ class Ensaio(varrer.BaseVarrer):
         self.mesclados.write_text("7 false\n")
         self.lado_a_lado(self.envelhecer(d), True)
 
-    def pasta_temporaria(self):
+    def test_enviadas_com_pr_mesclado_da_o_mesmo_veredito_nos_dois(self):
+        """O ramo vivo está no head do PR, um commit além da cópia: só com os objetos do PR a conta do --enviadas o alcança."""
+        d = self.pr_mesclado()
+        (self.home.parent / "falsos" / "gh").write_text(varrer.GH_ENVIADAS)
+        abertos = self.home.parent / "abertos"
+        abertos.write_text("")
+        self.env["GH_ABERTOS"] = str(abertos)
+        self.git(self.origem, "update-ref", "refs/heads/outra", "refs/pull/7/head")
+        antes = self.retrato()
+        seco = self.copia("varrer", "--enviadas", "--seco")
+        self.assertEqual(self.retrato(), antes)
+        self.assertIn("sairia 'c1': enviada", seco.stdout, seco.stderr)
+        real = self.copia("varrer", "--enviadas", "--apagar")
+        self.assertIn("apagada 'c1': enviada", real.stdout, real.stderr)
+        self.assertFalse(d.exists())
+
+    def test_o_alternates_do_ensaio_nao_roda_programa_da_config(self):
+        d, programa, config = self.pr_mesclado(), self.fora / "programa", self.home.parent / "config-global"
+        programa.write_text(f"#!/bin/sh\n: > '{self.marca}'\n")
+        programa.chmod(0o755)
+        config.write_text(f"[core]\n\talternateRefsCommand = {programa}\n")
+        self.env["GIT_CONFIG_GLOBAL"] = str(config)
+        self.assertEqual(self.copia("limpar", str(d), "--seco").returncode, 0)
+        self.assertFalse(self.marca.exists())
+
+    def test_dois_pontos_na_pasta_temporaria_recusa_sem_veredito(self):
+        """O caminho partiria o PATH do ensaio: ele recusa e diz a correção, em vez de dizer que fica a cópia que a rodada real tira."""
+        d, pasta = self.sem_pr(["da-branch"]), self.pasta_temporaria("com:dois")
+        for args in (("limpar", str(d), "--seco"), ("varrer", "--seco")):
+            with self.subTest(args=args[0]):
+                r = self.copia(*args)
+                self.assertEqual((r.returncode, r.stdout), (2, ""), r.stderr)
+                self.assertIn("aponte o TMPDIR para uma sem `:`", r.stderr)
+        self.assertEqual(os.listdir(pasta), [])
+        self.assertEqual(self.copia("limpar", str(d)).returncode, 0)  # a rodada real não usa a pasta
+        self.assertFalse(d.exists())
+
+    def pasta_temporaria(self, nome="tmp"):
         """O TMPDIR só da ferramenta: o que ela deixa fora da cópia aparece aqui."""
-        pasta = self.home.parent / "tmp"
+        pasta = self.home.parent / nome
         pasta.mkdir()
         self.env["TMPDIR"] = str(pasta)
         return pasta
