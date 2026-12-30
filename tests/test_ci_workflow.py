@@ -285,7 +285,7 @@ class ReaproveitaSoDeEnvioSoDeParecer(unittest.TestCase):
             with self.subTest(nome):
                 self.setUp()
                 alvo = '= "$ANTES"' if nome == "anterior" else '= "$HEAD_SHA"'
-                (self.d / "bin" / "git").write_text(f'#!/bin/sh\n{git_real} "$@" || exit\n[ "$1" != merge-tree ] || ! [ "$4" {alvo} ]\n', encoding="utf-8")
+                (self.d / "bin" / "git").write_text(f'#!/bin/sh\n{git_real} "$@" || exit\n[ "$1" != merge-tree ] || ! [ "$3" {alvo} ]\n', encoding="utf-8")
                 (self.d / "bin" / "git").chmod(0o755)
                 self.assertEqual(self.provada({"docs/reviews/b.md": "2\n"}), "provada=false")
 

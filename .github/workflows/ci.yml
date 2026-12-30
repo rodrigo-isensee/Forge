@@ -297,8 +297,8 @@ jobs:
           # 20 min ao todo. Falha fechada: qualquer dúvida, conflito, vermelho, cancelamento ou prazo deixa provada=false.
           so_parecer() {
             local f lista testado atual
-            testado=$(git merge-tree --write-tree "$BASE_SHA" "$1") || return 1
-            atual=$(git merge-tree --write-tree "$BASE_SHA" "$HEAD_SHA") || return 1
+            testado=$(git merge-tree "$BASE_SHA" "$1") || return 1  # com dois argumentos (git 2.38+), imprime a árvore do merge
+            atual=$(git merge-tree "$BASE_SHA" "$HEAD_SHA") || return 1
             lista=$(git diff --name-only --no-renames "$testado" "$atual") || return 1
             while IFS= read -r f; do
               if ! [[ "$f" =~ ^docs/(reviews|qa|security|devops)/[^_/][^/]*\.md$ ]] || grep -rqF -- "${f##*/}" tests/; then return 1; fi
