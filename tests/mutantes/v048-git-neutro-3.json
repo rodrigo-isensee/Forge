@@ -9,8 +9,7 @@
       "de": "|merge[.].*[.]driver)$\"",
       "para": ")$\"",
       "testes": [
-        "tests.test_git_neutro.GitNeutro.test_s1_driver_de_merge_nao_roda_e_o_merge_simulado_conflita",
-        "tests.test_git_neutro.GitNeutro.test_s1_driver_de_merge_nao_roda_no_hook_parecer"
+        "tests.test_git_neutro.GitNeutro.test_driver_de_merge_zerado_e_false_e_nao_vazio"
       ]
     },
     {

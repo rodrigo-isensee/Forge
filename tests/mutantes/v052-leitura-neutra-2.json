@@ -1,0 +1,110 @@
+{
+  "pedido": "v052-leitura-neutra-2",
+  "executor": "unittest",
+  "mutantes": [
+    {
+      "id": "LN-M17",
+      "guarda": "LIDA: a chave da config do usuário não vale pela da cópia",
+      "arquivo": "bin/forge_git.py",
+      "de": "(?<![^\\0])local\\0core[.]repositoryformatversion\\n",
+      "para": "(?<![^\\0])[a-z]+\\0core[.]repositoryformatversion\\n",
+      "testes": ["tests.test_leitura_neutra.RecusasDoGit.test_formato_desconhecido"]
+    },
+    {
+      "id": "LN-M18",
+      "guarda": "OUTRO_FORMATO: o reftable é recusado",
+      "arquivo": "bin/forge_git.py",
+      "de": "|refstorage\\n(?!files\\0))",
+      "para": ")",
+      "testes": ["tests.test_leitura_neutra.RecusasNovas.test_reftable"]
+    },
+    {
+      "id": "LN-M19",
+      "guarda": "OUTRO_FORMATO: o sha1 declarado é o formato comum",
+      "arquivo": "bin/forge_git.py",
+      "de": "objectformat\\n(?!sha1\\0)",
+      "para": "objectformat\\n",
+      "testes": ["tests.test_leitura_neutra.CopiaComum.test_submodulo_e_formato_padrao_declarado"]
+    },
+    {
+      "id": "LN-M20",
+      "guarda": "dados_por_opcao: a chave sem valor vale verdadeiro",
+      "arquivo": "bin/forge_git.py",
+      "de": "DADO_SEM_VALOR.sub(\"-c\\0\\\\1\\0\"",
+      "para": "DADO_SEM_VALOR.sub(\"-c\\0\\\\1=\\0\"",
+      "testes": ["tests.test_leitura_neutra.CopiaComum.test_chave_booleana_sem_valor_vale_verdadeiro"]
+    },
+    {
+      "id": "LN-M21",
+      "guarda": "criar_neutra: a pasta e as de cima nascem com 0700",
+      "arquivo": "bin/forge_git.py",
+      "de": "pasta.mkdir(parents=True, exist_ok=True, mode=0o700)",
+      "para": "pasta.mkdir(parents=True, exist_ok=True)",
+      "testes": ["tests.test_leitura_neutra.PastaNeutra.test_neutro_tambem_nasce_fechada"]
+    },
+    {
+      "id": "LN-M22",
+      "guarda": "Espelho: a pasta sai com o processo",
+      "arquivo": "bin/forge_git.py",
+      "de": "        weakref.finalize(self, shutil.rmtree, nova, ignore_errors=True)\n",
+      "para": "",
+      "testes": ["tests.test_leitura_neutra.PastaNeutra.test_nasce_no_primeiro_uso_fechada_e_sai_com_o_espelho"]
+    },
+    {
+      "id": "LN-M23",
+      "guarda": "Espelho: a casa que é repositório não vê a pasta como arquivo novo",
+      "arquivo": "bin/forge_git.py",
+      "de": "(nova / \".gitignore\").write_text(\"*\\n\", encoding=\"utf-8\")",
+      "para": "pass",
+      "testes": ["tests.test_leitura_neutra.CopiaComum.test_casa_que_e_repositorio_segue_limpa"]
+    },
+    {
+      "id": "LN-M24",
+      "guarda": "git_sem_filtros: a leitura que falha não deixa valer o espelho anterior",
+      "arquivo": "bin/forge-check",
+      "de": "    GIT_ESPELHOS.pop((False, chave_do_cache), None)",
+      "para": "    pass",
+      "testes": ["tests.test_leitura_neutra.ConfigMudadaDepoisDaLeitura.test_leitura_que_falha_nao_deixa_valer_a_anterior"]
+    },
+    {
+      "id": "LN-M25",
+      "guarda": "git: a leitura roda com as variáveis do espelho",
+      "arquivo": "bin/forge-check",
+      "de": "env | getattr(espelho, \"variaveis\", {})",
+      "para": "env",
+      "testes": ["tests.test_leitura_neutra.ConfigMudadaDepoisDaLeitura.test_filtro_gravado_entre_duas_chamadas_nao_roda"]
+    },
+    {
+      "id": "LN-M26",
+      "guarda": "git: a rede fica fora do espelho",
+      "arquivo": "bin/forge-check",
+      "de": "GIT_ESPELHOS.get((rede, chave))",
+      "para": "GIT_ESPELHOS.get((False, chave))",
+      "testes": ["tests.test_leitura_neutra.PastaNeutra.test_nasce_no_primeiro_uso_fechada_e_sai_com_o_espelho"]
+    },
+    {
+      "id": "LN-M27",
+      "guarda": "GIT_SEM_FILTRO: o worktree list lê a pasta comum verdadeira",
+      "arquivo": "bin/forge-check",
+      "de": "\"name-rev\", \"worktree\"}",
+      "para": "\"name-rev\"}",
+      "testes": ["tests.test_leitura_neutra.CopiaComum.test_worktree_ligada_e_refs_empacotadas"]
+    },
+    {
+      "id": "LN-M28",
+      "guarda": "Espelho.variaveis: o git diz que a pasta é nua",
+      "arquivo": "bin/forge_git.py",
+      "de": "\"true\" in r.stdout",
+      "para": "False",
+      "testes": ["tests.test_leitura_neutra.RecusasDoGit.test_copia_marcada_como_nua"]
+    },
+    {
+      "id": "LN-M29",
+      "guarda": "copiar_forge_check: a cópia leva o forge_git.py, que a leitura da pasta usa",
+      "arquivo": "tests/apoio_copia_forge_check.py",
+      "de": "origem / \"forge_git.py\", ",
+      "para": "",
+      "testes": ["tests.test_apoio_copia_forge_check.CopiarForgeCheck.test_sem_origem_copia_os_de_bin"]
+    }
+  ]
+}

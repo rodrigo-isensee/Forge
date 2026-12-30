@@ -11,8 +11,9 @@ GRAVAM = {"write_bytes", "write_text"}
 
 
 def copiar_forge_check(destino, origem=BIN):
-    """Copia o `forge-check` e todo `forge_check_*.py` de `origem` para a pasta `destino`, que já existe."""
-    for arquivo in (origem / "forge-check", *sorted(origem.glob("forge_check_*.py"))):
+    """Copia o `forge-check`, o `forge_git.py` (toda leitura da pasta de trabalho o usa, v052 E900.1058) e todo `forge_check_*.py`
+    de `origem` para a pasta `destino`, que já existe."""
+    for arquivo in (origem / "forge-check", origem / "forge_git.py", *sorted(origem.glob("forge_check_*.py"))):
         shutil.copy(arquivo, Path(destino) / arquivo.name)
 
 

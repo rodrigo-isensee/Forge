@@ -6,13 +6,18 @@ a config local (cada protocolo por nome: o da cópia vence `protocol.allow`); 3.
 posicional de `remote` e `worktree`, só listagem no `branch`, a opção no `config`), `FLAGS` e, no `INDICE`, config só
 com `PERMITIDAS` e sem gitlink (submódulo); `REATIVA`, inteira ou abreviada, e o resto: `Recusado`; 4. `merge_tree` e
 `rede` num neutro que o sandbox não grava. Resíduo (anexo, seção 4): a corrida entre ler a config e o git.
+O `Espelho` (v052 E900.1058) serve ao `git()` do forge-check, que aceita a cópia com qualquer config: nele não há essa corrida.
 """
 import contextlib
+import errno
+import functools
 import os
 import re
 import shutil
 import subprocess
+import sys
 import tempfile
+import weakref
 from pathlib import Path
 
 PRAZO_S = 10
@@ -107,11 +112,17 @@ def git(raiz, *args, bruto=False, entrada=None, prazo=PRAZO_S):
     return _rodar((), montar(raiz, args), bruto=bruto, entrada=entrada, prazo=prazo)
 
 
+def criar_neutra():
+    """PASTA_NEUTRA e as duas de cima, uma a uma: o `parents=True` criaria as de cima abertas, e o registro da máquina as recusa."""
+    for pasta in (PASTA_NEUTRA.parents[1], PASTA_NEUTRA.parent, PASTA_NEUTRA):
+        pasta.mkdir(parents=True, exist_ok=True, mode=0o700)
+
+
 @contextlib.contextmanager
 def neutro(objetos_de=None):
     """Repositório nu e vazio em PASTA_NEUTRA (sem config, hooks nem attributes de cópia); com `objetos_de`, lê os
     objetos dessa cópia por alternates. Apagado na saída."""
-    PASTA_NEUTRA.mkdir(parents=True, exist_ok=True, mode=0o700)
+    criar_neutra()
     pasta = tempfile.mkdtemp(prefix="git-", dir=PASTA_NEUTRA)
     try:
         _rodar((*NEUTRO, *SEM_CREDENCIAL), ("init", "-q", "--bare", "--template=", pasta))  # falha: o próximo falha
@@ -148,3 +159,101 @@ def rede(url, sub, *opcoes, refs=(), prazo=PRAZO_S):
     with neutro() as pasta:
         return _rodar((f"--git-dir={pasta}", *NEUTRO, "-c", "protocol.https.allow=always"),
                       (sub, *opcoes, "--", url, *refs), prazo=prazo)
+
+
+# O `Espelho` do `git()` do forge-check. Cada item de `git config -z --show-scope --get-regexp` é `escopo\0chave[\nvalor]\0`: o
+# escopo só tem letras e a chave tem ponto, então o começo de um não se confunde com o outro.
+ESCOPO = r"(?<![^\0])[a-z]+\0"
+CONFERIDAS = re.compile(ESCOPO + r"(?:core[.](?:bare|repositoryformatversion)|extensions[.])[^\0]*\0")
+DADO, DADO_SEM_VALOR = re.compile(ESCOPO + r"(core[.][^\0\n]*)\n([^\0]*)\0"), re.compile(ESCOPO + r"(core[.][^\0\n]*)\0")
+LIDA = re.compile(r"(?<![^\0])local\0core[.]repositoryformatversion\n")  # sem ela, o git pode ter recusado a pasta e lido só a global
+TALVEZ_NU = re.compile(r"(?<![^\0])(?:local|worktree)\0core[.]bare(?!\n(?:false|no|off|0)\0)")
+OUTRO_FORMATO = re.compile(r"(?<![^\0])local\0extensions[.](?:objectformat\n(?!sha1\0)|refstorage\n(?!files\0))")
+SEM_REPOSITORIO = {"GIT_DIR": "/dev/null/forge"}  # não existe nem se cria: o git responde como fora de repositório
+
+
+def dados_por_opcao(config):
+    """`config` com cada chave `core.*` trocada por `-c chave=valor` (sem valor, `-c chave`: `chave=` valeria falso) e sem as CONFERIDAS."""
+    return DADO_SEM_VALOR.sub("-c\0\\1\0", DADO.sub("-c\0\\1=\\2\0", CONFERIDAS.sub("", config)))
+
+
+def _pasta_comum(pasta):
+    comum = pasta / "commondir"
+    return pasta / os.fsdecode(comum.read_bytes()).rstrip("\r\n") if comum.is_file() else pasta
+
+
+def _e_pasta_git(pasta):
+    """Como o git a reconhece: a `.git` vazia não conta, e a busca segue na pasta de cima."""
+    comum = _pasta_comum(pasta)
+    return os.path.lexists(pasta / "HEAD") and (comum / "objects").is_dir() and (comum / "refs").is_dir()
+
+
+def pastas_do_git(raiz):
+    """(topo, git-dir, pasta comum) de `raiz`, achadas no disco: a config da cópia (`core.worktree`) não as desvia. None no
+    repositório nu e dentro da própria pasta do git."""
+    real = Path(os.path.realpath(raiz))
+    for topo in (real, *real.parents):
+        pasta = topo / ".git"
+        if pasta.is_file():
+            pasta = topo / os.fsdecode(pasta.read_bytes()).removeprefix("gitdir: ").rstrip("\r\n")
+            return topo, pasta, _pasta_comum(pasta)
+        if _e_pasta_git(pasta):
+            return topo, pasta, _pasta_comum(pasta)
+        if _e_pasta_git(topo):
+            break
+    return None
+
+
+def _onde_criar():
+    """PASTA_NEUTRA ou, no sandbox, que não a grava, None (a temporária): ali o programa da cópia já roda preso."""
+    try:
+        criar_neutra()
+    except OSError as erro:
+        if erro.errno not in (errno.EROFS, errno.EACCES, errno.EPERM):
+            raise
+        return None
+    return PASTA_NEUTRA if os.access(PASTA_NEUTRA, os.W_OK) else None
+
+
+class Espelho:
+    """As variáveis que fazem o git ler a cópia com uma pasta comum neutra: config vazia, sem ganchos, e objetos, refs e `info` por
+    link. O que for gravado na config da cópia depois de `config` (a leitura dela) não é visto. A pasta nasce no primeiro uso e sai
+    com o processo. `opcoes`: as `lidas`, ou None quando o formato não cabe aqui (com a correção no stderr)."""
+
+    def __init__(self, raiz, config, lidas, env, prazo):
+        self.raiz, self.config, self.lidas, self.env, self.prazo = raiz, config, lidas, env, prazo
+
+    @property
+    def opcoes(self):
+        return self.lidas if self.variaveis else None
+
+    def _recusar(self, motivo, conserto):
+        print(f"git: {str(self.raiz)!r} {motivo}; nada lido. Corrigir: {conserto}", file=sys.stderr)
+        return {}
+
+    @functools.cached_property
+    def variaveis(self):
+        nu = False
+        if not LIDA.search(self.config) or TALVEZ_NU.search(self.config):  # dono e formato: com GIT_DIR, o git não os conferiria
+            r = subprocess.run(["git", "-C", str(self.raiz), *NEUTRO, "rev-parse", "--is-bare-repository", "--is-inside-git-dir"],
+                               capture_output=True, text=True, env=self.env, timeout=self.prazo, stdin=subprocess.DEVNULL)
+            if r.returncode:
+                return SEM_REPOSITORIO
+            nu = "true" in r.stdout
+        pastas = None if nu else pastas_do_git(self.raiz)
+        if pastas is None:
+            return self._recusar("é repositório nu ou pasta interna do git", "rode numa cópia de trabalho (git worktree add <pasta> <branch>)")
+        if OUTRO_FORMATO.search(self.config):
+            return self._recusar("guarda objetos em sha256 ou referências em reftable, que esta leitura não cobre",
+                                 "no reftable, git refs migrate --ref-format=files; no sha256, use uma cópia criada com --object-format=sha1")
+        return self._montar(*pastas)
+
+    def _montar(self, topo, pasta, comum):
+        nova = Path(tempfile.mkdtemp(prefix="git-", dir=_onde_criar()))
+        weakref.finalize(self, shutil.rmtree, nova, ignore_errors=True)
+        (nova / "info").mkdir()
+        (nova / "config").touch()
+        (nova / ".gitignore").write_text("*\n", encoding="utf-8")  # a casa que é repositório não a vê como arquivo novo
+        for nome in ("objects", "refs", "packed-refs", "shallow", "info/exclude", "info/attributes"):
+            os.symlink(os.path.abspath(comum / nome), nova / nome)
+        return {"GIT_DIR": str(pasta), "GIT_COMMON_DIR": str(nova), "GIT_WORK_TREE": str(topo), "GIT_OPTIONAL_LOCKS": "0"}

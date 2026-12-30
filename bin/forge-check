@@ -650,7 +650,8 @@ GIT_CONFIG_DO_AMBIENTE = re.compile(r"GIT_CONFIG_(?:COUNT|PARAMETERS|KEY_[0-9]+|
 GIT_NEUTRO = ("-c", "core.fsmonitor=false", "-c", "core.hooksPath=/dev/null", "-c", "diff.submodule=short", "-c", "log.showSignature=false")
 # E1.3619 (v049, G6): do git 2.54 em diante, `hook.<nome>.event` da config roda o `hook.<nome>.command` sem olhar o `core.hooksPath`;
 # o evento vazio, lido por último, desfaz os anteriores daquele gancho.
-GIT_FILTRO = r"^(filter[.].*[.](clean|smudge|process|required)|hook[.].*[.]event|diff[.].*[.]textconv|merge[.].*[.]driver)$"  # ERE do `git config --get-regexp`
+# GIT-LIDO-CONFIG-DA-COPIA (v052 E900.1058): na mesma leitura, o que é só dado (vai por `-c`) e o que o `Espelho` do forge_git confere.
+GIT_FILTRO = r"^(filter[.].*[.](clean|smudge|process|required)|hook[.].*[.]event|core[.](filemode|ignorecase|symlinks|precomposeunicode|autocrlf|eol|excludesfile|quotepath|bare|repositoryformatversion)|extensions[.](objectformat|refstorage)|diff[.].*[.]textconv|merge[.].*[.]driver)$"  # ERE do `git config --get-regexp`
 # E1.801 (v049): o `textconv` zerado (vazio) faz o git falhar em vez de rodá-lo (falha fechada); nas porcelanas que o rodam por
 # padrão, com o subcomando no 1.º argumento, o `--no-textconv` logo depois dele: a leitura segue certa sem ler a config.
 GIT_TEXTCONV = {"diff", "log", "show"}
@@ -662,25 +663,30 @@ GIT_SEM_TRANSPORTE = {"GIT_ALLOW_PROTOCOL": "none", "GIT_NO_LAZY_FETCH": "1"}
 # pulam a leitura da config, que dobraria os processos dos hooks (teto do corpus). Opção global antes do subcomando, ou subcomando fora da lista, lê (na dúvida, zera).
 GIT_SEM_FILTRO = {"rev-parse", "rev-list", "merge-base", "cat-file", "show", "branch", "log", "ls-tree", "for-each-ref", "grep",
                   "config", "symbolic-ref", "remote", "ls-remote", "check-ref-format", "ls-files", "diff-tree", "show-ref",
-                  "name-rev"}  # literal, sem chamada na carga do módulo (teto do corpus)
+                  "name-rev", "worktree"}  # literal, sem chamada na carga do módulo (teto do corpus); do `worktree`, só o `list`
 GIT_FILTROS_LIDOS = {}  # (raiz, ambiente) -> opções: uma leitura por pasta no processo (o hook dura segundos)
+GIT_ESPELHOS = {}  # (False, a mesma chave) -> o `Espelho` dela: a rede (True) fica fora, porque o `fetch` grava na cópia
 
 
 def git_sem_filtros(raiz, env, chave_do_cache):
     """`--config-env=<chave>=FORGE_GIT_VAZIO` para cada chave de filtro ou evento de gancho da config vista em `raiz` (vazio: sem
     filtro, nem obrigatório, nem gancho; no `textconv`, erro em vez do programa) e `=FORGE_GIT_FALHA` para cada driver de merge (`false`: conflito), ou None se a leitura falhar (o código
-    1 é "nenhuma chave"; outro, o git do comando falharia igual: na dúvida, não roda). Sem laço em Python, só duas trocas
-    do `re` sobre os nomes (`chave\\0` cada um): o custo do corpus não muda com as chaves da máquina (o `filter.lfs.*` da
+    1 é "nenhuma chave"; outro, o git do comando falharia igual: na dúvida, não roda). As chaves
+    que são só dado vão por `-c`, e o `Espelho` guardado aqui faz o comando rodar sem ver a config da cópia. Sem laço em Python, só trocas
+    do `re` sobre a saída (`escopo\\0chave\\nvalor\\0` cada uma): o custo do corpus não muda com as chaves da máquina (o `filter.lfs.*` da
     config do sistema do runner do CI somava 12 passos por leitura, A2 e A3 do #996). `LC_ALL=C` só aqui: em locale UTF-8, o `.`
     da ERE não casa o byte fora do UTF-8, e a chave com esse nome escapava (E1.3619)."""
-    r = subprocess.run(["git", "-C", raiz, *GIT_NEUTRO, "config", "-z", "--name-only", "--get-regexp", GIT_FILTRO],
+    GIT_ESPELHOS.pop((False, chave_do_cache), None)  # a leitura que falha não deixa valer a anterior
+    r = subprocess.run(["git", "-C", raiz, *GIT_NEUTRO, "config", "-z", "--show-scope", "--get-regexp", GIT_FILTRO],
                        capture_output=True, text=True, errors="surrogateescape", env={**env, "LC_ALL": "C"},
                        timeout=GIT_TIMEOUT_S, stdin=subprocess.DEVNULL)
     if r.returncode > 1:
         return None
-    zerados = re.sub(r"([^\0]+)\0", rf"--config-env=\1={GIT_VAZIO}\0", r.stdout)
+    forge_git = modulo_do_bin("forge_git")
+    zerados = re.sub(forge_git.ESCOPO + r"([^\0\n]+)(?:\n[^\0]*)?\0", rf"--config-env=\1={GIT_VAZIO}\0", forge_git.dados_por_opcao(r.stdout))
     # só no começo da opção: o gancho de nome `--config-env=merge.x` ganharia `false`, que não desfaz o evento
     lidos = re.sub(rf"(?<![^\0])(--config-env=merge[.][^\0]*=){GIT_VAZIO}\0", rf"\1{GIT_FALHA}\0", zerados).split("\0")[:-1]
+    GIT_ESPELHOS[False, chave_do_cache] = forge_git.Espelho(raiz, r.stdout, lidos, env, GIT_TIMEOUT_S)
     GIT_FILTROS_LIDOS[chave_do_cache] = lidos
     return lidos
 
@@ -688,7 +694,7 @@ def git_sem_filtros(raiz, env, chave_do_cache):
 def git(raiz, *args, bruto=False, entrada=None, ambiente=None):
     """Único ponto que roda git (aqui e nos hooks): sem as variáveis GIT_* herdadas (nos comandos de `GIT_REDE`, menos
     as de `GIT_CONFIG_DO_AMBIENTE`; fora deles, com `GIT_SEM_TRANSPORTE`; `ambiente` entra depois, só nessa chamada), com `GIT_NEUTRO` e os filtros zerados
-    (`git_sem_filtros`; falha na leitura: 128 sem rodar), na rede com o ssh, a credencial e os apelidos do usuário (`rede_do_usuario`, do
+    (`git_sem_filtros`; falha na leitura: 128 sem rodar) e, fora da rede, com a pasta de configuração vazia do `Espelho`, na rede com o ssh, a credencial e os apelidos do usuário (`rede_do_usuario`, do
     `forge_pareceres.py` ao lado do script: sem o arquivo, o processo sai com 2, e não com o 128 da config ilegível) e com limite de tempo
     (subprocess.TimeoutExpired sobe; nos hooks vira erro interno: libera, ou bloqueia se o comando tem marcador crítico, ADR 0009, seção 7). Devolve (código, stdout); com `bruto`, o stdout sai em bytes e sem `strip`.
     `entrada`: o stdin do git (bytes com `bruto`), como o `cat-file --batch` de `textos_da_arvore`."""
@@ -701,6 +707,8 @@ def git(raiz, *args, bruto=False, entrada=None, ambiente=None):
     r, trocadas = None, ()
     if rede and sem_filtros is not None:  # E900.61: a rede e a credencial do usuário e do ambiente, não as da cópia (um processo a mais)
         sem_filtros, args, env, trocadas = modulo_do_bin("forge_pareceres").rede_do_usuario(raiz, GIT_NEUTRO, sem_filtros, args, env, GIT_TIMEOUT_S)
+    espelho = GIT_ESPELHOS.get((rede, chave))  # None na rede e no que não leu a config; sem função própria: teto do corpus
+    sem_filtros, env = getattr(espelho, "opcoes", sem_filtros), env | getattr(espelho, "variaveis", {})
     if sem_filtros is None:
         return 128, (b"" if bruto else "")
     if args and args[0] in GIT_TEXTCONV:

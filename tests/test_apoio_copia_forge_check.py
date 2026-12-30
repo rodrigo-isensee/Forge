@@ -30,15 +30,15 @@ class CopiarForgeCheck(unittest.TestCase):
         return {p.name: p.read_text(encoding="utf-8") for p in self.destino.iterdir()}
 
     def test_modulo_novo_na_pasta_vai_junto(self):
-        for nome in ("forge-check", "forge_check_base.py", "forge_check_novo.py", "forge_erros.py", "forge-testes"):
+        for nome in ("forge-check", "forge_git.py", "forge_check_base.py", "forge_check_novo.py", "forge_erros.py", "forge-testes"):
             (self.origem / nome).write_text(nome, encoding="utf-8")
         copiar_forge_check(self.destino, self.origem)
-        self.assertEqual(self.copiados(), {n: n for n in ("forge-check", "forge_check_base.py", "forge_check_novo.py")})
+        self.assertEqual(self.copiados(), {n: n for n in ("forge-check", "forge_git.py", "forge_check_base.py", "forge_check_novo.py")})
 
     def test_sem_origem_copia_os_de_bin(self):
         copiar_forge_check(self.destino)
-        esperados = {"forge-check", *(p.name for p in BIN.glob("forge_check_*.py"))}
-        self.assertGreaterEqual(len(esperados), 2)  # o script e ao menos um módulo: a lista não ficou vazia
+        esperados = {"forge-check", "forge_git.py", *(p.name for p in BIN.glob("forge_check_*.py"))}
+        self.assertGreaterEqual(len(esperados), 3)  # o script, o forge_git e ao menos um módulo: a lista não ficou vazia
         self.assertEqual(self.copiados(), {n: (BIN / n).read_text(encoding="utf-8") for n in esperados})
 
 
