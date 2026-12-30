@@ -79,8 +79,8 @@ class ListaFechadaSemRede(unittest.TestCase):
 
     def recusa_o_que_o_terminal_le(self, ambiente=None):
         """O git com a config do usuário e o `ambiente` lê a develop; a `lista_fechada`, no mesmo ambiente, recusa e diz a causa."""
-        lido = subprocess.run(["git", "ls-remote", "origin", "refs/heads/develop"], cwd=self.repo, env=self.env | (ambiente or {}),
-                              capture_output=True, text=True)
+        lido = subprocess.run(["git", "ls-remote", "origin", "refs/heads/develop"], cwd=self.repo, capture_output=True, text=True,
+                              env=sem_manutencao(self.env | (ambiente or {})))
         self.assertEqual((lido.returncode, lido.stdout.split("\t")[1:]), (0, ["refs/heads/develop\n"]))
         with mock.patch.dict(os.environ, ambiente or {}):
             texto = str(self.lida())
