@@ -150,6 +150,10 @@
 # para --dry-run. Serve para quando o comando é cortado pelo teto de tempo.
 set -euo pipefail
 p3_cancelado=0  # PROMOCAO-P6-CANCELADO: só o P3 o liga; o ambiente não o herda
+# FECHAR-FAIXA-ASCII (I2312-0573): em en_US.utf8 o `é` casa [A-Za-z] e [0-9a-f]. A ordem do C vale aqui e nos programas chamados. O LC_ALL, que
+# a encobriria, vira LANG; as outras LC_*, que ele já encobria, saem.
+if [ -n "${LC_ALL:-}" ]; then LANG="$LC_ALL"; unset "${!LC_@}"; export LANG; fi
+export LC_COLLATE=C
 
 die() { echo "forge-fechar: $*" >&2; exit 1; }
 # GIT-NEUTRO (SEG-GIT-FORA-DO-SANDBOX): todo `git` deste script passa pela função `git` abaixo (o `com_teto git ...` também), porque o
