@@ -229,11 +229,11 @@ TESTES_DO_NO = {ast.If: lambda n: [n.test], ast.While: lambda n: [n.test], ast.I
                 ast.Compare: lambda n: [n], ast.UnaryOp: lambda n: [n] * isinstance(n.op, ast.Not)}
 
 
-def git(*args, cwd="."):
+def git(*args, cwd=".", erros="replace"):
     returncode, saida = apoio.git_lido(*args, raiz=cwd)
     if returncode:
         raise RuntimeError(f"git {' '.join(args)}: saiu com {returncode}")
-    return saida.decode(errors="replace")
+    return saida.decode(errors=erros)
 
 
 def ambiente_da_copia(cache=None):
@@ -678,6 +678,15 @@ def fonte(arquivo, dados, maximo=MAXIMO_DO_ARQUIVO):
     if "\r" in texto.replace("\r\n", ""):
         raise ValueError(f"{arquivo}: \\r fora de \\r\\n (o ast e o git numerariam linhas diferentes)")
     return texto
+
+
+def ler_spec(spec, dados):
+    """O JSON da spec; o que não se lê (também o inteiro acima do limite do Python) é ValueError com o nome dela."""
+    texto = fonte(spec, dados, MAXIMO_DA_SPEC)
+    try:
+        return json.loads(texto)
+    except ValueError as erro:  # a mensagem do json não diz de que spec é
+        raise ValueError(f"{spec}: JSON inválido ({erro})") from None
 
 
 def mudancas(mb, rev):
@@ -1147,7 +1156,7 @@ def mutantes_do_diff(mudadas, rev):
             avisos.append(f"spec {ROTULO_DA_SPEC[status]} · {arquivo}")
         if status == "D":
             continue
-        dados = json.loads(fonte(arquivo, ler_no_commit(rev, arquivo), MAXIMO_DA_SPEC))
+        dados = ler_spec(arquivo, ler_no_commit(rev, arquivo))
         problemas = validar_spec(dados)
         if problemas:
             raise ValueError(f"{arquivo}: spec inválida ({'; '.join(problemas)})")
@@ -1200,6 +1209,7 @@ def ler(sha, arquivo):
     if sha is not None:
         return ler_no_commit(sha, arquivo)
     try:
+        arquivo.encode("utf-8")  # nome fora do UTF-8 não se lê, como no commit
         return alvo_seguro(Path.cwd(), arquivo).read_bytes()
     except (OSError, ValueError) as erro:  # ausente, fora da árvore ou com link simbólico no caminho
         raise ValueError(f"{arquivo}: ilegível na árvore ({erro})") from None
@@ -1347,7 +1357,7 @@ def aplicar_trecho(patch, lido):
         for args in (("--numstat", "-z"), ("--whitespace=nowarn",)):
             r = subprocess.run(["git", "apply", *args, "-"], cwd=copia, input=texto, capture_output=True)
             if r.returncode:  # também o vazio: `No valid patches in input`
-                raise ValueError(f"o trecho não aplica ({patch}): {r.stderr.decode('utf-8', 'replace').strip()[:300]}")
+                raise ValueError(f"o trecho não aplica ({patch}): {' '.join(r.stderr.decode('utf-8', 'replace').split())[:300]}")
             for arquivo in nomes_do_numstat(r.stdout.decode("utf-8")):
                 destino = caminho_na_copia(copia, arquivo)
                 caminhos.append(arquivo)
@@ -1377,13 +1387,15 @@ def specs_do_trecho(nomes, lido):
 
 def specs_na_arvore(*desde):
     """As specs de tests/mutantes/ no disco (I-074): as versionadas que a árvore não apagou e as novas não ignoradas;
-    com `desde` (o merge-base), só as que diferem dele."""
+    com `desde` (o merge-base), só as que diferem dele. O nome fora do UTF-8 vem como está no disco: trocado, pareceria
+    apagado e a spec sairia sem conferência; o `ler` a recusa."""
+    nomes_do_git = functools.partial(git, erros="surrogateescape")
     if desde:
-        nomes = git("--literal-pathspecs", "diff", "--name-only", "--diff-filter=AM", "-z", "--no-renames", *desde, "--",
-                    "tests/mutantes/").split("\0")
+        nomes = nomes_do_git("--literal-pathspecs", "diff", "--name-only", "--diff-filter=AM", "-z", "--no-renames", *desde,
+                             "--", "tests/mutantes/").split("\0")
     else:
-        nomes = git("ls-files", "-z", "--cached", "--", "tests/mutantes/").split("\0")
-    nomes += git("ls-files", "-z", "--others", "--exclude-standard", "--", "tests/mutantes/").split("\0")
+        nomes = nomes_do_git("ls-files", "-z", "--cached", "--", "tests/mutantes/").split("\0")
+    nomes += nomes_do_git("ls-files", "-z", "--others", "--exclude-standard", "--", "tests/mutantes/").split("\0")
     return [n for n in nomes if os.path.lexists(n)]
 
 
@@ -1473,10 +1485,7 @@ def conferir(base, rev, todas=False, arvore=False, trecho=None):
                   "(--rev HEAD confere o commit).", file=sys.stderr)
         saida, specs, conferidas = [], list(filter(SPEC_DO_DIFF.fullmatch, sorted(set(nomes)))), {}
         for spec in specs:
-            try:
-                dados = json.loads(fonte(spec, ler(lido, spec), MAXIMO_DA_SPEC))
-            except json.JSONDecodeError as erro:  # a mensagem do json não diz de que spec é
-                raise ValueError(f"{spec}: JSON inválido ({erro})") from None
+            dados = ler_spec(spec, ler(lido, spec))
             problemas = validar_spec(dados)
             if problemas:
                 raise ValueError(f"{spec}: spec inválida ({'; '.join(problemas)})")
@@ -1490,8 +1499,9 @@ def conferir(base, rev, todas=False, arvore=False, trecho=None):
         proprias = {n: d for n, d in conferidas.items() if n in nomes_do_modo or n in do_trecho}  # sem as do arquivo tocado
         saida += ids_repetidos(proprias, nomes, lido)
     except (RuntimeError, ValueError, OSError) as erro:
-        print(f"forge-mutante: {erro}", file=sys.stderr)
+        print(f"forge-mutante: {sem_controle(str(erro))}", file=sys.stderr)
         return 2
+    saida = [sem_controle(x) for x in saida]  # a quebra de linha no nome da spec não abre linha própria
     print("\n".join(saida) or (f"conferidas: {len(specs)} specs, o trecho de cada mutante no lugar" if todas
                                 else "conferidas: o trecho de cada spec do diff está no lugar"))
     return 1 if saida else 0
@@ -1530,9 +1540,9 @@ def cobertura(base, rev):
                   file=sys.stderr)
         saida += linhas
     except (RuntimeError, ValueError, OSError, SyntaxError) as erro:
-        print(f"forge-mutante: {erro}", file=sys.stderr)
+        print(f"forge-mutante: {sem_controle(str(erro))}", file=sys.stderr)
         return 2
-    sys.stdout.writelines(f"{x}\n" for x in saida)
+    sys.stdout.writelines(f"{sem_controle(x)}\n" for x in saida)  # uma linha por condição, com qualquer nome de arquivo
     return 1 if any(x.startswith(("sem mutante", "só equivalente", "apagada", "isenta velha")) for x in saida) else 0
 
 
