@@ -1,2 +1,0 @@
-### Corrigido
-- O hook `agentes` não aceita mais como "já criada" a cópia que lê objetos do git de outra pasta (`.git/objects` por link, link dentro dele ou `info/alternates` para fora da base da ferramenta), nem a cópia cujos objetos não se conseguem examinar: a recusa diz a causa e a correção (renomear a cópia e criar outra no mesmo caminho com `forge-copia clone`), que resolve com o mesmo brief. O clone comum, a worktree e a cópia que usa a base de objetos do `forge-copia` seguem aceitos (v052 E900.981).
