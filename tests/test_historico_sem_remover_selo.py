@@ -22,6 +22,7 @@ SELO = "- 2026-11-09 10:00: brief selado docs/briefs/p1-dev-1.md " + "a" * 64
 CONFERIDA = "- 2026-11-09 11:00: entrega conferida " + "b" * 40
 PARECER = "- 2026-11-09 12:00: docs/reviews/p1.md aprovado: parecer conferido " + "c" * 40
 DECISAO = 'DECISÃO DO DONO (2026-11-09 09:00): "manter o selo"'
+CURVA = "DECISÃO DO DONO (2026-11-09 09:00): \u201cmanter o selo\u201d"
 PEDIDO = (f"# Pedido p1\n\n## Escopo\nmanter o pedido curto\n\n## Decisões do usuário (registro literal)\n{DECISAO}\n\n"
           f"## Histórico\n- 2026-10-30: aberto\n{SELO}\n{CONFERIDA}\n{PARECER}\n")
 P1 = "{raiz}/docs/pedidos/p1.md"
@@ -30,6 +31,10 @@ MOTIVO = "não saem nem mudam"
 
 def edit(velho, novo, **extra):
     return "Edit", {"file_path": P1, "old_string": velho, "new_string": novo, **extra}
+
+
+def troca(velho, novo, **extra):
+    return {"old_string": velho, "new_string": novo, **extra}
 
 
 def bash(linha):
@@ -132,6 +137,68 @@ class HistoricoSemRemoverSelo(unittest.TestCase):
         for nome, (codigo, erro) in self.rodar_todos({n: dados(*c) for n, c in LIVRES.items()}).items():
             with self.subTest(caso=nome):
                 self.assertEqual(codigo, 0, erro)
+
+    def rodar_aspas(self, casos, espera):
+        """Cada caso é (pedido, entrada do Edit ou do MultiEdit); `espera` é o código de saída do hook."""
+        prontos = {}
+        for nome, (pedido, entrada) in casos.items():
+            prontos[nome] = dados("MultiEdit" if "edits" in entrada else "Edit", {"file_path": P1, **entrada})
+            prontos[nome]["arquivos"]["docs/pedidos/p1.md"] = pedido
+        for nome, (codigo, erro) in self.rodar_todos(prontos).items():
+            with self.subTest(caso=nome):
+                self.assertEqual(codigo, espera, erro)
+                if espera:
+                    self.assertIn(MOTIVO, erro)
+
+    def test_aspas_de_outra_forma_nao_tiram_a_linha(self):
+        """v052 E900.908: a edição com aspas de outra forma vale pelo trecho que ela troca, em ordem e por edição; e a
+        leitura literal de antes segue valendo (`leitura-literal`)."""
+        curvo, comum = PEDIDO.replace(DECISAO, CURVA), PEDIDO.replace("pedido curto", "\u201cmanter o selo\u201d 'curto'")
+        mista = CURVA.replace("\u201d", '"')
+        self.rodar_aspas({
+            "duplas-curvas-na-reta": (PEDIDO, troca("\u201cmanter o selo\u201d", "x")),
+            "duplas-retas-na-curva": (curvo, troca('"manter o selo"', "x")),
+            "simples-curvas-na-reta": (PEDIDO.replace('"', "'"), troca("\u2018manter o selo\u2019", "x")),
+            "simples-retas-na-curva": (PEDIDO.replace(DECISAO, CURVA.replace("\u201c", "\u2018").replace("\u201d", "\u2019")),
+                                       troca("'manter o selo'", "x")),
+            "so-as-aspas-mudam": (PEDIDO, troca(CURVA + "\n", CURVA + "\nnota\n")),
+            "aspas-mistas-viram-curvas": (PEDIDO.replace(DECISAO, mista), troca(DECISAO + "\n", DECISAO + "\nnota\n")),
+            "linha-inteira": (PEDIDO, troca(CURVA + "\n", "")),
+            "linha-partida": (PEDIDO, troca("\u201cmanter o selo\u201d", '"manter\no selo"')),
+            "trecho-de-duas-linhas": (PEDIDO, troca("selo\u201d\n\n## Hist", "\n\n## Hist")),
+            "todas-as-ocorrencias": (PEDIDO.replace("pedido curto", '"manter o selo"'),
+                                     troca("\u201cmanter o selo\u201d", "x", replace_all=True)),
+            "leitura-literal": (comum, {"edits": [troca("\u2018curto\u2019", "brief selado"), troca("brief selado", "x")]}),
+            "varias-a-segunda-curva": (PEDIDO, {"edits": [troca("aberto", "aberto hoje"), troca(CURVA + "\n", "")]}),
+            "varias-a-segunda-literal": (comum, {"edits": [troca("\u2018curto\u2019", "curto"), troca('"manter o selo"', "x")]}),
+        }, 2)
+
+    def test_aspas_fora_da_linha_seguem_livres(self):
+        """O Edit põe em `new_string` as aspas curvas do trecho que trocou, e com `replace_all` só troca a 1.ª forma."""
+        comum = PEDIDO.replace("pedido curto", "\u201cmanter o selo\u201d 'curto'")
+        curvo, retas = PEDIDO.replace(DECISAO, CURVA), DECISAO + ' ("a") ["b"] {"c"} \u2013"d" \u2014"e"\t"f" g"h'
+        varias = CURVA + (" (\u201ca\u201d) [\u201cb\u201d] {\u201cc\u201d} \u2013\u201cd\u201d \u2014\u201ce\u201d\t\u201cf\u201d"
+                          " g\u201dh")
+        selo = SELO + ' "manter o selo"'  #sem decisão: a guarda dela recusa o que não casa
+        simples = str.maketrans("\"\u201c\u201d", "'\u2018\u2019")
+        self.rodar_aspas({
+            "acrescenta-depois-da-linha": (PEDIDO, troca(CURVA + "\n", DECISAO + "\n\nnota\n")),
+            "acrescenta-depois-da-curva": (curvo, troca(DECISAO + "\n", DECISAO + "\nnota\n")),
+            "acrescenta-com-aspa-no-comeco": (curvo, troca('"manter o selo"\n', '"manter o selo"\nnota\n')),
+            "acrescenta-so-com-a-que-abre": (curvo, troca('\n' + DECISAO[:-5], '\nnota\n' + DECISAO[:-5])),
+            "acrescenta-so-com-a-que-fecha": (curvo, troca('selo"\n', 'selo"\nnota\n')),
+            "acrescenta-aspas-em-todo-lugar": (PEDIDO.replace(DECISAO, varias), troca(retas + "\n", retas + "\nnota\n")),
+            "acrescenta-simples-em-todo-lugar": (PEDIDO.replace(DECISAO, varias.translate(simples)),
+                                                 troca(retas.translate(simples) + "\n", retas.translate(simples) + "\nnota\n")),
+            "todas-so-da-primeira-forma": (comum.replace(DECISAO, selo), troca('\u201cmanter o selo"', "x", replace_all=True)),
+            "texto-comum-de-outra-forma": (comum, troca("\u2018curto\u2019", "curto")),
+            "literal-no-comum": (comum, troca("\u201cmanter o selo\u201d", "x")),
+            "literal-no-comum-todas": (comum, troca("\u201cmanter o selo\u201d", "x", replace_all=True)),
+            "literal-depois-da-linha": (PEDIDO.replace("aberto", "\u201cmanter o selo\u201d"), troca("\u201cmanter o selo\u201d", "x")),
+            "nao-esta-no-pedido": (PEDIDO.replace(DECISAO, selo),troca("\u201cfora\u201d", "x", replace_all=True)),
+            "literal-na-primeira-ocorrencia": (PEDIDO, troca("manter o", "x")),
+            "primeira-ocorrencia-no-comum": (comum, troca('\u201cmanter o selo"', "x")),
+        }, 0)
 
     def test_caminho_nao_normalizado_nao_tira_a_linha(self):
         """I-213 (v049 E1.113): as sondas S3 (Edit que tira a linha `brief selado` com o fim de linha) e S5 (Edit com

@@ -1,0 +1,4 @@
+{"pedido": "v052-fechar-patchid", "executor": "unittest", "mutantes": [
+  {"id": "FPV-M1", "guarda": "a comparação do patch conta espaço e recuo", "arquivo": "bin/forge-fechar", "de": "git patch-id --verbatim | awk '{print $1}'", "para": "git patch-id --stable | awk '{print $1}'", "testes": ["tests.test_fechar_2b_head_rotulo.HeadNovoNo2b.test_base_que_so_muda_o_recuo_do_contexto_para_sem_enviar"]},
+  {"id": "FPV-M2", "guarda": "o git sem a opção --verbatim falha a comparação (dois ids vazios não valem como patch igual)", "arquivo": "bin/forge-fechar", "de": "git patch-id --verbatim | awk '{print $1}'", "para": "{ git patch-id --verbatim || true; } | awk '{print $1}'", "testes": ["tests.test_fechar_2b_head_rotulo.HeadNovoNo2b.test_git_sem_a_opcao_verbatim_para_sem_enviar"]}
+]}

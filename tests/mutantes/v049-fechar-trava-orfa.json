@@ -46,8 +46,8 @@
       "id": "M5",
       "guarda": "FECHAR-TRAVA-ORFA-NO-FATAL (v049 E1.780): o recomeço do 2b roda pelo em_fundo",
       "arquivo": "bin/forge-fechar",
-      "de": "em_fundo env FORGE_FECHAR_LOTE_PAI=\"$$\" bash \"$eu\"",
-      "para": "FORGE_FECHAR_LOTE_PAI=\"$$\" bash \"$eu\"",
+      "de": "em_fundo env FORGE_FECHAR_LOTE_PAI=\"$$\" FORGE_FECHAR_TRAVA_DE=\"${trava_de:-$$}\" bash \"$eu\" \"${args_originais[@]}\"",
+      "para": "env FORGE_FECHAR_LOTE_PAI=\"$$\" FORGE_FECHAR_TRAVA_DE=\"${trava_de:-$$}\" bash \"$eu\" \"${args_originais[@]}\"",
       "testes": [
         "tests.test_fechar_trava_pr.TravaPorPr.test_term_ao_pid_com_o_recomeco_do_2b_em_curso_solta_a_trava"
       ]

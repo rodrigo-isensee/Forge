@@ -1,0 +1,81 @@
+{
+  "pedido": "v052-publicar-confere-contrato",
+  "executor": "unittest",
+  "mutantes": [
+    {
+      "id": "PC-M1",
+      "guarda": "E900.902: o cabeçalho sem a linha aceita recusa",
+      "arquivo": "bin/forge-check",
+      "de": "return [] if re.fullmatch(r\"contrato: \\s*1\\s*\", \"\\n\".join(linhas)) else [",
+      "para": "return [] if True else [",
+      "testes": [
+        "tests.test_publicar_contrato.NoPublicar.test_fora_do_aceito_recusa_sem_chamar_o_gh",
+        "tests.test_publicar_contrato.NoPr.test_fora_do_aceito_nao_vale"
+      ]
+    },
+    {
+      "id": "PC-M2",
+      "guarda": "E900.902: a linha aceita não recusa",
+      "arquivo": "bin/forge-check",
+      "de": "return [] if re.fullmatch(r\"contrato: \\s*1\\s*\", \"\\n\".join(linhas)) else [",
+      "para": "return [] if False else [",
+      "testes": [
+        "tests.test_publicar_contrato.NoPublicar.test_aceito_publica",
+        "tests.test_publicar_contrato.NoPr.test_aceito_vale"
+      ]
+    },
+    {
+      "id": "PC-M3",
+      "guarda": "E900.902: o publicar usa a conferência",
+      "arquivo": "bin/forge-check",
+      "de": "saida = recusa_do_contrato(rel, texto) + validar_documento",
+      "para": "saida = validar_documento",
+      "testes": [
+        "tests.test_publicar_contrato.NoPublicar.test_fora_do_aceito_recusa_sem_chamar_o_gh",
+        "tests.test_publicar_contrato.NoPublicar.test_todo_tipo_de_parecer"
+      ]
+    },
+    {
+      "id": "PC-M4",
+      "guarda": "E900.902: a leitura do pr usa a conferência",
+      "arquivo": "bin/forge-check",
+      "de": "return recusa_do_contrato(rotulo, texto) + saida +",
+      "para": "return saida +",
+      "testes": [
+        "tests.test_publicar_contrato.NoPr.test_fora_do_aceito_nao_vale"
+      ]
+    },
+    {
+      "id": "PC-M5",
+      "guarda": "E900.902: o espaço depois dos dois-pontos é pedido",
+      "arquivo": "bin/forge-check",
+      "de": "re.fullmatch(r\"contrato: \\s*1\\s*\"",
+      "para": "re.fullmatch(r\"contrato:\\s*1\\s*\"",
+      "testes": [
+        "tests.test_publicar_contrato.NoPublicar.test_fora_do_aceito_recusa_sem_chamar_o_gh",
+        "tests.test_publicar_contrato.NoPr.test_fora_do_aceito_nao_vale"
+      ]
+    },
+    {
+      "id": "PC-M6",
+      "guarda": "E900.902: a linha repetida com recuo ou em maiúscula conta",
+      "arquivo": "bin/forge-check",
+      "de": "r\"(?mi)^[^\\w\\n]*contrato[^\\w\\n:]*:.*$\"",
+      "para": "r\"(?m)^contrato:.*$\"",
+      "testes": [
+        "tests.test_publicar_contrato.NoPr.test_fora_do_aceito_nao_vale"
+      ]
+    },
+    {
+      "id": "PC-M7",
+      "guarda": "E900.902: o corpo depois do cabeçalho não conta",
+      "arquivo": "bin/forge-check",
+      "de": ".normalizar(texto), maxsplit=1)[0]\n    linhas",
+      "para": ".normalizar(texto), maxsplit=1)[-1]\n    linhas",
+      "testes": [
+        "tests.test_publicar_contrato.NoPublicar.test_o_corpo_nao_conta",
+        "tests.test_publicar_contrato.NoPr.test_aceito_vale"
+      ]
+    }
+  ]
+}

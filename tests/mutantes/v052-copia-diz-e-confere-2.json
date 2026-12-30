@@ -1,0 +1,36 @@
+{
+  "pedido": "v052-copia-diz-e-confere",
+  "executor": "unittest",
+  "mutantes": [
+    {
+      "id": "DC16",
+      "guarda": "o que há dentro da base e o processo escreve tira a base",
+      "arquivo": "bin/forge-copia",
+      "de": " for e in fechadas) or any(os.access(p, os.W_OK) for p in dentro)",
+      "para": " for e in fechadas) or False",
+      "testes": [
+        "tests.test_copia_diz_e_confere.BaseConferida.test_no_sandbox_a_base_so_vale_sem_escrita_em_nenhum_nivel"
+      ]
+    },
+    {
+      "id": "DC17",
+      "guarda": "o clone sem branch tem nome sugerido no aviso",
+      "arquivo": "bin/forge-copia",
+      "de": "    avisar_o_nome(real, a.branch or \"d2\", a.papel)",
+      "para": "    avisar_o_nome(real, a.branch or \"\", a.papel)",
+      "testes": [
+        "tests.test_copia_diz_e_confere.NomeDaCopia.test_o_clone_sem_branch_tambem_avisa"
+      ]
+    },
+    {
+      "id": "DC18",
+      "guarda": "o nome sugerido no aviso sai da branch",
+      "arquivo": "bin/forge-copia",
+      "de": "    avisar_o_nome(real, a.branch or \"d2\", a.papel)",
+      "para": "    avisar_o_nome(real, None or \"d2\", a.papel)",
+      "testes": [
+        "tests.test_copia_diz_e_confere.NomeDaCopia.test_o_aviso_sugere_um_nome_livre_que_o_hook_aceita"
+      ]
+    }
+  ]
+}

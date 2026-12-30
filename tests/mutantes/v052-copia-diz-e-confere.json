@@ -1,0 +1,156 @@
+{
+  "pedido": "v052-copia-diz-e-confere",
+  "executor": "unittest",
+  "mutantes": [
+    {
+      "id": "DC1",
+      "guarda": "a ajuda diz que o --enviadas troca o critério, não que soma",
+      "arquivo": "bin/forge-copia",
+      "de": "help=\"varrer: no lugar do fim do item, solta a cópia",
+      "para": "help=\"varrer: solta também a cópia",
+      "testes": [
+        "tests.test_copia_diz_e_confere.Ajuda.test_enviadas_diz_que_troca_o_criterio_e_nao_que_soma"
+      ]
+    },
+    {
+      "id": "DC2",
+      "guarda": "sem --papel não há aviso do nome",
+      "arquivo": "bin/forge-copia",
+      "de": "    if papel and re.search(r\"/\\.forge(?:-contrib)?/wt$\", pasta)",
+      "para": "    if re.search(r\"/\\.forge(?:-contrib)?/wt$\", pasta)",
+      "testes": [
+        "tests.test_copia_diz_e_confere.NomeDaCopia.test_sem_papel_ou_fora_da_pasta_das_copias_nao_avisa"
+      ]
+    },
+    {
+      "id": "DC3",
+      "guarda": "só a cópia direto na pasta das cópias, a que o hook confere, ganha o aviso",
+      "arquivo": "bin/forge-copia",
+      "de": "    if papel and re.search(r\"/\\.forge(?:-contrib)?/wt$\", pasta) and not",
+      "para": "    if papel and not",
+      "testes": [
+        "tests.test_copia_diz_e_confere.NomeDaCopia.test_sem_papel_ou_fora_da_pasta_das_copias_nao_avisa"
+      ]
+    },
+    {
+      "id": "DC4",
+      "guarda": "o nome que o hook aceita não ganha o aviso",
+      "arquivo": "bin/forge-copia",
+      "de": " and not re.search(rf\"-{papel}(?:-[0-9]+)?$\", nome):",
+      "para": ":",
+      "testes": [
+        "tests.test_copia_diz_e_confere.NomeDaCopia.test_avisa_exatamente_quando_o_hook_recusaria"
+      ]
+    },
+    {
+      "id": "DC5",
+      "guarda": "o sufixo que não é só um número ganha o aviso",
+      "arquivo": "bin/forge-copia",
+      "de": "not re.search(rf\"-{papel}(?:-[0-9]+)?$\", nome):",
+      "para": "not re.search(rf\"-{papel}(?:-[0-9a-z]+)?$\", nome):",
+      "testes": [
+        "tests.test_copia_diz_e_confere.NomeDaCopia.test_avisa_exatamente_quando_o_hook_recusaria"
+      ]
+    },
+    {
+      "id": "DC6",
+      "guarda": "a sombra confere a base também pelo topo de onde a ferramenta roda",
+      "arquivo": "bin/forge-copia",
+      "de": "base_conferida(url, os.path.dirname(comum), os.path.abspath(topo_corrente()))[0]",
+      "para": "base_conferida(url, os.path.dirname(comum))[0]",
+      "testes": [
+        "tests.test_copia_diz_e_confere.BaseConferida.test_a_sombra_confere_a_base_pelo_topo_tambem_com_o_git_em_outra_pasta"
+      ]
+    },
+    {
+      "id": "DC7",
+      "guarda": "no sandbox, a conferência da base desce abaixo dela",
+      "arquivo": "bin/forge-copia",
+      "de": "                                              or escreve_abaixo(base)):",
+      "para": "                                              or False):",
+      "testes": [
+        "tests.test_copia_diz_e_confere.BaseConferida.test_no_sandbox_a_base_so_vale_sem_escrita_em_nenhum_nivel"
+      ]
+    },
+    {
+      "id": "DC8",
+      "guarda": "as pastas de dentro da base contam",
+      "arquivo": "bin/forge-copia",
+      "de": "for n in (*subs, *arqs)]",
+      "para": "for n in arqs]",
+      "testes": [
+        "tests.test_copia_diz_e_confere.BaseConferida.test_no_sandbox_a_base_so_vale_sem_escrita_em_nenhum_nivel"
+      ]
+    },
+    {
+      "id": "DC9",
+      "guarda": "os arquivos de dentro da base contam",
+      "arquivo": "bin/forge-copia",
+      "de": "for n in (*subs, *arqs)]",
+      "para": "for n in subs]",
+      "testes": [
+        "tests.test_copia_diz_e_confere.BaseConferida.test_no_sandbox_a_base_so_vale_sem_escrita_em_nenhum_nivel"
+      ]
+    },
+    {
+      "id": "DC10",
+      "guarda": "a pasta da base que não se lista conta como escrita",
+      "arquivo": "bin/forge-copia",
+      "de": "return any(not isinstance(e, FileNotFoundError) for e in fechadas) or any(",
+      "para": "return any(",
+      "testes": [
+        "tests.test_copia_diz_e_confere.BaseConferida.test_no_sandbox_a_pasta_da_base_que_nao_se_lista_nao_vale"
+      ]
+    },
+    {
+      "id": "DC11",
+      "guarda": "a base ausente guarda o motivo dela",
+      "arquivo": "bin/forge-copia",
+      "de": "return any(not isinstance(e, FileNotFoundError) for e in fechadas) or",
+      "para": "return bool(fechadas) or",
+      "testes": [
+        "tests.test_copia_diz_e_confere.BaseConferida.test_no_sandbox_a_base_ausente_segue_dita_como_ausente"
+      ]
+    },
+    {
+      "id": "DC12",
+      "guarda": "a vista de antes de a espera ficar completa não conta contra ela",
+      "arquivo": "bin/forge-copia",
+      "de": "        if f.read(len(COMPLETA)).startswith(marca):",
+      "para": "        if True:",
+      "testes": [
+        "tests.test_copia_diz_e_confere.VistaDaEspera.test_espera_completa_vista_em_escrita_ha_8_dias_fica_no_primeiro_erro_e_promove_depois"
+      ]
+    },
+    {
+      "id": "DC13",
+      "guarda": "voltar a ficar em escrita não renova o prazo",
+      "arquivo": "bin/forge-copia",
+      "de": "        if f.read(len(COMPLETA)).startswith(marca):",
+      "para": "        if f.read(len(COMPLETA)) == marca:",
+      "testes": [
+        "tests.test_copia_diz_e_confere.VistaDaEspera.test_tirar_o_registro_depois_nao_renova_o_prazo"
+      ]
+    },
+    {
+      "id": "DC14",
+      "guarda": "o --seco não tira a vista antiga",
+      "arquivo": "bin/forge-copia",
+      "de": "        if not seco:\n            os.unlink(vista, dir_fd=ancoras)",
+      "para": "        if True:\n            os.unlink(vista, dir_fd=ancoras)",
+      "testes": [
+        "tests.test_copia_diz_e_confere.VistaDaEspera.test_o_seco_diz_o_mesmo_e_nao_mexe_na_vista"
+      ]
+    },
+    {
+      "id": "DC15",
+      "guarda": "a espera completa que segue com erro 7 dias ainda sai: o prazo recomeça uma vez só",
+      "arquivo": "bin/forge-copia",
+      "de": "        gravar(vista, marca, ancoras)",
+      "para": "        gravar(vista, b\"\", ancoras)",
+      "testes": [
+        "tests.test_copia_diz_e_confere.VistaDaEspera.test_o_prazo_recomeca_uma_vez_e_o_erro_que_dura_7_dias_ainda_apaga"
+      ]
+    }
+  ]
+}

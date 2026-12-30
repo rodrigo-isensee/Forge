@@ -27,8 +27,8 @@
       "id": "M3",
       "guarda": "o rc combinado é o pior de todas as rodadas, não o da última (sobrevivente no 1.º pedido dá rc 1)",
       "arquivo": "bin/forge-mutante",
-      "de": "return max(principal(g, sha, prazo, processos) for g in grupos.values() if any(d[\"mutantes\"] for _, d in g))",
-      "para": "return [principal(g, sha, prazo, processos) for g in grupos.values() if any(d[\"mutantes\"] for _, d in g)][-1]",
+      "de": "codigo = max(principal(g, sha, prazo, processos) for g in grupos.values() if any(d[\"mutantes\"] for _, d in g))",
+      "para": "codigo = [principal(g, sha, prazo, processos) for g in grupos.values() if any(d[\"mutantes\"] for _, d in g)][-1]",
       "testes": [
         "tests.test_forge_mutante.Execucao.test_sobrevivente_no_primeiro_pedido_da_rc_1_mesmo_com_o_ultimo_limpo"
       ]

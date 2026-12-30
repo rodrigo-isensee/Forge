@@ -12,6 +12,7 @@ from pathlib import Path
 
 sys.path.insert(0, str(Path(__file__).resolve().parent))
 from ambiente_git import sem_manutencao  # noqa: E402
+from apoio_copia_forge_check import copiar_forge_check  # noqa: E402
 from guarda_git import setUpModule, tearDownModule  # noqa: E402,F401
 from test_etapa_do_brief import Base, ambiente_do_git, fc  # noqa: E402
 
@@ -156,7 +157,8 @@ class EscritaDoDestino(Base):
         plugin = self.tmp / "plugin"
         shutil.copytree(HOOKS, plugin / "hooks", ignore=shutil.ignore_patterns("__pycache__"))
         (plugin / "bin").mkdir()
-        for nome in ("forge-check", "forge_erros.py", "forge_pareceres.py"):  # v049 E1.3650: o teto do pedido vem do forge_erros; v052 E900.85: o `ls-remote` do `git()`, do forge_pareceres
+        copiar_forge_check(plugin / "bin")
+        for nome in ("forge_erros.py", "forge_pareceres.py"):  # v049 E1.3650: o teto do pedido vem do forge_erros; v052 E900.85: o `ls-remote` do `git()`, do forge_pareceres
             shutil.copy2(HOOKS.parent / "bin" / nome, plugin / "bin" / nome)
         (plugin / "hooks" / "conformidade.json").write_text("{", encoding="utf-8")
         rc, saida = self.caso("forge-dev:aq", "docs/propostas/x.md", plugin=plugin)

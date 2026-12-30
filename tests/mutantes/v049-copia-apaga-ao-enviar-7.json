@@ -6,8 +6,8 @@
       "id": "M47",
       "guarda": "sem pr_mesclado, nem gh nem git com rede na copia (A1 da seguranca)",
       "arquivo": "bin/forge-copia",
-      "de": "rede or g) if branch and pr_mesclado else None",
-      "para": "rede or g) if branch else None",
+      "de": "rede or lido) if branch and pr_mesclado else None",
+      "para": "rede or lido) if branch else None",
       "testes": [
         "tests.test_forge_copia_varrer.Entregues.test_commit_durante_a_conferencia_fica_sem_gh"
       ]
@@ -16,10 +16,10 @@
       "id": "M48",
       "guarda": "o --entregues avalia sem o PR mesclado (S1 e S2)",
       "arquivo": "bin/forge-copia",
-      "de": "avaliar(real, base, env, comum if entregues else None)",
-      "para": "avaliar(real, base, env, comum if False else None)",
+      "de": "avaliar(real, base, env, comum if entregues else None, seco)",
+      "para": "avaliar(real, base, env, comum if False else None, seco)",
       "testes": [
-        "tests.test_forge_copia_varrer.Entregues.test_config_trocada_depois_da_conferencia_nao_roda_na_copia"
+        "tests.test_forge_copia_varrer.Entregues.test_sem_pr_mesclado_nem_gh_na_copia"
       ]
     },
     {
