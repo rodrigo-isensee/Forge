@@ -3,50 +3,54 @@ tipo: revisao-seguranca
 contrato: 1
 pedido: v052
 branch: melhoria/v052-copia-criada-por-link
-commit: ec5c5d51b5cbf03146f663206513b5722502d340
+commit: a9254f1e1dfd4c5c698385787e988a1c64db4c37
 parecer: aprovado
 revisor: forge:security-engineer
 data: 2026-12-30
 ---
-# Review de segurança: v052-copia-criada-por-link (PR 1992, E900.1011)
+# Review de segurança: v052-copia-criada-por-link (PR 1992, E900.1051, revalidação)
 
 Gatilhos: controle do Forge (`hooks/agentes.py`)
 
-- ci: ec5c5d51b5cbf03146f663206513b5722502d340 verde
+- ci: a9254f1e1dfd4c5c698385787e988a1c64db4c37 verde
 
-afrouxamento real: não. A conferência nova só roda depois que as três anteriores (link, repositório próprio, branch) já aceitaram a cópia, e só pode trocar o aceite por recusa. Nenhuma asserção de teste existente mudou.
+afrouxamento real: não. O delta só troca aceite por recusa: o erro ao examinar os objetos, que liberava, agora recusa. As conferências anteriores (link, repositório próprio, branch) e a leitura das pastas não mudaram; na recusa que já existia, muda só a ordem do texto.
+
+Delta lido: `ec5c5d51b..a9254f1e1`, por `forge-check parecer delta`; no domínio, `hooks/agentes.py` e `tests/test_agentes_copia_por_link.py`.
 
 ## Achados
-- A1 (recomendado) hooks/agentes.py:1027 · erro ao examinar a pasta de objetos (conteúdo malformado ou leitura que falha) sobe até `recusa_da_copia`, que registra e libera. Só o texto fora do UTF-8 recusa. Tratar em `objetos_de_fora` erro de leitura, de valor e de recursão como recusa, com teste.
-- A2 (recomendado) hooks/agentes.py:1015 · não explorável: a cópia que busca objetos sob demanda noutra pasta local não é vista. A ferramenta de cópias não cria essa forma, e quem a cria já escreve na cópia. Dizer o limite na docstring ou recusar quando a origem da busca for pasta local.
 
 ## Sondas
 
-## Respostas do brief
-- **Outra forma de usar objetos de fora:** nas formas comuns, não. As que passam são o erro de leitura (A1) e a busca sob demanda (A2).
-- **O erro de leitura segura o PR?** Não. Severidade baixa: a regra de liberar com registro já existia, antes do PR toda cópia dessas passava, e a conferência é do momento do disparo: quem escreve na cópia pode mudá-la depois. É proteção contra engano, não barreira contra quem controla a cópia. Por ser recomendação sem a marca de não explorável, A1 volta ao autor antes do merge (`R-SEGURANCA`).
-
 ## Detalhe dos achados
-- A1: baixa, esforço P, dono `tech-lead`. Reproduzido no hook inteiro, no disparo (duas causas) e na retomada (uma). O exame acontece em `tem_link` (:1010) e na leitura e resolução das linhas (:1027 a :1037); a guarda precisa cobrir os dois trechos. A pasta que some durante a leitura segue sem recusar, como hoje.
-- A2: informativa, esforço P, dono `tech-lead`. Reproduzido no hook inteiro.
+- A1 fechado (`hooks/agentes.py:1041`): erro de leitura, de valor e de recursão recusam e ficam registrados. Prova: `test_objetos_que_nao_se_examinam_recusam` e `test_pastas_fundas_demais_recusam_e_registram`, mais as sondas abaixo.
+- Byte NUL no caminho, fechado: recusa no disparo e na retomada, na primeira linha ou numa seguinte.
+- A2 fechado: o limite da busca sob demanda está na docstring de `objetos_de_fora` (`hooks/agentes.py:1017`), uma das duas saídas pedidas.
+
+## A pasta que some durante a leitura
+Não foi achado modo de usar esse caminho para liberar o que devia recusar.
+- Cada nível trata só o próprio sumiço (`hooks/agentes.py:1010`): a pasta que some não interrompe a leitura das irmãs, e `info/alternates` é lido depois, à parte.
+- Sem a pasta de objetos inteira, o git não reconhece a cópia, e a conferência anterior recusa.
+- Resta o limite já dito no parecer anterior: a conferência é do momento do disparo, e quem escreve na cópia pode mudá-la durante ou depois. O delta não o amplia.
 
 ## Classe percorrida
-Hook inteiro, em repositório descartável, salvo onde diz leitura.
+Hook inteiro, no disparo e na retomada, em repositório descartável; as linhas de corrida, na função.
 
 | Forma | Resultado |
 |---|---|
-| `info/alternates` para outra cópia: absoluto, relativo, entre aspas, com fim de linha CRLF | recusa |
-| `commondir` para outra cópia ou para o repositório da sessão | recusa, pelo `repositorio_proprio` |
-| `.git` arquivo para pasta de fora ou para outra cópia; worktree de outra cópia | recusa, pelo `repositorio_proprio` |
-| pasta das bases, ou `objects` da base, por link | recusa |
-| `alternates` encadeado dentro da base da ferramenta | aceita; o sandbox não deixa o agente escrever na pasta das bases (conferido), e o `forge-copia` recusa essa base ao criar a cópia (`bin/forge-copia:2877`, leitura) |
-| `http-alternates` | aceita, e o git local não leu objetos por ele |
-| variável de ambiente que aponta objetos | não é da cópia; o `git()` do hook descarta as `GIT_*` herdadas (leitura) |
-| pasta montada | não sondada; por leitura, a conferência não a distingue de pasta comum |
-| clone comum e clone local com arquivos compartilhados por hardlink | aceita, como deve |
+| `alternates` como pasta; `info` como arquivo comum | recusa, não deixa conferir |
+| 1500 pastas aninhadas de verdade | recusa, não deixa conferir |
+| `alternates` como fila, por link quebrado ou fora do UTF-8; link em ciclo | recusa |
+| pasta que some, com `alternates` de fora | recusa |
+| pasta que some, com link numa irmã | recusa |
+| sem a pasta de objetos | recusa, pela conferência anterior |
+| sem a pasta `info`, sem empréstimo | aceita, como deve |
+
+## Fora do delta
+A falha das conferências anteriores aos objetos segue a regra já existente de liberar com registro (`hooks/agentes.py:1073`), igual antes do PR. Não bloqueia; segue no relatório.
 
 ## Provas e ferramentas
 - CI do head: suíte em 10 partes, mutação das duas specs, instalação e catraca verdes; pendente só `bateria (espera parecer)`.
-- Rodado aqui: `tests.test_agentes_copia_por_link` (16 testes, OK) e as sondas da tabela.
-- Falso positivo: `objetos_de_fora` sobre as 356 cópias reais da máquina, só leitura: nenhuma recusada, no máximo 3 ms cada.
-- Riscos aceitos: nenhum. Ferramenta que faltou: `gitleaks`; o diff do hook, do teste e do changelog foi lido inteiro, sem segredo.
+- Rodado aqui: `tests.test_agentes_copia_por_link` (20 testes, OK) e as sondas da tabela.
+- Falso positivo: a conferência sobre as 385 cópias reais da máquina, só leitura: nenhuma recusada, nenhum erro, no máximo 35 ms cada.
+- Riscos aceitos: nenhum. Ferramenta que faltou: `gitleaks`; o delta foi lido inteiro, sem segredo.
