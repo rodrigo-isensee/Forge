@@ -98,7 +98,7 @@
       "guarda": "desvio_do_origin: a config ilegível recusa",
       "arquivo": "bin/forge_pareceres.py",
       "de": "if lidas is None or lidas[1]:",
-      "para": "if lidas and lidas[1]:",
+      "para": "if False or lidas[1]:",
       "testes": [
         "tests.test_selo_e_entrega.Entrega.test_config_que_nao_se_le_recusa_e_copias_sem_origin_sao_iguais"
       ]
@@ -130,7 +130,7 @@
       "guarda": "desvio_do_origin: sem --worktree, só a cópia de quem confere",
       "arquivo": "bin/forge_pareceres.py",
       "de": "for c in copias if c)",
-      "para": "for c in copias)",
+      "para": "for c in copias if True)",
       "testes": [
         "tests.test_selo_e_entrega.Entrega.test_config_que_nao_se_le_recusa_e_copias_sem_origin_sao_iguais"
       ]
@@ -140,7 +140,7 @@
       "guarda": "endereco_do_origin: https e ssh do mesmo repositório são iguais",
       "arquivo": "bin/forge_pareceres.py",
       "de": "return repositorio_da_url(url) or (",
-      "para": "return (",
+      "para": "return False or (",
       "testes": [
         "tests.test_selo_e_entrega.Entrega.test_forge_por_ssh_segue_passando"
       ]

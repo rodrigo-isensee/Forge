@@ -645,8 +645,12 @@ class Entrega(Repositorio):
                 [(copia, motivo)] = pareceres.desvio_do_origin((self.proj, None), self.proj, False)
                 self.assertEqual(copia, str(self.proj))
                 self.assertIn(self.TROCA, motivo)
-        self.git("remote", "remove", "origin")
         self.git_em(self.tmp, "init", "-q", "outra")
+        self.git("config", "url./outro/.insteadOf", "/nenhum/")
+        with mock.patch.dict(os.environ, {"GIT_DIR": str(self.tmp / "outra" / ".git")}):  # a herdada não troca a cópia lida
+            self.assertEqual(len(pareceres.desvio_do_origin((self.proj,), self.proj, False)), 1)
+        self.git("config", "--unset", "url./outro/.insteadOf")
+        self.git("remote", "remove", "origin")
         self.assertEqual(pareceres.desvio_do_origin((self.proj, self.tmp / "outra"), self.proj, False), [])
 
     def test_worktree_dada_com_outro_origin_nao_grava(self):

@@ -1,0 +1,36 @@
+{
+  "pedido": "v052-entrega-endereco-da-copia",
+  "executor": "unittest",
+  "mutantes": [
+    {
+      "id": "M17",
+      "guarda": "repositorio_da_url: a forma lida vira (host, dono, repo)",
+      "arquivo": "bin/forge_pareceres.py",
+      "de": "return m and tuple(x.lower() for x in m.groups())",
+      "para": "return None and tuple(x.lower() for x in m.groups())",
+      "testes": [
+        "tests.test_selo_e_entrega.Entrega.test_forge_por_ssh_segue_passando"
+      ]
+    },
+    {
+      "id": "M18",
+      "guarda": "desvio_do_origin: a variável GIT_* herdada não troca a cópia lida",
+      "arquivo": "bin/forge_pareceres.py",
+      "de": "trazer senha.\"\"\"\n    env = {k: v for k, v in os.environ.items() if not k.startswith(\"GIT_\")}",
+      "para": "trazer senha.\"\"\"\n    env = {k: v for k, v in os.environ.items() if True}",
+      "testes": [
+        "tests.test_selo_e_entrega.Entrega.test_config_que_nao_se_le_recusa_e_copias_sem_origin_sao_iguais"
+      ]
+    },
+    {
+      "id": "M19",
+      "guarda": "desvio_do_origin: no Forge vale o repositório do manifesto, não o da cópia principal",
+      "arquivo": "bin/forge_pareceres.py",
+      "de": "    if forge:\n        url = json",
+      "para": "    if False:\n        url = json",
+      "testes": [
+        "tests.test_selo_e_entrega.Entrega.test_forge_com_origin_de_outro_repositorio_nao_grava"
+      ]
+    }
+  ]
+}
