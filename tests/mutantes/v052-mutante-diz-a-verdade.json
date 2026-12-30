@@ -71,6 +71,36 @@
       "testes": [
         "tests.test_forge_mutante_log_branch.LogPorBranch.test_dois_itens_com_o_mesmo_tmpdir_gravam_logs_distintos_cada_um_com_a_sua_prova"
       ]
+    },
+    {
+      "id": "DV-M8",
+      "guarda": "com --base, o equivalente declarado roda com todos os testes",
+      "arquivo": "bin/forge-mutante",
+      "de": "    if \"equivalente\" in m:\n        return m\n",
+      "para": "    if False:\n        return m\n",
+      "testes": [
+        "tests.test_mutante_diz_a_verdade.CorteDosTestes.test_equivalente_que_um_teste_fora_do_diff_mata_e_invalido"
+      ]
+    },
+    {
+      "id": "DV-M9",
+      "guarda": "com --base, o mutante de várias trocas leva os testes inteiros",
+      "arquivo": "bin/forge-mutante",
+      "de": "if len(trocas(m)) > 1 else {})}",
+      "para": "if False else {})}",
+      "testes": [
+        "tests.test_mutante_diz_a_verdade.CorteDosTestes.test_par_que_um_teste_fora_do_diff_mata_sozinho_e_invalido"
+      ]
+    },
+    {
+      "id": "DV-M10",
+      "guarda": "o controle do mutante de várias trocas roda os testes inteiros",
+      "arquivo": "bin/forge-mutante",
+      "de": "    inteiros = testes_inteiros(m)\n",
+      "para": "    inteiros = m[\"testes\"]\n",
+      "testes": [
+        "tests.test_mutante_diz_a_verdade.CorteDosTestes.test_varias_trocas_com_teste_fora_do_diff_vermelho_sem_a_troca_e_controle_vermelho"
+      ]
     }
   ]
 }

@@ -34,7 +34,8 @@ Uso: forge-mutante SPEC [SPEC ...] [--rev REV] [--base SHA] [--ids M1,M2] [--pra
            `apoio de teste no diff: <arquivos>`. Nenhum no diff, ou SHA que não é commit: saída 2. H5: dos mutantes que
            rodam, os `testes` ficam só os dos módulos que `forge-testes --listar` aponta para os caminhos do diff
            (`testes fora dos módulos do diff: <id> · <testes>`); sem plano dirigido (suíte completa, erro) ou sem
-           nenhum teste do mutante nesses módulos, os testes declarados rodam inteiros. A 1.ª rodada do QA é a spec
+           nenhum teste do mutante nesses módulos, os testes declarados rodam inteiros. O corte não alcança o equivalente
+           declarado nem, no mutante de várias trocas, o controle e cada par sozinho. A 1.ª rodada do QA é a spec
            inteira, sem --base; a --base serve só à revalidação, com SHA = o head que o QA já aprovou, e o parecer
            confere a linha `base=` da saída contra esse head.
   --ids M1,M2  com SPEC, roda só os mutantes destes ids (o resto da spec não roda; a linha `só os ids: ...` diz quais);
@@ -1671,27 +1672,28 @@ def provar(m, sha, raiz, trabalho, prazo, controles):
         linha, valido = linha_do_equivalente(sha, m)
         return linha, 0 if valido else 2, False
     copia = trabalho / m["id"]
+    inteiros = testes_inteiros(m)
     montar_copia(raiz, copia, sha)
 
     def controle():  # mesmo commit e mesmos testes: o controle dá o mesmo resultado
-        registro = rodar(copia, m["testes"], trabalho / f"controle-{m['id']}.jsonl", prazo,
+        registro = rodar(copia, inteiros, trabalho / f"controle-{m['id']}.jsonl", prazo,
                          trabalho / f"pyc-controle-{m['id']}", estouro=PRAZO_ESTOURADO)
         if registro == PRAZO_ESTOURADO:
             return PRAZO_ESTOURADO
-        resultado = None if registro is None else veredito(m["testes"], registro)
+        resultado = None if registro is None else veredito(inteiros, registro)
         if resultado is None:
             return "sem veredito"
-        marcados = marcados_de(m["testes"], registro)  # sob o mutante, passar viraria falha e contaria como morte
+        marcados = marcados_de(inteiros, registro)  # sob o mutante, passar viraria falha e contaria como morte
         if marcados:
             return f"{MARCADO}{', '.join(marcados)} (a falha é esperada: não mata nem deixa sobreviver)"
         # o pulo decide-se no mutante; a lista dos caídos fica com o estado: o controle reusado mostra a mesma
         return "ok" if resultado[0] in ("sobreviveu", "sem veredito") else "vermelho\n" + caidos_de(registro)
 
-    estado, _, caidos = controles.obter(tuple(m["testes"]), controle).partition("\n")
+    estado, _, caidos = controles.obter(tuple(inteiros), controle).partition("\n")
     if estado.startswith(MARCADO):
         return f"{m['id']} · sem veredito · {m['arquivo']} · {estado}", 2, False
     if estado != "ok":
-        fora = [t for t in m["testes"] if not teste_no_commit(sha, t)] if estado == "vermelho" else []
+        fora = [t for t in inteiros if not teste_no_commit(sha, t)] if estado == "vermelho" else []
         aviso = f" · teste fora do commit {sha[:12]}: {', '.join(fora)} (commite o teste e rode de novo)" if fora else ""
         aviso += caidos + motivo_sem_registro(estado, prazo)
         return f"{m['id']} · {'controle vermelho' if estado == 'vermelho' else 'sem veredito'} · {m['arquivo']}{aviso}", 2, False
@@ -1719,10 +1721,15 @@ def provar(m, sha, raiz, trabalho, prazo, controles):
     return texto, {"inválido": 2, "sobreviveu": 1}.get(classe, 0), True
 
 
+def testes_inteiros(m):
+    """Os `testes` da spec, sem o corte do --base (`limitar`): os do controle e os de cada par sozinho."""
+    return m.get("testes_inteiros", m["testes"])
+
+
 def par_que_nao_sobrevive(m, sha, copia, trabalho, prazo):
-    """MUTANTE-VARIAS-TROCAS: roda cada par do mutante sozinho, na mesma cópia restaurada e com os mesmos testes. O
-    motivo de inválido do primeiro par que não sobrevive sozinho, ou None se todos sobrevivem."""
-    alvo, original, testes = alvo_seguro(copia, m["arquivo"]), ler_no_commit(sha, m["arquivo"]), m["testes"]
+    """MUTANTE-VARIAS-TROCAS: roda cada par do mutante sozinho, na mesma cópia restaurada e com os testes da spec,
+    sem o corte do --base. O motivo de inválido do primeiro par que não sobrevive sozinho, ou None se todos sobrevivem."""
+    alvo, original, testes = alvo_seguro(copia, m["arquivo"]), ler_no_commit(sha, m["arquivo"]), testes_inteiros(m)
     for n, (de, para) in enumerate(trocas(m), 1):
         gravar(alvo, original)
         _, motivo = mutar(copia, {**m, "de": de, "para": para})
@@ -1955,13 +1962,16 @@ def modulos_candidatos(ident):
 
 
 def limitar(m, modulos):
-    """H5: o mutante só com os `testes` dos `modulos` do plano; sem nenhum deles (ou com todos), fica como está."""
+    """H5: o mutante só com os `testes` dos `modulos` do plano; sem nenhum deles (ou com todos), fica como está.
+    O equivalente não se corta: o teste de fora pode desmenti-lo. O de várias trocas leva também os `testes_inteiros`."""
+    if "equivalente" in m:
+        return m
     testes = m.get("testes", [])
     dentro = [t for t in testes if modulos_candidatos(t) & modulos]
     if not dentro or len(dentro) == len(testes):
         return m
     print(f"testes fora dos módulos do diff: {m['id']} · {', '.join(sorted(set(testes) - set(dentro)))}")
-    return {**m, "testes": dentro}
+    return {**m, "testes": dentro, **({"testes_inteiros": testes} if len(trocas(m)) > 1 else {})}
 
 
 def pedir_a_vez(raiz, pasta):

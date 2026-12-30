@@ -3,8 +3,10 @@ pasta limpa. Specs de brinquedo em repositórios descartáveis; subprocesso com 
 import importlib.machinery
 import importlib.util
 import io
+import json
 import os
 import signal
+import subprocess
 import sys
 import tempfile
 import threading
@@ -14,6 +16,7 @@ from pathlib import Path
 from unittest import mock
 
 sys.path.insert(0, str(Path(__file__).resolve().parent))
+from ambiente_git import sem_manutencao  # noqa: E402
 from guarda_git import setUpModule, tearDownModule  # noqa: E402,F401  (guarda do .git/config comum)
 
 FERRAMENTA = Path(__file__).resolve().parent.parent / "bin" / "forge-mutante"
@@ -166,6 +169,77 @@ class LogDeProvaCortado(unittest.TestCase):
         self.log.write_text("head=" + "1" * 40 + "\nbranch=melhoria/a\nrc=0\n", encoding="utf-8")
         self.assertEqual(self.da_branch(), (self.log, "melhoria/a"))
         self.assertEqual(self.gravar()[::2], (0, True))
+
+
+class CorteDosTestes(unittest.TestCase):
+    """Com --base, o corte dos testes não tira o que desmente o mutante: o equivalente roda inteiro; o de varias trocas é
+    morto pelos testes do diff, com o controle e cada par sozinho nos testes inteiros."""
+    LIB = "def limite(x):\n    a = x > 10\n    b = x > 20\n    return 2 if a or b else 0\n"
+    CARGA = ("import runpy\nimport unittest\nfrom pathlib import Path\n\n"
+             "limite = runpy.run_path(str(Path(__file__).resolve().parent.parent / 'bin' / 'lim.py'))['limite']\n\n\n"
+             "class T(unittest.TestCase):\n    def test_t(self):\n        self.assertEqual(limite({}), {})\n")
+    DO_DIFF = "tests.test_lim.T.test_t"
+
+    def setUp(self):
+        self._t = tempfile.TemporaryDirectory()
+        self.addCleanup(self._t.cleanup)
+        base = Path(self._t.name)
+        self.dir, self.tmp = base / "repo", base / "tmp"
+        self.tmp.mkdir()
+        self.env = sem_manutencao({"PATH": os.environ.get("PATH", "/usr/bin:/bin"), "HOME": str(self.tmp), "LC_ALL": "C.UTF-8",
+                                   "TMPDIR": str(self.tmp), "FORGE_ENTRADA": "push", "GIT_CONFIG_GLOBAL": "/dev/null",
+                                   "GIT_CONFIG_SYSTEM": "/dev/null", "GIT_AUTHOR_NAME": "t", "GIT_AUTHOR_EMAIL": "t@t",
+                                   "GIT_COMMITTER_NAME": "t", "GIT_COMMITTER_EMAIL": "t@t"})
+        for nome, texto in (("bin/lim.py", self.LIB), ("tests/test_lim.py", self.CARGA.format(50, 2)),
+                            ("tests/test_b15.py", self.CARGA.format(15, 2)), ("tests/test_b25.py", self.CARGA.format(25, 2)),
+                            ("tests/test_verm.py", self.CARGA.format(5, 9)), ("tests/test_forge.py", "import unittest\n"),
+                            (".gitignore", ".forge\n")):
+            (self.dir / nome).parent.mkdir(parents=True, exist_ok=True)
+            (self.dir / nome).write_text(texto, encoding="utf-8")
+        self.git("init", "-q", "-b", "develop")
+        self.git("add", "-A")
+        self.git("commit", "-qm", "base")
+        self.base = self.git("rev-parse", "HEAD").strip()
+        (self.dir / "bin" / "lim.py").write_text(self.LIB + "# mudou\n", encoding="utf-8")
+        self.git("commit", "-qam", "lim")
+
+    def git(self, *args):
+        return subprocess.run(["git", *args], cwd=self.dir, env=self.env, capture_output=True, text=True, check=True).stdout
+
+    def dirigida(self, m):
+        """(código, stdout) da spec só com o mutante `m`, dirigida pelo --base."""
+        spec = Path(self._t.name) / "spec.json"
+        spec.write_text(json.dumps({"pedido": "x", "mutantes": [m]}), encoding="utf-8")
+        r = subprocess.run([sys.executable, "-I", str(FERRAMENTA), str(spec), "--base", self.base], cwd=self.dir, env=self.env,
+                           capture_output=True, text=True, timeout=300)
+        return r.returncode, r.stdout + r.stderr
+
+    def varias(self, fora, a="a = False", b="b = False"):
+        return mutante(de=["a = x > 10", "b = x > 20"], para=[a, b], arquivo="bin/lim.py", testes=(self.DO_DIFF, fora))
+
+    def test_equivalente_que_um_teste_fora_do_diff_mata_e_invalido(self):
+        falso = mutante(de="a = x > 10", para="a = x > 18", arquivo="bin/lim.py", testes=(self.DO_DIFF, "tests.test_b15.T.test_t"),
+                        equivalente="declarado equivalente sem ser, para o teste")
+        codigo, saida = self.dirigida(falso)
+        self.assertEqual(codigo, 2, saida)
+        self.assertIn("M1 · inválido · bin/lim.py:2 · declarado equivalente, mas os testes listados o matam", saida)
+        self.assertNotIn("testes fora dos módulos do diff", saida)
+
+    def test_par_que_um_teste_fora_do_diff_mata_sozinho_e_invalido(self):
+        codigo, saida = self.dirigida(self.varias("tests.test_b15.T.test_t"))
+        self.assertEqual(codigo, 2, saida)
+        self.assertIn("o par 1 morre sozinho", saida)
+
+    def test_varias_trocas_com_teste_fora_do_diff_vermelho_sem_a_troca_e_controle_vermelho(self):
+        codigo, saida = self.dirigida(self.varias("tests.test_verm.T.test_t"))
+        self.assertEqual(codigo, 2, saida)
+        self.assertIn("M1 · controle vermelho", saida)
+
+    def test_varias_trocas_que_os_testes_do_diff_nao_matam_seguem_sobrevivendo(self):  # só aperta: hoje também é 1
+        codigo, saida = self.dirigida(self.varias("tests.test_b25.T.test_t", a="a = x > 26", b="b = x > 30"))
+        self.assertEqual(codigo, 1, saida)
+        self.assertIn("M1 · sobreviveu", saida)
+        self.assertIn("testes fora dos módulos do diff: M1 · tests.test_b25.T.test_t", saida)
 
 
 if __name__ == "__main__":
