@@ -15,11 +15,11 @@ from pathlib import Path
 from unittest import mock
 
 sys.path.insert(0, str(Path(__file__).resolve().parent))  # tests/ no caminho também no modo `tests.<módulo>`
-from ambiente_git import sem_manutencao  # noqa: E402
+from ambiente_git import remoto_sem_manutencao, sem_manutencao  # noqa: E402
 from test_forge import carregar_forge_check  # noqa: E402
 
 STATUS = ("status", "--porcelain", "--ignore-submodules=dirty")
-OUTRO_DONO = {"GIT_TEST_ASSUME_DIFFERENT_OWNER": "1"}
+OUTRO_DONO = {"GIT_TEST_ASSUME_DIFFERENT_OWNER": "1", "GIT_CONFIG_NOSYSTEM": "1"}  # a config de sistema do CI aceita qualquer dono
 
 
 class Base(unittest.TestCase):
@@ -228,6 +228,14 @@ class RecusasDoGit(Base):
         self.assertEqual(self.recusa(em=fora), "")
         self.assertEqual(self.ler("hash-object", "--no-filters", "--", str(self.isca), em=fora)[0], 0)  # não precisa de repositório
 
+    def test_init_cria_o_repositorio_e_a_leitura_seguinte_o_ve(self):
+        """O `forge-mutante --trecho` cria a cópia temporária por aqui: a pasta que ainda não é repositório não o impede."""
+        nova = self.tmp / "nova"
+        nova.mkdir()
+        self.assertEqual(self.ler("init", "-q", em=nova), (0, "", ""))
+        (nova / "n").write_text("n", encoding="utf-8")
+        self.assertEqual(self.ler(*STATUS, em=nova)[:2], (0, "?? n"))
+
 
 class RecusasNovas(Base):
     """Os três formatos que a pasta neutra não cobre: 128 com a correção no stderr, e a rede segue."""
@@ -257,6 +265,7 @@ class RecusasNovas(Base):
     def test_repositorio_nu(self):
         nu = self.tmp / "nu.git"
         self.cru("clone", "-q", "--bare", self.rep, nu, em=self.tmp)
+        remoto_sem_manutencao(nu)
         self.confere(nu, "diff", "--name-only", "HEAD", "HEAD")
 
 

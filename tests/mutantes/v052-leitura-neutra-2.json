@@ -86,8 +86,8 @@
       "id": "LN-M27",
       "guarda": "GIT_SEM_FILTRO: o worktree list lê a pasta comum verdadeira",
       "arquivo": "bin/forge-check",
-      "de": "\"name-rev\", \"worktree\"}",
-      "para": "\"name-rev\"}",
+      "de": "\"name-rev\", \"worktree\", \"init\"}",
+      "para": "\"name-rev\", \"init\"}",
       "testes": ["tests.test_leitura_neutra.CopiaComum.test_worktree_ligada_e_refs_empacotadas"]
     },
     {
@@ -105,6 +105,14 @@
       "de": "origem / \"forge_git.py\", ",
       "para": "",
       "testes": ["tests.test_apoio_copia_forge_check.CopiarForgeCheck.test_sem_origem_copia_os_de_bin"]
+    },
+    {
+      "id": "LN-M30",
+      "guarda": "GIT_SEM_FILTRO: o init roda na pasta que ainda não é repositório",
+      "arquivo": "bin/forge-check",
+      "de": "\"worktree\", \"init\"}",
+      "para": "\"worktree\"}",
+      "testes": ["tests.test_leitura_neutra.RecusasDoGit.test_init_cria_o_repositorio_e_a_leitura_seguinte_o_ve"]
     }
   ]
 }

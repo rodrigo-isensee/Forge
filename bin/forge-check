@@ -663,7 +663,7 @@ GIT_SEM_TRANSPORTE = {"GIT_ALLOW_PROTOCOL": "none", "GIT_NO_LAZY_FETCH": "1"}
 # pulam a leitura da config, que dobraria os processos dos hooks (teto do corpus). Opção global antes do subcomando, ou subcomando fora da lista, lê (na dúvida, zera).
 GIT_SEM_FILTRO = {"rev-parse", "rev-list", "merge-base", "cat-file", "show", "branch", "log", "ls-tree", "for-each-ref", "grep",
                   "config", "symbolic-ref", "remote", "ls-remote", "check-ref-format", "ls-files", "diff-tree", "show-ref",
-                  "name-rev", "worktree"}  # literal, sem chamada na carga do módulo (teto do corpus); do `worktree`, só o `list`
+                  "name-rev", "worktree", "init"}  # literal, sem chamada na carga do módulo (teto do corpus); do `worktree`, só o `list`; o `init` cria a pasta, não a lê
 GIT_FILTROS_LIDOS = {}  # (raiz, ambiente) -> opções: uma leitura por pasta no processo (o hook dura segundos)
 GIT_ESPELHOS = {}  # (False, a mesma chave) -> o `Espelho` dela: a rede (True) fica fora, porque o `fetch` grava na cópia
 
