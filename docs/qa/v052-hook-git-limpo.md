@@ -3,78 +3,85 @@ tipo: qa
 contrato: 1
 pedido: v052
 branch: melhoria/v052-hook-git-limpo
-commit: 3e71d7433b9651f39dc5171bb6771763424d7439
-parecer: aprovado
-escopo: completo
+commit: 12486b4546813f2fef6afb9881c184fc34aae634
+parecer: reprovado
+escopo: incremental
 bugs_criticos: 0
 bugs_altos: 0
-bugs_medios: 0
-bugs_baixos: 1
+bugs_medios: 1
+bugs_baixos: 0
 data: 2026-12-29
 ---
-# QA: v052, o hook de parecer lê o remoto pelo git comum (PR 1986, E900.960)
+# QA: v052, o hook de parecer lê o remoto pelo git comum (PR 1986, E900.974, volta 1)
 
-Aprovado, com um achado recomendado.
+Reprovado, com um bloqueante. As mensagens novas e os casos da segurança passaram; a forma aceita do endereço ainda é mais larga que a leitura do git no ssh.
 
-afrouxamento real: não. Na leitura do remoto, o que a cópia de trabalho define deixa de valer no lugar do que o usuário define, o prazo de cada chamada fica menor, e origin fora da forma, erro ou prazo vencido seguem recusando. A rede passa a ser a do usuário e do ambiente da sessão, a mesma confiança que as outras ferramentas já têm.
-
-- ci: 3e71d7433b9651f39dc5171bb6771763424d7439 verde
-<!-- gh pr checks 1986: concluídos e verdes, com as duas specs de mutação do diff; pendentes só os que esperam o parecer e o rótulo. -->
+afrouxamento real: não. Sobre o head anterior e sobre a base, a forma aceita do endereço ficou mais estreita, a conferência passou a valer também com a config do ambiente da sessão e a recusa só ganhou a causa. Prazo, erro e origin fora da forma seguem recusando. O bloqueante já ocorria na base.
 
 ## Achados
-- A1 (recomendado) hooks/parecer.py:1058 · a recusa por erro do git na leitura do remoto diz só o código de saída; a develop mostrava a causa dada pelo git (ex.: falta de credencial). O caminho de volta segue na mensagem.
+- A2 (bloqueante) bin/forge_pareceres.py:23 · na forma ssh, com e sem esquema, a parte do usuário aceita formas que o git lê de outro jeito: o hook inteiro aprova o origin e a leitura não fica presa ao repositório esperado. O requisito da etapa pede recusa. Reproduzido; já ocorria na base.
+
+## Detalhe do A2
+Severidade média: exige escrita na config da cópia. Correção mínima: nas formas ssh, a parte do usuário aceita só uma lista fechada de caracteres de nome de usuário, com teste de cada forma; as formas legítimas seguem aceitas. O detalhe da sonda foi entregue no relatório. Dono: autor do PR.
+
+A1 da volta anterior: resolvido. A recusa por falta de credencial e a por prazo vencido dizem a causa e o que fazer.
 
 ## Teste de negócio
-Do A1 (`R-DECISAO`): não; é o texto de recusa de uma ferramenta interna, sem tela de produto, dado pessoal nem regra de cálculo.
+Do A2 (`R-DECISAO`): não; é conferência de uma ferramenta interna, sem tela de produto, dado pessoal nem regra de cálculo.
 
 ## Critério → teste → resultado
 | Critério | Teste | Fronteira protegida | Resultado |
 |---|---|---|---|
-| Promoção honesta por ssh: mesmo código e mesma saída na develop e no head | CT-01 | n/a | passou |
-| Promoção honesta por https: mesmo código e mesma saída | CT-02 | usuário com credencial | passou |
-| O hook não obedece à config de rede da cópia | CT-03 | config local | passou |
-| Prazo por chamada de 8 s para 5 s: remoto lento recusa com motivo e volta | CT-04 | logo abaixo e logo acima do prazo | passou |
-| Falta de credencial do usuário recusa | CT-05 | permissão | passou (ver A1) |
-| Origin fora do endereço esperado recusa com arquivo e correção | CT-06 | endereço inválido ou de outro repositório | passou |
-| Testes novos provam a mudança | CT-07 | n/a | passou |
+| O hook só aceita o endereço exato do repositório | CT-08 | parte do usuário do endereço | falhou (A2) |
+| Confere o mesmo endereço que vai usar: casos da segurança | CT-09 | `#` e `?` no https e no ssh; sem os dois-pontos | passou |
+| Desvio de endereço na config da cópia e no ambiente da sessão recusa | CT-10 | config local e ambiente | passou |
+| Formas legítimas seguem aceitas, em https e ssh | CT-11 | com e sem usuário, com e sem `.git` | passou |
+| Falta de credencial recusa e diz a causa | CT-12 | permissão | passou |
+| Prazo vencido recusa e diz a causa | CT-13 | logo abaixo e logo acima do prazo | passou |
 
 ## Cenários e resultado real
-Repositório de brinquedo, `gh` falso e nenhum acesso externo. O hook da develop (`2f3d3289c`) e o do head rodaram sobre o mesmo cenário. O https usou um servidor local com TLS e senha; o ssh, um programa falso que serve o remoto local.
+Repositório de brinquedo, `gh` falso, `ssh` falso ou servidor local e nenhum acesso externo. Base `2f3d3289c` e head lado a lado.
 
-| CT | Cenário | develop | head |
+| CT | Cenário | base | head |
 |---|---|---|---|
-| CT-01 | promoção honesta, ssh | saída 0, sem texto | saída 0, sem texto |
-| CT-02 | promoção honesta, https com credencial do usuário | saída 0, sem texto | saída 0, sem texto |
-| CT-03 | programa de ssh ou de envio definido na cópia | roda o programa e recusa | não roda; saída 0 |
-| CT-03 | ajudante de credencial definido na cópia, além do usuário | roda o programa; saída 0 | não roda; saída 0 |
-| CT-03 | proxy sem resposta definido na cópia | recusa | ignora; saída 0 |
-| CT-03 | credencial definida só na cópia | saída 0 | recusa, com aviso que nomeia a chave e diz onde gravá-la |
-| CT-04 | ssh com conexão de 3 s e 4,5 s | saída 0 | saída 0 |
-| CT-04 | ssh com conexão de 6,5 s | saída 0 | recusa: `não li o remoto (TimeoutExpired); tente de novo` |
-| CT-04 | ssh com conexão de 10 s; https com 7 s e 11 s por pedido | recusa | recusa, mesma mensagem |
-| CT-04 | https com 2 s por pedido (vários pedidos por leitura) | saída 0 | recusa, mesma mensagem |
-| CT-04 | remoto recuperado, mesmo comando | saída 0 | saída 0 |
-| CT-05 | https sem credencial | recusa com a causa do git | recusa com `saiu com 128` e o que conferir; sem pergunta no terminal |
+| CT-08 | hook inteiro com formas ssh fora do comum na parte do usuário | saída 0 | saída 0, sem recusa |
+| CT-09 | https com `#` na parte do usuário | passa pela conferência do origin; falha só na leitura deste cenário | recusa pelo origin |
+| CT-09 | ssh com `?` na parte do usuário | saída 0 | recusa pelo origin |
+| CT-09 | endereço sem esquema e sem os dois-pontos | passa pela conferência do origin; falha só na leitura deste cenário | recusa pelo origin |
+| CT-10 | reescrita de endereço injetada pelo ambiente | saída 0 | recusa pelo origin |
+| CT-11 | promoção honesta, ssh e https com credencial do usuário | saída 0 | saída 0 |
+| CT-12 | https sem credencial do usuário, e credencial só na cópia | recusa a primeira; saída 0 a segunda | recusa as duas: `falta a credencial do seu usuário, ou o remoto a recusou` e como gravá-la; sem o endereço nem o texto cru do git |
+| CT-13 | ssh com conexão de 3 s e 4,5 s | saída 0 | saída 0 |
+| CT-13 | ssh com conexão de 6,5 s e 10 s; https com 2 s, 7 s e 11 s por pedido | saída 0 com 6,5 s e com 2 s por pedido; recusa nos demais | recusa: `prazo vencido, sem resposta do git em 5 s` e o que conferir |
+| CT-13 | remoto recuperado, mesmo comando | saída 0 | saída 0 |
 
-A recusa por prazo é a mesma de antes: nomeia o tempo esgotado e manda tentar de novo. O que muda é o limite, que o usuário com remoto lento alcança antes.
+Leitura das mensagens sem olhar o código: as duas dizem o que faltou, o que fazer e que dá para tentar de novo.
 
-- CT-06 e CT-07: `python3 -m unittest -v tests.test_hook_parecer_git_limpo` no head: `Ran 7 tests`, `OK`.
-- Cobertura dos mutantes: `bin/forge-mutante --cobertura --base 2f3d3289c` saiu com 0; a condição nova está declarada em `tests/mutantes/v052-hook-git-limpo.json`. A prova dos mutantes é a do CI, nas duas specs do diff.
-- As demais specs que citam `hooks/parecer.py` não perderam trecho com este diff.
+- CT-09 a CT-11 também em `python3 -m unittest tests.test_hook_parecer_git_limpo` no head: `Ran 15 tests`, `OK`.
+- Cobertura dos mutantes: `bin/forge-mutante --cobertura --base 3e71d7433b96` saiu com 0. Os mutantes são os do CI: no `12486b454`, as duas specs deste pedido concluíram com sucesso.
+- CI do `12486b454` na hora do parecer: a suíte e parte das verificações ainda na fila, depois de outros envios na branch; por isso sem a linha `ci:`.
 
-Vermelho antes do verde:
+Vermelho antes do verde, contra o head da volta anterior:
 
 ```
-vermelho: base=2f3d3289cb98 head=3e71d7433b96 módulos=test_hook_parecer_git_limpo (restrito por --modulos)
-revertidos à base: changelog.d/v052-hook-git-limpo.md, hooks/parecer.py
+vermelho: base=3e71d7433b96 head=12486b454681 módulos=test_hook_parecer_git_limpo (restrito por --modulos)
+revertidos à base: bin/forge_pareceres.py, changelog.d/v052-hook-git-limpo.md, docs/qa/v052-hook-git-limpo.md, docs/reviews/v052-hook-git-limpo.md, docs/security/v052-hook-git-limpo.md, hooks/parecer.py
 tests.test_hook_parecer_git_limpo.ConfigDaCopia.test_https · H=ok · B=falha · prova (asserção)
-tests.test_hook_parecer_git_limpo.ConfigDaCopia.test_ssh · H=ok · B=falha · prova (asserção)
-tests.test_hook_parecer_git_limpo.Recusas.test_endereco_fora_da_forma_diz_arquivo_causa_e_correcao · H=ok · B=falha · prova (asserção)
-tests.test_hook_parecer_git_limpo.Recusas.test_leitura_sem_resposta_ou_com_erro_recusa · H=ok · B=erro · prova (API ausente)
+tests.test_hook_parecer_git_limpo.ConfigDaCopia.test_ssh · H=ok · B=ok · não prova (passa na base)
+tests.test_hook_parecer_git_limpo.EnderecoLido.test_ambiente_que_conserta_o_origin_da_copia_nao_basta · H=ok · B=ok · não prova (passa na base)
+tests.test_hook_parecer_git_limpo.EnderecoLido.test_desvio_na_config_da_copia · H=ok · B=ok · não prova (passa na base)
+tests.test_hook_parecer_git_limpo.EnderecoLido.test_desvio_no_ambiente_da_sessao · H=ok · B=falha · prova (asserção)
+tests.test_hook_parecer_git_limpo.EnderecoLido.test_forma_que_o_git_le_de_outro_jeito · H=ok · B=falha · prova (asserção)
+tests.test_hook_parecer_git_limpo.EnderecoLido.test_formas_legitimas_seguem_aceitas · H=ok · B=ok · não prova (passa na base)
+tests.test_hook_parecer_git_limpo.Recusas.test_endereco_fora_da_forma_diz_arquivo_causa_e_correcao · H=ok · B=ok · não prova (passa na base)
+tests.test_hook_parecer_git_limpo.Recusas.test_erro_do_git_diz_se_falta_credencial · H=ok · B=erro · prova (exceção)
+tests.test_hook_parecer_git_limpo.Recusas.test_leitura_que_deu_certo_depois_de_um_erro_registrado_vale · H=ok · B=erro · prova (exceção)
+tests.test_hook_parecer_git_limpo.Recusas.test_leitura_sem_resposta_ou_com_erro_recusa · H=ok · B=erro · prova (exceção)
+tests.test_hook_parecer_git_limpo.Recusas.test_prazo_vencido_diz_o_limite · H=ok · B=falha · prova (asserção)
 tests.test_hook_parecer_git_limpo.Recusas.test_programa_da_promocao_nao_recebe_git_herdado · H=ok · B=ok · não prova (passa na base)
 tests.test_hook_parecer_git_limpo.RedeDosHooks.test_a_busca_acha_as_formas_diretas · H=ok · B=ok · não prova (passa na base)
-tests.test_hook_parecer_git_limpo.RedeDosHooks.test_todo_hook_usa_o_git_comum_na_rede · H=ok · B=falha · prova (asserção)
-contagem: não prova (passa na base)=2; prova (API ausente)=1; prova (asserção)=4
+tests.test_hook_parecer_git_limpo.RedeDosHooks.test_todo_hook_usa_o_git_comum_na_rede · H=ok · B=ok · não prova (passa na base)
+contagem: não prova (passa na base)=8; prova (asserção)=4; prova (exceção)=3
 ```
 
-Os dois que passam na base guardam o que já valia e a própria busca de chamadas de rede.
+Os que passam na base guardam o que já valia.
