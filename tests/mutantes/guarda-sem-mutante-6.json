@@ -56,8 +56,8 @@
       "id": "M39",
       "guarda": "a spec do diff e lida com o teto proprio",
       "arquivo": "bin/forge-mutante",
-      "de": "dados = json.loads(fonte(arquivo, ler_no_commit(rev, arquivo), MAXIMO_DA_SPEC))",
-      "para": "dados = json.loads(fonte(arquivo, ler_no_commit(rev, arquivo)))",
+      "de": "texto = fonte(spec, dados, MAXIMO_DA_SPEC)",
+      "para": "texto = fonte(spec, dados)",
       "testes": [
         "tests.test_forge_mutante.Cobertura.test_spec_acima_do_teto_de_64_kib_e_entrada_invalida"
       ]

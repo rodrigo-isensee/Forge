@@ -3,7 +3,7 @@ tipo: qa
 contrato: 1
 pedido: v052
 branch: melhoria/v052-copia-ensaio-e-sinal
-commit: 6a97cac747e7fe1f5ee90ea4419060fcfe9dbe2f
+commit: ffb4674800e0339d0c3f744b716f85c115f14b36
 parecer: aprovado
 escopo: incremental
 bugs_criticos: 0
@@ -12,13 +12,25 @@ bugs_medios: 0
 bugs_baixos: 0
 data: 2026-12-30
 ---
-# QA: v052, ensaio da limpeza de cópias (E900.1055, PR 1993)
+# QA: v052, ensaio da limpeza de cópias (E900.1078, PR 1993)
 
-Aprovado. Revalidação do que mudou desde `f1175a36a`. O A1 do parecer anterior está resolvido: com `:` no caminho da pasta temporária o ensaio recusa, diz a correção, e a correção resolve.
+Aprovado. Revalidação só do que mudou desde `6a97cac74`: o merge da develop resolveu um conflito numa linha de `tests/test_testes_tocados.py`, e a lista de `bin/forge-copia` ficou com os dois testes.
 
-- ci: 6a97cac747e7fe1f5ee90ea4419060fcfe9dbe2f verde
+- ci: ffb4674800e0339d0c3f744b716f85c115f14b36 verde
 
-afrouxamento real: não. O delta acrescenta uma recusa no ensaio e faz a busca do PR mesclado deixar de chamar o comando auxiliar de referências alternativas da configuração, no ensaio e na rodada real. O que decide se uma cópia sai não mudou, e o veredito da rodada real foi o mesmo na develop, no head anterior e no head.
+afrouxamento real: não. A resolução soma as duas entradas da lista: nenhum teste deixa de ser escolhido e nenhum controle muda.
+
+## Delta (E900.1078)
+
+`forge-check parecer delta` aponta no domínio só `tests/test_testes_tocados.py`. Contra a base `15d93b6c4`, a única diferença do arquivo é a entrada `test_copia_ensaio_e_sinal`; `test_agentes_copia_por_link`, da develop, está mantido.
+
+| Conferência | Resultado real |
+|---|---|
+| `planejar(["bin/forge-copia"])` | `dirigido`, 30 módulos, com `test_agentes_copia_por_link` e `test_copia_ensaio_e_sinal` |
+| `python3 -B -m unittest discover -s tests -p test_testes_tocados.py` | 256 testes, OK, 1 pulado pelo sandbox (`/proc` de outro namespace de pid) |
+| `gh pr checks 1993` no head | suíte (10 partes), mutação (specs do diff), catraca e instalação verdes; pendente só `bateria (espera parecer)` |
+
+O que segue é o resultado da revalidação anterior, sobre `6a97cac74`, e não foi refeito.
 
 ## Critério → teste → resultado
 
