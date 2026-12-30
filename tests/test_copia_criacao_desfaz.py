@@ -489,7 +489,7 @@ class SoODesta(BaseCriacao):
         self.d.parent.rmdir()
         r = self.copia("clone", str(self.d), "--branch", "melhoria/n", "--origem", str(self.fora / "nada"))
         self.assertEqual(r.returncode, 1, r.stderr)
-        self.assertEqual(os.listdir(self.wt), [])
+        self.assertFalse(self.wt.exists())  # a de cima também nasceu nesta chamada
 
     def test_o_registro_antigo_do_mesmo_caminho_e_da_mesma_branch_fica(self):
         """Ele aponta para a pasta e está na branch de mesmo nome: só a saída do git o separa do desta chamada."""
@@ -678,7 +678,7 @@ def olhar(self):
     print(set(m.SINAIS) <= signal.pthread_sigmask(signal.SIG_BLOCK, ()), flush=True)
     return desfazer(self)
 m.Criacao.desfazer = olhar
-with m.inteira({str(self.d)!r}) as criada:
+with m.parada(), m.inteira({str(self.d)!r}) as criada:
     criada.abrir()
     with m.sem_sinal():
         signal.raise_signal(signal.SIGTERM)
