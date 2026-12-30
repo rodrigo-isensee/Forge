@@ -1,0 +1,2 @@
+### Corrigido
+- O contador da versão conta entregas, não PRs: com `--quadro`, o N do `forge-contador` são os cartões da coluna Pronto fechados depois da marca da versão em vigor (Fechado sem entrega não conta), e o stderr diz quantos ficaram de fora por falta de data legível. O `forge-fechar --corte` passa a contar pelo quadro e, sem ele, não fecha a versão. O formato da linha não muda (v052 E900.1117).

@@ -1,0 +1,118 @@
+{
+  "pedido": "v052-contador-conta-cartoes",
+  "executor": "unittest",
+  "mutantes": [
+    {
+      "id": "M1",
+      "guarda": "com --quadro, N são os cartões, não os PRs",
+      "arquivo": "bin/forge-contador",
+      "de": "momento_da_marca(a.raiz, ref)) if a.quadro else entregues(a.raiz, ref)",
+      "para": "momento_da_marca(a.raiz, ref)) if False else entregues(a.raiz, ref)",
+      "testes": ["tests.test_contador_conta_cartoes.ContaCartoes.test_prs_sem_cartao_fechado_dao_zero"]
+    },
+    {
+      "id": "M2",
+      "guarda": "a marca vem do plugin.json só quando ele está na ref; sem ele, da última tag",
+      "arquivo": "bin/forge-contador",
+      "de": "    if git(raiz, \"ls-tree\", \"--full-tree\", ref, \"--\", arquivo):",
+      "para": "    if True:",
+      "testes": ["tests.test_contador_conta_cartoes.ContaCartoes.test_projeto_sem_plugin_json_conta_desde_a_ultima_tag"]
+    },
+    {
+      "id": "M3",
+      "guarda": "a marca vale pela hora em que entrou na linha principal, não pela do commit da branch",
+      "arquivo": "bin/forge-contador",
+      "de": "\"-1\", \"--first-parent\", \"-m\", \"--no-textconv\"",
+      "para": "\"-1\", \"--no-textconv\"",
+      "testes": ["tests.test_contador_conta_cartoes.ContaCartoes.test_marca_que_entra_por_merge_vale_pela_hora_do_merge"]
+    },
+    {
+      "id": "M4",
+      "guarda": "sem o commit da marca, erro claro",
+      "arquivo": "bin/forge-contador",
+      "de": "        if not quando:",
+      "para": "        if False:",
+      "testes": ["tests.test_contador_conta_cartoes.ContaCartoes.test_versao_que_a_busca_nao_acha_e_erro_e_nao_conta_todos"]
+    },
+    {
+      "id": "M5",
+      "guarda": "projeto sem plugin.json nem tag não quebra: contam todos os datados",
+      "arquivo": "bin/forge-contador",
+      "de": "        if not marca:",
+      "para": "        if False:",
+      "testes": ["tests.test_contador_conta_cartoes.ContaCartoes.test_projeto_sem_plugin_json_nem_tag_conta_todos_os_datados"]
+    },
+    {
+      "id": "M6",
+      "guarda": "data ilegível no commit da marca é erro claro",
+      "arquivo": "bin/forge-contador",
+      "de": "        raise Erro(f\"data ilegível no commit da marca: {quando!r}\") from e",
+      "para": "        return None",
+      "testes": ["tests.test_contador_conta_cartoes.ContaCartoes.test_data_ilegivel_do_commit_da_marca_e_erro"]
+    },
+    {
+      "id": "M7",
+      "guarda": "sem marca, o cartão datado conta",
+      "arquivo": "bin/forge-contador",
+      "de": "    if marca is None:",
+      "para": "    if False:",
+      "testes": ["tests.test_contador_conta_cartoes.ContaCartoes.test_projeto_sem_plugin_json_nem_tag_conta_todos_os_datados"]
+    },
+    {
+      "id": "M8",
+      "guarda": "data com fuso compara pelo instante",
+      "arquivo": "bin/forge-contador",
+      "de": "    if quando.tzinfo:",
+      "para": "    if False:",
+      "testes": ["tests.test_contador_conta_cartoes.ContaCartoes.test_compara_o_instante_e_nao_o_texto_da_hora"]
+    },
+    {
+      "id": "M9",
+      "guarda": "cartão fechado no instante da marca é da versão anterior",
+      "arquivo": "bin/forge-contador",
+      "de": "        return quando > marca",
+      "para": "        return quando >= marca",
+      "testes": ["tests.test_contador_conta_cartoes.ContaCartoes.test_conta_so_os_cartoes_fechados_depois_da_marca"]
+    },
+    {
+      "id": "M10",
+      "guarda": "só o dia, igual ao da marca, não diz se veio antes ou depois",
+      "arquivo": "bin/forge-contador",
+      "de": "None if quando.date() == marca.date() else",
+      "para": "None if False else",
+      "testes": ["tests.test_contador_conta_cartoes.ContaCartoes.test_data_so_com_o_dia_vale_fora_do_dia_da_marca"]
+    },
+    {
+      "id": "M23",
+      "guarda": "só o dia, depois do da marca, conta; antes, não",
+      "arquivo": "bin/forge-contador",
+      "de": "else quando.date() > marca.date()",
+      "para": "else quando.date() < dt.date.max",
+      "testes": ["tests.test_contador_conta_cartoes.ContaCartoes.test_data_so_com_o_dia_vale_fora_do_dia_da_marca"]
+    },
+    {
+      "id": "M24",
+      "guarda": "só o cartão fechado depois da marca soma",
+      "arquivo": "bin/forge-contador",
+      "de": "            conta += entrou is True",
+      "para": "            conta += entrou is not None",
+      "testes": ["tests.test_contador_conta_cartoes.ContaCartoes.test_prs_sem_cartao_fechado_dao_zero"]
+    },
+    {
+      "id": "M25",
+      "guarda": "só o cartão sem data legível entra no aviso",
+      "arquivo": "bin/forge-contador",
+      "de": "            fora += entrou is None",
+      "para": "            fora += entrou is not True",
+      "testes": ["tests.test_contador_conta_cartoes.ContaCartoes.test_prs_sem_cartao_fechado_dao_zero"]
+    },
+    {
+      "id": "M11",
+      "guarda": "data ilegível fica fora da contagem, sem quebrar",
+      "arquivo": "bin/forge-contador",
+      "de": "    except ValueError:\n        return None\n    if marca is None:",
+      "para": "    except ValueError:\n        return True\n    if marca is None:",
+      "testes": ["tests.test_contador_conta_cartoes.ContaCartoes.test_sem_data_legivel_fica_fora_e_o_stderr_diz_quantos"]
+    }
+  ]
+}

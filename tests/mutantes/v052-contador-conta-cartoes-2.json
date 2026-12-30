@@ -1,0 +1,94 @@
+{
+  "pedido": "v052-contador-conta-cartoes",
+  "executor": "unittest",
+  "mutantes": [
+    {
+      "id": "M12",
+      "guarda": "só a coluna Pronto conta: Entrada e Fechado sem entrega não",
+      "arquivo": "bin/forge-contador",
+      "de": "        if coluna != \"Pronto\" or not linha.startswith(\"|\"):",
+      "para": "        if not linha.startswith(\"|\"):",
+      "testes": ["tests.test_contador_conta_cartoes.ContaCartoes.test_conta_so_os_cartoes_fechados_depois_da_marca"]
+    },
+    {
+      "id": "M13",
+      "guarda": "texto solto com barras na coluna não é cartão",
+      "arquivo": "bin/forge-contador",
+      "de": "        if coluna != \"Pronto\" or not linha.startswith(\"|\"):",
+      "para": "        if coluna != \"Pronto\":",
+      "testes": ["tests.test_contador_conta_cartoes.ContaCartoes.test_texto_solto_na_coluna_pronto_nao_e_cartao"]
+    },
+    {
+      "id": "M14",
+      "guarda": "cada coluna do quadro abre a sua seção",
+      "arquivo": "bin/forge-contador",
+      "de": "        if linha[:3] == \"## \":",
+      "para": "        if coluna is None and linha[:3] == \"## \":",
+      "testes": ["tests.test_contador_conta_cartoes.ContaCartoes.test_conta_so_os_cartoes_fechados_depois_da_marca"]
+    },
+    {
+      "id": "M15",
+      "guarda": "a data sai da posição do cabeçalho, e o cabeçalho não é cartão",
+      "arquivo": "bin/forge-contador",
+      "de": "        if celulas[:1] == [\"ID\"]:",
+      "para": "        if False:",
+      "testes": ["tests.test_contador_conta_cartoes.ContaCartoes.test_conta_so_os_cartoes_fechados_depois_da_marca"]
+    },
+    {
+      "id": "M16",
+      "guarda": "separador da tabela e linha sem ID não são cartões",
+      "arquivo": "bin/forge-contador",
+      "de": "        elif \"\".join(celulas[:1]).strip(\"-:\"):",
+      "para": "        elif True:",
+      "testes": ["tests.test_contador_conta_cartoes.ContaCartoes.test_texto_solto_na_coluna_pronto_nao_e_cartao"]
+    },
+    {
+      "id": "M17",
+      "guarda": "linha com célula a mais não lê a data da posição errada",
+      "arquivo": "bin/forge-contador",
+      "de": " if len(celulas) == len(cabecalho) else \"\"",
+      "para": " if True else \"\"",
+      "testes": ["tests.test_contador_conta_cartoes.ContaCartoes.test_linha_com_celula_a_mais_nao_le_a_data_da_posicao_errada"]
+    },
+    {
+      "id": "M18",
+      "guarda": "a barra escapada no texto do cartão não parte a célula",
+      "arquivo": "bin/forge-contador",
+      "de": "re.split(r\"(?<!\\\\)\\|\", linha.strip())",
+      "para": "re.split(r\"\\|\", linha.strip())",
+      "testes": ["tests.test_contador_conta_cartoes.ContaCartoes.test_linha_com_celula_a_mais_nao_le_a_data_da_posicao_errada"]
+    },
+    {
+      "id": "M19",
+      "guarda": "o stderr só avisa quando há cartão fora da contagem",
+      "arquivo": "bin/forge-contador",
+      "de": "    if fora:\n        print(f\"forge-contador: aviso: {fora} cartão",
+      "para": "    if True:\n        print(f\"forge-contador: aviso: {fora} cartão",
+      "testes": ["tests.test_contador_conta_cartoes.ContaCartoes.test_conta_so_os_cartoes_fechados_depois_da_marca"]
+    },
+    {
+      "id": "M20",
+      "guarda": "o corte da versão conta pelo quadro, não por PRs",
+      "arquivo": "bin/forge-fechar",
+      "de": "--ref refs/remotes/origin/develop --quadro \"$quadro/KANBAN.md\")\"",
+      "para": "--ref refs/remotes/origin/develop)\"",
+      "testes": ["tests.test_fechar_corte.Corte.test_prs_no_teto_e_cartoes_abaixo_nao_fecham"]
+    },
+    {
+      "id": "M21",
+      "guarda": "sem quadro, o corte não fecha a versão e diz por quê",
+      "arquivo": "bin/forge-fechar",
+      "de": "  if [ -f \"$quadro/KANBAN.md\" ]; then\n    linha=",
+      "para": "  if true; then\n    linha=",
+      "testes": ["tests.test_fechar_corte.Corte.test_contador_que_falha_ou_sem_contagem"]
+    },
+    {
+      "id": "M22",
+      "guarda": "o corte lê só a primeira linha da saída com quadro",
+      "arquivo": "bin/forge-fechar",
+      "de": "    linha=\"${linha%%$'\\n'*}\"",
+      "para": "    :",
+      "testes": ["tests.test_fechar_corte.Corte.test_no_teto_grava_a_marca_e_abre_o_pr_em_rascunho"]
+    }
+  ]
+}
