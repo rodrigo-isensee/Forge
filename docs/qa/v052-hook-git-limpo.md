@@ -3,85 +3,55 @@ tipo: qa
 contrato: 1
 pedido: v052
 branch: melhoria/v052-hook-git-limpo
-commit: 12486b4546813f2fef6afb9881c184fc34aae634
-parecer: reprovado
+commit: fa9f8e86566cfa03b4d3bc121c4c5e42f6c19984
+parecer: aprovado
 escopo: incremental
 bugs_criticos: 0
 bugs_altos: 0
-bugs_medios: 1
+bugs_medios: 0
 bugs_baixos: 0
-data: 2026-12-29
+data: 2026-12-30
 ---
-# QA: v052, o hook de parecer lê o remoto pelo git comum (PR 1986, E900.974, volta 1)
+# QA: v052, o hook de parecer lê o remoto pelo git comum (PR 1986, E900.996, volta 2)
 
-Reprovado, com um bloqueante. As mensagens novas e os casos da segurança passaram; a forma aceita do endereço ainda é mais larga que a leitura do git no ssh.
+Aprovado. O A2 da volta anterior está resolvido: o hook inteiro só aceitou endereço que leva ao repositório do projeto, nas formas da tabela e nas que ela não lista.
 
-afrouxamento real: não. Sobre o head anterior e sobre a base, a forma aceita do endereço ficou mais estreita, a conferência passou a valer também com a config do ambiente da sessão e a recusa só ganhou a causa. Prazo, erro e origin fora da forma seguem recusando. O bloqueante já ocorria na base.
+afrouxamento real: não. Sobre o head anterior, o que o endereço aceita ficou um subconjunto, com a mesma leitura de host, dono e repositório. Os dois testes trocados pela tabela mantêm os casos que cobriam, e as specs de mutação só ganharam guardas ou foram ajustadas à forma nova.
 
-## Achados
-- A2 (bloqueante) bin/forge_pareceres.py:23 · na forma ssh, com e sem esquema, a parte do usuário aceita formas que o git lê de outro jeito: o hook inteiro aprova o origin e a leitura não fica presa ao repositório esperado. O requisito da etapa pede recusa. Reproduzido; já ocorria na base.
+- ci: fa9f8e86566cfa03b4d3bc121c4c5e42f6c19984 verde
 
-## Detalhe do A2
-Severidade média: exige escrita na config da cópia. Correção mínima: nas formas ssh, a parte do usuário aceita só uma lista fechada de caracteres de nome de usuário, com teste de cada forma; as formas legítimas seguem aceitas. O detalhe da sonda foi entregue no relatório. Dono: autor do PR.
-
-A1 da volta anterior: resolvido. A recusa por falta de credencial e a por prazo vencido dizem a causa e o que fazer.
-
-## Teste de negócio
-Do A2 (`R-DECISAO`): não; é conferência de uma ferramenta interna, sem tela de produto, dado pessoal nem regra de cálculo.
+## Delta testado
+`forge-check parecer delta docs/qa/v052-hook-git-limpo.md`, intervalo 12486b454681..fa9f8e86566c: `bin/forge_pareceres.py`, o fragmento, três specs de mutação e dois módulos de teste.
 
 ## Critério → teste → resultado
 | Critério | Teste | Fronteira protegida | Resultado |
 |---|---|---|---|
-| O hook só aceita o endereço exato do repositório | CT-08 | parte do usuário do endereço | falhou (A2) |
-| Confere o mesmo endereço que vai usar: casos da segurança | CT-09 | `#` e `?` no https e no ssh; sem os dois-pontos | passou |
-| Desvio de endereço na config da cópia e no ambiente da sessão recusa | CT-10 | config local e ambiente | passou |
-| Formas legítimas seguem aceitas, em https e ssh | CT-11 | com e sem usuário, com e sem `.git` | passou |
-| Falta de credencial recusa e diz a causa | CT-12 | permissão | passou |
-| Prazo vencido recusa e diz a causa | CT-13 | logo abaixo e logo acima do prazo | passou |
+| O hook só aceita endereço que leva ao repositório do projeto | CT-14, CT-15, CT-16 | parte do usuário, host, separador e caminho | passou (A2 resolvido) |
+| Formas legítimas seguem aceitas, em https e ssh, com e sem usuário | CT-14, CT-15 | com e sem usuário, com e sem `.git` e barra final | passou |
+| Os outros pontos que usam a mesma expressão seguem aceitando o legítimo | CT-17 | publicação de parecer e reconhecimento do repositório do Forge | passou |
+| Nenhum controle fica mais fraco | CT-18 | forma aceita antes e agora | passou |
 
 ## Cenários e resultado real
-Repositório de brinquedo, `gh` falso, `ssh` falso ou servidor local e nenhum acesso externo. Base `2f3d3289c` e head lado a lado.
+Casa, repositório, remoto e `gh` descartáveis, `ssh` falso e proxy local: nenhum endereço de sonda saiu para a rede. O `ssh -G` (sem conectar) conferiu o host que o OpenSSH leria dos argumentos recebidos.
 
-| CT | Cenário | base | head |
-|---|---|---|---|
-| CT-08 | hook inteiro com formas ssh fora do comum na parte do usuário | saída 0 | saída 0, sem recusa |
-| CT-09 | https com `#` na parte do usuário | passa pela conferência do origin; falha só na leitura deste cenário | recusa pelo origin |
-| CT-09 | ssh com `?` na parte do usuário | saída 0 | recusa pelo origin |
-| CT-09 | endereço sem esquema e sem os dois-pontos | passa pela conferência do origin; falha só na leitura deste cenário | recusa pelo origin |
-| CT-10 | reescrita de endereço injetada pelo ambiente | saída 0 | recusa pelo origin |
-| CT-11 | promoção honesta, ssh e https com credencial do usuário | saída 0 | saída 0 |
-| CT-12 | https sem credencial do usuário, e credencial só na cópia | recusa a primeira; saída 0 a segunda | recusa as duas: `falta a credencial do seu usuário, ou o remoto a recusou` e como gravá-la; sem o endereço nem o texto cru do git |
-| CT-13 | ssh com conexão de 3 s e 4,5 s | saída 0 | saída 0 |
-| CT-13 | ssh com conexão de 6,5 s e 10 s; https com 2 s, 7 s e 11 s por pedido | saída 0 com 6,5 s e com 2 s por pedido; recusa nos demais | recusa: `prazo vencido, sem resposta do git em 5 s` e o que conferir |
-| CT-13 | remoto recuperado, mesmo comando | saída 0 | saída 0 |
+| CT | Cenário | Resultado |
+|---|---|---|
+| CT-14 | tabela do autor refeita pelo hook inteiro: 57 recusadas e 28 legítimas | as 57 recusam pelo origin, sem chamar o ssh; 16 legítimas ssh passam com o host certo; 12 https chegam só ao host certo na porta 443. No head anterior, 31 das 57 não recusavam pelo origin |
+| CT-15 | 82 formas fora da tabela (usuário, host, separador, caminho, maiúsculas, espaço nas pontas, letras fora do ASCII) e 32 legítimas a mais | 74 recusam pelo origin; 4 falham na leitura, sem falar com host; 4 passam e chegam ao host certo (espaço no fim e letra fora do ASCII que vira letra comum em minúsculas). As 32 legítimas passam |
+| CT-16 | 44 formas https com a parte do usuário fora do comum | todas recusam na leitura fechada; o proxy local só viu o host certo na porta 443, ou nenhum pedido |
+| CT-17 | 52 endereços legítimos de projeto (GitHub e outros hosts) na publicação de parecer e no reconhecimento do repositório do Forge | mesmos host, dono e repositório do head anterior; o repositório do Forge segue reconhecido; fora da forma, a publicação recusa e o reconhecimento falha fechado |
+| CT-18 | 1.500.000 endereços gerados, expressão nova contra a anterior | 113.268 aceitos pela nova; nenhum fora da anterior ou lido como outro repositório |
 
-Leitura das mensagens sem olhar o código: as duas dizem o que faltou, o que fazer e que dá para tentar de novo.
-
-- CT-09 a CT-11 também em `python3 -m unittest tests.test_hook_parecer_git_limpo` no head: `Ran 15 tests`, `OK`.
-- Cobertura dos mutantes: `bin/forge-mutante --cobertura --base 3e71d7433b96` saiu com 0. Os mutantes são os do CI: no `12486b454`, as duas specs deste pedido concluíram com sucesso.
-- CI do `12486b454` na hora do parecer: a suíte e parte das verificações ainda na fila, depois de outros envios na branch; por isso sem a linha `ci:`.
+- `python3 -m unittest tests.test_hook_parecer_git_limpo`: `Ran 14 tests`, `OK`. O `test_forge_pareceres` e a mutação são os do CI do head, verdes.
+- Cobertura dos mutantes: `bin/forge-mutante --cobertura --base 12486b454681` saiu com 0.
 
 Vermelho antes do verde, contra o head da volta anterior:
 
 ```
-vermelho: base=3e71d7433b96 head=12486b454681 módulos=test_hook_parecer_git_limpo (restrito por --modulos)
-revertidos à base: bin/forge_pareceres.py, changelog.d/v052-hook-git-limpo.md, docs/qa/v052-hook-git-limpo.md, docs/reviews/v052-hook-git-limpo.md, docs/security/v052-hook-git-limpo.md, hooks/parecer.py
-tests.test_hook_parecer_git_limpo.ConfigDaCopia.test_https · H=ok · B=falha · prova (asserção)
-tests.test_hook_parecer_git_limpo.ConfigDaCopia.test_ssh · H=ok · B=ok · não prova (passa na base)
-tests.test_hook_parecer_git_limpo.EnderecoLido.test_ambiente_que_conserta_o_origin_da_copia_nao_basta · H=ok · B=ok · não prova (passa na base)
-tests.test_hook_parecer_git_limpo.EnderecoLido.test_desvio_na_config_da_copia · H=ok · B=ok · não prova (passa na base)
-tests.test_hook_parecer_git_limpo.EnderecoLido.test_desvio_no_ambiente_da_sessao · H=ok · B=falha · prova (asserção)
-tests.test_hook_parecer_git_limpo.EnderecoLido.test_forma_que_o_git_le_de_outro_jeito · H=ok · B=falha · prova (asserção)
-tests.test_hook_parecer_git_limpo.EnderecoLido.test_formas_legitimas_seguem_aceitas · H=ok · B=ok · não prova (passa na base)
-tests.test_hook_parecer_git_limpo.Recusas.test_endereco_fora_da_forma_diz_arquivo_causa_e_correcao · H=ok · B=ok · não prova (passa na base)
-tests.test_hook_parecer_git_limpo.Recusas.test_erro_do_git_diz_se_falta_credencial · H=ok · B=erro · prova (exceção)
-tests.test_hook_parecer_git_limpo.Recusas.test_leitura_que_deu_certo_depois_de_um_erro_registrado_vale · H=ok · B=erro · prova (exceção)
-tests.test_hook_parecer_git_limpo.Recusas.test_leitura_sem_resposta_ou_com_erro_recusa · H=ok · B=erro · prova (exceção)
-tests.test_hook_parecer_git_limpo.Recusas.test_prazo_vencido_diz_o_limite · H=ok · B=falha · prova (asserção)
-tests.test_hook_parecer_git_limpo.Recusas.test_programa_da_promocao_nao_recebe_git_herdado · H=ok · B=ok · não prova (passa na base)
-tests.test_hook_parecer_git_limpo.RedeDosHooks.test_a_busca_acha_as_formas_diretas · H=ok · B=ok · não prova (passa na base)
-tests.test_hook_parecer_git_limpo.RedeDosHooks.test_todo_hook_usa_o_git_comum_na_rede · H=ok · B=ok · não prova (passa na base)
-contagem: não prova (passa na base)=8; prova (asserção)=4; prova (exceção)=3
+vermelho: base=12486b454681 head=fa9f8e86566c módulos=test_hook_parecer_git_limpo (restrito por --modulos)
+revertidos à base: bin/forge_pareceres.py, changelog.d/v052-hook-git-limpo.md, docs/qa/v052-hook-git-limpo.md, docs/reviews/v052-hook-git-limpo.md, docs/security/v052-hook-git-limpo.md
+tests.test_hook_parecer_git_limpo.EnderecoLido.test_tabela_de_enderecos · H=ok · B=falha · prova (asserção)
+contagem: não prova (passa na base)=13; prova (asserção)=1
 ```
 
-Os que passam na base guardam o que já valia.
+Os 13 que passam na base guardam o que já valia.
