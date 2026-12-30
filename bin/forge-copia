@@ -2936,7 +2936,8 @@ def main(argv=None):
     p.add_argument("--d2", action="store_true", help="clone D2: destacado na base, sem branch")
     p.add_argument("--seco", action="store_true", help="limpar, varrer e deps --selar: só diz o que faria e por quê, sem mudar nada")
     p.add_argument("--apagar", action="store_true", help="varrer: apaga as cópias que sairiam")
-    p.add_argument("--enviadas", action="store_true", help="varrer: solta também a cópia limpa com tudo num ramo vivo do origin")
+    p.add_argument("--enviadas", action="store_true", help="varrer: no lugar do fim do item, solta a cópia limpa com tudo num ramo vivo do "
+                   "origin e sem PR aberto")
     p.add_argument("--entregues", action="store_true", help="varrer: só as cópias da fila de entregues, sem gh (fora do sandbox)")
     p.add_argument("--atualizar", action="store_true", help="base: cria ou atualiza a base de objetos (fora do sandbox)")
     p.add_argument("--desligar", action="store_true", help="base: apaga a base de objetos (fora do sandbox); recusa "
