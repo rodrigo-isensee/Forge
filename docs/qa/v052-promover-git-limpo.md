@@ -3,66 +3,57 @@ tipo: qa
 contrato: 1
 pedido: v052
 branch: melhoria/v052-promover-git-limpo
-commit: 41d82c314b2b72520a90c25b46445752a99707b2
+commit: 7496a1b5136733bf59333a550b63216899c08152
 parecer: aprovado
-escopo: completo
+escopo: incremental
 bugs_criticos: 0
 bugs_altos: 0
 bugs_medios: 0
-bugs_baixos: 3
-data: 2026-12-29
+bugs_baixos: 4
+data: 2026-12-30
 ---
-# QA: v052, etapa E900.965 (PR 1987)
+# QA: v052, etapa E900.983 (PR 1987, volta 1)
 
-Aprovado. A promoção honesta, o ensaio e a conferência de referência dão a mesma saída e o mesmo código na develop e no head; a cópia parcial para antes de qualquer passo.
+Aprovado. Delta desde 41d82c314b2b72520a90c25b46445752a99707b2: a recusa nova para a promoção completa, o ensaio e a conferência de referência, e a promoção honesta segue com a mesma saída e o mesmo código.
 
-- ci: 41d82c314b2b72520a90c25b46445752a99707b2 verde
+- ci: 7496a1b5136733bf59333a550b63216899c08152 verde
 
-afrouxamento real: não. A leitura passa pelo git das outras ferramentas, com ambiente mais restrito, e a recusa da cópia parcial só acrescenta uma parada. Os códigos de saída comparados não mudaram.
+afrouxamento real: não. O delta acrescenta uma recusa e separa a mensagem de falha da busca da mensagem de falha de leitura, com os mesmos códigos de saída. O teste que mudou em `tests/test_promover_homolog.py` passou a medir o stderr do processo; antes media um campo que o script deixa sempre vazio. Na spec de mutantes anterior, só o trecho renomeado mudou.
 
 ## Achados
-- A1 (recomendado) scripts/promover-homolog.py:97 · quando o git falha, a mensagem não traz mais a causa que o git deu (na develop a busca mostrava o erro dele); a mensagem nova pede para conferir rede, credencial e configuração.
-- A2 (recomendado) scripts/promover-homolog.py:91 · a busca não usa mais GIT_SSH_COMMAND exportado no ambiente (develop usa, head não), como nas outras ferramentas; nem a mensagem de falha nem o changelog avisam.
-- A3 (recomendado) scripts/promover-homolog.py:79 · o script passa a depender do bin/forge-check vizinho; avaliar incluí-lo onde o forge-fechar confere os bytes do auxiliar.
+- A1 (recomendado) scripts/promover-homolog.py:98 · resto do achado anterior: a falha de leitura local agora diz como ver o erro do git; a falha da busca segue sem a causa.
+- A2 (recomendado) scripts/promover-homolog.py:92 · segue aberto: a busca não usa GIT_SSH_COMMAND exportado no ambiente, como nas outras ferramentas, e nem a mensagem de falha nem o changelog avisam.
+- A3 (recomendado) scripts/promover-homolog.py:80 · segue aberto: o script depende do bin/forge-check vizinho; avaliar incluí-lo onde o forge-fechar confere os bytes do auxiliar.
+- A4 (recomendado) scripts/promover-homolog.py:110 · a conferência nova e a busca não partem do mesmo conjunto de configuração; o comportamento é o da versão anterior ao delta; detalhe no relatório do QA.
 
 ## Critério → teste → resultado
 | Critério | Teste | Fronteira protegida | Resultado |
 |---|---|---|---|
-| mesma saída e mesmo código na promoção honesta | CT-01 | checks verdes, pendentes, vermelho, ausentes, catraca vermelha | passou |
-| mesma saída no ensaio e na conferência de referência | CT-02 | sha curto ou inexistente, par fora do fluxo, parecer reprovado | passou |
-| cópia parcial recusada antes de qualquer passo, nada gravado | CT-03 | três filtros, três modos, chave por include e por worktree | passou |
-| caminho de volta | CT-04 | clone completo do mesmo remoto | passou |
-| a busca usa a rede do usuário, não a da cópia | CT-05 | core.sshCommand na cópia, no include e no global | passou |
-| programas apontados pela cópia | CT-06 | gancho e fsmonitor | passou |
+| recusa na promoção completa, no ensaio e na conferência de referência | CT-07 | com e sem `--homolog` | passou |
+| a recusa vale para a chave em qualquer arquivo de configuração da cópia ou do usuário | CT-08 | local, include, include condicional, worktree, config do usuário, grafia, valor vazio ou ausente, um membro | passou |
+| chave de nome parecido não é recusada | CT-09 | nomes vizinhos | passou |
+| mensagem diz a causa certa | CT-10 | busca que falha, leitura local que falha | passou |
+| promoção honesta com a mesma saída e o mesmo código | CT-11 | checks verdes, pendentes, vermelho, ausentes, sha inexistente, base fora do fluxo | passou |
 
 ## Cenários e resultado real
-Repositório descartável, remoto local e `gh` falso; develop (2f3d3289) e head lado a lado. Nenhuma promoção de verdade.
+Repositório descartável, remoto local e `gh` falso; versão anterior (41d82c314b2b) e head lado a lado. Nenhuma promoção de verdade e nenhum grupo que inclua o próprio remoto.
 
-- CT-01: release e sem release, com e sem `-I`: saída e código iguais (0, 1, 3 e 4).
-- CT-02: ensaio, `--conferir-ref` com e sem `--homolog`, enxerto, clone raso, commit-graph (inclusive de alternate), `git replace`, CRLF, só CR, acento no nome e arquivo fora do UTF-8: código igual. As únicas diferenças de texto são o sha no aviso de cópia vigente e os caminhos e linhas no traceback do caso fora do UTF-8, que já existia na develop.
-- CT-03: `blob:none`, `tree:0` e `blob:limit=1k`; promoção, `--dry-run` e `--conferir-ref`: código 1, stdout vazio, nenhuma chamada ao `gh` e nenhum arquivo da cópia alterado (`.git` incluído). Worktree de cópia parcial também recusa.
-- CT-04: a mensagem manda usar um clone sem `--filter`; no clone completo o ensaio sai com 0.
-- CT-05 (ssh sondado): `core.sshCommand` da cópia roda na develop e não roda no head; o de `~/.gitconfig` segue valendo no head.
-- CT-06: na develop o programa da cópia roda; no head não roda.
-- Tempo do `--conferir-ref` no repositório descartável: 0,16 s na develop e 0,21 s no head (prazo do chamador: 30 s).
+- CT-07 e CT-08: dez formas de definir a chave, nos quatro modos: código 1, stdout vazio, nenhuma chamada ao `gh` e nenhum arquivo da cópia alterado (`.git` incluído). Na versão anterior a conferência de referência saía com 0. Worktree ligada também recusa. O comando que a mensagem manda rodar mostra o arquivo de origem.
+- CT-09: código, stdout e stderr iguais aos da versão anterior.
+- CT-10: busca para o remoto ausente pede para conferir rede, credencial e configuração; objeto ausente na cópia manda rodar o comando que falhou. Config ilegível para antes, com a mesma mensagem nas duas versões.
+- CT-11: saída, stderr e código iguais nos quatro estados de checks, em seis formas de chamada.
 
 ## Vermelho antes do verde
 ```
-vermelho: base=2f3d3289cb98 head=41d82c314b2b módulos=test_promover_git_limpo (restrito por --modulos)
-revertidos à base: changelog.d/v052-promover-git-limpo.md, scripts/promover-homolog.py
-GitQueNaoRoda.test_acima_do_limite_para_com_o_limite_da_promocao · H=ok · B=erro · prova (API ausente)
-GitQueNaoRoda.test_forge_check_ausente_para · H=ok · B=falha · prova (asserção)
-MesmoGit.test_busca_que_falha_para_com_o_comando_e_a_correcao · H=ok · B=falha · prova (asserção)
-MesmoGit.test_busca_usa_a_rede_do_usuario_com_a_mesma_saida · H=ok · B=falha · prova (asserção)
-MesmoGit.test_cada_chave_de_copia_parcial_basta · H=ok · B=falha · prova (asserção)
-MesmoGit.test_copia_parcial_e_recusada_sem_buscar_objeto · H=ok · B=falha · prova (asserção)
-MesmoGit.test_leitura_em_texto_e_crua · H=ok · B=ok · não prova (passa na base)
-contagem: não prova (passa na base)=1; prova (API ausente)=1; prova (asserção)=5
+vermelho: base=41d82c314b2b head=7496a1b51367 módulos=test_promover_git_limpo (restrito por --modulos)
+revertidos à base: changelog.d/v052-promover-git-limpo.md, docs/promocao-integrador.md, docs/qa/v052-promover-git-limpo.md, docs/reviews/v052-promover-git-limpo.md, docs/security/v052-promover-git-limpo.md, scripts/promover-homolog.py
+GitQueNaoRoda.test_leitura_local_que_falha_nao_culpa_a_rede · H=ok · B=falha · prova (asserção)
+MesmoGit.test_grupo_com_o_nome_do_remoto_e_recusado_venha_de_onde_vier · H=ok · B=falha · prova (asserção)
+contagem: não prova (passa na base)=7; prova (asserção)=2
 ```
-O último guarda comportamento que já existia (fim de linha e UTF-8). Rodada como root.
+Os sete restantes guardam o que a base do delta já tinha. Rodada como root.
 
 ## Suíte e mutação
-- `tests.test_promover_git_limpo` local: 7 testes, OK.
-- Suíte e mutação são as do CI no head: partes 1 a 10 e as quatro specs do diff em `pass`; só `bateria (espera parecer)` pendente. O placar não foi lido no log (o destino não está liberado); vale o check.
-- `forge-mutante --cobertura --base 2f3d3289`: as duas condições novas com `and`/`or`/`any` cobertas e duas linhas removidas isentas, com motivo.
-- Saíram da spec `v052-promocao-script-recusa-2` dois mutantes de linhas que deixaram de existir; os testes deles seguem na suíte do CI.
+- `tests.test_promover_git_limpo` local: 9 testes, OK.
+- Suíte e mutação são as do CI no head: partes 1 a 10 e as cinco specs do diff em `pass`; só `bateria (espera parecer)` pendente.
+- `forge-mutante --cobertura --base 41d82c314b2b`: as duas linhas de guarda mudadas estão cobertas e duas linhas da spec anterior saem isentas, com motivo; rc=0.
