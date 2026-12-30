@@ -6,7 +6,7 @@
       "id": "TC1",
       "guarda": "arquivo de tests/evals/ não se cobra na cobertura",
       "arquivo": "bin/forge-mutante",
-      "de": "changelog\\.d/.*|{AVALIACOES}.*",
+      "de": "changelog\\.d/.*|{AVALIACAO.pattern}",
       "para": "changelog\\.d/.*",
       "testes": [
         "tests.test_mutante_tres_casos.TresCasos.test_avaliacao_nao_e_cobrada_na_cobertura_e_o_codigo_ao_lado_e"
@@ -136,7 +136,7 @@
       "id": "TC14",
       "guarda": "arquivo de tests/evals/ não se muta",
       "arquivo": "bin/forge-mutante",
-      "de": "if m[\"arquivo\"].startswith(AVALIACOES):",
+      "de": "if AVALIACAO.fullmatch(m[\"arquivo\"]):",
       "para": "if False:",
       "testes": [
         "tests.test_mutante_tres_casos.TresCasos.test_avaliacao_nao_e_alvo_de_mutacao_e_o_codigo_ao_lado_e"

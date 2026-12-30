@@ -1,0 +1,66 @@
+{
+  "pedido": "v052-mutante-tres-casos",
+  "executor": "unittest",
+  "mutantes": [
+    {
+      "id": "TC15",
+      "guarda": "o módulo comum de tests/evals/ segue cobrado",
+      "arquivo": "bin/forge-mutante",
+      "de": "tests/evals/(test_[a-z0-9_]+|__init__)\\.py",
+      "para": "tests/evals/([a-z0-9_]+|__init__)\\.py",
+      "testes": [
+        "tests.test_mutante_tres_casos.TresCasos.test_modulo_comum_da_pasta_de_avaliacao_segue_codigo"
+      ]
+    },
+    {
+      "id": "TC16",
+      "guarda": "entre as de mesmo texto, a que o diff tocou vence a intocada",
+      "arquivo": "bin/forge-mutante",
+      "de": "(any(toca(c, h[0]) for h in hunks), c not in ficou)",
+      "para": "(True, c not in ficou)",
+      "testes": [
+        "tests.test_mutante_tres_casos.TresCasos.test_nome_curto_repetido_so_a_isenta_da_que_saiu_vale"
+      ]
+    },
+    {
+      "id": "TC17",
+      "guarda": "a que o diff tirou vence a que ele só tocou",
+      "arquivo": "bin/forge-mutante",
+      "de": "for h in hunks), c not in ficou)",
+      "para": "for h in hunks), True)",
+      "testes": [
+        "tests.test_mutante_tres_casos.TresCasos.test_nome_curto_repetido_so_a_isenta_da_que_saiu_vale"
+      ]
+    },
+    {
+      "id": "TC18",
+      "guarda": "a condição que segue na linha mexida não saiu",
+      "arquivo": "bin/forge-mutante",
+      "de": "ficou.update(c for c in sairam if c[0] in no_novo)",
+      "para": "ficou.update(c for c in sairam if False)",
+      "testes": [
+        "tests.test_mutante_tres_casos.TresCasos.test_nome_curto_repetido_so_a_isenta_da_que_saiu_vale"
+      ]
+    },
+    {
+      "id": "TC20",
+      "guarda": "só a cópia no próprio hunk mantém a condição tocada",
+      "arquivo": "bin/forge-mutante",
+      "de": "no_novo = {c[0] for c in novas if toca(c, novo)}",
+      "para": "no_novo = {c[0] for c in novas if True}",
+      "testes": [
+        "tests.test_mutante_tres_casos.TresCasos.test_nome_curto_repetido_so_a_isenta_da_que_saiu_vale"
+      ]
+    },
+    {
+      "id": "TC19",
+      "guarda": "a condição editada não saiu",
+      "arquivo": "bin/forge-mutante",
+      "de": "ficou.add(sairam[i])",
+      "para": "pass",
+      "testes": [
+        "tests.test_mutante_tres_casos.TresCasos.test_nome_curto_repetido_so_a_isenta_da_que_saiu_vale"
+      ]
+    }
+  ]
+}

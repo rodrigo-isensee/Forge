@@ -73,6 +73,13 @@ class TresCasos(unittest.TestCase):
         self.commit({"tests/mutantes/x.json": spec("tests/apoio_x.py")})
         self.assertEqual(self.rodar("--conferir", "--todas")[0], 0)
 
+    def test_modulo_comum_da_pasta_de_avaliacao_segue_codigo(self):
+        guarda = "def g(x):\n    if x > 77:\n        return 1\n"
+        base = self.commit({"tests/evals/__init__.py": guarda, "tests/evals/apoio.py": guarda})
+        self.assertEqual(self.rodar("--cobertura", "--base", base)[:2], (1, ["sem mutante · tests/evals/apoio.py:2 · x > 77"]))
+        self.commit({"tests/evals/apoio.py": LIB, "tests/mutantes/x.json": spec("tests/evals/apoio.py")})
+        self.assertEqual(self.rodar("--conferir", "--todas")[0], 0)
+
     # caso 2 (ISENTA-NOME-CURTO, I2312-0192): a condição curta apagada
     def apagar(self, antes, *trechos, depois="z = 0\n"):
         """Tipos de linha da cobertura do commit que troca `antes` por `depois`, com uma isenta por trecho."""
@@ -112,6 +119,20 @@ class TresCasos(unittest.TestCase):
         curta = "z = 'sim' if m else 'não'\n"
         self.assertEqual(self.apagar("z = 0\n", "'sim' if m else", depois=curta), (1, ["sem mutante · curto.py:1", velha]))
         self.assertEqual(self.apagar(curta + "y = 'a' if m else 'b'\n", "'sim' if m else 'não'"), (1, ["apagada · curto.py:1(base)", velha]))
+
+    def test_nome_curto_repetido_so_a_isenta_da_que_saiu_vale(self):
+        """Sondas S1 e S2 da segurança: a 2.ª sai e a 1.ª fica (intocada, na linha mexida ou editada)."""
+        velha = "isenta velha · tests/mutantes/x.json: curto.py"
+        segunda = "if m:\n    nega()\n"
+        for nome, primeira, depois, novas in (("intocada", "if m:\n    log()\n", "if m:\n    log()\n", []),
+                                              ("na linha mexida", "z = 1 if m else 2\n", "z = 3 if m else 2\n", []),
+                                              ("editada", "if m:\n    log()\n", "if m or n:\n    log()\n", ["sem mutante · curto.py:1"])):
+            antes, depois = primeira + "y = 0\n" + segunda, depois + "y = 0\nnega()\n"
+            linha = antes[:antes.index(segunda)].count("\n") + 1
+            with self.subTest(nome, isenta="da que ficou"):
+                self.assertEqual(self.apagar(antes, primeira, depois=depois), (1, [*novas, f"apagada · curto.py:{linha}(base)", velha]))
+            with self.subTest(nome, isenta="da que saiu"):
+                self.assertEqual(self.apagar(antes, segunda, depois=depois), (len(novas), [*novas, f"isenta · curto.py:{linha}(base)"]))
 
     # caso 3 (I2312-0886, CONFERIR-TODAS-RUIDO-DE-ID-REPETIDO): só colide quem roda junto
     def test_specs_do_pedido_que_nao_rodam_juntas_podem_repetir_o_id(self):
