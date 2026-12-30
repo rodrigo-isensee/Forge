@@ -35,5 +35,36 @@ class Ajuda(unittest.TestCase):
         self.assertNotIn("solta também", ajuda)
 
 
+class NomeDaCopia(unittest.TestCase):
+    """O nome que o hook recusa na primeira escrita é avisado já na criação; a cópia nasce do mesmo jeito."""
+    setUp, git, clone = nome_unico.NomeUnico.setUp, nome_unico.NomeUnico.git, nome_unico.NomeUnico.clone
+    AVISO = "o hook recusa a escrita"
+
+    def test_avisa_exatamente_quando_o_hook_recusaria(self):
+        with mock.patch.object(sys, "path", [str(HOOK.parent), *sys.path]):
+            hook, wt = carregar("conformidade_do_nome", HOOK), self.pasta / "wt"
+        casos = {"x-tech-lead": False, "x-tech-lead-2": False, "x-tech-lead-e23": True, "x-tech-lead-rev": True, "x-tech-lead-2-3": True,
+                 "tech-lead": True, "xtech-lead": True, "x-qa-engineer": True, "grupo/x": False}
+        for nome, recusa in casos.items():
+            with self.subTest(nome):
+                r = self.clone(wt / nome, "melhoria/x", "--papel", "tech-lead")
+                self.assertEqual(r.returncode, 0, r.stderr)
+                motivo = hook.fora_da_propria_copia(str(wt / nome / "f"), str(self.home), str(self.origem), "forge:tech-lead")
+                self.assertEqual((self.AVISO in r.stderr, "cópia de outro agente" in (motivo or "")), (recusa, recusa), r.stderr)
+
+    def test_o_aviso_sugere_um_nome_livre_que_o_hook_aceita(self):
+        wt = self.pasta / "wt"
+        (wt / "x-tech-lead").mkdir(parents=True)
+        (wt / "x-tech-lead" / "f").write_text("de outro\n")
+        r = self.clone(wt / "x-tech-lead-e23", "melhoria/x", "--papel", "tech-lead")
+        self.assertIn(f"use {str(wt / 'x-tech-lead-2')!r}", r.stderr)
+
+    def test_sem_papel_ou_fora_da_pasta_das_copias_nao_avisa(self):
+        for destino, extra in ((self.pasta / "wt" / "x", ()), (self.pasta / "x", ("--papel", "tech-lead"))):
+            with self.subTest(destino=destino.name, extra=extra):
+                r = self.clone(destino, "melhoria/x", *extra)
+                self.assertEqual((r.returncode, self.AVISO in r.stderr), (0, False), r.stderr)
+
+
 if __name__ == "__main__":
     unittest.main()

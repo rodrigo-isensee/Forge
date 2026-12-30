@@ -30,6 +30,7 @@ saída diz; sem a pasta, com a gravação falhando ou com outro core.hooksPath j
 .githooks, diz que os hooks já rodam. O --revisao não liga: o commit e o envio do revisor rodariam código da branch de outra pessoa.
 CLONE-NOME-UNICO: destino já ocupado (cópia de outra branch ou em uso por outro agente) nunca é reusado; a recusa diz a branch dele
 e sugere um nome livre na mesma pasta, <branch-sem-prefixo>-<papel> (sem --papel, <branch-sem-prefixo>), com -2, -3... se já tomado.
+Com --papel, o nome que o hook do Forge recusaria na primeira escrita ganha um aviso já na criação (COPIA-NOME-DO-PAPEL, v052 E900.957).
 O `forge-check brief gerar` usa o mesmo `nome_unico` e já põe no brief a cópia só do agente destino (branch e papel; E172.7).
 Com --instalar, depois de criar, roda os comandos de stacks/<stack>/instalar.json (lista de argv, sem shell; `por_lockfile` troca
 os do lockfile dado) das stacks cujo arquivo de `detecta` (o lockfile) está na raiz da cópia ou numa subpasta direta (C5: roda
@@ -299,6 +300,15 @@ def tomado(real, branch, papel):
     de_quem = f" (cópia da branch {dona.strip()})" if rc == 0 and dona.strip() else ""
     return (f"o destino já existe e não está vazio{de_quem}; nunca reuse a cópia de outro agente: "
             f"use o nome único {nome_unico(os.path.dirname(real), branch, papel)}")
+
+
+def avisar_o_nome(real, branch, papel):
+    """COPIA-NOME-DO-PAPEL: avisa, já na criação, do nome que o `fora_da_propria_copia` do hook conformidade recusaria na primeira escrita
+    (a mesma forma, `-<papel>` e, se já tomado, `-<n>`). Só avisa: num projeto o hook não confere o nome, e a cópia serve."""
+    pasta, nome = os.path.split(real)
+    if papel and re.search(r"/\.forge(?:-contrib)?/wt$", pasta) and not re.search(rf"-{papel}(?:-[0-9]+)?$", nome):
+        print(f"forge-copia: aviso: o nome {nome!r} não termina em -{papel} nem em -{papel}-<número>: na sessão do Forge, o hook recusa a "
+              f"escrita de {papel} nesta cópia; use {nome_unico(pasta, branch, papel)!r}", file=sys.stderr)
 
 
 def destino_dentro(destino, branch="", papel=""):
@@ -2930,7 +2940,8 @@ def main(argv=None):
     p.add_argument("--branch")
     p.add_argument("--base", default="origin/develop")
     p.add_argument("--origem")
-    p.add_argument("--papel", default="", help="papel do agente dono da cópia, para o nome único sugerido")
+    p.add_argument("--papel", default="", help="papel do agente dono da cópia, para o nome único sugerido e o aviso do "
+                   "nome que o hook do Forge recusaria")
     p.add_argument("--instalar", action="store_true", help="instala as dependências da stack na cópia nova")
     p.add_argument("--revisao", action="store_true", help="clone de revisão: a branch no head remoto, sem cair na base")
     p.add_argument("--d2", action="store_true", help="clone D2: destacado na base, sem branch")
@@ -2985,6 +2996,7 @@ def main(argv=None):
     real, motivo = destino_dentro(a.destino, a.branch or "d2", a.papel)
     if motivo:
         return recusa(motivo)
+    avisar_o_nome(real, a.branch or "d2", a.papel)
     try:
         uso = uso_do_disco(real)
     except OSError as erro:
