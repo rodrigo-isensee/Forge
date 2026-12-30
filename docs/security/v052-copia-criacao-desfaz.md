@@ -3,48 +3,50 @@ tipo: revisao-seguranca
 contrato: 1
 pedido: v052
 branch: melhoria/v052-copia-criacao-desfaz
-commit: c8f3ae82c112a1e9c0d1db3ff873cdadc7b56852
-parecer: aprovado
+commit: 0463cbc284cde191867a02c1a6d3468ca0a8158e
+parecer: reprovado
 revisor: forge:security-engineer
 data: 2026-12-30
 ---
-# Review de segurança: v052, E900.1213 (PR 2010, volta 2)
+# Review de segurança: v052, E900.1241 (PR 2010, volta 3)
 
-Aprovado, com uma recomendação. O A3 da rodada anterior está fechado. A volta 2 abre um caso raro em que o desfazer apaga o registro de outra worktree, sem apagar os arquivos dela e sem ganho para um atacante (A4).
+Reprovado por um defeito reproduzido: com os hooks desligados pela configuração (`core.hooksPath=/dev/null`), a criação por worktree falha (A5). Nos casos testados, a ferramenta não rodou arquivo de hook que o git não rodaria. A correção proposta cabe na mesma linha e resolve também o A6.
 
 Gatilhos: nenhum da lista (`R-SEGURANCA`).
 
-Delta lido: `bin/forge-copia`, de `d3215c50fef5415bbdcff381852c8278fc06a691` a `c8f3ae82c112a1e9c0d1db3ff873cdadc7b56852`, com os testes e as specs de mutação dele.
+Delta lido: `bin/forge-copia`, de `7e038abfcf10324ce3304c09698dd39d70fa2d14` a `0463cbc284cde191867a02c1a6d3468ca0a8158e`, com os testes e as specs de mutação dele.
 
-- ci: c8f3ae82c112a1e9c0d1db3ff873cdadc7b56852 verde
+- ci: 0463cbc284cde191867a02c1a6d3468ca0a8158e verde
 
 ## Achados
-- A4 (recomendado) bin/forge-copia:409 · não explorável: reproduzido: se alguém remove a worktree durante a instalação e cria outra com o mesmo nome de registro, a parada apaga o registro da outra; os arquivos e a branch dela ficam. Em d3215c50f o registro ficava.
+- A5 (bloqueante) bin/forge-copia:235 · reproduzido: com `core.hooksPath=/dev/null`, a forma usual de desligar hooks, a criação por worktree sai 1 e se desfaz; o `git worktree add` e a volta 2 criam a cópia. A forma absoluta do caminho falha no git.
+- A6 (recomendado) bin/forge-copia:235 · reproduzido: se o `post-checkout` é um link, o arquivo certo roda, mas recebe em `$0` o nome do alvo; pelo git, recebe `post-checkout`. O despachante que escolhe a ação pelo próprio nome erra a ação.
+- A4 (recomendado) bin/forge-copia:414 · não explorável: segue como na volta 2, na etapa E900.1030: a parada apaga o registro de outra worktree que tomou o mesmo nome durante a instalação; os arquivos e a branch dela ficam.
 
 ## Sondas
+- S1 · git config core.hooksPath /dev/null; forge-copia worktree <destino> --branch melhoria/n --instalar · espera: rc=0 e a cópia criada, como no git worktree add · obtido: rc=1, "Invalid path '/dev/null/post-checkout': Not a directory", e a criação desfeita
 
 ## Detalhe dos achados
-- **A3 fechado.** Só a saída 0 do git desta chamada prova o registro e o conteúdo (`bin/forge-copia:551-552`). Quando outra criação entra antes, na mesma branch e no mesmo destino, o git desta chamada falha e o que é da outra fica. Prova: `DuasNoMesmoDestino.test_a_outra_na_mesma_branch_e_no_mesmo_destino_fica`, com recusa e com parada.
-- **A4, severidade baixa.** Esforço P. Dono: autor do `bin/forge-copia`.
-  - Causa: o registro é anotado pelo caminho e, no desfazer, sai sem nova conferência. Se o nome passou a ser de outra worktree, sai o dela.
-  - Condição: durante a instalação, o mesmo usuário remove à força a worktree que está nascendo, cria outra com o mesmo nome de registro (no mesmo destino ou em outro lugar), e só então a criação é parada.
-  - Por que não é explorável: quem faz isso já é o mesmo usuário e já pode apagar os mesmos arquivos. Não há fronteira de privilégio nem ganho.
-  - Efeito: a outra worktree perde o registro, com o índice dela. A mensagem diz só que apagou o que criou.
-  - Correção mínima: antes de apagar o registro, conferir que ele ainda é o desta chamada, por exemplo pela identidade da pasta dele, anotada na criação.
+- **A5, severidade baixa em segurança, defeito de funcionamento.** Esforço P. Dono: autor do `bin/forge-copia`.
+  - Causa: `git rev-parse --path-format=absolute` resolve o caminho inteiro e falha quando um trecho dele não é pasta. O `|| exit 1` trata isso como hook desconhecido e a criação se desfaz.
+  - Efeito: quem desliga os hooks não cria cópia por worktree. Falha fechada: nada roda e nada fica pela metade.
+  - Correção mínima, na mesma linha: pedir o caminho sem a forma absoluta e completá-lo com a pasta atual: `h=$(git rev-parse --git-path hooks/post-checkout) || exit 1; case $h in /*) ;; *) h=$PWD/$h;; esac;`. Falta o teste do caso.
+  - A correção foi ensaiada fora do repositório, em quatro casos: hooks desligados, hook que é link, chamada de subpasta e configuração própria da worktree. Em todos, o resultado foi o do git: o mesmo arquivo, ou nenhum. Na subpasta, `$0` traz `sub/../` no meio, com o mesmo nome final.
+- **A6, severidade baixa.** Mesma causa e mesma correção. Sem ganho para um atacante: quem cria o link já escolhe o que roda.
+- **A4.** O delta não toca o desfazer; o estado não mudou.
 
 ## Respostas às perguntas
-1. **O desfazer nunca apaga o que é de outra criação ou de outro programa?** Quase nunca. Restam o A4 e o limite que o PR declara: o que outro programa grava na pasta depois que ela é desta chamada sai junto na parada.
-2. **O sinal adiado é seguro?** Sim. O sinal que chega no primeiro passo fica pendente e vale assim que o git termina, e então o desfazer roda.
-3. **E se o git travar no primeiro passo?** A ferramenta não sai por SIGTERM nem por Ctrl-C enquanto ele não terminar; não há prazo. É o limite declarado no PR, e afeta só quem roda o comando. Duas saídas foram reproduzidas:
-   - termina só o gancho travado: o git falha, e tudo sai;
-   - termina o próprio git: a pasta, o registro e a branch ficam, com aviso, para limpar à mão.
+1. **Qual hook roda?** O de quem chamou, e não o da branch nova. Conferido contra o `git worktree add` com caminho relativo (da raiz e de subpasta), pasta de hooks que é link, link quebrado, caminho com espaço, valor vazio, configuração do ambiente e configuração própria da worktree que chama. Em todos rodou o mesmo arquivo, ou nenhum.
+2. **Com que ambiente e pasta?** Na cópia nova, com os mesmos argumentos, sem `GIT_DIR` nem `GIT_WORK_TREE`. Fora o `$0` do A6, a única diferença vista foi o `OLDPWD`, que o git herda e aqui é a pasta de quem chamou; sem efeito de segurança.
+3. **Algo da branch nova roda?** Só o que o git já rodava: com pasta de hooks relativa, o `post-index-change` da branch nova roda nos dois.
+4. **O desfazer apaga o que é de outro?** Nada mudou no delta: restam o A4 e o limite que o PR declara. O hook que falha, ou é parado no meio, desfaz a criação.
 
 ## Há afrouxamento real de controle?
-**afrouxamento real: não.** Nenhuma recusa saiu e nenhuma regra protegida mudou. A busca do registro por caminho e por branch foi trocada pela saída 0 do git, prova mais forte no momento da criação. O que se perde com a troca é a conferência na hora de apagar, e o efeito disso é o A4. Três mutantes da busca antiga saíram com o código que guardavam, e há seis novos para as guardas atuais.
+**afrouxamento real: não.** Nenhuma recusa saiu e nenhuma regra protegida mudou; o hook do projeto, que a volta 2 deixava de chamar em alguns casos, volta a ser chamado. Risco: nenhum controle mais fraco.
 
 ## Provas
-- `tests.test_copia_criacao_desfaz` na cópia de revisão: 40 testes, `OK`.
-- Quatro sondas próprias em repositórios fictícios: as duas formas do A4, repetidas no código da volta 1 para comparar, e as duas do git travado.
+- `tests.test_copia_criacao_desfaz` na cópia de revisão: 45 testes, `OK`.
+- Sondas próprias em repositórios fictícios, comparando o git, a volta 2, este commit e a correção ensaiada.
 - Suíte e mutação: verdes no CI do commit revisado; só segue pendente o status que espera os pareceres.
 
 ## Riscos aceitos e ferramentas
