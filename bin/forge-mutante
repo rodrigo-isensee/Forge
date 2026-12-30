@@ -83,7 +83,8 @@ Uso: forge-mutante SPEC [SPEC ...] [--rev REV] [--base SHA] [--ids M1,M2] [--pra
            trecho uma vez dentro do nó, cada isenta cobre uma condição só, e a
            base nova que desloca a linha não solta a isenta. A apagada uma vez com menos de 8 não brancos (`a if m else b`)
            não comporta o trecho: vale o que a contém, único no arquivo da base, na linha que a saída aponta
-           (com o mesmo texto em mais de uma linha, a que o diff tirou).
+           (com o mesmo texto em mais de uma linha, a que o diff tocou). Limite: se o diff toca duas ou mais cópias da
+           mesma condição curta, não dá para saber qual saiu: nenhuma isenta vale e ela segue `apagada`.
            `linha_base`, de specs antigas, é aceita e ignorada. Para a condição `sem mutante`, cada mutante cujo `de` toca o nó sai `por quê · arq:L · <spec>:<id> · <motivo>`
            (o `de` repetido, curto ou a troca fora do nó). O mutante declarado equivalente não prova a condição: coberta
            só por ele sai `só equivalente · arq:L · <spec>:<id> · …`. A condição nova de raiz and/or, sem par na base, pede
@@ -890,6 +891,11 @@ def ocorrencias(dados, trecho):
     return [m.start() for m in re.finditer(b"(?=" + re.escape(trecho) + b")", dados)]
 
 
+def curta(dados, ini, fim):
+    """O nó dos bytes [ini, fim] tem menos de 8 não brancos, o mínimo do trecho de uma isenta (ISENTA-NOME-CURTO)?"""
+    return len("".join(dados[ini:fim].decode("utf-8").split())) < 8
+
+
 def cruza(i, usadas, arquivo, dados, ini, fim, pelo_texto, nova=None):
     """A isenção `i` cruza a condição dos bytes [ini, fim] de `dados`? A condição nova (`nova`: os nós [de, ate] das
     condições novas de mesmo texto): o trecho dentro do nó e toda ocorrência dele no arquivo inteira num desses nós; vale
@@ -901,7 +907,7 @@ def cruza(i, usadas, arquivo, dados, ini, fim, pelo_texto, nova=None):
     trecho = i["trecho"].encode("utf-8")
     if i["arquivo"] != arquivo:
         return False
-    if pelo_texto and id(i) not in usadas and len("".join(dados[ini:fim].decode("utf-8").split())) < 8:
+    if pelo_texto and id(i) not in usadas and curta(dados, ini, fim):
         todas = ocorrencias(dados, trecho)
         return len(todas) == 1 and cabe(ini, fim - ini, todas[0], todas[0] + len(trecho))
     if pelo_texto:
@@ -994,17 +1000,13 @@ def analisar_com_textos(arquivo, hunks, antes, depois, mutantes, isentas, usadas
     de_novas, de_velhas = Counter(c[0] for c in novas), Counter(c[0] for c in velhas)
     mudadas = [c for c in novas if de_novas[c[0]] > de_velhas[c[0]] and any(toca(c, h[1]) for h in hunks)]
     falta, saida, editadas, sem_nome = de_velhas - de_novas, [], set(), Counter()
-    ficou = set()  # as velhas que um hunk toca e não tira: a editada e a que segue na linha mexida
     for velho, novo in hunks:
         do_hunk, sairam = [c for c in mudadas if toca(c, novo)], [c for c in velhas if toca(c, velho)]
         for j, i in descontar_editadas(sairam, do_hunk, falta).items():
             if nome_em_comum(sairam[i][0], do_hunk[j][0]):
                 editadas.add(do_hunk[j][3])
-                ficou.add(sairam[i])
             else:  # o par fica gasto (não solta outro) e a velha volta à falta no fim
                 sem_nome[sairam[i][0]] += 1
-        no_novo = {c[0] for c in novas if toca(c, novo)}  # o hunk mexeu na linha e a condição continua nela
-        ficou.update(c for c in sairam if c[0] in no_novo)
     falta += sem_nome
     grupos = {}  # (spec, id): (mutante, pares juntos): o --cobertura parte o mutante em um por par, a catraca não
     for espec, m in mutantes:
@@ -1036,11 +1038,14 @@ def analisar_com_textos(arquivo, hunks, antes, depois, mutantes, isentas, usadas
             saida.append(f"sem mutante · {arquivo}:{ini} · {' '.join(texto.split())[:60]}")
             saida += [f"por quê · {arquivo}:{ini} · {espec}:{m['id']} · {motivo}" for espec, m in mutantes
                       if (motivo := por_que_nao_cobre(m, arquivo, depois, de, ate))]
-    # entre as de mesmo texto vale a última da ordem: a que o diff tirou, depois a que ele só tocou, depois a 1.ª da base
-    faltam = [c for c in reversed(velhas) if falta[c[0]]]  # a ordem das linhas segue esta; o sorted só troca a ocorrência
-    por_saida = sorted(faltam, key=lambda c: (any(toca(c, h[0]) for h in hunks), c not in ficou))
-    for texto, ini, fim, de, ate in {c[0]: c for c in faltam + por_saida}.values():
-        motivo = isenta(isentas, usadas, arquivo, antes, de, ate, falta[texto] == 1)  # 2+ apagadas: pelo texto não
+    # entre as de mesmo texto, a 1.ª que o diff tocou; com 2+ tocadas o texto não diz qual saiu, e a curta não aceita isenta
+    faltam = [c for c in reversed(velhas) if falta[c[0]]]
+    tocadas = [c for c in faltam if any(toca(c, h[0]) for h in hunks)]
+    copias = Counter(c[0] for c in tocadas)
+    for texto, ini, fim, de, ate in {c[0]: c for c in faltam + tocadas}.values():
+        incerta = copias[texto] > 1 and curta(antes.encode("utf-8"), de, ate)
+        # 2+ apagadas: pelo texto não
+        motivo = None if incerta else isenta(isentas, usadas, arquivo, antes, de, ate, falta[texto] == 1)
         textos[len(saida)] = (" ".join(texto.split()), falta[texto])  # a isenta não começa com `apagada`: fica
         saida.append(f"isenta · {arquivo}:{ini}(base) · {motivo}" if motivo else
                      f"apagada · {arquivo}:{ini}(base) · {' '.join(texto.split())[:60]}")

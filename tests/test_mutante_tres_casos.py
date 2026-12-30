@@ -121,18 +121,33 @@ class TresCasos(unittest.TestCase):
         self.assertEqual(self.apagar(curta + "y = 'a' if m else 'b'\n", "'sim' if m else 'não'"), (1, ["apagada · curto.py:1(base)", velha]))
 
     def test_nome_curto_repetido_so_a_isenta_da_que_saiu_vale(self):
-        """Sondas S1 e S2 da segurança: a 2.ª sai e a 1.ª fica (intocada, na linha mexida ou editada)."""
-        velha = "isenta velha · tests/mutantes/x.json: curto.py"
-        segunda = "if m:\n    nega()\n"
-        for nome, primeira, depois, novas in (("intocada", "if m:\n    log()\n", "if m:\n    log()\n", []),
-                                              ("na linha mexida", "z = 1 if m else 2\n", "z = 3 if m else 2\n", []),
-                                              ("editada", "if m:\n    log()\n", "if m or n:\n    log()\n", ["sem mutante · curto.py:1"])):
-            antes, depois = primeira + "y = 0\n" + segunda, depois + "y = 0\nnega()\n"
-            linha = antes[:antes.index(segunda)].count("\n") + 1
-            with self.subTest(nome, isenta="da que ficou"):
-                self.assertEqual(self.apagar(antes, primeira, depois=depois), (1, [*novas, f"apagada · curto.py:{linha}(base)", velha]))
-            with self.subTest(nome, isenta="da que saiu"):
-                self.assertEqual(self.apagar(antes, segunda, depois=depois), (len(novas), [*novas, f"isenta · curto.py:{linha}(base)"]))
+        """Sondas S1 e S2 da segurança (E900.1247): a 2.ª sai e a 1.ª fica intocada."""
+        primeira, segunda = "if m:\n    log()\n", "if m:\n    nega()\n"
+        antes, depois = primeira + "y = 0\n" + segunda, primeira + "y = 0\nnega()\n"
+        self.assertEqual(self.apagar(antes, primeira, depois=depois),
+                         (1, ["apagada · curto.py:4(base)", "isenta velha · tests/mutantes/x.json: curto.py"]))
+        self.assertEqual(self.apagar(antes, segunda, depois=depois), (0, ["isenta · curto.py:4(base)"]))
+
+    def test_nome_curto_com_duas_copias_tocadas_nao_aceita_isenta(self):
+        """Sondas S1 e S2 da segurança (E900.1273) e vizinhas: a 2.ª sai e o diff também toca a 1.ª; qual saiu é palpite."""
+        log, nega, meio = "if m:\n    log()\n", "if m:\n    nega()\n", "a = 1\nb = 2\nc = 3\n"
+        for nome, primeira, segunda, antes, depois, novas in (
+                ("mesmo trecho", "x = 1 if m else 2", "y = 1 if m else 9", "x = 1 if m else 2\ny = 1 if m else 9\n",
+                 "x = 3 if m else 2\ny = 1\n", []),
+                ("movida", log, nega, log + meio + nega + meio, meio + "nega()\n" + meio + log, []),
+                ("na linha mexida", "z = 1 if m else 2\n", nega, "z = 1 if m else 2\ny = 0\n" + nega,
+                 "z = 3 if m else 2\ny = 0\nnega()\n", []),
+                ("editada", log, nega, log + "y = 0\n" + nega, "if m or n:\n    log()\ny = 0\nnega()\n", ["sem mutante · curto.py:1"]),
+                ("curta só no fonte", "x = 1 if m>1e9 else 2", "y = 1 if m>1e9 else 9",  # o unparse passa de 8
+                 "x = 1 if m>1e9 else 2\ny = 1 if m>1e9 else 9\n", "x = 3 if m>1e9 else 2\ny = 1\n", [])):
+            for quem, trecho in (("da que ficou", primeira), ("da que saiu", segunda)):
+                with self.subTest(nome, isenta=quem):
+                    self.assertEqual(self.apagar(antes, trecho, depois=depois),
+                                     (1, [*novas, "apagada · curto.py:1(base)", "isenta velha · tests/mutantes/x.json: curto.py"]))
+
+    def test_condicao_longa_com_duas_copias_tocadas_segue_aceitando_a_isenta(self):
+        self.assertEqual(self.apagar("x = 1 if abcd.efg else 2\ny = 1 if abcd.efg else 9\n", "abcd.efg",
+                                     depois="x = 3 if abcd.efg else 2\ny = 1\n"), (0, ["isenta · curto.py:1(base)"]))
 
     # caso 3 (I2312-0886, CONFERIR-TODAS-RUIDO-DE-ID-REPETIDO): só colide quem roda junto
     def test_specs_do_pedido_que_nao_rodam_juntas_podem_repetir_o_id(self):

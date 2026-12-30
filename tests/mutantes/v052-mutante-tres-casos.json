@@ -16,8 +16,8 @@
       "id": "TC2",
       "guarda": "só a apagada uma vez ganha o trecho que a contém",
       "arquivo": "bin/forge-mutante",
-      "de": "if pelo_texto and id(i) not in usadas and len(",
-      "para": "if id(i) not in usadas and len(",
+      "de": "if pelo_texto and id(i) not in usadas and curta(",
+      "para": "if id(i) not in usadas and curta(",
       "testes": [
         "tests.test_mutante_tres_casos.TresCasos.test_condicao_curta_nova_ou_apagada_duas_vezes_nao_ganha_a_isencao"
       ]
@@ -26,8 +26,8 @@
       "id": "TC3",
       "guarda": "isenta usada não cobre outra condição curta",
       "arquivo": "bin/forge-mutante",
-      "de": "if pelo_texto and id(i) not in usadas and len(",
-      "para": "if pelo_texto and len(",
+      "de": "if pelo_texto and id(i) not in usadas and curta(",
+      "para": "if pelo_texto and curta(",
       "testes": [
         "tests.test_mutante_tres_casos.TresCasos.test_isenta_da_condicao_curta_cobre_uma_so"
       ]
@@ -36,8 +36,8 @@
       "id": "TC4",
       "guarda": "com 8 não brancos o trecho tem de caber no nó",
       "arquivo": "bin/forge-mutante",
-      "de": ".split())) < 8:\n        todas",
-      "para": ".split())) < 9:\n        todas",
+      "de": "decode(\"utf-8\").split())) < 8",
+      "para": "decode(\"utf-8\").split())) < 9",
       "testes": [
         "tests.test_mutante_tres_casos.TresCasos.test_condicao_de_oito_caracteres_segue_pedindo_o_trecho_dentro_dela"
       ]
