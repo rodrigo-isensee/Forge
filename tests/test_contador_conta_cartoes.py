@@ -148,5 +148,28 @@ class ContaCartoes(unittest.TestCase):
         self.assertIn("não achei na develop o commit que trouxe a versão em vigor", r.stderr)
 
 
+class TextosContamCartoes(unittest.TestCase):
+    """v052 E900.1180: o texto que diz quando a versão fecha usa a unidade do contador, cartões entregues, e não itens."""
+    RAIZ = BIN.parent.parent
+    ONDE = ("agents/jarvis.md", "agents/tech-lead.md", "templates/projeto/CLAUDE.md", "docs/fechamento-integrador.md",
+            "skills/falar-com-o-dono/nao-trava.md", "skills/fluxo-do-pedido/SKILL.md",
+            "skills/trabalho-em-paralelo/ritmo-e-corte.md")
+
+    @staticmethod
+    def da_versao(arquivo, trecho):
+        return [x for x in arquivo.read_text(encoding="utf-8").splitlines() if trecho in x and "vers" in x.lower()]
+
+    def test_cada_texto_do_fechamento_diz_20_cartoes_entregues(self):
+        for rel in self.ONDE:
+            with self.subTest(rel):
+                self.assertTrue(self.da_versao(self.RAIZ / rel, "20 cartões entregues"))
+
+    def test_nenhum_texto_do_time_fecha_a_versao_por_itens(self):
+        arquivos = [a for p in ("agents", "skills", "templates", "docs/regras") for a in (self.RAIZ / p).rglob("*.md")]
+        self.assertGreater(len(arquivos), 50)
+        arquivos.append(self.RAIZ / "docs/fechamento-integrador.md")
+        self.assertEqual([f"{a.relative_to(self.RAIZ)}: {x[:80]}" for a in arquivos for x in self.da_versao(a, "20 itens")], [])
+
+
 if __name__ == "__main__":
     unittest.main()
