@@ -357,6 +357,17 @@ class CadaLeitor(base.Repositorio):
         self.assertIn("exemplo.md", saida)
         self.assertNotIn("None", saida)
 
+    def test_copia_sem_o_leitor_das_partes_sai_com_2_e_uma_linha(self):  # E900.958: o `except` não carrega o módulo outra vez
+        copia = self.tmp / "copia" / "bin"
+        shutil.copytree(RAIZ / "bin", copia, ignore=shutil.ignore_patterns("forge_check_provas.py", "__pycache__"))
+        for args in (("criterios", "exemplo"),
+                     ("parecer", "novo", "--tipo", "seguranca", "--pedido", "exemplo", "--branch", "melhoria/x", "--parecer", "aprovado")):
+            with self.subTest(args=args):
+                r = subprocess.run([sys.executable, "-I", str(copia / "forge-check"), "--raiz", str(self.proj), *args], capture_output=True,
+                                   text=True, env=self.env, timeout=60)
+                self.assertEqual((r.returncode, r.stdout), (2, "forge-check: bin/forge_check_provas.py ausente ao lado do forge-check; nada feito\n"),
+                                 r.stderr)
+
 
 class ModoScript(unittest.TestCase):
     """O módulo rodado por `python3 -I`: o pedido inteiro em stdout, byte a byte, ou nada e o motivo em stderr."""

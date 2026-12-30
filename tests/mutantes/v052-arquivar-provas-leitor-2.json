@@ -46,7 +46,7 @@
       "id": "APL20",
       "guarda": "o parecer novo não cai no sha de reserva com a parte inválida",
       "arquivo": "bin/forge-check",
-      "de": "    except modulo_do_bin(\"forge_check_provas\").ParteInvalida as e:  # N3: sem as provas, o sha de reserva seria outro\n        return None, e.strerror\n",
+      "de": "    except parte_invalida() as e:  # N3: sem as provas, o sha de reserva seria outro\n        return None, e.strerror\n",
       "para": "",
       "testes": ["tests.test_provas_arquivadas.CadaLeitor.test_parecer_novo_com_a_parte_trocada_recusa_sem_o_sha_de_reserva"]
     },
@@ -54,9 +54,17 @@
       "id": "APL21",
       "guarda": "a leitura sem tratamento próprio recusa no main, sem traceback",
       "arquivo": "bin/forge-check",
-      "de": "    except modulo_do_bin(\"forge_check_provas\").ParteInvalida as e:  # N4: o leitor sem tratamento próprio recusa, sem traceback\n        print(f\"forge-check: pedido ilegível: {sem_controle(e.strerror)}\")\n        return 2\n",
+      "de": "    except parte_invalida() as e:  # N4: o leitor sem tratamento próprio recusa, sem traceback\n        print(f\"forge-check: pedido ilegível: {sem_controle(e.strerror)}\")\n        return 2\n",
       "para": "",
       "testes": ["tests.test_provas_arquivadas.CadaLeitor.test_cada_leitor_da_o_mesmo_antes_e_depois_e_diz_a_parte_trocada"]
+    },
+    {
+      "id": "APL26",
+      "guarda": "o except não carrega o módulo que falta na cópia avulsa",
+      "arquivo": "bin/forge-check",
+      "de": "return getattr(sys.modules.get(\"forge_check_provas\"), \"ParteInvalida\", ())",
+      "para": "return modulo_do_bin(\"forge_check_provas\").ParteInvalida",
+      "testes": ["tests.test_provas_arquivadas.CadaLeitor.test_copia_sem_o_leitor_das_partes_sai_com_2_e_uma_linha"]
     },
     {
       "id": "APL22",
