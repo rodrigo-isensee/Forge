@@ -65,7 +65,7 @@ class ParadaPeloSinal(unittest.TestCase):
         return getattr(parou.exception, "code", None), saida.getvalue()
 
     def test_o_mutante_morto_pelo_sinal_nao_conta_como_pronto(self):
-        encerrar, acabou = self.f.encerrar_todos, threading.Event()
+        encerrar, em_curso, acabou = self.f.encerrar_todos, threading.Event(), threading.Event()
 
         def encerrar_e_esperar():  # o mutante em curso termina antes de a rodada seguir: a corrida, sempre perdida
             encerrar()
@@ -74,13 +74,19 @@ class ParadaPeloSinal(unittest.TestCase):
 
         def provar(m, *_):
             if m["id"] == "M2":
-                os.kill(os.getpid(), signal.SIGTERM)
-                self.f.ABORTAR.wait(5)
+                em_curso.set()
+                self.f.ABORTAR.wait(30)
                 acabou.set()
                 return "M2 · sem veredito · lib.py:2", 2, False
             return "M1 · morreu · lib.py:2", 0, True
 
-        with mock.patch.object(self.f, "encerrar_todos", encerrar_e_esperar):
+        def sinal_com_o_m2_em_curso(_antes):  # na principal, com o M1 pronto: da thread do mutante, o sinal que chega
+            em_curso.wait(30)                 # quando a principal entra na espera só é tratado no fim do M2 (CI, 1%)
+            signal.raise_signal(signal.SIGTERM)
+            return []
+
+        with mock.patch.object(self.f, "encerrar_todos", encerrar_e_esperar), \
+                mock.patch.object(self.f, "mudanca_da_arvore", sinal_com_o_m2_em_curso):
             codigo, saida = self.rodada(provar)
         self.assertEqual(codigo, 128 + signal.SIGTERM)
         self.assertIn("com 1 de 2 mutantes prontos; nada foi provado", saida)
