@@ -244,8 +244,9 @@ class RedeNeutraResto(unittest.TestCase):
         self.assertFalse(self.usou.exists())
 
     def test_config_que_nao_se_le(self):
-        with mock.patch.object(fsa.fp, "por_escopo", side_effect=[([], [], {}), None]):  # só a segunda leitura falha
-            self.assertEqual(self.rodada().git_do_projeto(["rev-parse", "HEAD"]), (128, "a config do projeto não pôde ser lida"))
+        for leituras in ([None, ([], [], {})], [([], [], {}), None]):  # basta uma das duas falhar
+            with self.subTest(leituras=leituras), mock.patch.object(fsa.fp, "por_escopo", side_effect=leituras):
+                self.assertEqual(self.rodada().git_do_projeto(["rev-parse", "HEAD"]), (128, "a config do projeto não pôde ser lida"))
         (self.rep / ".git" / "config").write_text("[quebrada\n", encoding="utf-8")
         deu, dito = self.buscar()
         self.assertFalse(deu)
