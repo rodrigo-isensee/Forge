@@ -23,7 +23,7 @@
       "guarda": "a cópia leva o script",
       "arquivo": "tests/apoio_copia_forge_check.py",
       "de": "(origem / \"forge-check\", *sorted",
-      "para": "(*sorted",
+      "para": "(*[], *sorted",
       "testes": ["tests.test_apoio_copia_forge_check.CopiarForgeCheck.test_sem_origem_copia_os_de_bin"]
     },
     {
