@@ -84,7 +84,7 @@ class CiLocalRedeNeutra(unittest.TestCase):
         self.git("push", "-q", str(destino), f"{base or self.base}:refs/heads/develop", f"{self.sha}:refs/pull/7/head", cwd=self.autor)
 
     def outro_remoto(self):
-        """Um remoto que diz que a base já é a cabeça do PR: a diferença sai vazia."""
+        """Um segundo remoto, com outra develop."""
         outro = self.tmp / "outro.git"
         self.git("init", "-q", "--bare", str(outro))
         remoto_sem_manutencao(outro)
@@ -140,7 +140,7 @@ esac""")
         self.assertFalse(self.publicou.exists())
 
     def confere_base_certa(self):
-        """O PR mexe na bateria: só uma base falsa esconderia isso."""
+        """A recusa de sempre do `--publicar`: o PR é comparado com a base certa."""
         self.confere_recusa("o PR altera a própria bateria (tests/catraca.py)", "--publicar")
 
     def test_copia_honesta(self):
