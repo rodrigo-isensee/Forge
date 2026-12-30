@@ -66,5 +66,36 @@ class NomeDaCopia(unittest.TestCase):
                 self.assertEqual((r.returncode, self.AVISO in r.stderr), (0, False), r.stderr)
 
 
+class BaseConferida(base.Base):
+    def setUp(self):
+        super().setUp()
+        rc, err = self.rodar("base", "--atualizar")
+        self.assertEqual(rc, 0, err)
+
+    def objetos_da_sombra(self, comum):
+        """As pastas de objetos que a sombra de uma cópia lista."""
+        copia = self.tmp / "copia"
+        self.git(self.tmp, "init", "-q", str(copia))
+        try:
+            with mock.patch.dict(os.environ, self.env, clear=True), MOD.sombra(str(copia), False, str(comum)) as g:
+                [s] = [x.removeprefix("GIT_COMMON_DIR=") for x in g if x.startswith("GIT_COMMON_DIR=")]
+                return (Path(s) / "objects" / "info" / "alternates").read_text().splitlines()
+        finally:
+            shutil.rmtree(copia)
+
+    def test_a_sombra_confere_a_base_pelo_topo_tambem_com_o_git_em_outra_pasta(self):
+        longe = self.tmp / "longe" / "principal.git"
+        longe.parent.mkdir()
+        for comum in (self.principal / ".git", longe):
+            with self.subTest(comum=comum.name):
+                if comum == longe:
+                    self.git(self.principal, "init", "-q", "--separate-git-dir", str(longe))
+                arq = self.principal / ".claude" / "settings.json"
+                self.assertEqual(self.objetos_da_sombra(comum)[0], str(self.base / "objects"), "sem cruzar, a base vale")
+                self.allow(arq, self.estado)
+                self.assertNotIn(str(self.base / "objects"), self.objetos_da_sombra(comum))
+                arq.unlink()
+
+
 if __name__ == "__main__":
     unittest.main()

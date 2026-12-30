@@ -2331,7 +2331,9 @@ def sombra(real, worktree, comum):
             f.write("[core]\n\trepositoryformatversion = 0\n\tbare = false\n")
         url = ler(["/usr/bin/env", "-i", *AMBIENTE, "HOME=/dev/null", "git", "config", "--file", os.path.join(comum, "config"),
                    "--get", "remote.origin.url"])[1]
-        base = base_conferida(url, os.path.dirname(comum))[0]  # COPIA-CLONE-BASE: a base vem antes, pela pasta de estado, nunca pelo alternates da cópia
+        # COPIA-CLONE-BASE: a base vem antes, pela pasta de estado, nunca pelo alternates da cópia; o topo de onde a ferramenta roda também
+        # conta, porque nem sempre é o dirname(comum)
+        base = base_conferida(url, os.path.dirname(comum), os.path.abspath(topo_corrente()))[0]
         with open(os.path.join(s, "objects", "info", "alternates"), "w", encoding="utf-8") as f:
             f.write("".join(f"{os.path.join(d, 'objects')}\n" for d in dict.fromkeys([*([base] if base else []), dados, comum])))
         for n in ("refs", "packed-refs", "logs", "worktrees", "shallow", os.path.join("info", "exclude")):
