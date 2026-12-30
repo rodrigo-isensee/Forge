@@ -3,58 +3,56 @@ tipo: qa
 contrato: 1
 pedido: v052
 branch: melhoria/v052-promover-nome-com-acento
-commit: 113d408da4bf213ba2c74af4ee2f36a49eda1bf0
+commit: 3b0f5b485108a91ce94ef31fc07adb370af1596a
 parecer: aprovado
-escopo: completo
+escopo: incremental
 bugs_criticos: 0
 bugs_altos: 0
-bugs_medios: 1
-bugs_baixos: 1
+bugs_medios: 0
+bugs_baixos: 2
 data: 2026-12-30
 ---
-# QA: v052, etapa E900.1013 (PR 1995)
+# QA: v052, etapa E900.1026 (PR 1995)
 
-Base `d46c45daec07da909b47ef1f24f0229377bbc6d6`. A promoção passa a conferir o parecer e o fragmento da leva nos nomes testados, nos três modos (completo, `--dry-run` e `--conferir-ref`).
+Revalidação do delta `113d408da4bf213ba2c74af4ee2f36a49eda1bf0..3b0f5b485108a91ce94ef31fc07adb370af1596a`, o que `forge-check parecer delta` lista no domínio do QA. Base da entrega `d46c45daec07da909b47ef1f24f0229377bbc6d6`.
 
-afrouxamento real: não. Em nenhum caso comparado o head passa onde a base parava; o head passa a parar em casos que a base deixava passar, e o arquivo da lista que não se lê agora para também nas pastas de documento livre.
+afrouxamento real: não. Nos casos de parecer comparados, o head não passa em nenhum em que a base da entrega ou a versão aprovada paravam. A mudança acrescenta à conta a troca de tipo, para no que não é arquivo comum e troca o texto do comando do fragmento, sem tirar recusa.
 
-- ci: 113d408da4bf213ba2c74af4ee2f36a49eda1bf0 verde
+- ci: 3b0f5b485108a91ce94ef31fc07adb370af1596a verde
+
+Os achados da rodada anterior (troca de tipo fora da lista e remédio do fragmento com extensão em maiúsculas) estão resolvidos por este delta; sobre o segundo, ver A1.
 
 ## Achados
 
-- A1 (recomendado) scripts/promover-homolog.py:238 · o recorte da lista por tipo de mudança é o mesmo da base e não é coberto por este item (médio); vira cartão, detalhe entregue ao coordenador.
-- A2 (recomendado) scripts/promover-homolog.py:281 · o remédio citado não junta fragmento de extensão `.MD`: bin/forge-changelog:107 lê só a extensão minúscula (baixo, lido no código).
+- A1 (recomendado) scripts/promover-homolog.py:284 · fragmento `.MD` já presente no commit do parecer da release: feito o que a mensagem manda, o fragmento sai, mas a promoção pede novo parecer da release; com `.md` não pede. Com o novo parecer, passa (baixo).
+- A2 (recomendado) scripts/promover-homolog.py:286 · sem a entrada da versão no CHANGELOG e com fragmento pendente, o comando citado recusa e o que ele indica também; escrita a entrada, resolve. O comando anterior também não resolvia (baixo).
 
 ## Plano e resultado
-Repositório, casa, remoto e `gh` descartáveis; base e head lado a lado, cada versão com as próprias ferramentas. Nenhuma promoção real.
+Repositório, casa, remoto e `gh` descartáveis; base da entrega, versão aprovada e head lado a lado, cada uma com as próprias ferramentas, nos três modos. Nenhuma promoção real.
 
 | Critério | Teste | Fronteira protegida | Resultado |
 |---|---|---|---|
-| Parecer reprovado para, qualquer que seja o nome | lado a lado: acento, espaço, aspas, barra invertida, tabulação, quebra de linha, retorno de carro, separador de linha Unicode, caractere de escape, byte fora do UTF-8, extensão em maiúsculas e mista, curingas, dois-pontos, hífen inicial, emoji, nome comum | nome do arquivo | passou: head para nos três modos; a base deixava passar os nomes com caractere especial e a extensão em maiúsculas |
-| Parecer aprovado passa | os mesmos nomes, mais release com versão nova | sem parada indevida | passou |
-| Pastas de parecer e documento livre | `docs/reviews`, `docs/security`, `docs/devops` com nome acentuado: reprovado, aprovado, texto livre | pasta livre e pasta estrita | passou |
-| Fora da conta continua fora | modelo (início com `_`), subpasta, extensão `.txt` | filtro | passou |
-| Arquivo renomeado, modificado e apagado | renomeado sem mudar conteúdo (comum para acento e o inverso), aprovado que vira reprovado, apagado | lista da leva | passou: conta o nome novo; o apagado não conta |
-| Parecer que muda de tipo ou não é arquivo comum | link simbólico e submódulo, novos e em troca de tipo | leitura na ref | o head não é mais fraco que a base em nenhum deles; ver A1 |
-| Fragmento pendente para a release | release com o fragmento presente, por nome; `README.md`, `Readme.MD`, `.txt`, sem a pasta | versão nova | passou; ver A2 |
-| Config da cópia que muda a escrita do nome | `core.quotePath=false`, com acento e com byte fora do UTF-8 | config | passou: a base quebrava com exceção no byte fora do UTF-8; o head para com o nome |
-| Leva de nomes comuns | teste do autor e lado a lado | saída e código iguais | passou |
+| Troca de tipo com parecer reprovado para | link ou submódulo que vira arquivo reprovado, nas quatro pastas | tipo do arquivo | passou: head para nos três modos; as duas anteriores passavam |
+| Parecer que deixa de ser arquivo comum para | arquivo aprovado, reprovado ou livre que vira link ou submódulo; um que vira o outro, nas quatro pastas | tipo do arquivo | passou, salvo o texto livre das pastas livres (linha seguinte) |
+| Troca de tipo que deve passar | link ou submódulo que vira aprovado (quatro pastas) ou texto livre (`docs/security`, `docs/devops`) | sem parada indevida | passou |
+| Link ou submódulo novo ou alterado | link com outro destino, submódulo com outro commit, submódulo novo de commit presente, em `docs/qa` e `docs/devops` | pasta livre e estrita | passou: head para |
+| Link já na `homolog`, sem mudança, ou apagado | os dois casos, em `docs/qa` e `docs/devops` | fora da leva | passou |
+| Controle: parecer aprovado comum | novo e modificado, nas quatro pastas | sem parada indevida | passou |
+| Controle: documento livre comum | novo e modificado, `docs/security` e `docs/devops` | pasta livre | passou |
+| Controle: nomes especiais aprovados | acento, espaço, aspas, barra, controles, byte fora do UTF-8, `.MD`, curingas, dois-pontos, hífen, emoji, `core.quotePath=false` | leitura do tipo pelo nome | passou |
+| Modo executável | novo e só mudança de modo, aprovado e reprovado | arquivo comum | passou: igual nas três |
+| Controle: fragmento em dia | release sem fragmento; só `README.md` | sem parada indevida | passou |
+| Seguir a mensagem do fragmento, nome comum | obedecer e promover de novo | comando citado | passou; o comando da versão aprovada falhava por uso |
+| Seguir a mensagem, extensão maiúscula | `.MD`, `.Md` com acento, espaço, junto de `.md`; chegado antes e depois do parecer da release | comando citado | o fragmento é juntado; chegado depois do parecer, promove; presente no parecer, ver A1 |
+| `a.md` e `a.MD` ao mesmo tempo | `git mv` da mensagem | nome em conflito | o `git mv` recusa porque o destino existe; é preciso escolher outro nome |
+| Versão sem entrada no CHANGELOG | dois problemas juntos | ordem do remédio | ver A2 |
 
 ## Provas
-`python3 -m unittest -q tests.test_promover_nome_com_acento` no head: 7 testes, OK.
+`python3 -m unittest -q tests.test_promover_homolog` no head: 92 testes, OK.
 
-Vermelho antes do verde, `bin/forge-testes --vermelho d46c45daec07da909b47ef1f24f0229377bbc6d6 --modulos test_promover_nome_com_acento`:
+Vermelho antes do verde dos testes novos: não rodei `bin/forge-testes --vermelho`, porque o brief limita a rodada local a `tests/test_promover_homolog.py` e os testes novos estão em outro módulo. O comportamento que eles guardam foi visto falhando na versão aprovada pelo lado a lado (troca de tipo, link em pasta livre e comando do fragmento).
 
-```
-vermelho: base=d46c45daec07 head=113d408da4bf módulos=test_promover_nome_com_acento (restrito por --modulos)
-revertidos à base: changelog.d/v052-promover-nome-com-acento.md, scripts/promover-homolog.py
-mantidos no HEAD: tests/mutantes/v052-promover-nome-com-acento.json, tests/test_promover_nome_com_acento.py
-contagem: não prova (passa na base)=1; prova (asserção)=6
-```
-
-O teste que passa na base é o da leva de nomes comuns, que guarda a igualdade com o comportamento anterior.
-
-Mutação: a spec `tests/mutantes/v052-promover-nome-com-acento.json` rodou no CI do head (check `mutação (specs do diff)`, pass); não rodei à mão, por instrução do brief. `bin/forge-mutante --cobertura --base d46c45daec07da909b47ef1f24f0229377bbc6d6`: rc=0, as linhas de guarda mudadas têm mutante declarado.
+Mutação: não rodei à mão. O check `mutação (specs do diff)` do head, com a spec `tests/mutantes/v052-promover-nome-com-acento.json`, está em pass. `bin/forge-mutante --cobertura --base 113d408da4bf213ba2c74af4ee2f36a49eda1bf0`: as duas linhas de guarda mudadas têm mutante declarado.
 
 CI do head (`gh pr checks 1995`): suíte, instalação, mutação e catraca em pass; pendente só o check que espera o parecer.
 
