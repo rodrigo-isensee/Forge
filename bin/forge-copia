@@ -437,7 +437,7 @@ class Criacao:
             for pasta in reversed(Path(self.real).parents):
                 with contextlib.suppress(FileExistsError):
                     os.mkdir(pasta)
-                    self.de_cima.append(pasta)
+                    self.de_cima.append((pasta, os.open(pasta, SEM_LINK)))
             with contextlib.suppress(FileExistsError):
                 os.mkdir(self.real)
                 self.nova = True
@@ -472,8 +472,9 @@ class Criacao:
                 if mesma(self.registro, ".", self.do_registro):  # sem registro, ou com o nome já de outra worktree, não
                     tirar_administracao(self.registro.rpartition("/worktrees/")[0], os.path.basename(self.registro))
             with contextlib.suppress(OSError):  # com algo dentro, ficam
-                while self.de_cima:
-                    os.rmdir(self.de_cima.pop())
+                for pasta, fd in reversed(self.de_cima):
+                    if mesma(pasta, ".", fd):  # a que outro refez fica
+                        os.rmdir(pasta)
             if self.branch:
                 ref, sha = self.branch
                 rc, usos = ler(["git", "worktree", "list", "--porcelain"])
@@ -731,7 +732,8 @@ def componentes(copia, pasta, lockfile, modelo, cmds):
     arvores = [ler(["git", "-C", copia, "rev-parse", "--verify", "--quiet", f"HEAD:{rel}"]) for rel in rels]
     if any(rc for rc, _ in arvores):
         return None, "dependência local fora do git da cópia"
-    r = subprocess.run(modelo["versao"], cwd=pasta, env=env_sem_credencial(), capture_output=True, text=True)  # sem ele: OSError
+    with encerravel() as opcoes:
+        r = subprocess.run(modelo["versao"], cwd=pasta, env=env_sem_credencial(), capture_output=True, text=True, **opcoes)  # sem ele: OSError
     maior = re.search(r"\d+", r.stdout)
     if r.returncode or not maior:
         return None, f"versão ilegível ({' '.join(modelo['versao'])})"
@@ -1957,7 +1959,8 @@ def config_fora(g, real):
 def ensaio(g, real):
     """COPIA-SECO-NAO-GRAVA (I2312-0732): o `desvio` da sujeira: vai antes do git `g` e leva os objetos novos a uma pasta temporária fora
     da cópia, apagada no fim. Ele lê os da cópia pelo alternates; a busca do PR mesclado e a conta são as da rodada real, e o veredito também.
-    O segundo prefixo é o do `forge-check vazio`, que descarta as GIT_* herdadas: o único `git` do PATH dele põe o desvio em cada chamada."""
+    O segundo prefixo é o do `forge-check vazio`, que descarta as GIT_* herdadas: o único `git` do PATH dele põe o desvio em cada chamada.
+    No SIGTERM e no SIGHUP a ferramenta morre pelo mesmo sinal, como sem o ensaio; só apaga a pasta antes."""
     objetos = os.path.join(real, ler([*g, "rev-parse", "--git-path", "objects"])[1].removesuffix("\n"))
     pasta = os.path.join(tempfile.gettempdir(), f"forge-copia-seco-{secrets.token_hex(8)}")  # o nome vem antes da pasta: o sinal já a acha
     try:

@@ -86,8 +86,8 @@
       "id": "CD50",
       "guarda": "sem registro desta chamada, nenhum se apaga",
       "arquivo": "bin/forge-copia",
-      "de": "                if mesma(",
-      "para": "                if True or mesma(",
+      "de": "                if mesma(self.registro,",
+      "para": "                if True or mesma(self.registro,",
       "testes": ["tests.test_copia_criacao_desfaz.Desfaz.test_clone_parado_em_cada_ponto"]
     },
     {

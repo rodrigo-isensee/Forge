@@ -42,10 +42,10 @@ def tabela():
     """{pid: linha de comando} dos processos vivos, pelo número que o kill deste processo entende (no sandbox, o /proc dá o de fora)."""
     def campo(pid, nome):
         return next(l.split()[1:] for l in Path(f"/proc/{pid}/status").read_text(errors="replace").splitlines() if l.startswith(nome + ":"))
-    nivel, achados = len(campo("self", "NSpid")) - 1, {}
+    nivel, daqui, achados = len(campo("self", "NSpid")) - 1, os.readlink("/proc/self/ns/pid"), {}
     for pid in filter(str.isdigit, os.listdir("/proc")):
-        try:
-            if campo(pid, "State")[0] not in "ZX":
+        try:  # noutro espaço no mesmo nível o número se repete, e é de outro processo
+            if campo(pid, "State")[0] not in "ZX" and os.readlink(f"/proc/{pid}/ns/pid") == daqui:
                 achados[int(campo(pid, "NSpid")[nivel])] = Path(f"/proc/{pid}/cmdline").read_bytes().decode("utf-8", "replace")
         except (OSError, IndexError, StopIteration):  # sumiu no meio, ou é de fora do espaço deste processo
             continue
@@ -239,6 +239,16 @@ class Espera(Processos, deps.Modelo):
         self.assertSaiu(p, signal.SIGTERM, pid)
         self.assertEqual((self.esperas(), os.listdir(self.wt)), ([], []))
 
+    def test_o_neto_do_comando_da_versao_tambem_para(self):
+        """S2 do review do PR 2030: o comando da versão, no --instalar, abre um processo que segue sem ele."""
+        pids = self.fora / "pids"
+        shutil.rmtree(self.fora / "raiz")
+        self.pacote({**deps.SPEC,"modelo": {**deps.SPEC["modelo"], "versao": ["sh", "-c", f"sleep 300 & echo $! > {pids}; wait"]}})
+        p = self.abrir("clone", str(self.wt / "a0"), "--branch", "melhoria/a0", "--origem", str(self.origem), "--instalar")
+        pid = self.armado(pids)
+        p.send_signal(signal.SIGTERM)
+        self.assertSaiu(p, signal.SIGTERM, pid)
+
 
 class SobrasDaCriacao(desfaz.BaseCriacao):
     """O que a parada ainda deixava, ou levava a mais, na criação (pareceres do PR 2010)."""
@@ -278,6 +288,32 @@ class SobrasDaCriacao(desfaz.BaseCriacao):
             self.fim(p)
         self.assertEqual(os.listdir(self.wt / "a" / "b"), ["de-outro"])
 
+    def test_a_pasta_de_cima_que_outro_refez_fica(self):
+        """S1 e S2 da segurança do PR 2030: na instalação, outro refaz as pastas de cima, vazias, ou põe um link no meio do caminho."""
+        a, de_fora = self.wt / "a", self.fora / "de-fora"
+        self.d = a / "b" / "n1"
+        (de_fora / "b").mkdir(parents=True)
+        for modo in ("clone", "worktree"):
+            for caso in ("refeita", "link"):
+                with self.subTest(modo=modo, caso=caso):
+                    with self.preso(modo, "npm") as p:
+                        shutil.rmtree(a)
+                        if caso == "link":
+                            a.symlink_to(de_fora)
+                        else:
+                            (a / "b").mkdir(parents=True)
+                        p.send_signal(signal.SIGTERM)
+                        erro = self.fim(p)
+                    self.assertEqual(p.returncode, -signal.SIGTERM, erro)
+                    self.assertTrue((a / "b").is_dir(), erro)
+                    if caso == "link":
+                        a.unlink()
+                    else:
+                        shutil.rmtree(a)
+                    self.git(self.origem, "worktree", "prune")
+                    if "refs/heads/melhoria/n\n" in self.refs():
+                        self.git(self.origem, "branch", "-q", "-D", "melhoria/n")
+
     def test_com_terminal_o_neto_do_hook_nao_recria_o_destino(self):
         """O sinal vai só à ferramenta, num terminal com um shell à frente dela: o neto grava pelo caminho inteiro."""
         hook, da_ferramenta, do_neto = self.origem / ".git" / "hooks" / "post-checkout", self.fora / "ferramenta", self.fora / "neto"
@@ -305,6 +341,18 @@ class SobrasDaCriacao(desfaz.BaseCriacao):
         self.assertIn(b"saiu 143", lido)
         time.sleep(0.3)
         self.assertEqual((vivo(neto), os.listdir(self.wt)), (False, []), lido)
+
+
+class Tabela(unittest.TestCase):
+    def test_o_processo_de_outro_espaco_nao_conta(self):
+        """S3 do review do PR 2030: o mesmo número, no mesmo nível, noutro espaço de PID."""
+        p = subprocess.Popen(["sleep", "300"])
+        self.addCleanup(p.wait)
+        self.addCleanup(p.kill)
+        self.assertTrue(vivo(p.pid))
+        ler, daqui = os.readlink, os.readlink("/proc/self/ns/pid")
+        with mock.patch.object(os, "readlink", lambda c: daqui if c == "/proc/self/ns/pid" else ler(c) + "-outro"):
+            self.assertEqual(tabela(), {})
 
 
 class NoProcesso(unittest.TestCase):
