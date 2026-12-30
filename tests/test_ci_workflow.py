@@ -30,13 +30,17 @@ RUN = {"id": 4242, "path": CI_YML, "status": "completed", "head_repository": {"f
 ARTEFATOS = {"artifacts": [{"name": f"base-{BASE}-1", "expired": False}]}
 JOBS = [{"name": f"suíte (python 3.12, parte {n}/10)", "conclusion": "success"} for n in range(1, 11)] + [
     {"name": "teto de pulados (python 3.12)", "conclusion": "success"}, {"name": "outro", "conclusion": "success"}]
-# o gh falso só responde a consulta exata (head de um envio, evento, run) e devolve o JSON que a API daria; `runs.json` é do $DONO_DO_RUN
+VERMELHA = JOBS[:2] + [{**JOBS[2], "conclusion": "failure"}] + JOBS[3:]
+# o gh falso só responde a consulta exata (head de um envio, evento, run) e devolve o JSON que a API daria; `runs.json` é do $DONO_DO_RUN,
+# `runs-<sha>.json` e `jobs-5<n>.json` são das rodadas dos outros heads (`rodada`)
 GH_FALSO = ('#!/bin/sh\necho "$2" >> "$FALSO_LOG"\ncase "$2" in\n'
             '  "repos/$REPO/actions/runs?head_sha=$DONO_DO_RUN&event=pull_request&per_page=100") cat "$FALSO_DIR/runs.json" ;;\n'
-            '  "repos/$REPO/actions/runs?head_sha="*"&event=pull_request&per_page=100") echo \'{"workflow_runs": []}\' ;;\n'
+            '  "repos/$REPO/actions/runs?head_sha="*"&event=pull_request&per_page=100") s=${2#*head_sha=}; s=${s%%&*}\n'
+            '    if [ -f "$FALSO_DIR/runs-$s.json" ]; then cat "$FALSO_DIR/runs-$s.json"; else echo \'{"workflow_runs": []}\'; fi ;;\n'
             '  "repos/$REPO/actions/runs/4242") [ "$3 $4" = "--jq .status" ] && cat "$FALSO_DIR/status" ;;\n'
             '  "repos/$REPO/actions/runs/4242/artifacts?per_page=100"|"repos/$REPO/actions/runs//artifacts?per_page=100") cat "$FALSO_DIR/artefatos.json" ;;\n'
             '  "repos/$REPO/actions/runs/4242/jobs?per_page=100"|"repos/$REPO/actions/runs//jobs?per_page=100") cat "$FALSO_DIR/jobs.json" ;;\n'
+            '  "repos/$REPO/actions/runs/5"*"/jobs?per_page=100") s=${2#*runs/}; cat "$FALSO_DIR/jobs-${s%%/*}.json" ;;\n'
             '  *) echo "consulta inesperada: $2" >&2; exit 1 ;;\nesac\n')
 
 
@@ -63,7 +67,6 @@ class ReaproveitaSoDeEnvioSoDeParecer(unittest.TestCase):
         self.env = sem_manutencao({"PATH": f"{self.d / 'bin'}:{os.environ['PATH']}", "HOME": str(self.d), "GIT_CONFIG_GLOBAL": "/dev/null",
                                    "GIT_CONFIG_SYSTEM": "/dev/null", "GIT_AUTHOR_NAME": "t", "GIT_AUTHOR_EMAIL": "t@t",
                                    "GIT_COMMITTER_NAME": "t", "GIT_COMMITTER_EMAIL": "t@t"})
-        self.api(runs=[RUN], artefatos=ARTEFATOS, jobs=JOBS)
         (self.d / "status").write_text("completed\n", encoding="utf-8")
         self.sono("exit 1")  # quem não espera não dorme: o sleep que ninguém pediu derruba o passo
         (self.repo / "scripts").mkdir(parents=True)
@@ -72,7 +75,31 @@ class ReaproveitaSoDeEnvioSoDeParecer(unittest.TestCase):
         self.escrever({"scripts/arvore-testada.py": "import sys\nsys.exit(1)\n", "codigo.py": "a = 1\n", "docs/reviews/a.md": "1\n",
                        "tests/leitor.py": "LE = 'docs/reviews/citado.md'\n",
                        "tests/partes.py": "P = ('docs/security', 'so-no-nome.md')\n"})
+        self.base = self.commitar()  # a ponta da develop: o passo monta o merge de teste de cada head sobre ela
+        self.escrever({"codigo.py": "a = 1\nb = 1\n"})
         self.antes = self.commitar()
+        self.api(runs=[RUN], artefatos=ARTEFATOS, jobs=JOBS)
+
+    def rodada(self, sha, numero, jobs):
+        """Dá ao head `sha` a rodada `numero` (5x) com esses `jobs`; None deixa os jobs ilegíveis."""
+        (self.d / f"runs-{sha}.json").write_text(json.dumps({"workflow_runs": [{**RUN, "id": numero}]}), encoding="utf-8")
+        if jobs is not None:
+            (self.d / f"jobs-{numero}.json").write_text(json.dumps({"jobs": jobs}), encoding="utf-8")
+
+    def parecer(self, nome="docs/qa/p1.md"):
+        """Mais um envio só de parecer, que passa a ser o anterior; devolve o head do que veio antes dele."""
+        velho = self.antes
+        self.escrever({nome: "1\n"})
+        self.antes = self.commitar()
+        return velho
+
+    def develop_ganha(self, arquivos):
+        """A ponta da develop ganha um commit, sem mexer na branch do PR."""
+        self.git("checkout", "-q", "-B", "develop", self.base)
+        self.escrever(arquivos)
+        self.base = self.commitar()
+        self.git("checkout", "-q", "x")
+        self.api(artefatos=ARTEFATOS)
 
     def api(self, runs=None, artefatos=None, jobs=None):
         dados = {"runs": runs and {"workflow_runs": runs}, "artefatos": artefatos, "jobs": jobs and {"jobs": jobs}}
@@ -80,7 +107,7 @@ class ReaproveitaSoDeEnvioSoDeParecer(unittest.TestCase):
             dados["runs"] = {"workflow_runs": []}
         for nome, valor in dados.items():
             if valor is not None:
-                (self.d / f"{nome}.json").write_text(json.dumps(valor), encoding="utf-8")
+                (self.d / f"{nome}.json").write_text(re.sub(BASE, self.base, json.dumps(valor)), encoding="utf-8")
 
     def sono(self, corpo):
         """`sleep` falso: não dorme, conta a volta em `voltas` e roda `corpo` (o que muda na API enquanto o passo espera)."""
@@ -110,7 +137,7 @@ class ReaproveitaSoDeEnvioSoDeParecer(unittest.TestCase):
         saida, resumo = self.d / "saida", self.d / "resumo"
         saida.write_text("", encoding="utf-8")
         env = {**self.env, "GITHUB_OUTPUT": str(saida), "GITHUB_STEP_SUMMARY": str(resumo), "REPO": "o/r", "EVENTO": "pull_request",
-               "BASE_REF": "develop", "HEAD_REPO": "o/r", "HEAD_SHA": cabeca, "BASE_SHA": BASE, "ANTES": self.antes,
+               "BASE_REF": "develop", "HEAD_REPO": "o/r", "HEAD_SHA": cabeca, "BASE_SHA": self.base, "ANTES": self.antes,
                "ACAO": "synchronize", "FALSO_DIR": str(self.d), "FALSO_LOG": str(self.d / "gh.log"), "GH_TOKEN": "x",
                "DONO_DO_RUN": self.antes}
         env.update(troca)
@@ -185,6 +212,88 @@ class ReaproveitaSoDeEnvioSoDeParecer(unittest.TestCase):
         self.escrever({"codigo.py": "a = 2\n"})
         self.antes = self.commitar()
         self.assertEqual(self.provada({"docs/reviews/b.md": "2\n"}, DONO_DO_RUN=verde), "provada=false")
+
+    def test_rodada_reprovada_depois_da_prova_roda_a_suite(self):
+        # S1 do review: código verde, parecer 1 com a parte 3 em falha, parecer 2; o verde antigo não vale por cima do vermelho mais novo
+        def fim(conclusao):
+            return JOBS[:2] + [{**JOBS[2], "conclusion": conclusao}] + JOBS[3:]
+        casos = {"falha": (VERMELHA, "false"), "cancelada": (fim("cancelled"), "false"), "prazo": (fim("timed_out"), "false"),
+                 "jobs ilegíveis": (None, "false"), "verde": (JOBS, "true"), "sem resultado ainda": (fim(None), "true"),
+                 "suíte pulada": (fim("skipped"), "true"), "falha fora da suíte": (JOBS[:11] + [{**JOBS[11], "conclusion": "failure"}], "true")}
+        for nome, (jobs, esperado) in casos.items():
+            with self.subTest(nome):
+                self.setUp()
+                codigo = self.parecer()
+                self.rodada(self.antes, 51, jobs)
+                self.assertEqual(self.provada({"docs/reviews/b.md": "2\n"}, DONO_DO_RUN=codigo), "provada=" + esperado)
+
+    def test_resposta_de_erro_ou_cortada_depois_da_prova_conta_como_reprovada(self):
+        erro = {"message": "Not Found"}
+        for nome, (runs, jobs) in {"erro nos runs": (erro, {"jobs": JOBS}), "erro nos jobs": (None, erro),
+                                   "runs cortados": ({"workflow_runs": [], "total_count": 1}, {"jobs": JOBS}),
+                                   "jobs cortados": (None, {"jobs": JOBS, "total_count": len(JOBS) + 1})}.items():
+            with self.subTest(nome):
+                self.setUp()
+                codigo = self.parecer()
+                self.rodada(self.antes, 51, JOBS)
+                (self.d / "jobs-51.json").write_text(json.dumps(jobs), encoding="utf-8")
+                if runs:
+                    (self.d / f"runs-{self.antes}.json").write_text(json.dumps(runs), encoding="utf-8")
+                self.assertEqual(self.provada({"docs/reviews/b.md": "2\n"}, DONO_DO_RUN=codigo), "provada=false")
+
+    def test_vermelho_de_antes_da_prova_nao_conta(self):
+        # o código ficou vermelho e a rodada do parecer seguinte, do mesmo conteúdo, verde: vale a mais nova
+        codigo = self.parecer()
+        self.rodada(codigo, 51, VERMELHA)
+        self.assertEqual(self.provada({"docs/reviews/b.md": "2\n"}), "provada=true")
+
+    def test_parte_reprovada_em_rodada_aberta_encerra_a_espera(self):
+        (self.d / "status").write_text("in_progress\n", encoding="utf-8")
+        self.api(jobs=VERMELHA)
+        self.assertEqual(self.provada({"docs/reviews/b.md": "2\n"}), "provada=false")
+        self.assertEqual(self.voltas(), [])
+
+    def test_merge_de_teste_diferente_do_testado_roda_a_suite(self):
+        # S2 e S3 do review e S1 da segurança: o `merge -s ours` da develop deixa os heads iguais e muda o conteúdo que a suíte testa
+        for nome, (rodada_do_merge, envio_junto) in {"S2, rodada do merge vermelha": (VERMELHA, False), "sem rodada do merge": (None, False),
+                                                     "S3, merge e parecer no mesmo envio": (None, True)}.items():
+            with self.subTest(nome):
+                self.setUp()
+                self.develop_ganha({"lib.py": "valor = 1\n"})
+                codigo = self.antes
+                self.git("merge", "-q", "-s", "ours", "-m", "traz a develop", "develop")
+                junta = self.git("rev-parse", "HEAD")
+                self.assertEqual(self.git("diff", "--name-only", codigo, junta), "")
+                if rodada_do_merge:
+                    self.rodada(junta, 51, rodada_do_merge)
+                self.assertEqual(self.provada({"docs/reviews/b.md": "2\n"}, DONO_DO_RUN=codigo, ANTES=codigo if envio_junto else junta), "provada=false")
+
+    def test_develop_trazida_sem_mudar_o_merge_de_teste_reaproveita(self):
+        # os heads diferem no arquivo da develop, mas a suíte já testou esta mesma mistura; a rodada do commit da develop não é do PR
+        self.develop_ganha({"lib.py": "valor = 1\n"})
+        self.rodada(self.base, 51, VERMELHA)
+        codigo = self.antes
+        self.git("merge", "-q", "-m", "traz a develop", "develop")
+        self.assertEqual(self.provada({"docs/reviews/b.md": "2\n"}, DONO_DO_RUN=codigo, ANTES=self.git("rev-parse", "HEAD")), "provada=true")
+
+    def test_merge_de_teste_com_conflito_ou_erro_roda_a_suite(self):
+        with self.subTest("conflito nos dois heads"):  # o git imprime uma árvore com as marcas e sai com 1
+            self.develop_ganha({"codigo.py": "a = 1\nb = 2\n"})
+            self.assertEqual(self.provada({"docs/reviews/b.md": "2\n"}), "provada=false")
+        git_real = shutil.which("git")
+        for nome in ("anterior", "deste envio"):
+            with self.subTest(nome):
+                self.setUp()
+                alvo = '= "$ANTES"' if nome == "anterior" else '= "$HEAD_SHA"'
+                (self.d / "bin" / "git").write_text(f'#!/bin/sh\n{git_real} "$@" || exit\n[ "$1" != merge-tree ] || ! [ "$4" {alvo} ]\n', encoding="utf-8")
+                (self.d / "bin" / "git").chmod(0o755)
+                self.assertEqual(self.provada({"docs/reviews/b.md": "2\n"}), "provada=false")
+
+    def test_lista_de_heads_que_falha_depois_da_prova_roda_a_suite(self):
+        git_real = shutil.which("git")
+        (self.d / "bin" / "git").write_text(f'#!/bin/sh\n[ "$1 $2" = "rev-list $ANTES" ] && exit 1\nexec {git_real} "$@"\n', encoding="utf-8")
+        (self.d / "bin" / "git").chmod(0o755)
+        self.assertEqual(self.provada({"docs/reviews/b.md": "2\n"}), "provada=false")
 
     def test_qualquer_outro_caminho_roda_a_suite_inteira(self):
         # código, parecer de modelo (_), ameaças, aceite, arquivo que não é .md, parecer citado em teste, pedido e docs fora das classes

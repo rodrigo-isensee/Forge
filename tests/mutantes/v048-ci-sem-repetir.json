@@ -137,8 +137,8 @@
    "id": "M14",
    "guarda": "a consulta pede os runs do head anterior",
    "arquivo": ".github/workflows/ci.yml",
-   "de": "runs?head_sha=$sha&event",
-   "para": "runs?head_sha=$HEAD_SHA&event",
+   "de": "            run=$(gh api \"repos/$REPO/actions/runs?head_sha=$sha&event",
+   "para": "            run=$(gh api \"repos/$REPO/actions/runs?head_sha=$HEAD_SHA&event",
    "testes": [
     "tests.test_ci_workflow.ReaproveitaSoDeEnvioSoDeParecer.test_so_parecer_de_classe_reaproveita_e_a_consulta_confere"
    ]
