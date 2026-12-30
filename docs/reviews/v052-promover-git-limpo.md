@@ -3,45 +3,34 @@ tipo: review
 contrato: 1
 pedido: v052
 branch: melhoria/v052-promover-git-limpo
-commit: 41d82c314b2b72520a90c25b46445752a99707b2
+commit: 7496a1b5136733bf59333a550b63216899c08152
 parecer: aprovado
 revisor: forge:tech-lead
-data: 2026-12-29
+data: 2026-12-30
 ---
-# Review: v052, a promoção lê o repositório pelo mesmo git das outras ferramentas (PR 1987, E900.964)
+# Review: v052, a promoção lê o repositório pelo mesmo git das outras ferramentas (PR 1987, E900.982, volta 1)
 
-- ci: 41d82c314b2b72520a90c25b46445752a99707b2 verde
-
-Lido: `2f3d3289cb98e86fbebd967fcffc38f9522e83d3..41d82c314b2b72520a90c25b46445752a99707b2`, o diff inteiro, mais o `git()` do `bin/forge-check` e quem chama o script (`bin/forge-fechar`, `hooks/parecer.py`).
+- ci: 7496a1b5136733bf59333a550b63216899c08152 verde
 
 ## Achados
-- A1 (recomendado) scripts/promover-homolog.py:97 · a falha do git perdeu a causa: `git diff` com ref inexistente dizia `bad revision` e agora manda conferir "a rede, a credencial", que não têm relação. Citar a rede só no `fetch` e, nos outros, sugerir rodar o comando citado à mão para ver o erro
-- A2 (recomendado) tests/test_promover_homolog.py:1032 · o teste do aviso de descontinuado ficou sem efeito: `git()` devolve sempre stderr vazio, então a afirmação não falha mais. Remover o teste, ou afirmar que nada sai no stderr do processo
-- A3 (recomendado) docs/promocao-integrador.md:9 · o guia não cita a recusa da cópia parcial nem que o `git fetch origin` deixou de herdar as `GIT_*` do ambiente fora da configuração injetada (`GIT_CONFIG_COUNT`, `KEY_n`, `VALUE_n`, `PARAMETERS`); `GIT_CONFIG_GLOBAL` também sai
+- A1 (recomendado) docs/promocao-integrador.md:9 · segue em parte do A3 da rodada anterior: o guia agora cita a cópia parcial, mas não que o `git fetch origin` deixou de herdar as `GIT_*` do ambiente fora da configuração injetada
 
 ## Parecer
-**Aprovado.** A entrega faz o que a etapa pede e nada além. Os três achados são de mensagem, teste e guia, e não devolvem a entrega.
+**Aprovado.** O delta resolve o A1 e o A2 da rodada anterior, traz a recusa que a segurança pediu e não acrescenta defeito. O achado acima não era desta volta e não devolve a entrega.
 
-afrouxamento real: não. As leituras seguem sem as variáveis `GIT_*` herdadas e sem substituição de objeto, com o mesmo limite de 120 s; a busca herda menos do ambiente do que antes, e a cópia parcial, que passava, agora para. Nenhuma conferência da promoção saiu. Os dois mutantes retirados não deixam guarda descoberta (abaixo).
+afrouxamento real: não. A promoção passa a recusar um caso que aceitava, e nenhuma recusa, conferência ou código de saída saiu. O teste do stderr, que passava sempre, agora falha se o ruído do git voltar. O mutante da conferência da cópia parcial só acompanha o nome novo da função.
 
-### Perguntas do brief
-**Sobra chamada de git fora da função comum?** Não. Os `subprocess.run` que restam no script são o `forge-check pr`, a leitura do `gh` e o `gh pr create`. Todo git passa pelo `git()` do script, que só chama o do `bin/forge-check`.
+## Revalidação (E900.982)
+Delta lido: de `41d82c314b2b72520a90c25b46445752a99707b2` a `7496a1b5136733bf59333a550b63216899c08152`, pelo `forge-check parecer delta`.
 
-**A falha para a promoção?** Sim, nos quatro casos: código diferente de zero, tempo esgotado, git ausente e `forge-check` ausente; nunca há recuo para outro git. A mensagem traz o comando, o código e o que conferir, sem o texto do git. É suficiente na busca e fraca nas leituras locais (A1). Onde a falha é aceita (`ok_vazio`), quem chama decide como antes.
+- **A recusa de `remotes.origin`.** Vem antes da busca e de qualquer passo, nos três modos, na mesma leitura da config que já recusava a cópia parcial. Vale para a config da cópia, a incluída e a da árvore de trabalho (teste do item). Em sonda, vale também com maiúsculas, valor em duas linhas, um membro só e valor vazio; grupo com outro nome não para a promoção. O comando que a mensagem sugere mostra o arquivo e o valor.
+- **O alcance.** A conferência lê os arquivos de config, como a docstring diz. Configuração injetada pelo ambiente de quem roda não é da cópia e fica fora desta recusa.
+- **As mensagens (A1 anterior).** Só a busca manda conferir rede e credencial; a leitura local manda rodar o comando para ver o erro. Cada ramo tem teste e mutante.
+- **O teste que não falhava nunca (A2 anterior).** Agora roda o script e olha o stderr do processo. O mutante que deixa passar o stderr do git está declarado, e a spec dele está verde no CI.
+- **O guia do integrador.** A frase nova diz só o que o script faz: para antes de qualquer passo nos dois casos, e a mensagem diz como corrigir. O fragmento do changelog diz o mesmo.
+- **O nome da função.** `recusar_config_da_copia` cobre as duas recusas; não sobra citação do nome antigo.
 
-**A cópia parcial para antes de começar?** Sim: a conferência vem depois de achar a raiz e o manifesto e antes da busca e de qualquer passo, também no `--dry-run` e no `--conferir-ref`. Cada uma das três chaves basta.
-
-**Os dois mutantes retirados estão cobertos?**
-| Mutante | O trecho | O que cobre hoje |
-|---|---|---|
-| a busca usa a configuração do ambiente | deixou de existir no script; a regra vive no `git()` do `bin/forge-check` | `test_fetch_segue_com_a_configuracao_do_ambiente` continua na suíte; numa sonda, tirar essa regra do `forge-check` faz a busca parar com 128 |
-| sem o aviso de descontinuado no stderr | deixou de existir: a função comum captura o stderr e não o devolve | o ruído não tem mais por onde sair; o teste antigo passa sempre (A2) |
-
-### Efeitos declarados pelo autor
-Os três se confirmam. Precisão no segundo: das `GIT_CONFIG_*`, a busca mantém só as que injetam configuração, listadas no A3.
-
-### O que rodei
-- `python3 -m unittest -v tests.test_promover_git_limpo`: 7 testes, OK.
-- `--conferir-ref` do head com o script da base e com o novo, na mesma cópia: saída idêntica e código 0 nos dois (sem versão nova, então o caminho da release fica com a suíte do CI).
-- Sonda num repositório descartável, base contra head: busca com configuração injetada passa nos dois; busca sem remoto e `diff` com ref inexistente param com 1 nos dois.
-- A suíte e a mutação são as do CI, com as quatro specs do diff verdes.
+## O que rodei
+- `tests.test_promover_git_limpo` (9 testes) e o teste do stderr do `tests.test_promover_homolog`: 10 testes, OK.
+- Sonda em repositório descartável, com `gh` falso e remoto local: as formas da chave e os três modos citados acima, código 1, stdout vazio e nenhum programa da cópia rodado.
+- A suíte e a mutação são as do CI, com as cinco specs do diff verdes.
