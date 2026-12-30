@@ -18,6 +18,7 @@ from pathlib import Path
 
 sys.path.insert(0, str(Path(__file__).resolve().parent))  # tests/ no caminho também no modo `tests.<módulo>`
 from ambiente_git import sem_manutencao  # noqa: E402
+from apoio_copia_forge_check import copiar_forge_check  # noqa: E402
 from apoio_jarvis import texto_do_jarvis  # noqa: E402
 from test_voltas import FORGE_CHECK, RAIZ, Raiz, SemQueda  # noqa: E402
 
@@ -681,7 +682,7 @@ class MedidaM2b(Raiz):
         self.assertEqual((cod, saida), (2, ["m2b: não verificável: docs/kanban/conferencias.md é link simbólico"]))
         copia = self.tmp / "plugin" / "bin" / "forge-check"
         copia.parent.mkdir(parents=True)
-        copia.write_bytes(Path(FORGE_CHECK_M2B).read_bytes())
+        copiar_forge_check(copia.parent)
         r = subprocess.run([sys.executable, "-I", str(copia), "--raiz", str(self.tmp), "provas", "medida"], capture_output=True, text=True,
                            env={"PATH": "/usr/bin:/bin", "HOME": str(self.tmp / "home")})
         self.assertEqual((r.returncode, r.stdout), (2, "provas: não verificável (scripts/reexecutar-provas.py ausente)\n"))

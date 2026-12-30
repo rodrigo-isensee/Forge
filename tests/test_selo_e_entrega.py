@@ -12,18 +12,18 @@ import subprocess
 import sys
 import tempfile
 import unittest
-from importlib.machinery import SourceFileLoader
 from unittest import mock
 from pathlib import Path
 
 sys.path.insert(0, str(Path(__file__).resolve().parent))  # tests/ no caminho também no modo `tests.<módulo>`
 from ambiente_git import remoto_sem_manutencao, sem_manutencao  # noqa: E402
+from apoio_carregar import carregar  # noqa: E402
 from trocar_texto import trocar  # noqa: E402
 
 RAIZ = Path(__file__).resolve().parent.parent
 FORGE_CHECK = RAIZ / "bin" / "forge-check"
 HOOKS = RAIZ / "hooks"
-fc = SourceFileLoader("forge_check_selo_e_entrega", str(FORGE_CHECK)).load_module()
+fc = carregar("forge_check_selo_e_entrega", FORGE_CHECK)
 LANCADOR = ("import runpy, sys; sys.path.insert(0, sys.argv[1]); import _comum; "
             "sys.argv = [sys.argv[2]]; runpy.run_path(sys.argv[0], run_name='__main__')")
 

@@ -38,7 +38,7 @@ class Promocao(promo.Promover):
         ssh = self.tmp / "bin" / "ssh-falso"  # o último argumento é `<programa> '<caminho>'`: serve o remoto local
         ssh.write_text(f'#!/bin/sh\nfor ultimo; do :; done\nexec ${{ultimo%% *}} "{self.remoto}"\n', encoding="utf-8")
         ssh.chmod(0o755)
-        self.git("config", "core.sshCommand", str(ssh))
+        self.git("config", "--global", "core.sshCommand", str(ssh))
         self.git("remote", "set-url", "origin", ORIGEM)
 
     def marcar(self, sha=None, **pr):
@@ -275,7 +275,7 @@ class Recusadas(Promocao):
         self.marcar()
         (self.tmp / "bin" / "gh").write_text("#!/bin/sh\necho sem-sessao-do-gh\nexit 1\n")
         self.recusa(PRONTO, "não li o PR: sem-sessao-do-gh")
-        self.git("config", "core.sshCommand", "false")
+        self.git("config", "--global", "core.sshCommand", "false")
         self.recusa(PRONTO, "não li o remoto")
 
 

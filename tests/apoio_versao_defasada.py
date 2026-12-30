@@ -13,6 +13,7 @@ from pathlib import Path
 
 sys.path.insert(0, str(Path(__file__).resolve().parent))  # tests/ no caminho também no modo `tests.<módulo>`
 from ambiente_git import SINAIS_DE_CUSTO, remoto_sem_manutencao, sem_manutencao  # noqa: E402
+from apoio_copia_forge_check import copiar_forge_check  # noqa: E402
 
 RAIZ = Path(__file__).resolve().parent.parent
 FORGE_CHECK = RAIZ / "bin" / "forge-check"
@@ -89,7 +90,7 @@ class ForgeFalso(Base):
         if ate:
             self.g("reset", "-q", "--hard", ate, cwd=pasta)
         (pasta / "bin").mkdir(exist_ok=True)
-        shutil.copy(FORGE_CHECK, pasta / "bin" / "forge-check")
+        copiar_forge_check(pasta / "bin")
         return pasta
 
     def check(self, copia, *args, raiz=None):

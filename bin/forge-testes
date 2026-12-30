@@ -2,7 +2,7 @@
 """Forge: teste dirigido durante a iteração do autor (TA-3). Só biblioteca padrão.
 
 Uso: forge-testes [--base REF] [--listar] [--completa | --afetados] [-k PADRAO ...] [CAMINHO ...]
-     forge-testes --vermelho [BASE] [--modulos M[,M...]] [--prazo SEGUNDOS]   (M: test_<nome>[.Classe[.teste]], tests.test_<nome>, evals.test_<nome> ou tests/evals/test_<nome>.py)
+     forge-testes --vermelho [BASE] [--modulos M[,M...] [-k PADRAO ...]] [--prazo SEGUNDOS]   (M: test_<nome>[.Classe[.teste]], tests.test_<nome>, evals.test_<nome> ou tests/evals/test_<nome>.py)
      forge-testes --texto
      forge-testes --registros [--base REF]
      forge-testes --regerar [--base REF]
@@ -59,6 +59,10 @@ Os módulos do plano dirigido rodam em paralelo por `scripts/suite-partes.py` (o
                 1 = sem prova ou com falha no HEAD; 2 = uso inválido, erro do git ou sem veredito.
                 Progresso no stderr, na hora: o teto (módulos x 2 cópias x prazo) e uma linha por módulo, com o tempo de
                 cada cópia; os módulos de teste do diff rodam primeiro.
+                Com `-k` (só junto de --modulos com módulo ou classe; repetido, soma), roda nas duas cópias só os testes que
+                casam com o filtro, e a prova é restrita: a primeira linha, a última e o testes.log dizem o filtro. Módulo em
+                que o filtro não casa com teste nenhum, numa das cópias, sai 2; o filtro repetido que não
+                casa em módulo nenhum também, e a saída diz qual. A prova restrita não vale como a inteira.
 
 Convenção (O2, 0.44.1): sem regra no mapa, bin/forge-x leva a tests/test_forge_x.py, hooks/x.py e scripts/x.py a
 tests/test_x.py (se o arquivo existe); o mapa fica para as exceções. Sem as duas (E14.1): bin/forge-x leva a tests/test_x.py,
@@ -78,8 +82,8 @@ sem `--modulos` é a exceção: usa os módulos de teste do diff mais o plano do
 A suíte completa sem `-k` (pedida ou vinda do plano) só roda pelo `.githooks/pre-push --suite` da cópia deste script
 (trava e fila, R-TETO; MAQ-I9): de outra cópia, ou sem o pre-push executável, sai 2, sem recuo para o `discover`; a
 que vem do plano sai 2 na hora com a suíte rodando (só a saída 1 do `--status` é livre).
-Como root (uid 0) e fora do CI, a rodada (dirigida ou completa, nunca o --listar) avisa uma vez no stderr que falha de
-permissão de arquivo não aparece; o CI roda sem root.
+Como root (uid 0) e fora do CI, a rodada (dirigida, completa, --texto, --versoes ou --vermelho; nunca o --listar) avisa uma
+vez no stderr que falha de permissão de arquivo não aparece; o CI roda sem root.
 Cada execução dirigida, ou completa com `-k`, anota uma linha em `.forge/run/testes.log` (ignorado pelo git):
 data UTC, modo, módulos, duração e código de saída.
 
@@ -93,6 +97,7 @@ script, `--vermelho` incluído: ele é evidência que o autor e o QA colam no pa
 """
 import argparse
 import ast
+import fnmatch
 import functools
 import importlib.util
 import io
@@ -1150,11 +1155,18 @@ def avisos_de_mapa(caminhos, raiz=Path(".")):
     return avisos
 
 
-def anotar(modo, modulos, segundos, codigo):
+def filtros_visiveis(filtros):
+    """Os filtros do `-k` para a saída: `ascii` escapa a quebra de linha, o controle e o que não se vê."""
+    return " ".join(f"-k {ascii(f)}" for f in filtros)
+
+
+def anotar(modo, modulos, segundos, codigo, filtros=()):
     LOG.parent.mkdir(parents=True, exist_ok=True)
     agora = datetime.now(timezone.utc).strftime("%Y-%m-%dT%H:%M:%SZ")
+    # um campo só: sem espaço cru, o filtro não imita outro campo da linha
+    restrito = " filtro=" + ",".join(map(ascii, filtros)).replace(" ", "\\x20") if filtros else ""
     with LOG.open("a", encoding="utf-8") as f:
-        f.write(f"{agora} modo={modo} modulos={','.join(modulos) or '-'} duracao={segundos:.1f}s saida={codigo}{contexto()}\n")
+        f.write(f"{agora} modo={modo} modulos={','.join(modulos) or '-'}{restrito} duracao={segundos:.1f}s saida={codigo}{contexto()}\n")
 
 
 # --- `--vermelho`: a prova de que o teste derruba o defeito -------------------------------------------------------
@@ -1229,19 +1241,52 @@ class Registro(unittest.TestResult):
             self.anotar(teste, "falha" if issubclass(err[0], teste.failureException) else "erro", err)
 
 
-def executar(modulo, registro):
-    """Roda `tests.<modulo>` no diretório atual e grava um registro por teste em `registro` (JSON, uma linha por teste)."""
+def filtrar(suite, filtros):
+    """Deixa na `suite` já carregada só os testes que casam com algum filtro, pela regra do `unittest -k` (sem `*`, o texto
+    em qualquer ponto do nome), e devolve os filtros sem par. É depois da carga porque o `load_tests` que monta a suíte à
+    mão não passa pelo filtro do carregador. A falha de carga fica sempre, e com ela nenhum filtro é dado como sem par."""
+    padroes = {f: f if "*" in f else f"*{f}*" for f in filtros}
+    sem_par = set(padroes)
+
+    def fica(item):
+        if isinstance(item, unittest.BaseTestSuite):
+            item._tests = [t for t in item if fica(t)]  # no lugar: a suíte de classe própria segue com o `run` dela
+            return True
+        if type(item).__module__ == "unittest.loader":  # o que o carregador põe no lugar do que não carregou
+            sem_par.clear()
+            return True
+        casam = {f for f, padrao in padroes.items() if fnmatch.fnmatchcase(item.id(), padrao)}
+        sem_par.difference_update(casam)
+        return bool(casam)
+
+    fica(suite)
+    return sorted(sem_par)
+
+
+def arquivo_sem_par(registro):
+    """Onde o executor deixa os filtros sem par, ao lado do registro dos testes."""
+    return Path(f"{registro}.sem-par")
+
+
+def executar(modulo, registro, filtros=()):
+    """Roda `tests.<modulo>` no diretório atual e grava um registro por teste em `registro` (JSON, uma linha por teste).
+    Com `filtros`, só os testes que casam (`filtrar`)."""
     sys.path.insert(0, os.getcwd())
     resultado = Registro()
-    unittest.defaultTestLoader.loadTestsFromName(f"tests.{modulo}").run(resultado)
+    suite = unittest.defaultTestLoader.loadTestsFromName(f"tests.{modulo}")
+    if filtros:
+        arquivo_sem_par(registro).write_text(json.dumps(filtrar(suite, filtros)), encoding="utf-8")
+    suite.run(resultado)
     Path(registro).write_text("".join(json.dumps(e) + "\n" for e in resultado.por_id.values()), encoding="utf-8")
     return 0
 
 
-def rodar_modulo(copia, modulo, registro, prazo):
-    """Roda um módulo na cópia. False se estourou o prazo, morreu por sinal ou não deixou registro."""
+def rodar_modulo(copia, modulo, registro, prazo, filtros=()):
+    """Roda um módulo na cópia. False se estourou o prazo, morreu por sinal ou não deixou registro. Os `filtros` vão em
+    JSON, num argumento só: o texto deles nunca é lido como opção."""
+    so = [f"--filtros-json={json.dumps(filtros)}"] if filtros else []
     processo = subprocess.Popen([sys.executable, str(Path(__file__).resolve()), "--executar", modulo,
-                                 "--registro", str(registro)], cwd=copia, env=ambiente_da_copia(),
+                                 "--registro", str(registro), *so], cwd=copia, env=ambiente_da_copia(),
                                 stdin=subprocess.DEVNULL, stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL,
                                 start_new_session=True)
     try:
@@ -1350,7 +1395,7 @@ def progresso(texto):
     print(f"vermelho: {texto}", file=sys.stderr, flush=True)
 
 
-def vermelho(base_pedida, modulos_pedidos, prazo):
+def vermelho(base_pedida, modulos_pedidos, prazo, filtros=()):
     raiz = Path.cwd()
     try:
         base = resolver(base_pedida)
@@ -1385,6 +1430,8 @@ def vermelho(base_pedida, modulos_pedidos, prazo):
     todos = sorted(n for n in map(nome_do_modulo, (p.relative_to(raiz).as_posix() for p in (raiz / "tests").rglob("test_*.py"))) if n)
     if modulos_pedidos is not None:
         modulos, restrito = modulos_pedidos, " (restrito por --modulos)"
+        if filtros:
+            restrito = f" (restrito por --modulos e pelo filtro {filtros_visiveis(filtros)})"
         ausentes = [m for m in modulos if CLASSE_NO_FIM.sub("", m) not in todos]
         if ausentes:
             print(f"forge-testes --vermelho: módulo sem arquivo em tests/: {', '.join(ausentes)}", file=sys.stderr)
@@ -1403,6 +1450,7 @@ def vermelho(base_pedida, modulos_pedidos, prazo):
     print(f"revertidos à base: {', '.join(c for _, c in producao) or '-'}")
     print(f"mantidos no HEAD: {', '.join(mantidos) or '-'}")
 
+    avisar_root()
     anterior = signal.signal(signal.SIGTERM, lambda numero, quadro: sys.exit(143))  # o `finally` apaga as cópias
     trabalho = Path(tempfile.mkdtemp(prefix="forge-vermelho-"))
     inicio = time.monotonic()
@@ -1412,6 +1460,7 @@ def vermelho(base_pedida, modulos_pedidos, prazo):
         montar_copia(raiz, base_dir, cabeca)
         devolver_producao(base_dir, ancora, producao)
         linhas, contagem, sem_veredito, falhou = [], {}, False, False
+        sem_par = {"H": set(filtros), "B": set(filtros)}  # sai o filtro que casa em algum módulo daquela cópia
         progresso(f"{len(modulos)} módulos em duas cópias, em série; prazo de {prazo} s por módulo e cópia "
                   f"(teto {2 * len(modulos) * prazo} s)")
         # VERMELHO-COM-PROGRESSO (v0478 E18.1): os módulos de teste do diff, os que provam, rodam primeiro
@@ -1420,13 +1469,23 @@ def vermelho(base_pedida, modulos_pedidos, prazo):
             for lado, copia in (("H", cabeca_dir), ("B", base_dir)):
                 registro = trabalho / f"{lado}-{modulo}.jsonl"
                 comeco = time.monotonic()
-                lados[lado] = ler_registro(registro) if rodar_modulo(copia, modulo, registro, prazo) else None
+                lados[lado] = ler_registro(registro) if rodar_modulo(copia, modulo, registro, prazo, filtros) else None
                 segundos[lado] = time.monotonic() - comeco
+                if lados[lado] is None:  # não se sabe o que casaria, e a rodada já sai 2
+                    sem_par[lado].clear()
+                elif filtros:
+                    sem_par[lado].intersection_update(json.loads(arquivo_sem_par(registro).read_text(encoding="utf-8")))
             progresso(f"[{numero}/{len(modulos)}] {modulo} H {segundos['H']:.1f} s, B {segundos['B']:.1f} s; "
                       f"{time.monotonic() - inicio:.0f} s no total")
             if lados["H"] is None or lados["B"] is None:
                 quem = ",".join(l for l in lados if lados[l] is None)
                 linhas.append(f"{modulo} · sem veredito (prazo, sinal ou executor sem registro em {quem})")
+                contagem["sem veredito"] = contagem.get("sem veredito", 0) + 1
+                sem_veredito = True
+                continue
+            vazios = [l for l in lados if not lados[l]]
+            if filtros and vazios:
+                linhas.append(f"{modulo} · sem veredito (o filtro {filtros_visiveis(filtros)} não casa com teste nenhum em {','.join(vazios)})")
                 contagem["sem veredito"] = contagem.get("sem veredito", 0) + 1
                 sem_veredito = True
                 continue
@@ -1445,6 +1504,10 @@ def vermelho(base_pedida, modulos_pedidos, prazo):
                 falhou |= h["res"] in ("falha", "erro")
                 if classe != "não prova (passa na base)" or arquivo in modificados:
                     linhas.append(f"{ident} · H={h['res']} · B={(b or {}).get('res', '-')} · {classe}")
+        for filtro in sorted(sem_par["H"] | sem_par["B"]):
+            quem = ",".join(l for l in sem_par if filtro in sem_par[l])
+            linhas.append(f"filtro sem par: {filtros_visiveis([filtro])} não casa com teste nenhum em {quem}")
+            sem_veredito = True
         depois = estado_da_arvore()
     except (RuntimeError, OSError) as erro:
         print(f"forge-testes --vermelho: {erro}", file=sys.stderr)
@@ -1469,12 +1532,15 @@ def vermelho(base_pedida, modulos_pedidos, prazo):
             print("nenhum teste prova a mudança.")
     else:
         codigo = 0
-    anotar("vermelho", modulos, time.monotonic() - inicio, codigo)
+    if filtros:
+        print(f"rodada restrita ao filtro {filtros_visiveis(filtros)}: não vale como a prova inteira.")
+    anotar("vermelho-restrito" if filtros else "vermelho", modulos, time.monotonic() - inicio, codigo, filtros)
     return codigo
 
 
 def texto():
     """`--texto`: os `TESTES_DE_TEXTO` num `unittest` só, da raiz; devolve o código dele, com uma linha de resumo."""
+    avisar_root()
     inicio = time.monotonic()
     codigo = subprocess.run([sys.executable, "-m", "unittest", "-q", *TESTES_DE_TEXTO]).returncode
     segundos = time.monotonic() - inicio
@@ -1666,6 +1732,8 @@ def versoes(base):
         return 2
     for nota in notas:
         print(f"forge-testes: {nota}", file=sys.stderr)
+    if modulos:  # sem teste afetado, nada roda
+        avisar_root()
     codigo = 0
     for versao in lista:
         caminho = interprete(versao)
@@ -1749,9 +1817,10 @@ def main(argv=None):
     p.add_argument("--prazo", type=int, metavar="SEGUNDOS", help=f"por módulo, em segundos (padrão {PRAZO_PADRAO})")
     p.add_argument("--executar", help=argparse.SUPPRESS)  # interno: o executor por teste do `--vermelho`
     p.add_argument("--registro", help=argparse.SUPPRESS)
+    p.add_argument("--filtros-json", type=json.loads, default=[], help=argparse.SUPPRESS)
     args = p.parse_args(argv)
     if args.executar:
-        return executar(args.executar, args.registro)
+        return executar(args.executar, args.registro, args.filtros_json)
     if args.texto and (args.caminhos or args.completa or args.listar or args.afetados or args.filtros or args.vermelho is not None
                        or args.modulos is not None or args.prazo is not None):
         p.error("--texto não combina com outras opções")
@@ -1771,8 +1840,8 @@ def main(argv=None):
         p.error("--vermelho não combina com --completa, --listar nem --afetados")
     if args.afetados and args.completa:
         p.error("--afetados não combina com --completa")
-    if args.vermelho is not None and args.filtros:
-        p.error("-k não combina com --vermelho")
+    if args.vermelho is not None and args.filtros and args.modulos is None:
+        p.error("-k não combina com --vermelho sem --modulos: diga o módulo que o filtro restringe")
     if args.vermelho is None and args.prazo is not None:
         p.error("--prazo só vale com --vermelho")
     prazo = PRAZO_PADRAO if args.prazo is None else args.prazo
@@ -1786,6 +1855,8 @@ def main(argv=None):
         modulos_pedidos = [nome_do_modulo(m) or m.removeprefix("tests.") for m in args.modulos.split(",")]
         if not all(NOME_DE_MODULO.fullmatch(m) for m in modulos_pedidos):
             p.error("--modulos: nomes de módulo de teste (test_<nome> ou tests.test_<nome>, com .Classe ou .Classe.teste se quiser; pacote: evals.test_<nome> ou tests/evals/test_<nome>.py) separados por vírgula")
+        if args.filtros and any(map(TESTE_NO_FIM.search, modulos_pedidos)):
+            p.error("-k não combina com --modulos M.Classe.teste, que já é um teste só; peça o módulo ou a classe")
 
     if args.caminhos and (args.completa or args.vermelho is not None):
         p.error("caminhos não combinam com --completa nem com --vermelho")
@@ -1814,7 +1885,7 @@ def main(argv=None):
         return 2
 
     if args.vermelho is not None:
-        return vermelho(args.base if args.vermelho is True else args.vermelho, modulos_pedidos, prazo)
+        return vermelho(args.base if args.vermelho is True else args.vermelho, modulos_pedidos, prazo, args.filtros)
 
     try:
         for aviso in avisos_de_mapa(pedidos or caminhos_alterados(args.base)):

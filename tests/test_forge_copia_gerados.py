@@ -11,13 +11,13 @@ import subprocess
 import sys
 import unittest
 from contextlib import redirect_stderr
-from importlib.machinery import SourceFileLoader
 from pathlib import Path
 from unittest import mock
 
 sys.path.insert(0, str(Path(__file__).resolve().parent))
 import test_forge_copia_varrer  # noqa: E402  (pelo módulo: a classe importada pelo nome rodaria aqui de novo)
 from ambiente_git import sem_manutencao  # noqa: E402
+from apoio_carregar import carregar  # noqa: E402
 
 COBRE = ("bin/forge-copia",)
 SEIS = ("testes.log", "erros.log", "pesado.json", ".trava", "comandos.jsonl", ".gitignore")
@@ -441,7 +441,7 @@ class ParecerPublicado(BaseSemLeitura):
         def preso(*_):
             raise AssertionError("a leitura do parecer ficou presa")
 
-        mod = mod or SourceFileLoader("forge_copia_parecer", str(test_forge_copia_varrer.BIN)).load_module()
+        mod = mod or carregar("forge_copia_parecer", test_forge_copia_varrer.BIN)
         antes = signal.signal(signal.SIGALRM, preso)
         signal.alarm(20)
         try:
@@ -547,7 +547,7 @@ class ParecerPublicado(BaseSemLeitura):
         self.fechar(d / self.ARQ)
         self.segura(d)
         d = self.com_parecer("arvore")
-        mod = SourceFileLoader("forge_copia_ls_tree", str(test_forge_copia_varrer.BIN)).load_module()
+        mod = carregar("forge_copia_ls_tree", test_forge_copia_varrer.BIN)
         ler = mod.ler
         with mock.patch.object(mod, "ler", side_effect=lambda *a: (128, ler(*a)[1])):  # a árvore sai inteira, e o git diz que falhou
             self.assertFalse(self.direto(d, mod))
@@ -698,7 +698,7 @@ class HistoricoTrocado(BaseSemLeitura):
 
     def test_git_que_falha_ao_listar_as_trocas_segura(self):
         self.nova("clone"), self.nova("worktree")
-        ler = SourceFileLoader("forge_copia_trocas", str(test_forge_copia_varrer.BIN)).load_module().ler_com_aviso
+        ler = carregar("forge_copia_trocas", test_forge_copia_varrer.BIN).ler_com_aviso
 
         def falha(cmd, *a, **k):
             return (128, "", "") if "refs/replace/" in cmd else ler(cmd, *a, **k)

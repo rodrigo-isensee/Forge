@@ -1,0 +1,116 @@
+{
+  "pedido": "v052-catraca-diz-a-causa",
+  "executor": "unittest",
+  "mutantes": [
+    {
+      "id": "M1",
+      "guarda": "a leitura fora do UTF-8 leva o nome do arquivo",
+      "arquivo": "tests/catraca.py",
+      "de": "        e.arquivo = caminho  #",
+      "para": "        pass  #",
+      "testes": [
+        "tests.test_catraca_mensagens.ArquivoForaDoUtf8.test_arquivo_de_regra_diz_o_arquivo_e_o_que_corrigir"
+      ]
+    },
+    {
+      "id": "M2",
+      "guarda": "a leitura fora do UTF-8 nao vira arquivo ausente",
+      "arquivo": "tests/catraca.py",
+      "de": "(`linha_de_comando`)\n        raise\n",
+      "para": "(`linha_de_comando`)\n        return None\n",
+      "testes": [
+        "tests.test_catraca_mensagens.ArquivoForaDoUtf8.test_main_segue_levantando_para_quem_a_importa"
+      ]
+    },
+    {
+      "id": "M3",
+      "guarda": "sem o nome do arquivo a mensagem nao inventa um",
+      "arquivo": "tests/catraca.py",
+      "de": "não está em UTF-8\" if arquivo else",
+      "para": "não está em UTF-8\" if True else",
+      "testes": [
+        "tests.test_catraca_mensagens.ArquivoForaDoUtf8.test_sem_o_nome_do_arquivo_a_mensagem_segue_no_formato"
+      ]
+    },
+    {
+      "id": "M4",
+      "guarda": "o nome do arquivo nao forja outra linha da saida",
+      "arquivo": "tests/catraca.py",
+      "de": "o arquivo {neutralizar(arquivo)} não está",
+      "para": "o arquivo {arquivo} não está",
+      "testes": [
+        "tests.test_catraca_mensagens.ArquivoForaDoUtf8.test_nome_com_quebra_de_linha_nao_forja_outra_linha"
+      ]
+    },
+    {
+      "id": "M5",
+      "guarda": "a linha de comando traduz so o texto fora do UTF-8",
+      "arquivo": "tests/catraca.py",
+      "de": "        return main()\n    except UnicodeDecodeError as e:",
+      "para": "        return main()\n    except ErroDeGit as e:",
+      "testes": [
+        "tests.test_catraca_mensagens.ArquivoForaDoUtf8.test_byte_so_na_base_diz_o_arquivo"
+      ]
+    },
+    {
+      "id": "M6",
+      "guarda": "o arquivo fora do UTF-8 segue recusado com rc 1",
+      "arquivo": "tests/catraca.py",
+      "de": "        resumo(\"catraca\", [texto])\n        return 1",
+      "para": "        resumo(\"catraca\", [texto])\n        return 0",
+      "testes": [
+        "tests.test_catraca_mensagens.ArquivoForaDoUtf8.test_arquivo_de_regra_diz_o_arquivo_e_o_que_corrigir"
+      ]
+    },
+    {
+      "id": "M7",
+      "guarda": "regra que o rotulo nao libera nao entra na sugestao do titulo",
+      "arquivo": "tests/catraca.py",
+      "de": "for x in viol if x not in custo}",
+      "para": "for x in viol if True}",
+      "testes": [
+        "tests.test_catraca_mensagens.RegraForaDoTitulo.test_custo_nao_manda_declarar"
+      ]
+    },
+    {
+      "id": "M8",
+      "guarda": "regra ja declarada nao ganha o aviso",
+      "arquivo": "tests/catraca.py",
+      "de": "            if liberaveis - declaradas:",
+      "para": "            if liberaveis:",
+      "testes": [
+        "tests.test_catraca_mensagens.RegraForaDoTitulo.test_regra_declarada_nao_ganha_aviso"
+      ]
+    },
+    {
+      "id": "M9",
+      "guarda": "regra fora do titulo ganha o aviso",
+      "arquivo": "tests/catraca.py",
+      "de": "            if liberaveis - declaradas:",
+      "para": "            if False:",
+      "testes": [
+        "tests.test_catraca_mensagens.RegraForaDoTitulo.test_rotulo_posto_com_o_id_fora_do_titulo_diz_o_id"
+      ]
+    },
+    {
+      "id": "M10",
+      "guarda": "a sugestao do titulo traz tambem as regras ja declaradas",
+      "arquivo": "tests/catraca.py",
+      "de": "msg_nao_declarada(liberaveis - declaradas, liberaveis)",
+      "para": "msg_nao_declarada(liberaveis - declaradas, liberaveis - declaradas)",
+      "testes": [
+        "tests.test_catraca_mensagens.RegraForaDoTitulo.test_o_titulo_sugerido_traz_todas_as_regras_e_passa"
+      ]
+    },
+    {
+      "id": "M11",
+      "guarda": "o aviso tambem sai no resumo do job",
+      "arquivo": "tests/catraca.py",
+      "de": "    resumo(titulo, viol + avisos)",
+      "para": "    resumo(titulo, viol)",
+      "testes": [
+        "tests.test_catraca_mensagens.RegraForaDoTitulo.test_rotulo_posto_com_o_id_fora_do_titulo_diz_o_id"
+      ]
+    }
+  ]
+}

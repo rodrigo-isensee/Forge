@@ -683,7 +683,8 @@ class RealinhadoComoNoEntrega(Repo):
         r = self.apagar("test_velho.py")
         self.assertEqual(r.returncode, 1, r.stdout + r.stderr)
         self.assertEqual([ln for ln in r.stdout.splitlines() if ln.startswith("brief: ")],
-                         ["brief: tests/test_velho.py fora da linha arquivos: do brief"])
+                         ["brief: tests/test_velho.py fora da linha arquivos: do brief; o teste saiu ou mudou de nome: devolva-o ou peça "
+                          "um brief selado que declare este nome"])
         self.assertEqual(self.chamadas_do_gh(), [])
 
     def test_teste_removido_declarado_no_brief_passa(self):
@@ -807,7 +808,7 @@ class FaltaForaDoUtf8(Repo):
 
     def test_a_lista_para_em_cinco_arquivos(self):
         self.commitar_bytes({f"l{i}.txt": LATIN1 for i in range(7)})
-        self.assertEqual(self.falta(), [f"{FALTA_UTF8}: l0.txt, l1.txt, l2.txt, l3.txt, l4.txt"])
+        self.assertEqual(self.falta(), [f"{FALTA_UTF8}: l0.txt, l1.txt, l2.txt, l3.txt, l4.txt (e mais 2)"])
 
     def test_sem_arquivo_achado_a_falta_continua(self):
         class Quebra:
@@ -1010,6 +1011,9 @@ TESTE_Y = ("import unittest\n\n\nclass T(unittest.TestCase):\n    def test_a(sel
            "    def test_c(self):\n        self.assertEqual(3, 3)\n")
 
 
+SEM_BRIEF = "forge-abrir-pr: aviso: nenhum brief selado de código para melhoria/x; o escopo do diff não foi conferido"  # v052 E900.860
+
+
 def aviso_do_rascunho(motivos):
     return (f"forge-abrir-pr: aviso: só falta o rótulo `afrouxa-regra` do dono ({motivos}), que só existe com o PR; "
             "abre em rascunho e a catraca do CI espera o rótulo antes do merge")
@@ -1043,7 +1047,7 @@ class TesteApagadoDepoisDoPr(Repo):
         r = self.abrir()
         self.assertEqual(r.returncode, 0, r.stdout + r.stderr)
         self.assertIn("só falta o rótulo `afrouxa-regra` do dono (tests/test_y.py::T.test_a)", r.stdout)
-        self.assertEqual(self.avisos(r), [aviso_do_rascunho("tests/test_y.py::T.test_a")])  # sem queda, igual ao de antes (E1.2083)
+        self.assertEqual(self.avisos(r), [aviso_do_rascunho("tests/test_y.py::T.test_a"), SEM_BRIEF])  # sem queda, igual ao de antes (E1.2083)
         self.assertEqual(self.chamadas_do_gh(), ["pr create --draft --base develop --head melhoria/x --title feat: x "
                                                  "--body-file -"])
 
@@ -1055,7 +1059,7 @@ class TesteApagadoDepoisDoPr(Repo):
         quedas = ("testes `test_*` caíram de 2 para 1; asserções em tests/ caíram de 2 para 1; "
                   "testes `test_*` que o `discover` da suíte vê caíram de 2 para 1")
         self.assertEqual(self.avisos(r), [aviso_do_rascunho("tests/test_y.py::T.test_c")  # as 3 quedas, na ordem (E1.2083)
-                                          + f"; o rótulo cobre também as quedas de contagem: {quedas}"])
+                                          + f"; o rótulo cobre também as quedas de contagem: {quedas}", SEM_BRIEF])
         self.assertEqual(len(self.chamadas_do_gh()), 1)
 
     def test_a3_outra_violacao_junto_do_teste_apagado_barra_sem_gh(self):

@@ -2,13 +2,13 @@
 no cache `.forge/run/versao-nova` (mesmo X.Y, Z um abaixo) segue com aviso; duas correções abaixo ou menor diferente seguem
 recusadas, com o aviso que diz a tolerância antes de atualizar (falha fechada). Nunca a rede, nunca o repositório real."""
 import json
-import shutil
 import subprocess
 import sys
 from pathlib import Path
 
 sys.path.insert(0, str(Path(__file__).resolve().parent))
 import apoio_versao_defasada as ap  # noqa: E402
+from apoio_copia_forge_check import copiar_forge_check  # noqa: E402
 
 TOLERA = "uma versão de correção atrás de"
 SO_UMA = "só uma versão de correção abaixo da marcada passa com aviso"
@@ -26,7 +26,7 @@ class ToleraUmaCorrecao(ap.Base):
         (self.plugin / "bin").mkdir(parents=True)
         (self.plugin / ".claude-plugin").mkdir()
         (self.plugin / ".claude-plugin/plugin.json").write_text(json.dumps({"name": "forge", "version": "0.20.3"}), encoding="utf-8")
-        shutil.copy(ap.FORGE_CHECK, self.plugin / "bin" / "forge-check")
+        copiar_forge_check(self.plugin / "bin")
 
     def marcar(self, ultima):
         cache = {"data": ap.HOJE, "defasado": True, "atual": "0.20.3", "ultima": ultima}
