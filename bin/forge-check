@@ -2301,10 +2301,29 @@ def arquivo_do_resultado(pedido, base_sha):
     return hashlib.sha256(f"{pedido}\0{base_sha or ''}".encode()).hexdigest()[:20] + ".json"
 
 
+def selo_do_caminho(caminho):
+    """sha256 do arquivo, ou `pasta` (os arquivos dela entram no selo um a um)."""
+    try:
+        return hashlib.sha256(Path(caminho).read_bytes()).hexdigest()
+    except IsADirectoryError:
+        return "pasta"
+
+
 def escritor_do_resultado():
-    """sha256 deste `forge-check` (A1 da segurança, E20.11): o registro diz quem o gravou, e o hook, que carrega o do PLUGIN, só
-    aceita o gravado por ele (o `forge-check` de uma branch em obra ou de uma versão anterior não libera o PR)."""
-    return hashlib.sha256(Path(__file__).read_bytes()).hexdigest()
+    """O selo deste `forge-check` (A1 da segurança, E20.11): o registro diz quem o gravou, e o hook, que carrega o do PLUGIN, só
+    aceita o gravado por ele (o `forge-check` de uma branch em obra ou de uma versão anterior não libera o PR). Cobre o arquivo
+    principal e, em ordem de nome, cada `bin/forge_check_*`, inclusive a pasta, que o Python carrega no lugar do `.py`, com tudo o
+    que há nela (E900.952). O que não se lê dá um selo sorteado, que não vale para ninguém: a exceção faria o hook liberar."""
+    principal = os.path.realpath(__file__)
+    pasta_bin = os.path.dirname(principal)
+    try:
+        modulos = [os.path.join(pasta_bin, nome) for nome in fnmatch.filter(os.listdir(pasta_bin), "forge_check_*")]
+        dentro = [os.path.join(pasta, nome) for modulo in modulos for pasta, pastas, arquivos in os.walk(modulo, followlinks=True)
+                  for nome in pastas + arquivos]
+        partes = [f"{os.path.relpath(c, pasta_bin)}\0{selo_do_caminho(c)}\n" for c in [principal, *sorted(modulos + dentro)]]
+    except OSError:
+        return os.urandom(32).hex()
+    return hashlib.sha256(os.fsencode("".join(partes))).hexdigest()
 
 
 def podar_resultados(raiz, pasta):
@@ -14658,7 +14677,7 @@ def executar(a, raiz):
             print(f"{a.cmd}: bin/forge_dono.py ausente ao lado do forge-check; nada feito")
             return 2
         return modulo.executar(a, raiz, {"pedido": pedido_para_anotar, "versao": versao_da_propria_copia, "seguro": sem_controle})
-    if a.cmd == "autorizacao":  # ADR 0018, G1.1: o Gravado-por aceito é o sha256 deste forge-check
+    if a.cmd == "autorizacao":  # ADR 0018, G1.1: o Gravado-por aceito é o selo deste forge-check
         ctx = {"gravador": escritor_do_resultado(), "seguro": sem_controle,  # A6: "fim deste pedido" só com o pedido no registro
                "pedido_existe": lambda pedido: pedido_para_anotar(raiz, pedido) is not None}
         return modulo_do_bin("forge_autorizacao").executar(a, raiz_principal(raiz), ctx)

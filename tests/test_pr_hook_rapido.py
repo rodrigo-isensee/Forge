@@ -9,12 +9,14 @@
 Os testes que provam "só lê" rodam o hook com o `cmd_pr` e o `pedidos_da_branch` trocados por uma saída 97 (`REFEZ`)."""
 import json
 import os
+import shutil
 import sys
 import unittest
 from pathlib import Path
 from unittest import mock
 
 sys.path.insert(0, str(Path(__file__).resolve().parent))
+from apoio_carregar import carregar  # noqa: E402
 from test_forge import RAIZ, git  # noqa: E402
 import test_hooks  # noqa: E402
 from test_hooks import FIXTURES, Fixture, modulos_dos_hooks, montar_proc, rodar  # noqa: E402
@@ -111,6 +113,94 @@ class AtalhoDoReadyEDoMerge(unittest.TestCase):
             with self.subTest(acao):
                 r = self.hook(self.montar(acao, com_resultado=False))
                 self.assertEqual((r.returncode, r.stderr), (0, ""))
+
+
+class SeloCobreOsModulos(unittest.TestCase):
+    """v052 E900.952: o selo do resultado cobre o `bin/forge-check`, cada `bin/forge_check_*` e a pasta de mesmo nome, que o Python
+    carrega no lugar do `.py`. Quem grava é uma cópia de `bin/`; quem lê é o hook do plugin, com os módulos de verdade."""
+    MODULO = "forge_check_brief_cache"
+    _pasta_temporaria = test_hooks.Hooks._pasta_temporaria
+    hook_so_lendo = test_pr_hook_prazo.PrHookPrazo.hook_so_lendo
+    montar = AtalhoDoReadyEDoMerge.montar
+
+    def copiar(self):
+        """(o `forge-check` da cópia nova, a pasta `bin` dela), igual à do plugin e sem o bytecode."""
+        pasta = self._pasta_temporaria() / "bin"
+        shutil.copytree(RAIZ / "bin", pasta, ignore=shutil.ignore_patterns("__pycache__"))
+        self.addCleanup(sys.modules.pop, "forge_check_do_selo", None)
+        return carregar("forge_check_do_selo", pasta / "forge-check"), pasta
+
+    def pacote(self, pasta):
+        (pasta / self.MODULO).mkdir()
+        (pasta / self.MODULO / "__init__.py").write_text("", encoding="utf-8")
+
+    def mudar(self, arquivo):
+        arquivo.write_text(arquivo.read_text(encoding="utf-8") + "\n# outro\n", encoding="utf-8")
+
+    def mudancas(self):
+        return {"nada": lambda pasta: None,
+                "o arquivo principal mudado": lambda pasta: self.mudar(pasta / "forge-check"),
+                "módulo mudado": lambda pasta: self.mudar(pasta / f"{self.MODULO}.py"),
+                "módulo a menos": lambda pasta: (pasta / f"{self.MODULO}.py").unlink(),
+                "módulo a mais": lambda pasta: (pasta / "forge_check_novo.py").write_text("", encoding="utf-8"),
+                "pasta de mesmo nome": self.pacote}
+
+    def test_o_hook_so_libera_pelo_resultado_dos_mesmos_modulos(self):
+        raiz = self.montar("merge", com_resultado=False)
+        for nome, mudanca in self.mudancas().items():
+            with self.subTest(nome):
+                fc, pasta = self.copiar()
+                mudanca(pasta)
+                fc.gravar_resultado_do_pr(raiz, "p1", None, "develop", [])
+                self.assertEqual(len(test_pr_hook_prazo.registros(raiz)[1]), 1, "o resultado foi gravado")
+                r, _ = self.hook_so_lendo(raiz)
+                self.assertEqual(r.returncode, 0 if nome == "nada" else test_pr_hook_prazo.REFEZ, r.stderr)
+
+    def test_a_pasta_entra_inteira_e_pelo_link(self):
+        """O arquivo de dentro da pasta, o da subpasta e o da pasta que é link mudam o selo; a pasta vazia também."""
+        fc, pasta = self.copiar()
+        fora = self._pasta_temporaria()
+        (fora / "sub").mkdir()
+        (fora / "sub" / "b.py").write_text("", encoding="utf-8")
+        vistos = [fc.escritor_do_resultado()]
+        for passo in (lambda: (pasta / self.MODULO).mkdir(),
+                      lambda: (pasta / self.MODULO / "__init__.py").write_text("", encoding="utf-8"),
+                      lambda: self.mudar(pasta / self.MODULO / "__init__.py"),
+                      lambda: (pasta / self.MODULO / "sub").symlink_to(fora / "sub"),
+                      lambda: self.mudar(fora / "sub" / "b.py"),
+                      lambda: (pasta / self.MODULO / "sub" / "c").mkdir()):
+            passo()
+            vistos.append(fc.escritor_do_resultado())
+            self.assertEqual(vistos[-1], fc.escritor_do_resultado(), "sem mudança, o mesmo selo")
+        self.assertEqual(len(set(vistos)), len(vistos), vistos)
+
+    def test_trocar_o_conteudo_de_dois_modulos_muda_o_selo_e_a_ordem_da_pasta_nao(self):
+        fc, pasta = self.copiar()
+        a, b = pasta / "forge_check_a.py", pasta / "forge_check_b.py"
+        a.write_text("A = 1\n", encoding="utf-8")
+        b.write_text("B = 1\n", encoding="utf-8")
+        antes, listar = fc.escritor_do_resultado(), os.listdir
+        for ordem in (sorted, lambda nomes: sorted(nomes, reverse=True)):
+            with mock.patch.object(fc.os, "listdir", lambda p: ordem(listar(p))):
+                self.assertEqual(fc.escritor_do_resultado(), antes)
+        a.write_text("B = 1\n", encoding="utf-8")
+        b.write_text("A = 1\n", encoding="utf-8")
+        self.assertNotEqual(fc.escritor_do_resultado(), antes)
+
+    def test_outro_arquivo_de_bin_nao_muda_o_selo(self):
+        fc, pasta = self.copiar()
+        antes = fc.escritor_do_resultado()
+        self.mudar(pasta / "forge-copia")
+        self.assertEqual(fc.escritor_do_resultado(), antes)
+
+    def test_modulo_ilegivel_nunca_da_um_selo_que_vale(self):
+        """O hook libera em erro interno (ADR 0003): o módulo que não se lê não pode virar exceção nem um selo que se repete."""
+        fc, pasta = self.copiar()
+        (pasta / "forge_check_quebrado.py").symlink_to(pasta / "nao-existe")
+        selos = [fc.escritor_do_resultado(), fc.escritor_do_resultado()]
+        self.assertNotEqual(*selos)
+        for selo in selos:
+            self.assertRegex(selo, r"\A[0-9a-f]{64}\Z")
 
 
 MERGE_DO_PROJETO = FIXTURES / "parecer" / "pr-merge-com-pareceres.json"

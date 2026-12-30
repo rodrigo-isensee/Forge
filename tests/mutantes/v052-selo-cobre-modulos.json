@@ -1,0 +1,116 @@
+{
+  "pedido": "v052-selo-cobre-modulos",
+  "executor": "unittest",
+  "mutantes": [
+    {
+      "id": "M1",
+      "guarda": "a pasta entra no selo como pasta, sem virar selo sorteado",
+      "arquivo": "bin/forge-check",
+      "de": "    except IsADirectoryError:\n        return \"pasta\"\n",
+      "para": "    except IsADirectoryError:\n        raise\n",
+      "testes": [
+        "tests.test_pr_hook_rapido.SeloCobreOsModulos.test_a_pasta_entra_inteira_e_pelo_link"
+      ]
+    },
+    {
+      "id": "M2",
+      "guarda": "o selo cobre os módulos bin/forge_check_*",
+      "arquivo": "bin/forge-check",
+      "de": "fnmatch.filter(os.listdir(pasta_bin), \"forge_check_*\")]",
+      "para": "fnmatch.filter(os.listdir(pasta_bin), \"\")]",
+      "testes": [
+        "tests.test_pr_hook_rapido.SeloCobreOsModulos.test_o_hook_so_libera_pelo_resultado_dos_mesmos_modulos"
+      ]
+    },
+    {
+      "id": "M3",
+      "guarda": "a pasta de mesmo nome entra, não só o .py",
+      "arquivo": "bin/forge-check",
+      "de": "fnmatch.filter(os.listdir(pasta_bin), \"forge_check_*\")]",
+      "para": "fnmatch.filter(os.listdir(pasta_bin), \"forge_check_*.py\")]",
+      "testes": [
+        "tests.test_pr_hook_rapido.SeloCobreOsModulos.test_o_hook_so_libera_pelo_resultado_dos_mesmos_modulos"
+      ]
+    },
+    {
+      "id": "M4",
+      "guarda": "só os módulos forge_check_* entram, não a pasta bin inteira",
+      "arquivo": "bin/forge-check",
+      "de": "fnmatch.filter(os.listdir(pasta_bin), \"forge_check_*\")]",
+      "para": "fnmatch.filter(os.listdir(pasta_bin), \"forge*\")]",
+      "testes": [
+        "tests.test_pr_hook_rapido.SeloCobreOsModulos.test_outro_arquivo_de_bin_nao_muda_o_selo"
+      ]
+    },
+    {
+      "id": "M5",
+      "guarda": "a pasta que é link é percorrida",
+      "arquivo": "bin/forge-check",
+      "de": "os.walk(modulo, followlinks=True)",
+      "para": "os.walk(modulo, followlinks=False)",
+      "testes": [
+        "tests.test_pr_hook_rapido.SeloCobreOsModulos.test_a_pasta_entra_inteira_e_pelo_link"
+      ]
+    },
+    {
+      "id": "M6",
+      "guarda": "a subpasta entra pelo nome",
+      "arquivo": "bin/forge-check",
+      "de": "for nome in pastas + arquivos]",
+      "para": "for nome in arquivos]",
+      "testes": [
+        "tests.test_pr_hook_rapido.SeloCobreOsModulos.test_a_pasta_entra_inteira_e_pelo_link"
+      ]
+    },
+    {
+      "id": "M7",
+      "guarda": "o nome de cada módulo entra junto do conteúdo",
+      "arquivo": "bin/forge-check",
+      "de": "f\"{os.path.relpath(c, pasta_bin)}\\0{selo_do_caminho(c)}\\n\"",
+      "para": "f\"{selo_do_caminho(c)}\\n\"",
+      "testes": [
+        "tests.test_pr_hook_rapido.SeloCobreOsModulos.test_a_pasta_entra_inteira_e_pelo_link"
+      ]
+    },
+    {
+      "id": "M8",
+      "guarda": "o arquivo principal segue no selo",
+      "arquivo": "bin/forge-check",
+      "de": "for c in [principal, *sorted(modulos + dentro)]]",
+      "para": "for c in [*sorted(modulos + dentro)]]",
+      "testes": [
+        "tests.test_pr_hook_rapido.SeloCobreOsModulos.test_o_hook_so_libera_pelo_resultado_dos_mesmos_modulos"
+      ]
+    },
+    {
+      "id": "M9",
+      "guarda": "a ordem é a do nome, não a da listagem",
+      "arquivo": "bin/forge-check",
+      "de": "for c in [principal, *sorted(modulos + dentro)]]",
+      "para": "for c in [principal, *modulos, *dentro]]",
+      "testes": [
+        "tests.test_pr_hook_rapido.SeloCobreOsModulos.test_trocar_o_conteudo_de_dois_modulos_muda_o_selo_e_a_ordem_da_pasta_nao"
+      ]
+    },
+    {
+      "id": "M10",
+      "guarda": "o módulo ilegível não vira exceção (o hook liberaria)",
+      "arquivo": "bin/forge-check",
+      "de": "    except OSError:\n        return os.urandom(32).hex()\n",
+      "para": "    except OSError:\n        raise\n",
+      "testes": [
+        "tests.test_pr_hook_rapido.SeloCobreOsModulos.test_modulo_ilegivel_nunca_da_um_selo_que_vale"
+      ]
+    },
+    {
+      "id": "M11",
+      "guarda": "o módulo ilegível não dá um selo que se repete",
+      "arquivo": "bin/forge-check",
+      "de": "        return os.urandom(32).hex()\n",
+      "para": "        return \"0\" * 64\n",
+      "testes": [
+        "tests.test_pr_hook_rapido.SeloCobreOsModulos.test_modulo_ilegivel_nunca_da_um_selo_que_vale"
+      ]
+    }
+  ]
+}

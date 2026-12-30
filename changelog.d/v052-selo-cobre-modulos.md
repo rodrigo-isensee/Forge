@@ -1,0 +1,2 @@
+### Corrigido
+- O selo do resultado do `forge-check pr` e o `Gravado-por` da autorização cobrem também cada `bin/forge_check_*`, em ordem de nome, e a pasta de mesmo nome, com tudo o que há nela: o resultado gravado com um módulo diferente do plugin não libera mais o PR, e o módulo que não se lê nunca dá um selo que vale. Efeito único: resultados e concessões gravados antes desta versão deixam de valer uma vez; rode de novo o `forge-check pr` e grave de novo a concessão (v052 E900.952).
