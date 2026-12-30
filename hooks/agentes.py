@@ -1007,11 +1007,42 @@ def copia_do_brief(hook, texto):
     return real if real and real.parent in pastas and real.is_dir() else hook.raiz
 
 
+def tem_link(pasta):
+    """Se a `pasta` tem um link em qualquer nível. A que some durante a leitura (o `git gc` ao lado) não tem."""
+    with contextlib.suppress(FileNotFoundError), os.scandir(pasta) as itens:
+        return any(i.is_symlink() or (i.is_dir() and tem_link(i.path)) for i in itens)
+    return False
+
+
+def objetos_de_fora(copia):
+    """I2312-0620: se o clone lê objetos do git de outra pasta: `.git/objects` por link, link dentro dele ou `info/alternates`
+    que cite algo além da base da ferramenta (`<estado>/forge/objetos/<16 hex>.git/objects`, a do forge-copia, que o agente não
+    escreve). A worktree (`.git` arquivo) usa os do repositório da sessão, já conferido pelo `repositorio_proprio`."""
+    objetos = os.path.join(copia, ".git", "objects")
+    if os.path.isfile(os.path.dirname(objetos)):
+        return False
+    if os.path.islink(objetos) or tem_link(objetos):
+        return True
+    try:
+        texto = ler_pedido(os.path.join(objetos, "info", "alternates"))
+    except FileNotFoundError:
+        return False
+    except UnicodeDecodeError:
+        return True
+    if texto is None:  # não é arquivo comum, ou passa do limite
+        return True
+    estado = os.path.realpath(os.path.join(os.environ.get("XDG_STATE_HOME") or os.path.expanduser("~/.local/state"), "forge"))
+    da_base = re.compile(re.escape(os.path.join(estado, "objetos")) + r"/[0-9a-f]{16}\.git/objects")
+    citadas = [linha for linha in texto.split("\n") if linha and not linha.startswith("#")]
+    return not all(da_base.fullmatch(os.path.realpath(os.path.join(objetos, linha))) for linha in citadas)
+
+
 def copia_sumida(hook, texto, forma=COPIA_JA_CRIADA):
     """COPIA-APAGA-AO-ENVIAR (M10 e M14 do v049): a cópia (na `forma` da linha do brief; no disparo, só a "já criada", que a
     "(novo)" o autor ainda cria) que o brief nomeia e que sumiu, ou None. Sumiu: não existe,
     é link, não é o topo de uma cópia do repositório da sessão (a pasta recriada pelo Write cai no git do quadro) ou não está
-    na `Branch:` do brief. O brief de parecer, sem a frase ou sem a branch passa. Só lê o disco e o git local (ADR 0003)."""
+    na `Branch:` do brief. A que está no lugar com objetos de outra pasta (`objetos_de_fora`) também não serve. O brief de
+    parecer, sem a frase ou sem a branch passa. Só lê o disco e o git local (ADR 0003)."""
     cabecalho = texto.split("\n## ", 1)[0]
     m, branch = forma.search(texto), campo_do_brief(cabecalho, "Branch")
     if not (m and branch) or campo_do_brief(cabecalho, "Etapa") in ETAPAS_DE_PARECER:
@@ -1019,6 +1050,8 @@ def copia_sumida(hook, texto, forma=COPIA_JA_CRIADA):
     copia, fc = m.group(1), forge_check()
     if not os.path.islink(copia) and fc.repositorio_proprio(copia, str(hook.raiz)) \
             and fc.git(copia, "branch", "--show-current") == (0, branch):
+        if objetos_de_fora(copia):
+            return f"`{sem_controle(copia)[-56:]}` usa objetos de outra pasta; crie outra com `forge-copia clone`"
         return None
     return f"`{sem_controle(copia)[-56:]}` sumiu ou saiu da branch {sem_controle(branch)[:40]}"  # o fim do caminho cabe na mensagem
 

@@ -1,0 +1,22 @@
+{
+  "pedido": "v052-copia-criada-por-link-2",
+  "executor": "unittest",
+  "mutantes": [
+    {
+      "id": "M17",
+      "guarda": "sem XDG_STATE_HOME, a base fica na pasta de estado padrão",
+      "arquivo": "hooks/agentes.py",
+      "de": "or os.path.expanduser(\"~/.local/state\"), \"forge\")",
+      "para": "or \"/nao-existe\", \"forge\")",
+      "testes": ["tests.test_agentes_copia_por_link.Bordas.test_caminho_relativo_conta_a_partir_de_objects"]
+    },
+    {
+      "id": "M18",
+      "guarda": "só o link conta: a pasta comum dentro de objects não recusa",
+      "arquivo": "hooks/agentes.py",
+      "de": "(i.is_dir() and tem_link(i.path))",
+      "para": "(i.is_dir() and True)",
+      "testes": ["tests.test_agentes_copia_por_link.Aceita.test_clone_comum"]
+    }
+  ]
+}
