@@ -38,7 +38,6 @@ class Promocao(promo.Promover):
         ssh = self.tmp / "bin" / "ssh-falso"  # o último argumento é `<programa> '<caminho>'`: serve o remoto local
         ssh.write_text(f'#!/bin/sh\nfor ultimo; do :; done\nexec ${{ultimo%% *}} "{self.remoto}"\n', encoding="utf-8")
         ssh.chmod(0o755)
-        (self.tmp / ".gitconfig").symlink_to("gitconfig")  # HOME é o tmp: o hook lê a config do usuário por aqui
         self.git("config", "--global", "core.sshCommand", str(ssh))
         self.git("remote", "set-url", "origin", ORIGEM)
 
