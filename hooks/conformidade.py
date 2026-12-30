@@ -1373,6 +1373,7 @@ FORGE_CHECK_GRAVA_EXATA = ("--destino-arquivo",)
 # FURO-HOOK-A, A4: o subcomando do `forge-check` que grava fora do papel só de leitura -> a pasta de destino (a política de caminhos
 # decide quem grava lá); o `transcricao anonimizar` grava no 2.º argumento. Os que gravam em caminho livre ficam na 2.ª lista.
 FORGE_CHECK_ESCRITAS = {"anotar": "docs/pedidos", "brief": "docs/briefs", "medida": "docs/kanban", "pedido": "docs/pedidos",
+                        "arquivar-historico": "docs/pedidos",  # v052 E900.903: move linhas do `## Histórico` para docs/pedidos/arquivo/
                         "pausa": ".forge", "rodar": ".forge", "meta": ".forge"}  # 0.44.2: `rodar` (S5) e `meta` (S4) gravam em .forge/run  # X1: `pausa` sem `--retomar` grava .forge/pausa.json  # S2: `pedido fala --gravar`
 FORGE_CHECK_EM_CAMINHO_LIVRE = {"movimento", "registrar", "agregar"}  # C3: `parecer agregar` grava status no GitHub, nada no disco
 # 0.43.1 (P1, P2): a forma nova grava no `## Histórico` do pedido: `brief selar` (o selo) e `entrega --pedido` (a `entrega conferida`),
@@ -1940,21 +1941,39 @@ def remove_linha_protegida(caminho, entrada, pasta):
         return False
     if "content" not in entrada:  # Edit e MultiEdit: as edições em ordem sobre o arquivo de hoje
         # a edição que o hook não lê dá None, sem linha protegida: as de hoje faltam, e recusa (falha fechada)
-        return bool(protegidas - linhas_protegidas(edicoes_em_ordem(antes, entrada)))
+        # as duas leituras, a literal e a das aspas do Edit (v052 E900.908): uma que tire a linha já recusa
+        return any(protegidas - linhas_protegidas(edicoes_em_ordem(antes, entrada, aspas=a)) for a in (False, True))
     return bool(protegidas - linhas_protegidas(entrada.get("content")))
 
 
-def edicoes_em_ordem(depois, entrada, literal=False):
+def edicoes_em_ordem(depois, entrada, literal=False, aspas=False):
     """O texto depois das edições do Edit ou do MultiEdit, aplicadas em ordem; None se o hook não lê uma delas ou, com
-    `literal`, se um `old_string` não está no texto (o Edit casa aspas sem ser literal: quem chama cai nas strings)."""
+    `literal`, se um `old_string` não está no texto (o Edit casa aspas sem ser literal: quem chama cai nas strings). Com
+    `aspas`, o que não está tal e qual é trocado como o Edit troca (`troca_pelas_aspas`)."""
     for edicao in entrada.get("edits") if isinstance(entrada.get("edits"), list) else [entrada]:
         velho, novo = (edicao.get("old_string"), edicao.get("new_string")) if isinstance(edicao, dict) else (None, None)
         if not (isinstance(velho, str) and isinstance(novo, str)):
             return None
         if literal and velho not in depois:
             return None
+        if aspas and velho not in depois:
+            velho, novo = troca_pelas_aspas(depois, velho, novo)
         depois = depois.replace(velho, novo) if edicao.get("replace_all") is True else depois.replace(velho, novo, 1)
     return depois
+
+
+def troca_pelas_aspas(texto, velho, novo):
+    """v052 E900.908: o par que o Edit troca quando `velho` só está no `texto` com aspas de outra forma: o 1.º trecho que
+    casa com as aspas retas (`aspas_retas` troca letra por letra e mantém as posições) e `novo` com as aspas curvas do
+    trecho (abre no começo ou depois de espaço, `(`, `[`, `{` ou travessão; senão, fecha). Sem trecho, o par como veio."""
+    inicio = aspas_retas(texto).find(aspas_retas(velho))
+    if inicio < 0:
+        return velho, novo
+    trecho = texto[inicio:inicio + len(velho)]
+    for reta, abre, fecha in (('"', "\u201c", "\u201d"), ("'", "\u2018", "\u2019")):
+        if abre in trecho or fecha in trecho:
+            novo = re.sub(r"(?<![^ \t\n\r(\[{\u2013\u2014])" + reta, abre, novo).replace(reta, fecha)
+    return trecho, novo
 
 
 def link_duro_protegido(alvo):

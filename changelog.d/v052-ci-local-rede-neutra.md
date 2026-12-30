@@ -1,0 +1,2 @@
+### Corrigido
+- `scripts/ci-local`: a busca do PR e da base usa o ssh, a credencial e o proxy do usuário, nunca os que a config da cópia define, e pede as branches pelo nome inteiro; a base é o commit que o GitHub informa; a cópia que leva a busca a outro endereço (`url.<endereço>.insteadOf`, `fetch.bundleURI`) ou define filtro (`filter.*`) é recusada com o que fazer: gravar a chave com `git config --global` e tirá-la de lá (v052 E900.1018)
