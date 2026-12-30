@@ -131,6 +131,26 @@
       "testes": [
         "tests.test_mutante_diz_a_verdade.ParadaPeloSinal.test_os_testes_do_mutante_nascem_sem_sinal_bloqueado"
       ]
+    },
+    {
+      "id": "DV-M14",
+      "guarda": "a recusa do log de prova sai antes de pedir a vez",
+      "arquivo": "bin/forge-mutante",
+      "de": "return recusa_do_log(caminho, branch, f.read(4096)) or (caminho, branch)",
+      "para": "return (caminho, branch)",
+      "testes": [
+        "tests.test_mutante_diz_a_verdade.LogDeProvaCortado.test_log_vazio_ou_cortado_recusa_e_manda_apagar"
+      ]
+    },
+    {
+      "id": "DV-M15",
+      "guarda": "o log de prova da mesma branch se reusa",
+      "arquivo": "bin/forge-mutante",
+      "de": "f.read(4096)) or (caminho, branch)",
+      "para": "f.read(4096))",
+      "testes": [
+        "tests.test_mutante_diz_a_verdade.LogDeProvaCortado.test_log_da_mesma_branch_se_reusa"
+      ]
     }
   ]
 }
