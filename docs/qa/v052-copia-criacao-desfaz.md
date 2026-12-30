@@ -3,92 +3,79 @@ tipo: qa
 contrato: 1
 pedido: v052
 branch: melhoria/v052-copia-criacao-desfaz
-commit: c8f3ae82c112a1e9c0d1db3ff873cdadc7b56852
-parecer: reprovado
+commit: 0463cbc284cde191867a02c1a6d3468ca0a8158e
+parecer: aprovado
 escopo: incremental
 bugs_criticos: 0
 bugs_altos: 0
-bugs_medios: 1
-bugs_baixos: 0
+bugs_medios: 0
+bugs_baixos: 1
 data: 2026-12-30
 ---
-# QA: v052, a criação de cópia parada no meio (E900.1212, PR 2010, volta 2)
+# QA: v052, a criação de cópia parada no meio (E900.1240, PR 2010, volta 3)
 
-Reprovado por um achado novo do delta (A5). A2 e A3 do parecer anterior (sobre d3215c50f) fecharam e a matriz de parada não regrediu. A criação comum deixou de ser igual: o hook `post-checkout` do repositório passa a receber outros argumentos e outro ambiente em `forge-copia worktree`.
+Aprovado. O A5 fechou: o `post-checkout` da criação por worktree recebe o mesmo que o `git worktree add` puro. A2 e A3 seguem fechados. Sobra um caso estreito, igual no head anterior, como recomendado (A6). Delta revisto: `7e038abfc..0463cbc28`.
 
-- ci: c8f3ae82c112a1e9c0d1db3ff873cdadc7b56852 verde
-<!-- gh pr checks 2010: pass ou skipping no head, com as 10 partes da suíte e as specs de mutantes do diff; só `bateria (espera parecer)` pendente. -->
-afrouxamento real: não. Nenhuma recusa nem conferência existente fica mais fraca. As três guardas de mutante que saíram protegiam o código apagado (o filtro dos registros), e entraram seis no lugar. O A5 é defeito de comportamento, não controle do Forge afrouxado.
+- ci: 0463cbc284cde191867a02c1a6d3468ca0a8158e verde
+<!-- gh pr checks 2010: as 10 partes da suíte e as specs de mutantes do diff em pass. Fora os `bateria`, em aberto só os estados de parecer (`pareceres` e `parecer-seguranca`, este ainda com o veredito da volta anterior). -->
+afrouxamento real: não. Nenhuma recusa nem conferência existente fica mais fraca. O delta troca o passo que grava os arquivos e chama o hook do repositório como o git o chamaria.
 
 ## Achados
-- A5 (bloqueante) bin/forge-copia:553 · na criação comum pela worktree, o post-checkout do repositório recebe o HEAD anterior igual ao novo, não o ref nulo, e herda GIT_DIR e GIT_WORK_TREE. Hook que prepara a cópia nova pelo ref nulo deixa de rodar, sem aviso.
+- A6 (recomendado) bin/forge-copia:368 · com terminal, SIGTERM só na ferramenta mata o filho direto e não o neto: hook que deixa um processo a gravar pelo caminho inteiro recria o destino depois do desfazer, e repetir recusa. Igual em c8f3ae82c.
 
-## A5: passos, esperado e obtido
-Severidade: média (há contorno: rodar o preparo à mão). Dono: `tech-lead`.
+## A5: fechado (CT-08)
+Repositório e HOME descartáveis; o hook grava argumentos, `$0`, pasta, arquivos, entrada, umask, sinais, descritores, `GIT_*`, `PATH` e `PWD`. Três implementações: `git worktree add` puro, develop (bb8a7215) e head.
 
-Passos, em repositório e HOME descartáveis:
+Cenários (13): `core.hooksPath` relativo chamado da raiz, de subpasta, de worktree ligada e de subpasta dela; hooks padrão da raiz e de subpasta; `core.hooksPath` absoluto e com `~`; hook sem shebang, sem permissão de executar e que sai com erro; `GIT_*` de quem chama; `GIT_EXEC_PATH` já no ambiente.
 
-1. no repositório, o hook `post-checkout`: `[ "$1" = 0000000000000000000000000000000000000000 ] && : > preparado-pelo-hook`, seguido de `exit 0`;
-2. `forge-copia worktree <caso>/home/.forge-contrib/wt/n1 --branch melhoria/a`;
-3. veja se o arquivo nasceu na cópia nova.
+- Head igual ao puro nos 13 quanto a qual hook roda, argumentos (ref nulo, sha, 1), pasta e ambiente `GIT_*` e `PATH`; `GIT_DIR` e `GIT_WORK_TREE` postos pelo git não chegam ao hook.
+- A única diferença vista é `OLDPWD`, que o `sh` intermediário preenche com a pasta de quem chamou. Não é achado.
+- Sem permissão de executar, o hook não roda em nenhuma das três; o head não imprime a dica do git. Cosmético, não é achado.
+- Hook que sai com erro: o puro sai 7 e deixa tudo; a develop sai 1, apaga a branch e deixa pasta e registro; o head sai 1 e não deixa nada. A diferença para a develop é anterior a este delta e segue a regra de não deixar nada pela metade.
 
-Esperado (CA-4, e o contrato do git para `git worktree add`, em githooks): o primeiro argumento é o ref nulo e o preparo roda.
+## A2 e A3: seguem fechados
+80 rodadas, destino ausente e vazio alternados; cada parada conferiu pasta, branch e registro, e repetiu a criação.
 
-Obtido:
+| Parada | Ctrl-C em terminal | SIGTERM na ferramenta | SIGTERM no grupo | SIGTERM na ferramenta, com terminal |
+|---|---|---|---|---|
+| na gravação (`read-tree`, 3000 arquivos) | 16 | 12 | 12 | - |
+| dentro do hook | 6 | 6 | 6 | 6 |
+| dentro do hook que abre um neto | 4 | 4 | 4 | 4 |
 
-```
-== develop (bb8a7215): rc=0 preparo do hook na cópia nova: rodou
-== d3215c50f: rc=0 preparo do hook na cópia nova: rodou
-== c8f3ae82c: rc=0 preparo do hook na cópia nova: NAO rodou
-```
+As 80 sem sobra e com repetição rc=0. Na última coluna a ferramenta era a líder da sessão do terminal, e a saída dela encerra o neto; o A6 é o caso em que não é.
 
-O que o hook recebe, lado a lado:
+## A6: passos, esperado e obtido
+Severidade: baixa. Dono: `tech-lead`. Destino: E900.1030. Não bloqueia: pede terminal, sinal enviado só ao pid da ferramenta e um hook com processo próprio que grava pelo caminho inteiro do destino.
 
-```
-== develop: args: 0000000000000000000000000000000000000000 <sha> 1   (sem GIT_DIR nem GIT_WORK_TREE)
-== c8f3ae82c: args: <sha> <sha> 1
-   GIT_DIR=<caso>/origem/.git/worktrees/n1
-   GIT_WORK_TREE=.
-```
+1. `post-checkout`: `sh -c 'while :; do mkdir -p <destino>/neto/x; sleep 0.05; done'`;
+2. num terminal com um shell à frente (a ferramenta não é a líder da sessão), criar a worktree e mandar SIGTERM ao pid da ferramenta.
 
-Causa: a gravação dos arquivos passou do `git worktree add` para um `git switch` para a branch em que o `HEAD` já está, com `--git-dir` e `--work-tree`. O `switch` também acrescenta `Already on '<branch>'` à saída de erro e não imprime mais `HEAD is now at`. O clone não muda.
-
-## A2, A3 e A4 do parecer anterior
-- **A2: fechado.** Ctrl-C em terminal durante a gravação dos arquivos, 3000 arquivos, 40 rodadas: as 40 desfizeram, e repetir saiu 0 em todas (antes, 20 de 40 sobravam).
-- **A3: fechado.** Com o git segurado no registro sem `HEAD`, 8 combinações (Ctrl-C em terminal, SIGTERM só na ferramenta, SIGTERM e SIGHUP no grupo; destino ausente e vazio): no head, as 8 sem registro nem branch e repetir rc=0; em d3215c50f, as 8 sobram e repetir rc=2. SIGTERM sorteado entre 0 e 200 ms, 160 rodadas: 35 paradas tratadas, todas limpas com repetição rc=0; 125 terminaram a cópia inteira antes do tratamento.
-- **A4:** não reproduz mais. A gravação dos arquivos não atualiza a ref da branch, e o ponto de parada antigo não é alcançado.
-
-No Ctrl-C em terminal com o destino que já existia vazio, um hook que o próprio sinal derruba faz o git falhar e remover a pasta. A develop faz o mesmo; repetir sai 0. Não é achado.
+Esperado: a pasta não volta. Obtido: a ferramenta diz `apaguei o que ela criou`, o neto recria o destino e repetir sai 2 (`o destino já existe`). No head, 2 sobras em 4 (destino ausente e vazio); em c8f3ae82c, o mesmo, 2 em 4. Sem o neto, 4 em 4 limpas. A função `filho` não mudou no delta.
 
 ## Critério → teste → resultado
-Os critérios vêm da etapa E900.1029 e do brief; não há especificação com `CA-n`.
+Os critérios vêm das etapas E900.1029 e E900.1240; não há especificação com `CA-n`.
 
 | Critério | Teste | Fronteira protegida | Resultado |
 |---|---|---|---|
-| CA-1: parados por Ctrl-C ou SIGTERM, criar e clonar não deixam nada pela metade, e repetir funciona | CT-01, CT-05, CT-06 | momento do sinal | passou |
+| CA-1: parados por Ctrl-C ou SIGTERM, criar e clonar não deixam nada pela metade, e repetir funciona | rodadas de parada acima e o módulo | momento do sinal | passou (A6 recomendado) |
 | CA-2: o que já existia fica | testes `SoODesta` | destino não vazio | passou |
-| CA-3: duas criações no mesmo destino, só sai o que a própria chamada criou | CT-03 e o teste da outra na mesma branch | concorrência | passou |
-| CA-4: a criação comum segue igual | CT-07, CT-08 | hook e sparse do repositório | falhou (A5) |
-| CA-5: os testes novos provam o conserto | CT-04 | base sem o conserto | passou |
+| CA-3: duas criações no mesmo destino, só sai o que a própria chamada criou | testes `DuasNoMesmoDestino` | concorrência | passou |
+| CA-4: a criação comum segue igual | CT-08 | qual hook, argumentos e ambiente | passou (A5 fechado) |
+| CA-5: os testes novos provam o conserto | vermelho abaixo | base sem o conserto | passou |
 
-## Cenários e resultado real
-- CT-01, `worktree` e `clone` com `--instalar`; paradas no meio dos arquivos, depois do git, no `npm` e, na worktree, logo depois do `git worktree add --no-checkout`; destino ausente e vazio; Ctrl-C e SIGTERM: 28 combinações, todas iguais ao estado de antes, repetir rc=0.
-- CT-03, corrida no mesmo destino (B segura no `update-ref`, A termina, B segue ou leva SIGTERM): no head o registro e a cópia de A ficam, `status` rc=0.
-- CT-07, `sparse-checkout` no principal: develop, d3215c50f e head entregam os mesmos arquivos, `status` limpo.
-- CT-08, o roteiro do A5.
-- CT-04, o `bin/forge-copia` de d3215c50f com os testes do head, numa cópia descartável:
+## Testes e mutação
+`python3 -m unittest -q tests.test_copia_criacao_desfaz` no head: `Ran 45 tests`, `OK`.
+
+Vermelho, manual, numa cópia descartável do head com o `bin/forge-copia` de c8f3ae82c, classe `HookDaCriacao`: `Ran 5 tests`, `FAILED (failures=7)`, os cinco testes caem.
 
 ```
-FAIL: test_ctrl_c_no_terminal_com_os_arquivos_pela_metade (vez=1)
-  'apaguei o que ela criou' not found in "... tem algo que não provo ser desta chamada, e não apaguei nada dela ..."
-FAIL: test_com_o_registro_ainda_sem_head (em_grupo=False)
-  'apaguei o que ela criou' not found in "... tem algo que não provo ser desta chamada, e não apaguei nada dela ..."
+FAIL: test_a_parada_no_meio_do_hook_desfaz_tudo (em_grupo=False e True)
+FAIL: test_o_git_dir_de_quem_chamou_nao_chega_ao_hook
+FAIL: test_o_hook_sem_permissao_de_executar_nao_roda_nem_barra
+FAIL: test_recebe_o_mesmo_que_o_git_worktree_add_da (pasta='origem' e 'sub')
+FAIL: test_sem_saber_qual_e_o_hook_a_criacao_falha_e_se_desfaz
 ```
 
-O `forge-testes --vermelho d3215c50f --modulos test_copia_criacao_desfaz` não terminou no teto de 168 s do comando, pela carga; a prova acima é a manual, teste a teste.
+Mutantes: a rodada é a do CI, verde no head. `bin/forge-mutante --cobertura --base 7e038abfc` dá `bin/forge-copia:557` como coberta por mutante declarado.
 
-No head: `python3 -m unittest -q tests.test_copia_criacao_desfaz`, `Ran 40 tests`, `OK`. Nenhum deles olha o que o hook recebe na criação comum.
-
-Mutantes: a rodada é a do CI, verde no head; não rodei localmente, por carga. `bin/forge-mutante --cobertura --base d3215c50fef5415bbdcff381852c8278fc06a691` dá as linhas 406, 409, 551 e 553 de `bin/forge-copia` como cobertas por mutante declarado.
-
-Carga alta na rodada (loadavg perto de 20 em 4 processadores): as proporções dos sorteios são indicativas; as provas com hook são determinísticas. Acessibilidade fora do escopo (não há tela). A suíte inteira é a do CI.
+Carga alta na rodada (loadavg entre 14 e 20): as contagens de sorteio são indicativas. Acessibilidade fora do escopo (não há tela).
