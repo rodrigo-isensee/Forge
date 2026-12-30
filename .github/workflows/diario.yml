@@ -38,7 +38,8 @@ jobs:
       - name: env com -a (uutils-coreutils do apt; mesmo preparo da suíte do PR, CI-ENV-ARGV0)
         run: |
           set -euo pipefail
-          sudo apt-get update -qq
+          # só as fontes do Ubuntu no update, como no ci.yml: um repositório de terceiros do runner fora do ar não derruba a parte
+          sudo apt-get update -qq -o Dir::Etc::sourcelist=/etc/apt/sources.list.d/ubuntu.sources -o Dir::Etc::sourceparts=/dev/null
           sudo apt-get install -y --no-install-recommends rust-coreutils gnu-coreutils
           alvo=/usr/lib/cargo/bin/coreutils/env
           [ -x "$alvo" ] || { echo "faltou $alvo depois da instalação"; exit 1; }
@@ -179,7 +180,8 @@ jobs:
         run: |
           titulo="CI diário quebrou na develop"
           corpo="Suíte 3.14: $SUITE; instalação 3.12: $INSTALACAO; mutantes: $MUTANTES. Execução: $RUN_URL"
-          aberta=$(gh issue list --repo "$REPO" --state open --search "\"$titulo\" in:title" --json number --jq '.[0].number // empty')
+          # --app: só a issue que o próprio fluxo abriu (o autor do github.token é o app github-actions)
+          aberta=$(gh issue list --repo "$REPO" --state open --app github-actions --search "\"$titulo\" in:title" --json number --jq '.[0].number // empty')
           if [ -n "$aberta" ]; then
             gh issue comment "$aberta" --repo "$REPO" --body "$corpo"
           else
