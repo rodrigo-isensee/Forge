@@ -3,76 +3,56 @@ tipo: qa
 contrato: 1
 pedido: v052
 branch: melhoria/v052-modelo-sem-teste-repetido
-commit: c98e9b152537bbccc8c7aedd16a682aebb264570
+commit: 783408570d5ae7f4e7539537e4c7cdb9e3436766
 parecer: aprovado
-escopo: completo
+escopo: incremental
 bugs_criticos: 0
 bugs_altos: 0
 bugs_medios: 0
-bugs_baixos: 2
+bugs_baixos: 1
 data: 2026-12-30
 ---
 # QA: modelo de CI sem suíte repetida na junção (PR 2021)
 
-Aprovado, com quatro recomendados. Nenhum bloqueia.
+Aprovado na revalidação do último acerto, com um recomendado antigo ainda aberto. Nada bloqueia.
 
-afrouxamento real: não. A suíte só deixa de rodar no push quando a mesma árvore já passou por ela no PR; o check `ci` segue saindo, a validação do PR não muda e nenhuma regra protegida sai. O que se perde é a segunda execução como rede para falha de fora da árvore (limite declarado no PR) e o caso do primeiro achado.
+afrouxamento real: não. O acerto só aperta a condição do pulo (uma só rodada no head e PR que nunca trocou de base) e atualiza texto e testes. No PR como um todo a validação do PR não muda, o check `ci` segue saindo e nenhuma regra protegida sai. O que se perde é a segunda execução da suíte na junção, para falha de fora da árvore, o que o PR declara.
 
-- ci: c98e9b152537bbccc8c7aedd16a682aebb264570 verde
-Lido em `gh pr checks 2021`: todos os checks concluídos passam, inclusive suíte 1/10 a 10/10, mutação da spec e catraca; os pulados são os de push na develop e a cobertura informativa; o único pendente é a espera do parecer.
+- ci: 783408570d5ae7f4e7539537e4c7cdb9e3436766 verde
+Lido em `gh pr checks 2021 --repo rodrigo-isensee/Forge`: os checks concluídos passam, inclusive suíte 1/10 a 10/10, as duas specs de mutação, o teto de pulados e a `catraca`; os pulados são os de push na develop e a cobertura informativa; os únicos vermelhos são `bateria` e `bateria (pareceres)`, que esperam os pareceres.
 
 ## Achados
-- A1 (recomendado) templates/projeto/.github/workflows/ci.yml:81 · rodada que falhou e foi reexecutada até ficar verde conta como verde (a lista traz só a última tentativa): o push pula a suíte, ao contrário do "vermelha nunca é passada por cima". Exigir `run_attempt` 1 fecharia.
-- A2 (recomendado) changelog.d/v052-modelo-sem-teste-repetido.md:2 · o passo manda separar o publicar em outro job sem dizer a condição: com `needs` na suíte, ou abaixo do `ci` sem `!cancelled()`, ele é pulado junto. Dizer a condição (lido, não reproduzido).
-- A3 (recomendado) templates/projeto/.github/workflows/ci.yml:94 · com a suíte pulada no push, o cache de dependências da branch base deixa de ser gravado; o PR seguinte a uma troca de lockfile não o acha e gasta minutos (lido, não reproduzido).
-- A4 (recomendado) templates/projeto/.github/workflows/ci.yml:106 · a linha que lê a árvore testada não tem mutante declarado (`forge-mutante --cobertura` sai 1). O teste do nome do passo compara o valor, por leitura.
+- A3 (recomendado) templates/projeto/.github/workflows/ci.yml:113 · com a suíte pulada no push, o cache de dependências da branch base deixa de ser gravado; o PR seguinte a uma troca de lockfile não o acha e gasta minutos (lido, não reproduzido; o delta não trata).
 
-## Critério → teste → resultado
-| Critério | Teste | Fronteira protegida | Resultado |
+## O que mudou (`ec6c6e3f..78340857`)
+| Item pedido | Fronteira protegida | Evidência | Resultado |
 |---|---|---|---|
-| CA-1 mesma árvore já verde no PR não repete | CT-01 | junção por merge, squash e rebase | passou |
-| CA-2 vermelho nunca é aproveitado | CT-02, CT-03 | uma rodada vermelha entre verdes | passou; ressalva da reexecução (A1) |
-| CA-3 rodada não concluída ou cancelada | CT-04 | cancelada, em andamento | passou |
-| CA-4 conteúdo novo na junção | CT-05 | base andada, com e sem rodada nova | passou |
-| CA-5 sem PR | CT-06 | envio direto, sozinho ou sobre a junção | passou |
-| CA-6 na dúvida, roda | CT-07 | 500, 403, resposta inválida, travada | passou |
-| CA-7 check `ci` sai com o motivo | CT-01, CT-08 | pulo por prova e por documento | passou |
-| CA-8 projeto existente consegue copiar | CT-09 | cada trecho do diff tem passo | passou; ressalva do job separado (A2) |
+| duas rodadas no head rodam a suíte | 1 rodada pula, 2 não | sonda: PR reaberto, base andada, troca de base, outro PR no mesmo head, todas as rodadas verdes | passou |
+| base trocada, pedida ou automática, roda | os dois nomes de evento, em qualquer posição | sonda: três casos; a troca automática que falhou (base igual) pula | passou |
+| lista de eventos vazia, cheia ou com falha roda | 0, 99, 100 e 101 eventos; 500, 403, resposta inválida e travada | sonda: 99 pula; os demais rodam; a travada corta em 30 s | passou |
+| o caso comum pula | uma rodada verde | sonda: merge, squash e rebase, com eventos comuns (rótulo, revisão, merge) | passou |
+| texto do modelo, do guia e do changelog confere | n/a | lido contra o passo do modelo | passou |
 
-## Cenários e resultado real
-Sonda própria, fora do repositório: os passos `run` do modelo, na ordem PR e depois push, com `gh` de mentira (respostas filtradas pelo `jq`), git real e o comando da suíte trocado por um `exit`. A condição dos jobs é reproduzida pela sonda, não pelo Actions. Resultado no head: `26/26 como esperado`.
-
-| Cenário | Situação | Suíte no push |
-|---|---|---|
-| CT-01 | PR verde; junção por merge, squash ou rebase | pulada, `ci` verde, motivo com árvore, PR e rodada |
-| CT-02 | PR vermelho mesclado; vermelha e depois verde; verde, vermelha, verde (rodadas distintas, mesmo head) | roda |
-| CT-03 | vermelha em commit anterior do PR, head final verde | pulada (a árvore final foi testada) |
-| CT-04 | outra rodada do head cancelada ou em andamento | roda |
-| CT-05 | base andada depois da rodada; base andada e PR rodado de novo | roda; pulada |
-| CT-06 | envio direto; commit direto depois da junção no mesmo push | roda |
-| CT-07 | API 500, 403 ou resposta inválida em cada uma das 3 leituras; leitura travada (corta em 30 s) | roda |
-| CT-08 | PR só de documento, com e sem base andada | pulada pela detecção, como antes |
-| CT-09 | hunks do diff contra o passo a passo (permissões, saídas, passo da prova, condição, 2 passos da suíte, último passo do `ci`) | todos cobertos; o resto é comentário |
-| CT-10 | rodada vermelha reexecutada até ficar verde | pulada (A1) |
-
-A mesma sonda contra o modelo da base (`6cfa03ff`) dá `20/26`: os 6 casos que esperam pulo pela prova rodam a suíte lá.
-
-Leitura na API real, só consulta: a lista de rodadas traz uma entrada por rodada, com a última tentativa (`52800360219 na lista: tentativa=3`); o filtro do PR mesclado achou o PR 2012 no commit `6cfa03ff` e deixou de fora os abertos, que vêm com `merged_at` nulo; o nome do passo de árvore do CI da fábrica vem com a expressão resolvida. A reexecução de uma rodada que antes falhou não foi observada na API real: o CT-10 assume que a conclusão listada é a da última tentativa.
-
-## Testes, vermelho e mutação
-- `python3 tests/test_modelo_ci.py`: `Ran 35 tests ... OK`. O módulo novo não foi rodado à mão (restrição de carga do brief); ele passa nas partes da suíte no CI do sha.
-- Vermelho (`forge-testes --vermelho 6cfa03ff01fefebadf907e0fa4762364c83f52ce --modulos test_modelo_ci`):
+## Sonda, testes e mutação
+- Sonda própria, fora do repositório: os passos `run` do modelo, na ordem PR e depois push, com `gh` de mentira, git real e o comando da suíte trocado por um `exit`. A condição dos jobs é reproduzida pela sonda, não pelo Actions.
+- No head: `46/46 como esperado`. A mesma sonda contra o modelo de `ec6c6e3f`: `32/46`; os 14 casos que falham lá são os de suíte pulada onde agora roda (segunda rodada no head, troca de base, lista de eventos vazia, cheia ou com falha).
+- Consulta real, só leitura, no PR 2022 já mesclado: a lista de eventos traz `labeled, ready_for_review, merged, closed, head_ref_deleted`, ou seja, não vem vazia nem cheia no caso comum.
+- `python3 tests/test_modelo_ci.py`: `Ran 35 tests ... OK`. `python3 tests/test_modelo_sem_teste_repetido.py`: `Ran 18 tests ... OK`.
+- Vermelho (`forge-testes --vermelho ec6c6e3f96d9836177f7bb30d8296eeb34381069 --modulos test_modelo_sem_teste_repetido`):
 ```
-vermelho: base=6cfa03ff01fe head=c98e9b152537 módulos=test_modelo_ci (restrito por --modulos)
-revertidos à base: changelog.d/v052-modelo-sem-teste-repetido.md, templates/projeto/.github/workflows/ci.yml
-tests.test_modelo_ci.CheckObrigatorio.test_nunca_verde_sem_a_suite_num_pr_com_codigo · H=ok · B=falha · prova (asserção)
-tests.test_modelo_ci.CheckObrigatorio.test_so_documento_aceita_suite_pulada_e_nada_mais · H=ok · B=falha · prova (asserção)
-tests.test_modelo_ci.SuitePesada.test_suite_pula_so_quando_a_deteccao_diz_documento · H=ok · B=falha · prova (asserção)
-contagem: não prova (passa na base)=32; prova (asserção)=3
+vermelho: base=ec6c6e3f96d9 head=783408570d5a módulos=test_modelo_sem_teste_repetido (restrito por --modulos)
+revertidos à base: changelog.d/v052-modelo-sem-teste-repetido.md, skills/ci-cd/ci-de-projeto-privado.md, templates/projeto/.github/workflows/ci.yml
+mantidos no HEAD: tests/mutantes/v052-modelo-sem-teste-repetido-2.json, tests/mutantes/v052-modelo-sem-teste-repetido.json, tests/test_modelo_sem_teste_repetido.py
+tests.test_modelo_sem_teste_repetido.Juncao.test_eventos_vazios_ou_com_pagina_cheia_roda · H=ok · B=falha · prova (asserção)
+tests.test_modelo_sem_teste_repetido.Juncao.test_pr_que_trocou_de_base_roda · H=ok · B=falha · prova (asserção)
+tests.test_modelo_sem_teste_repetido.Juncao.test_sem_resposta_da_api_roda · H=ok · B=falha · prova (asserção)
+tests.test_modelo_sem_teste_repetido.Juncao.test_sem_rodada_ou_com_mais_de_uma_roda · H=ok · B=falha · prova (asserção)
+contagem: não prova (passa na base)=14; prova (asserção)=4
 ```
-- Mutação: não rodada à mão (carga). Vale o check `mutação (specs do diff) (tests/mutantes/v052-modelo-sem-teste-repetido.json)`, verde no sha (run 52800479160, job 163439421278).
-- Cobertura: `sem mutante · templates/projeto/.github/workflows/ci.yml:106` é a única linha sem mutante que não é só texto (A4). O modelo não está entre os caminhos da fábrica que exigem mutante declarado.
-- `shellcheck` no passo novo: só o aviso informativo SC2153. `actionlint` ausente na estação.
+- Mutação: não rodada à mão (carga); valem os dois checks `mutação (specs do diff)` verdes no sha. `forge-mutante --cobertura --base ec6c6e3f96d9836177f7bb30d8296eeb34381069`: as linhas de guarda mudadas estão cobertas, um mutante por operando; a única sem mutante é texto (comentário da permissão).
+
+## Consequência aceita
+Um PR reaberto ou com mais de uma rodada no mesmo head passa a rodar a suíte na junção, mesmo com todas verdes. É o lado conservador pedido.
 
 ## Não verificado
-O fluxo de PR e push num repositório real com o modelo, as duas permissões num repositório privado e o comportamento de pulo em cadeia e de cache do Actions (A2 e A3).
+O fluxo de PR e push num repositório real com o modelo; a leitura dos eventos com o token do Actions e só as permissões do modelo, em especial em repositório privado (se falhar, a suíte roda e o pulo nunca acontece); o cache do Actions; e a condição sugerida para o job de publicação.
