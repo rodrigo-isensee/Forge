@@ -2847,10 +2847,18 @@ def objetos_da_url(url):
     return objetos, os.path.join(objetos, hashlib.sha256(url.encode()).hexdigest()[:16] + ".git")
 
 
+def escreve_abaixo(base):
+    """COPIA-CLONE-BASE: o processo escreve em alguma pasta ou arquivo de dentro da `base`. A pasta que não se lista conta como escrita;
+    a `base` que não existe, não (o motivo dela é outro)."""
+    fechadas = []
+    dentro = [os.path.join(p, n) for p, subs, arqs in os.walk(base, onerror=fechadas.append) for n in (*subs, *arqs)]
+    return any(not isinstance(e, FileNotFoundError) for e in fechadas) or any(os.access(p, os.W_OK) for p in dentro)
+
+
 def base_conferida(url, *topos):
     """COPIA-CLONE-BASE: (a base do origin para o --reference-if-able, None) ou (None, por que não). O caminho sai só de estado() e
     da URL; vale a base da lista positiva, com a pasta de estado fora do sandbox visto dos `topos` (como no C1) e, dentro dele,
-    que o processo não escreve (A3: de qualquer pasta corrente), sem link (nem objetos/ nem objects/), sem alternates e com
+    que o processo não escreve em nenhum nível (A3: de qualquer pasta corrente), sem link (nem objetos/ nem objects/), sem alternates e com
     forge.conferida (o fsck do C1 passou nela)."""
     url = url_normal(url)
     if not modo_da_base(url):
@@ -2858,7 +2866,8 @@ def base_conferida(url, *topos):
     if livre := cruza_o_sandbox(*topos):
         return None, f"a pasta de estado e {livre}, que o sandbox deixa o agente escrever, se cruzam"
     objetos, base = objetos_da_url(url)
-    if os.environ.get("SANDBOX_RUNTIME") and any(os.access(p, os.W_OK) for p in (os.path.realpath(estado()), objetos, base)):
+    if os.environ.get("SANDBOX_RUNTIME") and (any(os.access(p, os.W_OK) for p in (os.path.realpath(estado()), objetos, base))
+                                              or escreve_abaixo(base)):
         return None, "o processo escreve na pasta de estado de dentro do sandbox: ela e o sandbox se cruzam"  # A3 (PR 1488)
     if os.path.islink(objetos) or os.path.islink(base):
         return None, f"{base} ou a pasta dela é link"

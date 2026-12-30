@@ -96,6 +96,51 @@ class BaseConferida(base.Base):
                 self.assertNotIn(str(self.base / "objects"), self.objetos_da_sombra(comum))
                 arq.unlink()
 
+    def trancar(self, *livres):
+        """Tira a escrita de toda a pasta de estado, menos dos caminhos `livres`."""
+        for pasta, subs, arqs in os.walk(self.estado, topdown=False):
+            for c in (*(os.path.join(pasta, a) for a in arqs), pasta):
+                modo = os.lstat(c).st_mode & 0o777
+                os.chmod(c, modo | 0o200 if Path(c) in livres else modo & ~0o222)
+
+    def destrancar(self):
+        for pasta, _, _ in os.walk(self.estado):
+            os.chmod(pasta, 0o755)
+
+    def motivo_no_sandbox(self):
+        """O motivo do base_conferida num filho sem o privilégio que passa por cima do modo (o root do sandbox): a permissão é a real."""
+        r = subprocess.run([sys.executable, "-I", "-c", deps.CARGA + "import json\nm = carregar('m', sys.argv[1])\n"
+                            "print(json.dumps(m.base_conferida(sys.argv[2], sys.argv[3])))", str(base.BIN), base.URL, str(self.principal)],
+                           env={**self.env, "SANDBOX_RUNTIME": "1"}, cwd=self.principal, preexec_fn=gerados.sem_privilegio,
+                           capture_output=True, text=True)
+        self.assertEqual(r.returncode, 0, r.stderr)
+        achada, motivo = json.loads(r.stdout)
+        self.assertEqual(achada, None if motivo else str(self.base))
+        return motivo
+
+    def test_no_sandbox_a_base_so_vale_sem_escrita_em_nenhum_nivel(self):
+        self.addCleanup(self.destrancar)
+        self.trancar()
+        self.assertIsNone(self.motivo_no_sandbox())
+        pacote = next((self.base / "objects" / "pack").glob("*.pack"))
+        for livre in (self.estado / "forge", self.base.parent, self.base, self.base / "objects", self.base / "objects" / "pack", pacote,
+                      self.base / "config"):
+            with self.subTest(livre=str(livre.relative_to(self.estado))):
+                self.trancar(livre)
+                self.assertIn("o processo escreve", self.motivo_no_sandbox() or "a base valeu")
+
+    def test_no_sandbox_a_pasta_da_base_que_nao_se_lista_nao_vale(self):
+        self.addCleanup(self.destrancar)
+        self.trancar(self.base / "objects" / "pack")
+        os.chmod(self.base / "objects", 0o111)
+        self.assertIn("o processo escreve", self.motivo_no_sandbox() or "a base valeu")
+
+    def test_no_sandbox_a_base_ausente_segue_dita_como_ausente(self):
+        shutil.rmtree(self.base)
+        self.addCleanup(self.destrancar)
+        self.trancar()
+        self.assertIn("não existe", self.motivo_no_sandbox())
+
 
 if __name__ == "__main__":
     unittest.main()
