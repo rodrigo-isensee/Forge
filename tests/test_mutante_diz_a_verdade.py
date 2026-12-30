@@ -19,6 +19,7 @@ sys.path.insert(0, str(Path(__file__).resolve().parent))
 from ambiente_git import sem_manutencao  # noqa: E402
 from guarda_git import setUpModule, tearDownModule  # noqa: E402,F401  (guarda do .git/config comum)
 
+COBRE = ("bin/forge-mutante",)
 FERRAMENTA = Path(__file__).resolve().parent.parent / "bin" / "forge-mutante"
 
 
