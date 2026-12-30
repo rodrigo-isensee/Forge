@@ -584,6 +584,17 @@ class ModoDirigido(unittest.TestCase):
                 r = self._pacote(d, {"m1.py": limpa, "m2.py": m2}, GIT_DIR="/nao/existe")
                 self.assertEqual((r.returncode, "m2 carregado com o GIT_DIR herdado" in r.stderr), (codigo, bool(codigo)), r.stderr)
 
+    def test_a_soma_das_cargas_passa_do_prazo_e_nao_reprova(self):  # VERMELHO-ESTOURA-120S-SEM-BYTECODE (v052)
+        with tempfile.TemporaryDirectory() as d:
+            r = self._pacote(d, {f"m{i}.py": "import time\ntime.sleep(2)\n" for i in range(3)}, prazo=5)
+        self.assertEqual(r.returncode, 0, r.stderr)
+
+    def test_modulo_que_trava_reprova_e_diz_onde(self):
+        with tempfile.TemporaryDirectory() as d:
+            r = self._pacote(d, {"m1.py": "", "m2.py": "import time\ntime.sleep(60)\n"}, prazo=5)
+        self.assertNotEqual(r.returncode, 0)
+        self.assertRegex(r.stderr, r"Timeout[\s\S]*m2\.py\", line 2")
+
     def _pacote(self, d, arquivos, **herdado):
         (Path(d) / "pac").mkdir()
         for nome, texto in arquivos.items():
