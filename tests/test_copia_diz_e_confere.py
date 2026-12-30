@@ -142,5 +142,65 @@ class BaseConferida(base.Base):
         self.assertIn("não existe", self.motivo_no_sandbox())
 
 
+class VistaDaEspera(deps.tfc.Base):
+    """A vista criada com a espera em escrita não conta contra a espera que ficou completa: o prazo dela recomeça, uma vez só."""
+    pacote, roda, arquivos = deps.tfc.Instalar.pacote, deps.tfc.Instalar.roda, deps.tfc.Subpasta.arquivos
+    escreve, chave, esperas = deps.Modelo.escreve, deps.Modelo.chave, deps.Modelo.esperas
+    preparar, direto = deps.Modelo.preparar, deps.Modelo.direto
+    selar, preparar_espera, fotografia = deps.Selar.selar, deps.Selar.preparar_espera, deps.Selar.fotografia
+    na_casa, gancho = deps.Promover.na_casa, deps.Promover.gancho
+    vista, vista_ha, linha = deps.EsperaVencida.vista, deps.EsperaVencida.vista_ha, deps.LimpaEspera.linha
+    ERRO = "def cai(*a, **k):\n    raise OSError(errno.EIO, 'passageiro')\nm.conferir_espera = cai"
+
+    def setUp(self):
+        super().setUp()
+        self.preparar_espera()
+        self.deps = self.pasta / "deps"
+        self.na_casa(self.pasta)
+
+    def com_erro(self):
+        """A linha da espera numa rodada em que a conferência dela dá erro de sistema."""
+        return self.linha(self.gancho(self.ERRO), self.e)
+
+    def test_espera_completa_vista_em_escrita_ha_8_dias_fica_no_primeiro_erro_e_promove_depois(self):
+        registro = self.e / "registro.json"
+        texto = registro.read_text()
+        registro.unlink()
+        self.assertEqual(self.selar("--selar").stdout, "")  # a rodada vê a espera em escrita
+        self.vista_ha(self.e, 8 * deps.DIA)
+        registro.write_text(texto)
+        self.assertRegex(self.com_erro(), r"passageiro.* \(espera \S+\)\Z")
+        self.assertLess(abs(time.time() - self.vista(self.e).stat().st_mtime), 600)
+        self.assertEqual(self.linha(self.selar("--selar"), self.e), f"promovida {self.k} (espera {self.e.name})")
+        self.assertFalse(self.vista(self.e).exists())
+
+    def test_o_prazo_recomeca_uma_vez_e_o_erro_que_dura_7_dias_ainda_apaga(self):
+        self.vista_ha(self.e, 8 * deps.DIA)
+        self.assertNotIn("apaga", self.com_erro())
+        self.vista_ha(self.e, 7 * deps.DIA - 300)
+        antes = self.vista(self.e).stat().st_mtime_ns
+        self.assertNotIn("apaga", self.com_erro())
+        self.assertEqual(self.vista(self.e).stat().st_mtime_ns, antes, "a rodada seguinte não renova o prazo")
+        self.vista_ha(self.e, 7 * deps.DIA + 60)
+        self.assertTrue(self.com_erro().endswith("; apagada"))
+        self.assertFalse(self.e.exists() or self.vista(self.e).exists())
+
+    def test_tirar_o_registro_depois_nao_renova_o_prazo(self):
+        """Quem escreve na espera não a segura indo e voltando entre completa e em escrita."""
+        self.com_erro()
+        (self.e / "registro.json").unlink()
+        self.vista_ha(self.e, deps.HORA + 60)
+        self.assertTrue(self.linha(self.selar("--selar"), self.e).endswith("; apagada"))
+
+    def test_o_seco_diz_o_mesmo_e_nao_mexe_na_vista(self):
+        (self.e / "marca.lock").unlink()  # a conferência dá erro de sistema
+        self.vista_ha(self.e, 8 * deps.DIA)
+        antes = self.fotografia()
+        seco = self.linha(self.selar(), self.e)
+        self.assertEqual(self.fotografia(), antes)
+        self.assertTrue(re.fullmatch(r"recusaria .*FileNotFoundError.* \(espera \S+\)", seco), seco)
+        self.assertEqual(self.linha(self.selar("--selar"), self.e), seco.replace("recusaria", "recusada", 1))
+
+
 if __name__ == "__main__":
     unittest.main()

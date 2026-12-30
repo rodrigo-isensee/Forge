@@ -52,7 +52,8 @@ sem âncora da chave; nenhum dos dois vira âncora (E1.4000).
 P4.1 (E1.3445): a espera recusada pelo conteúdo e a repetida (modelo e âncora da chave no lugar) saem na rodada, pelo fd e sem seguir
 link (`; apagada`; com --seco, `; apagaria`). O nome fora do padrão fica sempre. As outras ficam até vencer (E1.3494): mais de 1 h sem
 registro.json, mais de 7 dias nos outros casos, pela idade da <espera>.vista, que a primeira rodada cria na pasta das âncoras (nunca
-pelo mtime da espera, que o agente muda). A vista sai com a espera; a que não é arquivo comum só avisa, e a espera fica.
+pelo mtime da espera, que o agente muda). A vista sai com a espera; a que não é arquivo comum só avisa, e a espera fica. O tempo
+em escrita não conta nos 7 dias: a espera que ficou completa recomeça o prazo, uma vez só (COPIA-VISTA-ANTIGA, v052 E900.957).
 A espera que sai vai antes para `apagando-<espera>`, fora da promoção: um clone em curso nunca a completa no nome (COPIA-ESPERA-APAGA,
 v052 E900.645); a sobra de uma remoção interrompida sai na rodada seguinte (`sobra <nome>: remoção interrompida; apagada`).
 Disco (MP6): com o disco da pasta liberada acima do limiar de `forge_disco.py` (ou ilegível), recusa e manda limpar, antes de criar.
@@ -1064,6 +1065,7 @@ class Fica(str):
 
 EM_ESCRITA = Fica("sem registro.json")  # a espera em escrita fica de fora, sem linha na saída até vencer
 PRAZO_ESCRITA_S, PRAZO_FICA_S = 3600, 7 * 86400  # P4.1 (E1.3494): a idade de vista acima da qual sai a espera que fica
+COMPLETA = b"completa\n"  # COPIA-VISTA-ANTIGA: o texto da .vista de quando a espera ficou já com o registro.json
 
 
 def ler_teto(nome, dir_fd, teto):
@@ -1268,28 +1270,29 @@ def conferir_orfa(chave, deps, ancoras, lista):
     return lista, lida
 
 
-def idade_de_vista(nome, ancoras, seco):
+def idade_de_vista(nome, ancoras, seco, marca):
     """P4.1: há quantos segundos uma rodada viu a espera ficar pela primeira vez: o mtime da <nome>.vista, fora do alcance do agente.
-    Sem ela, 0, e a cria (com `seco`, não). A vista que é link ou FIFO, ou que não grava, sobe OSError."""
+    Sem ela, 0, e a cria com a `marca` (com `seco`, não). A vista que é link ou FIFO, ou que não grava, sobe OSError.
+    COPIA-VISTA-ANTIGA: a vista que não traz a `marca` COMPLETA é de quando a espera estava em escrita: recomeça, uma vez só. A espera
+    em escrita (`marca` vazia) aceita qualquer vista: quem tira o registro.json não ganha prazo novo."""
     if ancoras is None:  # só com `seco`: o open sem fd leria a pasta corrente
         return 0
-    try:
-        fd = abrir_regular(f"{nome}.vista", ancoras)
-    except FileNotFoundError:
+    vista = f"{nome}.vista"
+    with contextlib.suppress(FileNotFoundError), os.fdopen(abrir_regular(vista, ancoras), "rb") as f:
+        if f.read(len(COMPLETA)).startswith(marca):
+            return time.time() - os.fstat(f.fileno()).st_mtime
         if not seco:
-            gravar(f"{nome}.vista", b"", ancoras)
-        return 0
-    try:
-        return time.time() - os.fstat(fd).st_mtime
-    finally:
-        os.close(fd)
+            os.unlink(vista, dir_fd=ancoras)
+    if not seco:
+        gravar(vista, marca, ancoras)
+    return 0
 
 
 def venceu(nome, ancoras, motivo, seco):
     """P4.1: (se a espera que fica por `motivo` já passou do prazo, o aviso). Sem ler a vista, a espera fica."""
-    prazo = PRAZO_ESCRITA_S if motivo == EM_ESCRITA else PRAZO_FICA_S
+    prazo, marca = (PRAZO_ESCRITA_S, b"") if motivo == EM_ESCRITA else (PRAZO_FICA_S, COMPLETA)
     try:
-        return idade_de_vista(nome, ancoras, seco) > prazo, ""
+        return idade_de_vista(nome, ancoras, seco, marca) > prazo, ""
     except OSError as e:
         return False, f"; aviso: não li nem criei a .vista ({type(e).__name__}: {str(e)!r})"
 
