@@ -162,5 +162,12 @@
         "tests.test_partes_protegidas.PartesProtegidas.test_edicao_sem_texto_novo_nao_vira_erro"
       ]
     }
+  ],
+  "isentas": [
+    {
+      "arquivo": "hooks/conformidade.py",
+      "trecho": "isinstance(texto, str)",
+      "motivo": "a condição da linhas_protegidas passou para a linhas_da_forma, que a função agora chama; lá, o M1258C e o HS-M13 a provam"
+    }
   ]
 }
