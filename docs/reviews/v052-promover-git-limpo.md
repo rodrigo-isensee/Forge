@@ -3,34 +3,38 @@ tipo: review
 contrato: 1
 pedido: v052
 branch: melhoria/v052-promover-git-limpo
-commit: 7496a1b5136733bf59333a550b63216899c08152
+commit: 8a6fac937d721ca4b4d99dab3ef13b9e1f4d5b3c
 parecer: aprovado
 revisor: forge:tech-lead
 data: 2026-12-30
 ---
-# Review: v052, a promoção lê o repositório pelo mesmo git das outras ferramentas (PR 1987, E900.982, volta 1)
+# Review: v052, a promoção só lê o repositório do projeto (PR 1987, E900.998, volta 2)
 
-- ci: 7496a1b5136733bf59333a550b63216899c08152 verde
+- ci: 8a6fac937d721ca4b4d99dab3ef13b9e1f4d5b3c verde
 
 ## Achados
-- A1 (recomendado) docs/promocao-integrador.md:9 · segue em parte do A3 da rodada anterior: o guia agora cita a cópia parcial, mas não que o `git fetch origin` deixou de herdar as `GIT_*` do ambiente fora da configuração injetada
+- A2 (recomendado) scripts/promover-homolog.py:135 · a forma aceita do endereço repete, com outra lista, a regra `REMOTO` do `bin/forge_pareceres.py`, que o hook da promoção usa; o ssh sem usuário passa aqui e não lá; depois dos dois PRs, deixar uma fonte só
+- A3 (recomendado) tests/test_promover_homolog.py:96 · o PR 1986 cria o mesmo `.gitconfig` no `setUp` que herda deste: sem conflito de texto, mas 36 testes dão erro na junção; o que entrar por último tira a linha repetida do `tests/test_hook_promocao_sai_do_rascunho.py`
 
 ## Parecer
-**Aprovado.** O delta resolve o A1 e o A2 da rodada anterior, traz a recusa que a segurança pediu e não acrescenta defeito. O achado acima não era desta volta e não devolve a entrega.
+**Aprovado.** O delta faz o que a volta pediu: a promoção só busca o repositório declarado no manifesto e diz por extenso as três branches que lê. O achado aberto da rodada anterior (o guia sem as variáveis do ambiente) está resolvido. Os dois achados acima não são defeito deste PR sozinho e não devolvem a entrega.
 
-afrouxamento real: não. A promoção passa a recusar um caso que aceitava, e nenhuma recusa, conferência ou código de saída saiu. O teste do stderr, que passava sempre, agora falha se o ruído do git voltar. O mutante da conferência da cópia parcial só acompanha o nome novo da função.
+afrouxamento real: não. O delta só acrescenta recusas (endereço, transporte, pacote de outro endereço, config do ambiente) e reduz o que a busca grava. Nenhuma conferência, código de saída ou teste saiu; os mutantes antigos que mudaram só acompanham o trecho novo.
 
-## Revalidação (E900.982)
-Delta lido: de `41d82c314b2b72520a90c25b46445752a99707b2` a `7496a1b5136733bf59333a550b63216899c08152`, pelo `forge-check parecer delta`.
+## Revalidação (E900.998)
+Delta lido: de `7496a1b5136733bf59333a550b63216899c08152` a `8a6fac937d721ca4b4d99dab3ef13b9e1f4d5b3c`, pelo `forge-check parecer delta`.
 
-- **A recusa de `remotes.origin`.** Vem antes da busca e de qualquer passo, nos três modos, na mesma leitura da config que já recusava a cópia parcial. Vale para a config da cópia, a incluída e a da árvore de trabalho (teste do item). Em sonda, vale também com maiúsculas, valor em duas linhas, um membro só e valor vazio; grupo com outro nome não para a promoção. O comando que a mensagem sugere mostra o arquivo e o valor.
-- **O alcance.** A conferência lê os arquivos de config, como a docstring diz. Configuração injetada pelo ambiente de quem roda não é da cópia e fica fora desta recusa.
-- **As mensagens (A1 anterior).** Só a busca manda conferir rede e credencial; a leitura local manda rodar o comando para ver o erro. Cada ramo tem teste e mutante.
-- **O teste que não falhava nunca (A2 anterior).** Agora roda o script e olha o stderr do processo. O mutante que deixa passar o stderr do git está declarado, e a spec dele está verde no CI.
-- **O guia do integrador.** A frase nova diz só o que o script faz: para antes de qualquer passo nos dois casos, e a mensagem diz como corrigir. O fragmento do changelog diz o mesmo.
-- **O nome da função.** `recusar_config_da_copia` cobre as duas recusas; não sobra citação do nome antigo.
+- **O endereço.** A conferência lê o endereço pela mesma função e com a mesma config da busca que vem logo depois, então as duas veem o mesmo valor. A forma é lista fechada, montada do `repository` do manifesto ao lado do script. A recusa diz a correção e não mostra o endereço.
+- **A busca por extenso.** Pede `develop`, `homolog` e `main`, sem tags e sem o mapa da config. O teste compara as refs depois da busca, também com o mapa que gravaria fora das remotas.
+- **O que deixou de ser atualizado não faz falta.** O script só lê as três branches; o `forge-check pr` da release recebe o sha da develop e a base `main`; a retro dos erros lê arquivos. O `bin/forge-fechar` chama só o modo de conferência, que não busca, e busca ele mesmo o que usa. A leitura de tags fica no `release.yml` e na medida de antes da release, que não dependem desta busca. Os pareceres mesclados estão na história da develop, que entra por merge commit.
+- **O guia e o fragmento.** Dizem o que o script faz, inclusive o que a busca herda do ambiente e onde gravar o resto.
+- **Os testes.** O `ssh` falso fica na config do usuário de teste: a conferência não ganhou exceção de teste. Cada guarda nova tem mutante declarado, e as specs do diff estão verdes no CI.
+
+## Com o PR 1986
+Lido no head `fa9f8e86566cfa03b4d3bc121c4c5e42f6c19984`. As duas regras aceitam o repositório do manifesto em https e em ssh com usuário; diferem no A2. O `git merge-tree` junta os dois sem conflito de texto, mas os testes dos dois se chocam (A3). Tirada a linha repetida numa árvore descartável, os dois módulos do hook passam.
 
 ## O que rodei
-- `tests.test_promover_git_limpo` (9 testes) e o teste do stderr do `tests.test_promover_homolog`: 10 testes, OK.
-- Sonda em repositório descartável, com `gh` falso e remoto local: as formas da chave e os três modos citados acima, código 1, stdout vazio e nenhum programa da cópia rodado.
-- A suíte e a mutação são as do CI, com as cinco specs do diff verdes.
+- `tests.test_promover_git_limpo`: 15 testes, OK.
+- Na junção com o PR 1986: `tests.test_hook_parecer_git_limpo` (14 testes, 12 erros) e `tests.test_hook_promocao_sai_do_rascunho` (31 testes, 24 erros); sem a linha repetida, 14 e 31, OK.
+- As duas regras de endereço sobre a mesma tabela de 60 formas.
+- A suíte e a mutação são as do CI.
