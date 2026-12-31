@@ -135,7 +135,7 @@ SUITE_COMPLETA = [sys.executable, "-m", "unittest", "discover", "-s", "tests", "
 PRE_PUSH = Path(__file__).resolve().parent.parent / ".githooks" / "pre-push"
 PRAZO_PADRAO = 600
 # PRE-ENVIO-RAPIDO (mp1311, ORDEM DO DONO 13/11 17:38): o mapa de testes e os quatro testes de tamanho de texto, que o CI
-# derruba quando o envio esquece; o `brief gerar` do Forge cobra a mesma lista (`TESTES_DE_TEXTO` do forge-check) do brief de autor.
+# derruba quando o envio esquece; o `brief gerar` não os pede ao autor (v052 E900.1515).
 TESTES_DE_TEXTO = ("tests.test_testes_tocados", "tests.test_forge.Orcamento", "tests.test_jarvis_nucleo",
                    "tests.test_metricas_texto", "tests.test_orcamento_instrucao")
 PRAZO_MAXIMO = 3600

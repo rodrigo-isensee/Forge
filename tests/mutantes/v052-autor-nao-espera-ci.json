@@ -6,8 +6,8 @@
       "id": "NE-M1",
       "guarda": "ESPERAR-ESTADO-ESPERA corte 1 (E900.1222): a prova dos checks aceita a pendência do CI em curso",
       "arquivo": "bin/forge-check",
-      "de": "rode só os testes afetados para se guiar{PENDENTE_DO_CI}\")",
-      "para": "rode só os testes afetados para se guiar\")",
+      "de": "os outros ficam com o CI do PR{PENDENTE_DO_CI}\")",
+      "para": "os outros ficam com o CI do PR\")",
       "testes": [
         "tests.test_brief_prova_possivel.AutorNaoEsperaOCi"
       ]
