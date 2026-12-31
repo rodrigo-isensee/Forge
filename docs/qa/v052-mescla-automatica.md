@@ -3,71 +3,74 @@ tipo: qa
 contrato: 1
 pedido: v052
 branch: melhoria/v052-mescla-automatica
-commit: e47954c79f73ad8f4cb3c36adcc603639afe8172
-parecer: reprovado
-escopo: completo
+commit: fcad2563dfe1fa15ae632afb42af5afa87269e22
+parecer: aprovado
+escopo: incremental
 bugs_criticos: 0
-bugs_altos: 1
-bugs_medios: 2
-bugs_baixos: 1
+bugs_altos: 0
+bugs_medios: 0
+bugs_baixos: 3
 data: 2026-12-30
 ---
-# QA: v052, junção automática na develop (E900.1311, PR 2034)
+# QA: v052, junção automática na develop, volta 1 (E900.1354, PR 2034)
 
-Reprovado: o CI do head está vermelho e há duas mensagens que faltam ao dono. O laço junta o elegível, um por vez, a ferramenta nasce desligada e desligar para a junção. Nada foi consertado, rotulado ou juntado. O botão nunca foi criado no HOME real, e nenhum disparo rodou contra o GitHub.
+Aprovado no delta desde e47954c7: os três bloqueantes da volta anterior fecharam e nenhuma sonda juntou o que não devia nos casos pedidos, salvo o limite do A6.
 
-`gh pr checks 2034` no head: `suíte (python 3.12, parte 1/10)` e `bateria` em `fail`. Os demais, mutação das specs do diff inclusa, `pass` ou `skipping`. Por isso não há linha `ci:`.
+- ci: fcad2563dfe1fa15ae632afb42af5afa87269e22 verde
 
-afrouxamento real: sim, só com o botão ligado: um PR aprovado e verde entra na develop sem um agente decidir, e o botão e os status estão ao alcance de quem usa a mesma máquina e conta (o corpo do PR deixa isso para o próximo corte). Desligada, como é entregue, o `--disparo` fica mais restrito.
+`gh pr checks 2034` no head: as 10 partes da suíte, a mutação (7 specs do diff), a instalação e a catraca em `pass`; só `bateria (espera parecer)` pendente, à espera do parecer.
+
+Os testes e as sondas rodaram em 4aba6741. O head revisado é o merge da develop 09edac6e sobre ele, sem conflito: o patch-id do diff contra a develop, fora das pastas de parecer, é o mesmo antes e depois (2675ce67). Os testes não foram refeitos.
+
+afrouxamento real: sim, só com o botão ligado; desligada, como é entregue, nenhum controle fica mais fraco. Risco: ligada, a ferramenta junta sem um agente decidir, inclusive sobre base que andou sem arquivo em comum (CI do PR feito na base anterior), e o botão está ao alcance de quem usa a mesma máquina e conta.
 
 ## Achados
-- A1 (bloqueante) bin/forge-testes:309 · CI vermelho: os 2 módulos novos na regra do forge-fechar tiram test_fechar_ensaio_igual do corte local e derrubam test_plano_roda_o_teste_certo (reproduzido). Correção mínima: tirar os 2 da regra; sondado, o módulo volta a 8 de 8.
-- A2 (bloqueante) bin/forge-fechar:2249 · no --laco --disparo, PR vermelho ou em conflito com commit de menos de 2 h sai sem mensagem: "Laço: 0 grupo(s), código 0" (reproduzido). Correção: com automatico=1, imprimir "PR #n: check vermelho ou em conflito; fica de fora" antes do continue.
-- A3 (bloqueante) bin/forge-fechar:2235 · desligada, a mensagem não dá o comando para ligar, e o corpo do PR só traz o de desligar (rm). Correção: incluir "para ligar: echo ligada > <arquivo>" na mensagem e no corpo do PR.
-- A4 (recomendado) bin/forge-fechar:3533 · merge feito e gh fora logo depois: o PR entra na develop sem linha no .log, e a rodada seguinte não a grava (reproduzido). Sem junção dupla nem linha falsa. Sugestão: registrar a junção como "não confirmada" antes de parar.
-- A5 (recomendado) tests/test_forge_git.py:351 · test_pasta_neutra_fora_do_tmpdir_do_agente caiu no CI (parte 1/10) e passa isolado aqui; o diff não toca o módulo e a causa não foi confirmada. Se repetir depois do A1, investigar antes de seguir.
+- A4 (recomendado) bin/forge-fechar:3543 · mantido da volta anterior (linhas fora do delta): merge feito e gh fora logo depois, o PR entra na develop sem linha no .log. Sugestão: registrar a junção como não confirmada antes de parar.
+- A6 (recomendado) bin/forge-fechar:3184 · develop que fica vermelha no MESMO sha depois do 6b (nova execução do CI dela) não é relida: o disparo junta (reproduzido; o CI pós-merge sai com código 5). Sugestão: repetir o ci_antes_do_merge na releitura final.
+- A7 (recomendado) bin/forge-fechar:2206 · PR de fork é filtrado no jq do laço e fica de fora sem mensagem (reproduzido com jq), enquanto o documento diz que o laço diz o motivo. Sugestão: listar o fork e passar por fora().
 
 ## Critério → teste → resultado
 | Critério | Teste | Fronteira protegida | Resultado |
 |---|---|---|---|
-| CA-1 Desligada não junta | CT-01 | arquivo ausente | passou |
-| CA-2 Desligada diz como ligar | CT-01 | mensagem | falhou (A3) |
-| CA-3 Ligada junta o elegível, um por vez | CT-02 | dois PRs | passou |
-| CA-4 Uma linha por junção com PR, head, merge e checks | CT-02, CT-06 | queda do gh | passou no caminho normal; falha na queda (A4) |
-| CA-5 Cada recusa com mensagem que o dono entende | CT-07 a CT-10 | um motivo por vez | falhou no vermelho e no conflito (A2) |
-| CA-6 O segundo é conferido contra a develop nova | CT-03 | conflito trazido pelo primeiro | passou, com o limite abaixo |
-| CA-7 Desligar no meio para a junção | CT-04, CT-05 | entre dois PRs e na espera | passou |
-| CA-8 O dono liga e desliga com os comandos do corpo do PR | CT-11 | ligar | falhou (A3) |
-| CA-9 Queda do gh não junta duas vezes nem registra falso | CT-06 | merge aceito e resposta perdida | passou |
+| CA-1 Desligada não junta | test_sem_o_arquivo..., test_outro_texto..., test_link..., test_botao_de_outro_usuario..., CT-12 | ausente, link, outro dono, conteúdo | passou |
+| CA-2 Desligada diz como ligar | test_desligada_diz_como_ligar, test_desligado_o_laco... | mensagem | passou |
+| CA-3 Ligada junta o elegível, um por vez | CT-13 | dois PRs | passou |
+| CA-4 Uma linha por junção | test_a_juncao_grava_uma_linha..., CT-13 | queda do gh | passou no caminho normal; A4 na queda |
+| CA-5 Cada recusa com mensagem | test_pr_que_fica_de_fora..., CT-14 | um motivo por vez | passou; A7 no fork |
+| CA-6 O segundo é conferido contra a develop nova | CT-13, test_develop_que_anda... | arquivo em comum, develop vermelha | passou; limite em A6 |
+| CA-7 Desligar no meio para a junção | test_desligar_no_meio_da_espera... | na espera | passou |
+| CA-8 Ligar e desligar pelo corpo do PR | CT-11 | ligar | passou |
+| CA-9 Parecer ou check que muda no último instante | CT-15, test_rodada_mais_nova..., test_parecer_devops... | releitura final | passou |
 
 ## Cenários e resultado real
-Os cenários CT-01 a CT-04, CT-06, CT-07, CT-08 e CT-10 rodaram o `forge-fechar` real, do laço ao item, com `gh` e `forge-check` falsos, merge de verdade num remoto de teste, HOME de teste e sem branch local dos PRs.
+Tudo com o `forge-fechar` de 4aba6741, `gh` e `forge-check` falsos, remoto e HOME de teste. O botão não foi criado no HOME real, nenhum `--disparo` rodou contra o GitHub.
 
-- CT-01: `mescla automática DESLIGADA (<arquivo> não diz ligada): nada a fazer.`, saída 0, nenhuma leitura de PR, nenhum merge.
-- CT-02: dois PRs elegíveis, dois merges presos ao head, um depois do outro, duas linhas no `.log`, saída 3 (limpeza pendente). Rodada repetida com a lista velha: a trava por PR recusa os dois, sem segundo merge.
-- CT-03: o segundo PR mudava o mesmo arquivo do primeiro de outro jeito: `parou no passo 2b: o merge de origin/develop em melhoria/y tem conflito`, um merge só. Limite, por desenho do script: sem conflito e sem arquivo em comum, o segundo entra com os checks do head dele, rodados na base anterior; antes dele, o script exige o CI do push da develop verde.
-- CT-04: botão apagado durante a primeira junção: o segundo para no passo 3c, DESLIGADA.
-- CT-05: botão trocado na última leitura antes do merge: para no passo 6 (`tests/test_fechar_disparo.py`).
-- CT-06: `gh` cai logo depois de aceitar o merge: `não reli o PR #1: confira no GitHub se ele foi juntado`, um merge, `.log` vazio. Com o `gh` de volta, só o PR 2 é juntado.
-- CT-07: develop vermelha: `parou no passo 6b: a develop está vermelha no <sha> (run 1 failure)`, nenhum merge.
-- CT-08: check pendente até o fim do prazo: `parou no passo 4: checks ainda pendentes após 5s`, nenhum merge.
-- CT-09: rascunho, rótulo, arquivo do portão e arquivo em comum: mensagens lidas no código e nos testes `test_rascunho_para`, `test_rotulo_afrouxa_regra_para`, `test_arquivo_do_portao_vai_ao_manual_mesmo_com_o_rotulo` e `test_base_que_andou_em_arquivo_do_pr_vai_a_mao_sem_enviar_nada` (este rodado aqui). Cada uma nomeia o motivo. Falta de parecer no laço: `pareceres do pedido <p> não aprovados no head` (`tests/test_fechar_laco.py`).
-- CT-10: um PR com check vermelho e outro em conflito, commit recente: só o cabeçalho e `Laço: 0 grupo(s), código 0.` (A2).
-- CT-11: corpo do PR lido: traz o caminho, a palavra `ligada` e o `rm`; o comando de ligar está só em `docs/fechamento-integrador.md`.
-- Formato real do status: a expressão `--jq` de `exigir_pareceres`, rodada por GET num commit revisado do repositório, devolveu os três contextos `parecer-*`, `success`, conta dona e `aprovado`.
+- CT-11: corpo do PR lido: traz o comando de ligar e o `rm`.
+- CT-12: botão como diretório, FIFO, CRLF, sem quebra de linha e link pendurado: código 1, nenhum merge, `para ligar: echo ligada > <arquivo>`.
+- CT-13: laço com o item real e dois PRs elegíveis, CI da develop pendente nas primeiras leituras: o primeiro entra, o segundo vê `a base andou 3 commits sem conflito`, espera o CI da develop e entra no grupo seguinte; 2 merges, 2 linhas no `.log`, código 3 (limpeza pendente).
+- CT-14: laço real com check vermelho, conflito, `docs/z` e branch sem pedido: quatro linhas `fica de fora` com o motivo, nenhum merge.
+- CT-15: cada um dos três pareceres reprovado, catraca em failure, check-run extra cancelado, extra em fila e rodadas sumidas, todos só na última leitura: código 1, nenhum merge, motivo na tela.
+- Sondas S1, S2 e S3 do review e a do devops (segurança): viraram testes, verdes.
+- A1 da volta anterior: `bin/forge-testes` igual ao da base; `tests/test_plano_roda_o_teste_certo.py` 8 de 8.
+- A6: `runs` da develop trocado para failure na releitura final: 1 merge, código 5.
 
 ## Provas
-- `tests/test_fechar_disparo.py`, só em parte (máquina com CPU limitada, cerca de 14 s por caso; o módulo inteiro passou de 165 s e foi interrompido): `LacoDoDisparo` e 6 casos de `Disparo`, 9 testes, OK. O módulo inteiro é do CI.
-- Vermelho antes do verde, amostra à mão (o `forge-testes --vermelho` roda o módulo inteiro e não cabia no prazo):
+- `tests/test_fechar_disparo.py` inteiro, em lotes: 27 de 27 verdes. `test_fechar_laco`: os 2 testes dos trechos de mutante alterados, verdes.
+- Vermelho antes do verde, à mão (o `forge-testes --vermelho` roda o módulo em série e não cabia no prazo):
 
 ```
-vermelho: base=01d3db6d1c49 head=e47954c79f73 voltou=bin/forge-fechar
-FAIL: test_desligado_o_laco_nao_le_nada_e_sai_com_zero
-FAIL: test_sem_o_arquivo_do_dono_o_disparo_esta_desligado
-FAIL: test_o_status_fica_no_commit_revisado_e_nao_no_head
-FAIL: test_a_juncao_grava_uma_linha_e_nao_limpa
-Ran 4 tests in 24.590s
-FAILED (failures=4)
+vermelho: base=e47954c79f73 head=4aba6741b086 voltou=bin/forge-fechar
+rc=1 Disparo.test_desligada_diz_como_ligar
+rc=1 Disparo.test_link_para_um_arquivo_que_diz_ligada_conta_como_desligado
+rc=1 Disparo.test_botao_de_outro_usuario_conta_como_desligado
+rc=1 Disparo.test_parecer_devops_fora_de_aprovado_para
+rc=1 Disparo.test_outro_texto_no_arquivo_tambem_desliga
+rc=1 Disparo.test_parecer_devops_reprovado_depois_da_elegibilidade_para
+rc=1 Disparo.test_rodada_mais_nova_sem_sucesso_no_instante_do_merge_para
+rc=1 LacoDoDisparo.test_desligado_o_laco_nao_le_nada_e_sai_com_zero
+rc=1 LacoDoDisparo.test_pr_que_fica_de_fora_diz_o_motivo_so_no_disparo
+rc=1 Disparo.test_develop_que_anda_no_passo_4_em_arquivo_do_pr_para
+rc=1 Disparo.test_develop_que_anda_vermelha_depois_do_6b_para
 ```
 
-- Mutação: check-runs `mutação (specs do diff)` do head verdes. `bin/forge-mutante --cobertura --base 01d3db6d1c49`: uma linha sem mutante, `bin/forge-fechar:3177`, que é só declaração `local`.
+- Mutação: os 7 jobs `mutação (specs do diff)` de fcad2563 em `pass`. `bin/forge-mutante --cobertura --base e47954c7`: código 0; só uma linha de texto sem mutante, a declaração `local` de `bin/forge-fechar:3160`.
