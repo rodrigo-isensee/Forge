@@ -1,13 +1,14 @@
-"""O plano local do forge-testes leva quem lê o arquivo de exemplo mudado em tests/<pasta>/ (v052 E900.1537)."""
-import sys
+"""O plano local do forge-testes leva quem lê o arquivo de exemplo mudado em tests/<pasta>/ (v052 E900.1537).
+
+Carrega o script sem importar outro teste nem apoio: por eles, este módulo entraria no plano de todo diff da ferramenta de conferência."""
+import importlib.machinery
+import importlib.util
 import tempfile
 import unittest
 from pathlib import Path
 from unittest import mock
 
-sys.path.insert(0, str(Path(__file__).resolve().parent))  # tests/ no caminho também no modo `tests.<módulo>`
-from test_testes_tocados import RAIZ, carregar, na_raiz  # noqa: E402
-
+RAIZ = Path(__file__).resolve().parent.parent
 CASO = "tests/hooks/conformidade/a-bloqueia.json"
 AQUI = "from pathlib import Path\nAQUI = Path(__file__).resolve().parent\n"
 BASE = {CASO: "{}", "tests/hooks/parecer/b.json": "{}", "hooks/conformidade.py": "",
@@ -17,7 +18,9 @@ BASE = {CASO: "{}", "tests/hooks/parecer/b.json": "{}", "hooks/conformidade.py":
 class PlanoDaFixture(unittest.TestCase):
     @classmethod
     def setUpClass(cls):
-        cls.f = na_raiz(carregar())
+        carregador = importlib.machinery.SourceFileLoader("forge_testes_fixtures", str(RAIZ / "bin" / "forge-testes"))
+        cls.f = importlib.util.module_from_spec(importlib.util.spec_from_loader("forge_testes_fixtures", carregador))
+        carregador.exec_module(cls.f)
 
     def brinquedo(self, arquivos):
         pasta = tempfile.TemporaryDirectory()
