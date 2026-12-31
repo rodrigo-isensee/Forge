@@ -915,6 +915,76 @@ def regra_testes_afrouxados(raiz, b, h, aprovado=None):
     return v
 
 
+# --- Item tirado de lista que alimenta teste (v052 E900.1525) ---------------------------------------------------------------
+# O teste que percorre uma lista perde cobertura quando um item dela sai, com as asserções e os valores esperados iguais.
+def _itens_da_lista(no, apagados):
+    """Os itens (texto normalizado) dos contêineres literais em `no`. No dicionário, a chave e os itens do valor; o caso em tupla
+    vale pelo nome (a 1.ª constante). O item que é o caminho de um arquivo de `apagados` não conta."""
+    if isinstance(no, ast.Dict):
+        pares = [(chave or valor, valor) for chave, valor in zip(no.keys, no.values)]
+    elif isinstance(no, (ast.List, ast.Tuple, ast.Set)):
+        pares = [(e.elts[0] if isinstance(e, ast.Tuple) and e.elts and isinstance(e.elts[0], ast.Constant) else e, None) for e in no.elts]
+    else:
+        return [i for filho in ast.iter_child_nodes(no) for i in _itens_da_lista(filho, apagados)]
+    itens = []
+    for item, valor in pares:
+        if not (isinstance(item, ast.Constant) and item.value in apagados):
+            itens += [ast.unparse(item), *(_itens_da_lista(valor, apagados) if valor else ())]
+    return itens
+
+
+def _afirma(no):
+    return isinstance(no, ast.Assert) or isinstance(no, ast.Call) and _nome(no.func).startswith("assert")
+
+
+def itens_percorridos(arvore, apagados=frozenset()):
+    """Os itens das listas que alimentam teste no módulo: a constante do módulo ou da classe que um `for` percorre (direto ou por
+    outra constante) e a lista escrita no próprio `for` que tem asserção no corpo ou está dentro de uma."""
+    nos, constantes = list(ast.walk(arvore)), {}
+    for no in (f for dono in nos if isinstance(dono, (ast.Module, ast.ClassDef)) for f in dono.body):
+        if isinstance(no, (ast.Assign, ast.AnnAssign, ast.AugAssign)) and no.value:
+            for alvo in no.targets if isinstance(no, ast.Assign) else [no.target]:
+                constantes.setdefault(_nome(alvo), []).append(no.value)
+    fila, listas = [no.iter for no in nos if isinstance(no, (ast.For, ast.AsyncFor, ast.comprehension))], {}
+    while fila:
+        for nome in {_nome(x) for x in ast.walk(fila.pop())} & constantes.keys() - {""}:
+            valores = constantes.pop(nome)
+            fila += valores
+            listas.update((id(v), v) for v in valores)
+    for no in nos:
+        if isinstance(no, (ast.For, ast.AsyncFor)) and any(map(_afirma, ast.walk(no))):
+            listas[id(no.iter)] = no.iter
+        elif _afirma(no):
+            listas.update((id(c.iter), c.iter) for c in ast.walk(no) if isinstance(c, ast.comprehension))
+    return Counter(i for lista in listas.values() for i in _itens_da_lista(lista, apagados))
+
+
+def regra_itens_de_lista(raiz, b, h):
+    """Barra o item que saiu das listas que alimentam teste num módulo tocado, mesmo com item novo no lugar. Movido no mesmo módulo
+    passa; o módulo que saiu vale pelos módulos novos. Sai sem o rótulo só o item que é um arquivo apagado (não renomeado) no PR."""
+    modulos = [a for a in alterados(raiz, b, h) if a.startswith("tests/") and a.endswith(".py") and a != "tests/catraca.py"]
+    cod, saida = git(raiz, "diff", "-M", "-l0", "--diff-filter=D", "--name-only", "-z", b, h) if modulos else (0, "")
+    if cod:
+        raise ErroDeDiff(msg_diff(b, h))
+    apagados, lados = frozenset(saida.split("\0")) - {""}, []
+    for ref in (b, h):
+        presentes, lado = set(listar(raiz, ref, "tests")), {}
+        for arq in modulos:
+            try:
+                if (arvore := _arvore_do_modulo(raiz, ref, arq, presentes)) is not None:
+                    lado[arq] = itens_percorridos(arvore, apagados)
+            except ILEGIVEL:  # fundo demais: conta como ilegível, igual ao módulo que o `ast.parse` recusa
+                continue
+        lados.append(lado)
+    antes, depois = lados
+    novos = sum((itens for arq, itens in depois.items() if arq not in antes), Counter())
+    return [msg("R-CONFORMIDADE", f"o item {hashlib.sha256(item.encode('utf-8', 'replace')).hexdigest()[:8]} ({' '.join(item.split())[:80]}) "
+                f"saiu da lista que alimenta teste em {arq}",
+                "o teste que percorre a lista deixa de conferir o item com o CI verde, e item novo no lugar não o confere",
+                f"devolva o item à lista ou peça o rótulo `{ROTULO}` ao dono", "docs/regras/R-CONFORMIDADE.md")
+            for arq, itens in sorted(antes.items()) for item in sorted((itens - depois.get(arq, novos)).elements())]
+
+
 ARVORE_VAZIA = "4b825dc642cb6eb9a060e54bf8d69288fbee4904"  # sem .gitattributes; git sem `--attr-source` dá erro e recua
 
 
@@ -1519,7 +1589,7 @@ def _violacoes_das_regras(raiz, base, head):
     permitido = (ch or {}).get("custo_permitido", {})
     return (regras_de_config(cb, ch or {}) + regra_arquivos_de_regras(raiz, b, head, cb or {}) + regra_hooks(raiz, b, head) + regra_testes(raiz, b, head)
             + regra_testes_enfraquecidos(raiz, b, head) + regra_controles_enfraquecidos(raiz, b, head)
-            + regra_testes_afrouxados(raiz, b, head, commit_aprovado(raiz, b, head))
+            + regra_testes_afrouxados(raiz, b, head, commit_aprovado(raiz, b, head)) + regra_itens_de_lista(raiz, b, head)
             + regra_testes_no_ci(raiz, b, head, cb, ch) + regra_teto_pulados(cb, ch) + regra_guardas_dos_hooks(raiz, b, head)
             + regra_mutante_removido(raiz, b, head) + regra_politica(raiz, b, head)
             + regra_custo(raiz, head, permitido) + regra_protegidos(raiz, b, head) + regra_compilados(raiz, b, head)

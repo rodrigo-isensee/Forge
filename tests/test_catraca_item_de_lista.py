@@ -1,0 +1,187 @@
+"""v052 E900.1525: o item tirado de uma lista que um teste percorre é cobertura a menos e pede o rótulo, mesmo com item novo no
+lugar. Só aperta: reordenar, reformatar, acrescentar ou mover no arquivo passa, e a lista que nenhum laço percorre fica de fora."""
+import re
+import sys
+import unittest
+from pathlib import Path
+from unittest import mock
+
+sys.path.insert(0, str(Path(__file__).resolve().parent))
+import test_catraca  # noqa: E402
+
+catraca = test_catraca.catraca
+trocar = test_catraca.trocar
+ARQ = "tests/test_l.py"
+L = '''import unittest
+PASTAS = ["bin", "hooks"]
+SOLTA = ["s1", "s2"]
+FORA = {"f1", "f2"}
+def monta():
+    for nome in ("m1", "m2"):
+        copia(nome)
+class T(unittest.TestCase):
+    DESCRICOES = {"docs/a.md": ("d1", "d2"), "docs/b.md": ()}
+    CASOS = (("c1", 1), ("c2", 2))
+    CORES = {"azul", "verde"}
+    ANOTADA: tuple = ("n1", "n2")
+    TODOS = PASTAS + ["mais"]
+    def test_l(self):
+        for arq, ds in self.DESCRICOES.items():
+            for d in ds:
+                self.assertIn(d, le(arq))
+        for nome, n in self.CASOS:
+            self.assertEqual(f(nome), n)
+        for x in self.ANOTADA:
+            self.assertTrue(f(x))
+        faltam = [c for c in sorted(self.CORES) if not f(c)]
+        self.assertEqual(faltam, [])
+        self.assertTrue(all(f(p) for p in self.TODOS))
+        for y in ("y1", "y2"):
+            with self.subTest(y):
+                self.assertTrue(f(y))
+        self.assertTrue(all(f(z) for z in ("z1", "z2")))
+        self.assertNotIn(g(), FORA)
+'''
+
+
+class ItemDeLista(unittest.TestCase):
+    def setUp(self):
+        self.repo = test_catraca.Repo()
+        self.addCleanup(self.repo.tmp.cleanup)
+        self.base({ARQ: L, "docs/a.md": "a\n", "docs/b.md": "b\n" * 9})
+
+    def base(self, arquivos):
+        for arq, texto in arquivos.items():
+            self.repo.escreve(arq, texto)
+        self.repo.commit()
+        self.repo.git("tag", "-f", "base")
+
+    def violacoes(self, novo, sai=(), **outros):
+        """As violações desta regra com `novo` em ARQ (None o apaga), sem os arquivos `sai` e com os módulos `outros`."""
+        self.repo.git("reset", "-q", "--hard", "base")
+        for arq in (*sai, *([ARQ] if novo is None else [])):
+            self.repo.git("rm", "-q", arq)
+        for arq, texto in {**({} if novo is None else {ARQ: novo}), **{f"tests/{n}.py": t for n, t in outros.items()}}.items():
+            self.repo.escreve(arq, texto)
+        self.repo.commit()
+        return [v for v in self.repo.violacoes() if " da lista que alimenta teste em " in v]
+
+    def itens(self, *args, **outros):
+        return sorted(re.search(r"\((.*)\) saiu da lista", v).group(1) for v in self.violacoes(*args, **outros))
+
+    def test_item_tirado_barra(self):
+        for nome, de, para, saiu in (
+                ("lista", '["bin", "hooks"]', '["bin"]', ["'hooks'"]), ("tupla", '("c1", 1), ', "", ["'c1'"]),
+                ("conjunto", '{"azul", "verde"}', '{"azul"}', ["'verde'"]), ("chave", ', "docs/b.md": ()', "", ["'docs/b.md'"]),
+                ("valor do dicionário", '("d1", "d2")', '("d1",)', ["'d2'"]), ("soma de listas", '["mais"]', "[]", ["'mais'"]),
+                ("anotada", '("n1", "n2")', '("n1",)', ["'n2'"]), ("no laço", '("y1", "y2")', '("y1",)', ["'y2'"]),
+                ("na asserção", '("z1", "z2")', '("z1",)', ["'z2'"]),
+                ("lista inteira", 'PASTAS = ["bin", "hooks"]', "PASTAS = []", ["'bin'", "'hooks'"])):
+            with self.subTest(nome):
+                self.assertEqual(self.itens(trocar(L, de, para)), saiu)
+
+    def test_item_novo_no_lugar_nao_compensa(self):
+        self.assertEqual(self.itens(trocar(L, '["bin", "hooks"]', '["bin", "outra"]')), ["'hooks'"])
+        self.assertEqual(self.itens(trocar(L, '["bin", "hooks"]', '["bin", "a", "b", "c"]')), ["'hooks'"])
+
+    def test_o_mesmo_item_em_outra_lista_nao_esconde(self):
+        self.base({ARQ: trocar(L, '{"azul", "verde"}', '{"azul", "bin"}')})
+        self.assertEqual(self.itens(trocar(L, '{"azul", "verde"}', '{"azul"}')), ["'bin'"])
+
+    def test_item_acrescido_em_outro_modulo_nao_esconde(self):
+        self.base({"tests/test_o.py": trocar(L, "class T", "class O")})
+        outro = trocar(trocar(L, "class T", "class O"), '("y1", "y2")', '("y1", "y2", "hooks")')
+        self.assertEqual(self.itens(trocar(L, '["bin", "hooks"]', '["bin"]'), test_o=outro), ["'hooks'"])
+
+    def test_levado_para_lista_que_ninguem_percorre_barra(self):
+        novo = trocar(trocar(L, '["bin", "hooks"]', '["bin"]'), '["s1", "s2"]', '["s1", "s2", "hooks"]')
+        self.assertEqual(self.itens(novo), ["'hooks'"])
+
+    def test_o_que_nao_tira_item_passa(self):
+        for nome, novo in (
+                ("reordenada", trocar(L, '["bin", "hooks"]', '["hooks", "bin"]')),
+                ("reformatada", trocar(L, '["bin", "hooks"]', "[\n    'bin',  # nota\n    'hooks',\n]")),
+                ("outro tipo", trocar(L, '["bin", "hooks"]', '("bin", "hooks")')),
+                ("acrescida", trocar(L, '["bin", "hooks"]', '["bin", "nova", "hooks"]')),
+                ("movida para outra lista", trocar(trocar(L, '["bin", "hooks"]', '["bin"]'), '["mais"]', '["mais", "hooks"]')),
+                ("do laço para constante", trocar(trocar(L, "y in (\"y1\", \"y2\")", "y in YS"), "SOLTA", 'YS = ("y1", "y2")\nSOLTA')),
+                ("valor do caso", trocar(L, '("c1", 1)', '("c1", 9)'))):
+            with self.subTest(nome):
+                self.assertEqual(self.itens(novo), [])
+
+    def test_lista_que_nao_alimenta_teste_passa(self):
+        for nome, de, para in (("solta", '["s1", "s2"]', '["s1"]'), ("só comparada", '{"f1", "f2"}', '{"f1"}'),
+                               ("laço sem asserção", '("m1", "m2")', '("m1",)')):
+            with self.subTest(nome):
+                self.assertEqual(self.itens(trocar(L, de, para)), [])
+
+    def test_arquivo_citado_apagado_no_pr_leva_o_item(self):
+        sem_a = trocar(L, '"docs/a.md": ("d1", "d2"), ', "")
+        self.assertEqual(self.itens(sem_a, ["docs/a.md"]), [])
+        self.assertEqual(self.itens(sem_a), ["'d1'", "'d2'", "'docs/a.md'"])
+        self.assertEqual(self.itens(sem_a, ["docs/b.md"]), ["'d1'", "'d2'", "'docs/a.md'"])
+
+    def test_arquivo_citado_so_renomeado_nao_solta_o_item(self):
+        self.repo.git("reset", "-q", "--hard", "base")
+        self.repo.git("mv", "docs/b.md", "docs/c.md")
+        self.repo.escreve(ARQ, trocar(L, ', "docs/b.md": ()', ""))
+        self.repo.commit()
+        self.assertEqual(sum("('docs/b.md') saiu da lista" in v for v in self.repo.violacoes()), 1)
+
+    def test_modulo_movido_vale_pelos_itens_do_novo(self):
+        self.assertEqual(self.itens(None, test_m=L), [])
+        self.assertEqual(self.itens(None, test_m=trocar(L, '["bin", "hooks"]', '["bin"]')), ["'hooks'"])
+
+    def test_modulo_ilegivel_no_head_barra(self):
+        self.assertIn("'hooks'", self.itens(L + "def (\n"))
+
+    def test_item_fundo_demais_no_head_barra_sem_cair(self):
+        fundo = trocar(L, '["bin", "hooks"]', '["bin", "hooks", ' + "+".join(["b"] * 900) + "]")
+        self.assertIn("'hooks'", self.itens(fundo))
+        self.base({ARQ: fundo})
+        self.assertEqual(self.itens(L), [])  # na base, conta como o módulo ilegível de antes
+
+    def test_formas_raras_da_lista(self):
+        raro = trocar(trocar(L, '["mais"]', '["mais", [], (), (h(), 1)]'), "    TODOS", "    VAZIA: tuple\n    RESTO = {**OUTRA, 'r': 1}\n    TODOS")
+        raro += "    async def test_a(self):\n        async for q in ('q1', 'q2'):\n            assert q\n        for r in self.RESTO:\n            f(r)\n"
+        self.base({ARQ: raro})
+        for de, para, saiu in (("**OUTRA, ", "", ["OUTRA"]), ("('q1', 'q2')", "('q1',)", ["'q2'"]), (", (h(), 1)", "", ["(h(), 1)"]),
+                               ("[], ", "", ["[]"])):
+            with self.subTest(de):
+                self.assertEqual(self.itens(trocar(raro, de, para)), saiu)
+
+    def test_so_modulo_python_de_tests_conta(self):
+        fora = ("bin/l.py", "tests/catraca.py", "tests/l.txt")
+        self.base(dict.fromkeys(fora, L))
+        for arq in fora:
+            self.repo.escreve(arq, trocar(L, '["bin", "hooks"]', '["bin"]'))
+        self.repo.commit()
+        self.assertEqual([v for v in self.repo.violacoes() if " saiu da lista " in v], [])
+
+    def test_git_que_falha_ao_listar_os_apagados_recusa(self):
+        self.violacoes(trocar(L, '["bin", "hooks"]', '["bin"]'))
+        de_verdade = catraca.git
+        falha = lambda raiz, *args: (128, "") if "--diff-filter=D" in args else de_verdade(raiz, *args)
+        with mock.patch.object(catraca, "git", falha), self.assertRaises(catraca.ErroDeDiff):
+            catraca.regra_itens_de_lista(self.repo.dir, "base", "HEAD")
+
+    def test_mensagem_e_rotulo(self):
+        so_um = self.violacoes(trocar(L, '("n1", "n2")', "(40, 50)"))
+        self.assertEqual(len(so_um), 2)
+        self.assertRegex(so_um[0], r"^R-CONFORMIDADE: o item [0-9a-f]{8} \('n1'\) saiu da lista que alimenta teste em tests/test_l\.py\. Por quê: "
+                                   r".+\. Corrigir: devolva o item .+`afrouxa-regra` ao dono \(docs/regras/R-CONFORMIDADE\.md\)$")
+        self.assertNotIn(catraca.NAO_LIBERAVEL, so_um[0])
+
+    def test_o_rotulo_de_um_item_nao_vale_para_outro(self):
+        longo = "x" * 200
+        self.base({ARQ: trocar(L, '("n1", "n2")', f'(40, 50, "{longo}1", "{longo}2")')})
+        fica = [f'(50, "{longo}1", "{longo}2")', f'(40, "{longo}1", "{longo}2")', f'(40, 50, "{longo}2")', f'(40, 50, "{longo}1")']
+        sem_40, sem_50, sem_1, sem_2 = (self.violacoes(trocar(L, '("n1", "n2")', f)) for f in fica)
+        self.assertEqual(catraca.violacoes_novas(sem_40, sem_40), [])
+        self.assertEqual(catraca.violacoes_novas(sem_50, sem_40), sem_50)
+        self.assertEqual(catraca.violacoes_novas(sem_2, sem_1), sem_2)
+        self.assertLess(len(sem_1[0]), 500)
+
+
+if __name__ == "__main__":
+    unittest.main()
