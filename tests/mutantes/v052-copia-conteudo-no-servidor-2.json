@@ -1,0 +1,26 @@
+{
+  "pedido": "v052-copia-conteudo-no-servidor-2",
+  "executor": "unittest",
+  "mutantes": [
+    {
+      "id": "CN17",
+      "guarda": "o que está na origem sai da conta na releitura",
+      "arquivo": "bin/forge-copia",
+      "de": "            if na_origem:  #",
+      "para": "            if False:  #",
+      "testes": [
+        "tests.test_copia_conteudo_no_servidor.NoServidor.test_parecer_levado_por_cherry_pick_sai_em_todo_modo"
+      ]
+    },
+    {
+      "id": "CN18",
+      "guarda": "sem commit fora, o --enviadas não pergunta pelo conteúdo",
+      "arquivo": "bin/forge-copia",
+      "de": "    if fora.strip() and mesmo_conteudo(",
+      "para": "    if mesmo_conteudo(",
+      "testes": [
+        "tests.test_forge_copia_varrer.Enviadas.test_git_que_decide_falhando_segura"
+      ]
+    }
+  ]
+}

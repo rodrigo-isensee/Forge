@@ -6,8 +6,8 @@
       "id": "CN1",
       "guarda": "a leitura dos commits que falha no meio não solta",
       "arquivo": "bin/forge-copia",
-      "de": "[] if rc else saida.split(\"\\0\")",
-      "para": "saida.split(\"\\0\")",
+      "de": "campos = [] if rc else",
+      "para": "campos = [] if False else",
       "testes": [
         "tests.test_copia_conteudo_no_servidor.NoServidor.test_commit_local_que_nao_se_le_inteiro_fica"
       ]
@@ -26,8 +26,8 @@
       "id": "CN3",
       "guarda": "sem arquivo mudado, a cópia fica",
       "arquivo": "bin/forge-copia",
-      "de": "    if not delas:\n        return False\n    _, servidor",
-      "para": "    _, servidor",
+      "de": "    if not delas:",
+      "para": "    if False:",
       "testes": [
         "tests.test_copia_conteudo_no_servidor.NoServidor.test_commit_vazio_fica"
       ]
@@ -47,7 +47,7 @@
       "guarda": "a config posta durante o gh não chega à rede",
       "arquivo": "bin/forge-copia",
       "de": "    if config_fora(g, real):  # COPIA-LIMPAR-CONFIG: a config posta durante o gh não chega à rede",
-      "para": "    if False:",
+      "para": "    if False:  # COPIA-LIMPAR-CONFIG: a config posta durante o gh não chega à rede",
       "testes": [
         "tests.test_forge_copia_varrer.ConfigDaCopia.test_config_posta_antes_da_busca_no_clone"
       ]
@@ -96,8 +96,8 @@
       "id": "CN10",
       "guarda": "sem rede, o servidor não é consultado",
       "arquivo": "bin/forge-copia",
-      "de": "cmd[cmd.index(\"--remotes\") + 1:]) if com_rede else []",
-      "para": "cmd[cmd.index(\"--remotes\") + 1:])",
+      "de": "+ 1:]) if com_rede else []",
+      "para": "+ 1:]) if True else []",
       "testes": [
         "tests.test_copia_conteudo_no_servidor.NoServidor.test_sem_rede_o_conteudo_nao_e_consultado"
       ]
@@ -148,6 +148,16 @@
       "arquivo": "bin/forge-copia",
       "de": "    if fora.strip() and mesmo_conteudo(g, fora.split(), vivos):",
       "para": "    if False:",
+      "testes": [
+        "tests.test_copia_conteudo_no_servidor.NoServidor.test_parecer_levado_por_cherry_pick_sai_em_todo_modo"
+      ]
+    },
+    {
+      "id": "CN16",
+      "guarda": "no --apagar, a rede roda no principal, não na cópia",
+      "arquivo": "bin/forge-copia",
+      "de": "no_servidor(lido, real, rede or lido,",
+      "para": "no_servidor(lido, real, lido,",
       "testes": [
         "tests.test_copia_conteudo_no_servidor.NoServidor.test_parecer_levado_por_cherry_pick_sai_em_todo_modo"
       ]
