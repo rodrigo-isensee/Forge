@@ -6,8 +6,8 @@
       "id": "M1",
       "guarda": "regra_protegidos so libera o que acrescimo_inerte prova",
       "arquivo": "tests/catraca.py",
-      "de": "if a.startswith(PROTEGIDOS) and not acrescimo_inerte(raiz, b, h, a)]",
-      "para": "if a.startswith(PROTEGIDOS) and not True]",
+      "de": "if a.startswith(PROTEGIDOS + ACEITES) and not acrescimo_inerte(raiz, b, h, a)]",
+      "para": "if a.startswith(PROTEGIDOS + ACEITES) and not True]",
       "testes": [
         "tests.test_catraca.Protegidos.test_m9_s1_arvore_igual_passa_sem_rotulo",
         "tests.test_catraca.Protegidos.test_m9_remocao_alteracao_e_o_que_nao_sabe_classificar_seguem_pedindo_o_rotulo"

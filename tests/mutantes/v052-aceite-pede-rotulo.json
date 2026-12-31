@@ -1,0 +1,47 @@
+{
+  "pedido": "v052-aceite-pede-rotulo",
+  "executor": "unittest",
+  "mutantes": [
+    {
+      "id": "APR1",
+      "guarda": "o aceite de risco pede o rótulo",
+      "arquivo": "tests/catraca.py",
+      "de": "if a.startswith(PROTEGIDOS + ACEITES) and not",
+      "para": "if a.startswith(PROTEGIDOS) and not",
+      "testes": [
+        "tests.test_catraca.AceitePedeRotulo.test_aceite_novo_sem_rotulo_recusa_e_diz_o_que_e",
+        "tests.test_catraca.AceitePedeRotulo.test_mudar_ou_apagar_aceite_que_ja_esta_na_base_recusa"
+      ]
+    },
+    {
+      "id": "APR2",
+      "guarda": "o rótulo fica preso ao texto do aceite",
+      "arquivo": "tests/catraca.py",
+      "de": "VIGIADOS_DO_ROTULO = PROTEGIDOS + ACEITES + (",
+      "para": "VIGIADOS_DO_ROTULO = PROTEGIDOS + (",
+      "testes": [
+        "tests.test_catraca.AceitePedeRotulo.test_aceite_trocado_depois_do_rotulo_recusa"
+      ]
+    },
+    {
+      "id": "APR3",
+      "guarda": "a recusa diz que o aceite de risco é controle",
+      "arquivo": "tests/catraca.py",
+      "de": "o forge-check e o aceite de risco são os próprios controles",
+      "para": "o forge-check são os próprios controles",
+      "testes": [
+        "tests.test_catraca.AceitePedeRotulo.test_aceite_novo_sem_rotulo_recusa_e_diz_o_que_e"
+      ]
+    },
+    {
+      "id": "APR4",
+      "guarda": "a release que toca o aceite não sai marcada sem guarda",
+      "arquivo": "bin/forge-changelog",
+      "de": "\"tests/catraca.py\\n\",\n                      \"docs/security/aceites/\")",
+      "para": "\"tests/catraca.py\\n\")",
+      "testes": [
+        "tests.test_changelog_guarda.AtaquesAosCaminhos.test_todo_caminho_que_a_catraca_protege_e_guarda"
+      ]
+    }
+  ]
+}

@@ -6544,5 +6544,86 @@ class ListaFechadaSoDiminui(unittest.TestCase):
                 self.assertEqual(self.regra(repo), [])
 
 
+class AceitePedeRotulo(Base):
+    """v052 E900.1383 (decisão 7a do dono): o PR que cria, muda ou apaga o aceite de risco só passa com o rótulo posto pela conta do
+    dono, e o rótulo fica preso ao texto do aceite. O PR aqui não muda outro arquivo protegido, salvo onde o caso diz."""
+
+    ACEITE = catraca.ACEITES[0] + "ped.md"
+
+    def commita(self, rel, texto):
+        self.repo.escreve(rel, texto)
+        self.repo.commit()
+        return self.repo.git("rev-parse", "HEAD").strip()
+
+    def roda(self, eventos=(), rotulado=None, push="2026-01-02T09:00:00Z"):
+        """A catraca de verdade sobre o head; com `rotulado`, o rótulo foi posto naquele commit e houve envio depois dele."""
+        execs = [execucao(rotulado, "2026-01-02T09:00:00Z"), execucao(rotulado, "2026-01-02T10:00:03Z")] if rotulado else []
+        with tempfile.TemporaryDirectory() as nome:
+            pasta = Path(nome)
+            for arq, dado in (("eventos", list(eventos)), ("execucoes", execs), ("mesclados", {"pr": {}})):
+                (pasta / arq).write_text(json.dumps(dado), encoding="utf-8")
+            fora = ("GITHUB_TOKEN", "GITHUB_STEP_SUMMARY", "GITHUB_ACTIONS", "HEAD_REF", "HEAD_SHA", "PR_TITULO", "PR_NUMBER")
+            env = {k: v for k, v in ambiente_de_git().items() if k not in fora}
+            return subprocess.run(["python3", "-I", str(AQUI / "catraca.py"), "--raiz", str(self.repo.dir), "--base", "base", "--ramo", "melhoria/ped",
+                                   "--pr", "7", "--eventos", str(pasta / "eventos"), "--execucoes", str(pasta / "execucoes"), "--mesclados",
+                                   str(pasta / "mesclados"), "--ultimo-push", push], capture_output=True, text=True, env=env, timeout=120)
+
+    def recusa(self, r, motivo="falta o rótulo do dono"):
+        self.assertEqual(r.returncode, catraca.ESPERA, r.stdout + r.stderr)  # a espera deixa o check obrigatório pendente
+        self.assertIn(motivo, r.stdout)
+        self.assertIn(catraca.msg_protegido(self.ACEITE), r.stdout)
+
+    def test_aceite_novo_sem_rotulo_recusa_e_diz_o_que_e(self):
+        self.commita(self.ACEITE, "aceite: sim\n")
+        r = self.roda()
+        self.recusa(r)
+        self.assertIn("aceite de risco", r.stdout)
+
+    def test_rotulo_de_outra_conta_recusa(self):
+        self.commita(self.ACEITE, "aceite: sim\n")
+        self.recusa(self.roda([rotulo("intrusa")]))
+
+    def test_rotulo_retirado_recusa(self):
+        self.commita(self.ACEITE, "aceite: sim\n")
+        self.recusa(self.roda([rotulo(), rotulo(quando="2026-01-02T10:01:00Z", tipo="unlabeled")]))
+
+    def test_aceite_que_entra_depois_do_rotulo_posto_por_outro_motivo_recusa(self):
+        rotulado = self.commita(".github/workflows/ci.yml", "name: mudou\n")
+        self.commita(self.ACEITE, "aceite: sim\n")
+        self.recusa(self.roda([rotulo()], rotulado, push="2026-01-02T11:00:00Z"), "é anterior ao último push")
+
+    def test_aceite_trocado_depois_do_rotulo_recusa(self):
+        rotulado = self.commita(self.ACEITE, "aceite: sim\nrisco: um\n")
+        self.commita(self.ACEITE, "aceite: sim\nrisco: outro\n")
+        self.recusa(self.roda([rotulo()], rotulado, push="2026-01-02T11:00:00Z"), "é anterior ao último push")
+
+    def test_mudar_ou_apagar_aceite_que_ja_esta_na_base_recusa(self):
+        self.commita(self.ACEITE, "aceite: sim\n")
+        self.repo.git("tag", "-f", "base")
+        self.commita(self.ACEITE, "aceite: sim\nrisco: outro\n")
+        self.recusa(self.roda())
+        self.repo.git("rm", "-q", self.ACEITE)
+        self.repo.commit()
+        self.recusa(self.roda())
+
+    def test_aceite_com_o_rotulo_do_dono_depois_do_ultimo_envio_passa(self):
+        self.commita(self.ACEITE, "aceite: sim\n")
+        r = self.roda([rotulo()])
+        self.assertEqual(r.returncode, 0, r.stdout + r.stderr)
+        self.assertIn("aplicado depois do último push", r.stdout)
+
+    def test_envio_que_nao_toca_o_aceite_mantem_o_rotulo(self):
+        rotulado = self.commita(self.ACEITE, "aceite: sim\n")
+        self.commita("docs/outro.md", "x\n")
+        r = self.roda([rotulo()], rotulado, push="2026-01-02T11:00:00Z")
+        self.assertEqual(r.returncode, 0, r.stdout + r.stderr)
+        self.assertIn("arquivos protegidos ou diff efetivo iguais", r.stdout)
+
+    def test_parecer_comum_sem_aceite_passa_sem_rotulo(self):
+        self.commita("docs/security/ped.md", "parecer\n")
+        r = self.roda()
+        self.assertEqual(r.returncode, 0, r.stdout + r.stderr)
+
+
 if __name__ == "__main__":
     unittest.main()

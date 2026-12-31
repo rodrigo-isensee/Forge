@@ -43,7 +43,8 @@ CAMINHOS_DE_GUARDA = ("bin/", "hooks/", "tests/config.json", "docs/regras/", ".g
                       "tests/neutralidade.py\n", ".claude/settings.json\n", ".github/dependabot.yml\n", ".github/CODEOWNERS\n",
                       ".github/rulesets/", ".github/pareceres-lista-fechada.json/", "templates/projeto/.github/workflows/",
                       "templates/projeto/.forge/config.json\n", "templates/projeto/.devcontainer/",
-                      "scripts/", ".githooks/", "migrations/", "stacks/", "templates/projeto/.githooks/", "tests/catraca.py\n")
+                      "scripts/", ".githooks/", "migrations/", "stacks/", "templates/projeto/.githooks/", "tests/catraca.py\n",
+                      "docs/security/aceites/")
 LINHA_SEM_GUARDA = "Guarda: não"
 MARCA_DE_GUARDA = re.compile(r"guarda\s*:", re.I)  # casada depois de normalizar_marca (QA A1: GUARDA, guarda, `：`)
 # QA A3 (volta 2): dois-pontos parecidos que o NFKC não leva a `:` (U+2236 RATIO, U+A789 MODIFIER LETTER COLON e afins).
