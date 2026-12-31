@@ -3921,8 +3921,7 @@ class Guarda:
         if not hasattr(self, "_citacoes"):
             self._citacoes = tuple({e["caminho"].removeprefix("~/").rstrip("/").rsplit("*", 1)[-1] for e in self.pol["caminhos"]}
                                    | {".forge/perfil", MANIFESTO})
-        return any(t in caminho for t in self._citacoes) or bool(self.config) and (
-            relativo_ao_pai(realpath_pela_pasta(caminho), Path(self.config[-1])) is not None)
+        return any(t in caminho for t in self._citacoes)
 
     @staticmethod
     def varredura(pathspec):
