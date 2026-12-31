@@ -3,53 +3,68 @@ tipo: qa
 contrato: 1
 pedido: v052
 branch: melhoria/v052-entrega-endereco-da-copia
-commit: 58d00d006c37646e2df731cd3ed1f6df061b66d8
-parecer: reprovado
-escopo: completo
+commit: 4d0c371d517646cf3965ca1afdaa9e129348ac5f
+parecer: aprovado
+escopo: incremental
 bugs_criticos: 0
-bugs_altos: 3
-bugs_medios: 1
+bugs_altos: 0
+bugs_medios: 2
 bugs_baixos: 1
 data: 2026-12-30
 ---
-# QA: v052, a entrega recusa a cópia com endereço de outro repositório (E900.1370)
+# QA: v052, a entrega recusa a cópia com endereço de outro repositório (E900.1392, volta 1)
 
-Reprovado pelo CI do head: três partes da suíte e um job de mutação caíram, todos por causa do diff. O comportamento pedido funciona nas formas do GitHub. A queda de `test_pasta_neutra_fora_do_tmpdir_do_agente` avisada no brief não apareceu nas anotações.
+Aprovado. Os três bloqueantes da rodada anterior fecharam, o CI do head está verde e a leitura nova das `GIT_CONFIG_*` faz o que o brief pede nas formas do GitHub. Ficam três recomendados, que viram cartão.
 
-afrouxamento real: não. A conferência ganha uma recusa e nenhuma das existentes sai; no teste que mudou, os três desfechos seguem com as mesmas asserções, e a spec de mutação antiga só acompanha o recuo da linha.
+afrouxamento real: não. Contra a develop e contra o head reprovado, a conferência só ganha recusas e nenhuma sai. `config_do_ambiente` lê o mesmo conjunto que o código lia no lugar. Nos testes, nenhuma asserção saiu: entraram casos e uma asserção, e a remoção da config de um caso só passou para dentro do bloco que simula a variável herdada.
+
+- ci: 4d0c371d517646cf3965ca1afdaa9e129348ac5f verde
 
 ## Achados
 
-- A1 (bloqueante) tests/test_selo_e_entrega.py:679 · o teste troca o origin antes do brief gerar e alcança o GitHub real: no CI cai com "origin/develop local em 09edac6" (a develop real) na parte 4/10 e no controle da mutação de v0481-d2-no-brief-2.json; sem rede, passa.
-- A2 (bloqueante) bin/forge-testes:194 · o teste passou a ler .claude-plugin/plugin.json e o mapa de testes tocados não roda test_selo_e_entrega para esse arquivo; parte 1/10 vermelha em test_todo_arquivo_lido_por_um_modulo_roda_esse_modulo.
-- A3 (bloqueante) tests/test_selo_e_entrega.py:634 · o clone --bare novo não recebe remoto_sem_manutencao; parte 6/10 vermelha em test_todo_repositorio_bare_recebe_a_configuracao_no_remoto (acusa a função, linha 621).
-- A4 (recomendado) bin/forge_pareceres.py:546 · fora de host/dono/repo o endereço é comparado como texto: em projeto, subgrupo ou porta com e sem .git, https e ssh, e file:// e caminho do mesmo repositório são recusados (reproduzido); contorno: copiar o origin da principal.
-- A5 (recomendado) bin/forge_pareceres.py:535 · principal sem origin e cópia apontando para ela (clone à mão) é recusada com "copie o endereço do origin da cópia principal", que não existe (reproduzido); a mensagem não diz o que fazer nesse caso.
+- A4 (recomendado) bin/forge_pareceres.py:532 · fora de host/dono/repo o endereço é comparado como texto: em projeto, subgrupo ou porta com e sem .git, https e ssh, e file:// e caminho do mesmo repositório são recusados (reproduzido na rodada anterior); contorno: copiar o origin da principal.
+- A5 (recomendado) bin/forge_pareceres.py:555 · principal sem origin e cópia apontando para ela é recusada com "copie o endereço do origin da cópia principal", que não existe (reproduzido na rodada anterior); a mensagem não diz o que fazer nesse caso.
+- A6 (recomendado) bin/forge_pareceres.py:569 · em projeto com subgrupo ou porta, o insteadOf de ssh para https do mesmo repositório, vindo do ambiente, agora é recusado como "outro repositório" (reproduzido); no GitHub passa; contorno: gravar o mesmo origin https na principal e na cópia.
 
-## Passos dos achados
+## Achados da rodada anterior
 
-- A1: anotações (`gh api .../check-runs/<id>/annotations`) dos check-runs 163650751814 (suíte, parte 4/10) e 163650621417 (mutação). Esperado: o teste não usa rede. Obtido: `brief gerar: recusado: origin/develop local em 09edac6 e o remoto em bce3cad`. `git ls-remote https://github.com/rodrigo-isensee/Forge refs/heads/develop` devolve 09edac6ee609. A leitura neutra do git ignora o `insteadOf` da config do usuário, que é o que leva o endereço do manifesto ao repositório local. Na cópia do QA, o mesmo teste sozinho passou (9 s): depende de o GitHub não responder. Dono: autor.
-- A2 e A3: check-runs 163650751758 e 163650751743; não rodei esses módulos aqui (o brief limita a `tests/test_selo_e_entrega.py`). Dono: autor.
-- A4: chamada direta a `desvio_do_origin` com dois repositórios de teste. Recusados: `https://host/g/s/r.git` contra `.../r` e contra `git@host:g/s/r.git`; `https://host:8443/o/r.git` contra `.../r`; `ssh://git@host:2222/o/r.git` contra `.../r`; caminho local contra `file://` e contra o mesmo caminho sem `.git`. No Forge, `ssh.github.com:443`, apelido de host SSH e atalho `gh:` resolvido por `insteadOf` do usuário também saem da forma e são recusados; ali o comando de correção dado funciona.
-- A5: mesma chamada, sem `origin` na principal e com o `origin` da cópia na pasta da principal. O `forge-copia clone` não cria esse estado (recusa a origem local sem remoto).
+| Achado | Situação | Evidência no head |
+|---|---|---|
+| A1: teste alcançava o GitHub real | fechou | o teste troca o `origin` depois do selo; parte 4/10 e a mutação de `v0481-d2-no-brief-2.json` verdes no CI, que tem o GitHub ao alcance |
+| A2: mapa de testes sem o manifesto | fechou | `COBRE` em `tests/test_selo_e_entrega.py`; parte 1/10 verde |
+| A3: `clone --bare` sem a configuração | fechou | `remoto_sem_manutencao(outra)`; parte 6/10 verde |
+| A4: formas fora de host/dono/repo | aberto, recomendado | o código da comparação só mudou de função |
+| A5: principal sem origin | aberto, recomendado | a mensagem não mudou |
 
 ## Critério → teste → resultado
 
 | Critério (brief) | Teste | Fronteira protegida | Resultado |
 |---|---|---|---|
-| CA-1: cópia que não fala com o repositório do projeto não grava | CT-01 troca por `insteadOf`, `pushInsteadOf` e `include`; CT-02 outro dono, `.` e origin local no Forge; CT-03 clone da área; CT-04 `--worktree` | config da cópia; endereço de outro | recusa; vermelhos na base |
-| CA-2: cópia de forge-copia, worktree e clone em `.forge/wt` seguem passando | CT-05 cópia do forge-copia do QA e a principal, modo Forge; CT-03 (caminho relativo) | cópia legítima | passam (leitura do endereço) |
-| CA-3: com e sem `.git`, ssh e https | CT-06 sonda das formas | host/dono/repo; subgrupo e porta | passam no GitHub; recusa fora dessa forma (A4) |
-| CA-4: a recusa diz o que fazer | CT-07 mensagens das três recusas | endereço lido não sai na mensagem | passou, com a ressalva de A5 |
-| CA-5: projeto sem GitHub não quebra | CT-08 origin local; sem origin nas duas cópias | sem origin | passou nas cópias do forge-copia; A4 e A5 nas outras formas |
-| CA-6: nada é gravado na recusa | CT-01 a CT-04 (`assert_nao_gravou`, histórico vazio) | `--so-leitura` | passou |
+| CA-7: ssh trocado por https pelo ambiente segue passando | `test_ambiente_que_leva_ao_mesmo_repositorio_segue_passando`; CT-09 sonda | mesmo repositório, outra forma | passou no GitHub e em projeto dono/repo; recusa com subgrupo e porta (A6) |
+| CA-8: ambiente que leva a outro repositório é recusado | `test_ambiente_que_leva_o_origin_a_outro_repositorio_nao_grava` (`GIT_CONFIG_COUNT` e `GIT_CONFIG_PARAMETERS`); CT-10 sonda | `insteadOf`, `remote.origin.url`, `include.path` | passou; vermelho no head reprovado |
+| CA-9: a recusa diz o que fazer | o mesmo teste (texto da mensagem) | endereço lido não sai na mensagem | passou |
+| CA-10: a `GIT_DIR` herdada não troca a cópia lida | `test_config_que_nao_se_le_recusa_e_copias_sem_origin_sao_iguais` | variável `GIT_*` fora de `GIT_CONFIG_*` | passou |
 
-Permissão e navegação por teclado: n/a (ferramenta de linha de comando).
+Os critérios CA-1 a CA-6 da rodada anterior seguem com os mesmos testes, verdes no CI. Permissão e navegação por teclado: n/a (ferramenta de linha de comando).
 
 ## Cenários e resultado real
 
-- CI do head (`gh pr checks 2039`): falham `suíte (python 3.12)` partes 1, 4 e 6 de 10, `mutação (specs do diff)` de `v0481-d2-no-brief-2.json` e `bateria`. Passam as duas specs `v052-entrega-endereco-da-copia*.json`. `catraca (espera rótulo)` pendente.
-- Vermelho antes do verde (à mão: cópia do head com o `bin/` da base 3b3835f68b21, só os 7 testes novos): `Ran 7 tests ... FAILED (failures=8, errors=4)`. Caem os de recusa; `test_insteadof_do_usuario_segue_passando` e `test_forge_por_ssh_segue_passando` passam na base, como guardas de não regressão.
-- Mutantes: `forge-mutante --cobertura --base 3b3835f68b21` lista as condições de `bin/forge_pareceres.py` como cobertas por spec declarada; a prova é a do CI. A rodada local de `v0481-d2-no-brief-2.json` não executou (semáforo: máquina acima do teto).
-- O módulo `tests/test_selo_e_entrega.py` inteiro passou de 165 s nesta máquina e foi interrompido sem resultado; vale o CI.
-- Volta: reteste A1 a A3 com o CI do novo head; A1 pede também que o teste passe com o GitHub ao alcance.
+- CI do head (`gh pr checks 2039`): dez partes da suíte, três specs de mutação, instalação e `catraca (conferência)` verdes. Pendentes só `bateria (espera parecer)` e `catraca (espera rótulo)`.
+- Delta: os dois merges da develop não têm resolução à mão (`git show --remerge-diff` vazio nos dois).
+- Casos mudados, nesta cópia: os dois do ambiente, o da config ilegível, o do clone da área e o de `test_sem_worktree_com_o_head_no_forge_nao_cumpre`: `Ran 5 tests in 25.645s ... OK`.
+- Vermelho antes do verde (`forge-testes --vermelho`, restrito aos dois testes novos pelo filtro):
+
+```
+vermelho: base=599948edf722 head=4d0c371d5176 módulos=test_selo_e_entrega (restrito por --modulos e pelo filtro -k 'test_ambiente_que')
+tests.test_selo_e_entrega.Entrega.test_ambiente_que_leva_ao_mesmo_repositorio_segue_passando · H=ok · B=ok · não prova (passa na base)
+tests.test_selo_e_entrega.Entrega.test_ambiente_que_leva_o_origin_a_outro_repositorio_nao_grava · H=ok · B=falha · prova (asserção)
+```
+
+O primeiro passa na base por ser guarda de não regressão.
+
+- Mutantes (`forge-mutante --cobertura --base 599948edf7223efef14e55a6a21cd4a3354d47e8`): a condição nova de `bin/forge_pareceres.py:569` sai `coberta`, com um mutante que a desliga e outro que a força; a spec ainda muta a passagem das `GIT_CONFIG_*`, a exclusão da config do usuário e o filtro de `config_do_ambiente`. A prova é a do CI, verde.
+- CT-09 e CT-10 (sonda em repositórios de teste, chamando `desvio_do_origin`):
+  - passam: a sessão real desta máquina (com as suas `GIT_CONFIG_*`), ssh para https, https para ssh, usuário no endereço https e `pushInsteadOf` para outro host (não muda a busca que prova o envio);
+  - recusados: outro dono, `include.path` com `insteadOf`, `GIT_CONFIG_PARAMETERS` na forma chave e valor e `GIT_CONFIG_COUNT` incompleto;
+  - projeto em forja fora do GitHub, ssh para https pelo ambiente: dono/repo passa; subgrupo e porta 2222 passam sem a variável e são recusados com ela (A6).
+- O módulo `tests/test_selo_e_entrega.py` inteiro não rodou aqui (máquina carregada); vale o CI.
