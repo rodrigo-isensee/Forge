@@ -4,6 +4,8 @@ Três ataques: botão desligado sem PR aberto, registro das junções que não s
 global de outra rodada. `gh` e `forge-check` falsos (os de `test_fechar`): nenhuma junção de verdade e sem rede (R-CUSTO).
 """
 import fcntl
+import os
+import subprocess
 import sys
 import unittest
 from pathlib import Path
@@ -66,22 +68,16 @@ class AntesDeLigar(unittest.TestCase):
         self.nada_mudou(self.rodar(), "passo 0 (início): não gravo o registro")
         self.assertFalse((self.tmp / "alvo").exists())
 
-    def consigo_criar(self, caminho):
-        try:
-            caminho.touch()
-        except PermissionError:
-            return False
-        caminho.unlink()
-        return True
-
     def test_registro_em_pasta_sem_escrita_para_antes_de_mudar(self):
+        # root grava apesar do modo 555: tira dele só as capacidades que ignoram a permissão, para o ataque valer em qualquer usuário
+        sem = ["setpriv", "--bounding-set=-dac_override,-dac_read_search", "--inh-caps=-all"] if os.geteuid() == 0 else []
         pasta = self.botao.parent
         antes = pasta.stat().st_mode & 0o7777
         pasta.chmod(0o555)
         try:  # a permissão volta antes do tearDown, que apaga a pasta
-            if self.consigo_criar(pasta / "sonda"):
-                self.skipTest("o usuário grava mesmo sem a permissão (root); o CI roda sem ela")
-            self.nada_mudou(self.rodar(), "passo 0 (início): não gravo o registro")
+            r = subprocess.run([*sem, "bash", str(auto.base.SCRIPT), "p1", "--ref", "melhoria/x", "--disparo"], cwd=self.proj,
+                               env=self.env, capture_output=True, text=True, timeout=60)
+            self.nada_mudou(r, "passo 0 (início): não gravo o registro")
         finally:
             pasta.chmod(antes)
 
