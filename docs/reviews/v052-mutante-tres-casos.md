@@ -3,34 +3,35 @@ tipo: review
 contrato: 1
 pedido: v052
 branch: melhoria/v052-mutante-tres-casos
-commit: 874f360323b690cb1877b10fdd7db7c357fbf14e
+commit: dc247823bbea276634492998465e4b4d322b10d4
 parecer: aprovado
 revisor: forge:tech-lead
-data: 2026-12-30
+data: 2026-12-31
 ---
-# Review: três recusas da ferramenta de mutação que não são falha de teste (PR 2027, E900.1271, volta 1)
+# Review: três recusas da ferramenta de mutação que não são falha de teste (PR 2027, E900.1402, voltas 2 a 4)
 
-Delta lido: a15eb834e0969963fc61695a4027a561afcac493..874f360323b690cb1877b10fdd7db7c357fbf14e, pelo `forge-check parecer delta`. O resto do PR segue como aprovado na primeira rodada.
+Delta lido: 874f360323b690cb1877b10fdd7db7c357fbf14e..dc247823bbea276634492998465e4b4d322b10d4, pelo `forge-check parecer delta`. O resto do PR segue como aprovado nas rodadas anteriores.
 
 ## Achados
-- A1 (recomendado) bin/forge-mutante:1041 · reproduzido: duas linhas vizinhas mudadas no mesmo trecho do diff, ambas com `if m`, e só a segunda perde a condição: a isenta da primeira, que ficou, passa (rc 0) e a da segunda é recusada (rc 1). O PR declara o limite; a ajuda e o changelog, não.
+- A2 (recomendado) bin/forge-mutante:1067 · reproduzido: cópia curta dentro do comando da outra (`while m:` com `if m:` dentro, `if m` com `elif m`): tirar a de dentro sempre muda a de fora, sai a recusa e nenhum dos dois conselhos do aviso serve. A recusa é segura e igual à da base; falta texto.
 
 ## Parecer
 Aprovado, sem bloqueante.
 
-- **Ocorrência apagada:** o A1 da rodada anterior está resolvido quando as cópias ficam em trechos separados do diff. A ordem é: a que o diff tirou, a que ele só tocou, a primeira da base. Muda só a ocorrência apontada; a contagem de apagadas é a mesma.
-- **O que resta (A1 de agora):** é a mesma classe do achado anterior, num caso mais estreito, e mantém a severidade: nenhum critério mudou. O motivo escrito continua obrigatório.
-- **`tests/evals/`:** só `test_*.py` e `__init__.py` direto na pasta ficam isentos. Módulo comum, subpasta e nome fora do padrão voltam a ser cobrados. Os quatro arquivos de hoje cabem no padrão.
-- **Teste antigo, linha 5 no lugar da 1:** legítimo. Na base, `aaa > 1` está nas linhas 1 e 5; a 1 foi editada para `aaa > 2` e a 5 saiu. A linha 1 era a resposta errada. Código de saída, cobertas e quantidade de apagadas não mudaram na asserção.
-- **Testes e mutantes:** dois testes novos e seis mutantes em `tests/mutantes/v052-mutante-tres-casos-2.json`: cinco da escolha da ocorrência e um da pasta. Os três mutantes antigos que mudaram só acompanham o texto novo das mesmas guardas.
+- **A1 da volta anterior (`bin/forge-mutante:1041`), fechado:** nas duas linhas vizinhas com `if m`, a isenta da que ficou passava (rc 0). Agora sai `apagada`, com rc 1, seja a isenta da que ficou ou da que saiu, e o aviso aparece. A escolha por ordem de palpite (`ficou`) saiu do código.
+- **Só aceita sem dúvida de qual saiu:** a repetida que é curta em alguma cópia pede uma cópia só tocada pelo diff, a mostrada sem igual no head e as outras com o comando igual ao da base. A comparação é pela árvore do código, não pelas linhas do diff, que o git pode alinhar na cópia errada. Em duas funções com o mesmo `if m`, só a isenta da que saiu vale.
+- **A recusa diz o que fazer:** sim nos dois casos que o PR declara (outra cópia mudou; cópias iguais). No terceiro, das cópias aninhadas, o conselho não resolve (A2). Não bloqueia: nada passa indevidamente e a base já recusava.
+- **Condição longa repetida:** segue aceitando a isenta; muda só a linha mostrada. A espera de `tests/test_forge_mutante.py` que a volta 1 tinha mudado voltou ao valor da develop.
+- **Testes e mutantes:** cada condição nova tem mutante declarado. A lista `LEGADO` só perdeu ids, e o mutante M10 de `guarda-sem-mutante-2.json` só acompanha a linha nova.
+- **Merge da develop:** não mudou `bin/forge-mutante` nem o teste dos três casos.
+- **Tamanho:** 67 linhas a mais e 12 a menos em `bin/`, dentro do limite por item.
 
-afrouxamento real: sim. O PR segue exigindo menos nos três casos que o dono autorizou em 30/12, item 1, e o rótulo é necessário. O delta não afrouxa nada a mais: aperta a pasta de avaliações e a escolha da ocorrência.
+afrouxamento real: sim. Em relação à develop, a ferramenta de mutação, e a catraca onde usa a mesma análise, exige menos nos três casos que o dono autorizou em 30/12, item 1; o rótulo é necessário. O delta desta rodada não afrouxa nada a mais: recusa mais casos e acrescenta um aviso.
 
 ## Provas
-- `python3 -m unittest tests.test_mutante_tres_casos`: 11 testes, OK.
-- `python3 -m unittest` do teste antigo que mudou e do teste do mutante realinhado, em `tests.test_forge_mutante.Cobertura`: 2 testes, OK. A classe inteira não terminou em 165 s na máquina carregada; vale a do CI.
-- `forge-mutante --cobertura --base a15eb834e0969963fc61695a4027a561afcac493`: rc 0, toda condição mudada coberta.
-- Sondas próprias, versão aprovada contra a nova: sete cenários de condição repetida e nove caminhos na pasta de avaliações. As diferenças ficaram no que o delta declara.
+- `python3 -m unittest` de `tests.test_mutante_tres_casos`, `tests.test_mutantes_id_unico` e de um teste vizinho de `tests.test_forge_mutante.Cobertura`: 22 testes, OK.
+- `forge-mutante --cobertura --base 7b8e773c2ca6d9a7f1e3442189a0a554fe9bdb72`: rc 0, 15 condições cobertas, nenhuma sem mutante nem apagada.
+- Dez sondas próprias em repositórios descartáveis, na develop, na volta 1 e no head: linhas vizinhas, mesmo comando, `elif`, `if` e `while` aninhados, duas funções, trecho largo, compreensão com `match`.
 - Suíte e mutação do diff: as do CI, sem refazer.
 
-- ci: 874f360323b690cb1877b10fdd7db7c357fbf14e verde
+- ci: dc247823bbea276634492998465e4b4d322b10d4 verde
