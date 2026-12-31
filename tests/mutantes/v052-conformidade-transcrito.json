@@ -37,7 +37,7 @@
       "guarda": "só a regra de ~/.claude/ vai à pasta apontada",
       "arquivo": "hooks/conformidade.py",
       "de": "for p in pastas if caminho.startswith(CONFIG_DE_SEMPRE)]",
-      "para": "for p in pastas]",
+      "para": "for p in pastas if True]",
       "testes": [
         "tests.test_conformidade_transcrito.PastaDaConfiguracao.test_marcador_do_erro_interno_conhece_a_pasta_apontada"
       ]

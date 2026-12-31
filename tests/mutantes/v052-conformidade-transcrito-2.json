@@ -27,7 +27,7 @@
       "guarda": "extrair e trocar o modo não somem com o alvo",
       "arquivo": "hooks/conformidade.py",
       "de": "ato, sai and ato == \"apagar\")",
-      "para": "ato, sai)",
+      "para": "ato, sai and True)",
       "testes": [
         "tests.test_conformidade_transcrito.PastaDaConfiguracao.test_comando_comum_fora_da_pasta_segue_livre"
       ]
