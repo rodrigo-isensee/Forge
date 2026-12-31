@@ -2883,7 +2883,8 @@ travar_pr() {
     if ln "$trava.$$" "$trava" 2>/dev/null; then rm -f "$trava.$$"; return 0; fi
     linha="$(cat "$trava" 2>/dev/null || true)"  # sumiu entre o ln e a leitura: vazia, para como ilegível (o lado seguro)
     read -r est pid ini ns ep extra <<<"$linha"
-    [[ "${pid:-}" =~ ^[0123456789]{1,10}$ && "${ep:-}" =~ ^[0123456789]{1,12}$ ]] || parar_trava "a trava está ilegível ($linha); confira e apague-a: rm $(printf '%q' "$trava")"
+    # sem zero à esquerda: o bash leria `0100` em octal (64) e a trava viva pareceria vencida
+    [[ "${pid:-}" =~ ^[123456789][0123456789]{0,9}$ && "${ep:-}" =~ ^[123456789][0123456789]{0,11}$ ]] || parar_trava "a trava está ilegível ($linha); confira e apague-a: rm $(printf '%q' "$trava")"
     idade=$((agora - ep))
     case "$est" in
       rodando)
