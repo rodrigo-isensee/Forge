@@ -6,8 +6,8 @@
       "id": "APR1",
       "guarda": "o aceite de risco pede o rótulo",
       "arquivo": "tests/catraca.py",
-      "de": "if a.startswith(PROTEGIDOS + ACEITES) and not",
-      "para": "if a.startswith(PROTEGIDOS) and not",
+      "de": "(a.startswith(PROTEGIDOS) or toca_aceite(a)) and not acrescimo_inerte",
+      "para": "a.startswith(PROTEGIDOS) and not acrescimo_inerte",
       "testes": [
         "tests.test_catraca.AceitePedeRotulo.test_aceite_novo_sem_rotulo_recusa_e_diz_o_que_e",
         "tests.test_catraca.AceitePedeRotulo.test_mudar_ou_apagar_aceite_que_ja_esta_na_base_recusa"
@@ -17,8 +17,8 @@
       "id": "APR2",
       "guarda": "o rótulo fica preso ao texto do aceite",
       "arquivo": "tests/catraca.py",
-      "de": "VIGIADOS_DO_ROTULO = PROTEGIDOS + ACEITES + (",
-      "para": "VIGIADOS_DO_ROTULO = PROTEGIDOS + (",
+      "de": "if a.startswith(VIGIADOS_DO_ROTULO) or toca_aceite(a) or",
+      "para": "if a.startswith(VIGIADOS_DO_ROTULO) or",
       "testes": [
         "tests.test_catraca.AceitePedeRotulo.test_aceite_trocado_depois_do_rotulo_recusa"
       ]
@@ -40,7 +40,58 @@
       "de": ", \"docs/security/aceites/\",",
       "para": ",",
       "testes": [
-        "tests.test_changelog_guarda.AtaquesAosCaminhos.test_todo_caminho_que_a_catraca_protege_e_guarda"
+        "tests.test_changelog_guarda.AtaquesAosCaminhos.test_todo_caminho_que_a_catraca_protege_e_guarda",
+        "tests.test_changelog_guarda.AtaquesAosCaminhos.test_link_no_lugar_da_pasta_ou_do_arquivo_e_guarda"
+      ]
+    },
+    {
+      "id": "APR5",
+      "guarda": "a pasta dos aceites, ou uma de cima, posta como link também pede o rótulo",
+      "arquivo": "tests/catraca.py",
+      "de": "any(a.startswith(f\"{caminho}/\") for a in ACEITES)",
+      "para": "False",
+      "testes": [
+        "tests.test_catraca.AceitePedeRotulo.test_pasta_dos_aceites_ou_acima_como_link_sem_rotulo_recusa"
+      ]
+    },
+    {
+      "id": "APR6",
+      "guarda": "o arquivo dentro da pasta dos aceites pede o rótulo",
+      "arquivo": "tests/catraca.py",
+      "de": "caminho.startswith(ACEITES)",
+      "para": "False",
+      "testes": [
+        "tests.test_catraca.AceitePedeRotulo.test_aceite_novo_sem_rotulo_recusa_e_diz_o_que_e"
+      ]
+    },
+    {
+      "id": "APR7",
+      "guarda": "só a pasta inteira conta, não o começo do nome dela",
+      "arquivo": "tests/catraca.py",
+      "de": "any(a.startswith(f\"{caminho}/\") for a in ACEITES)",
+      "para": "any(a.startswith(caminho) for a in ACEITES)",
+      "testes": [
+        "tests.test_catraca.AceitePedeRotulo.test_link_de_nome_vizinho_da_pasta_dos_aceites_passa_sem_rotulo"
+      ]
+    },
+    {
+      "id": "APR8",
+      "guarda": "o rótulo fica preso ao destino do link posto no lugar da pasta",
+      "arquivo": "tests/catraca.py",
+      "de": "if a.startswith(VIGIADOS_DO_ROTULO) or toca_aceite(a) or",
+      "para": "if a.startswith(VIGIADOS_DO_ROTULO) or a.startswith(ACEITES) or",
+      "testes": [
+        "tests.test_catraca.AceitePedeRotulo.test_link_da_pasta_dos_aceites_que_troca_de_destino_depois_do_rotulo_recusa"
+      ]
+    },
+    {
+      "id": "APR9",
+      "guarda": "a pasta dos aceites posta como link nunca é parecer livre depois do rótulo",
+      "arquivo": "tests/catraca.py",
+      "de": "if a.startswith(PARECERES) and not toca_aceite(a)}",
+      "para": "if a.startswith(PARECERES) and not a.startswith(ACEITES)}",
+      "testes": [
+        "tests.test_catraca.AceitePedeRotulo.test_link_da_pasta_dos_aceites_que_troca_de_destino_depois_do_rotulo_recusa"
       ]
     }
   ]

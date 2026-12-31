@@ -209,6 +209,11 @@ def violacao_de_git(e):
 FALHAS_DO_GIT = (ErroDeGit, subprocess.TimeoutExpired, OSError)
 
 
+def toca_aceite(caminho):
+    """O caminho está na pasta dos aceites ou toma o lugar dela ou de uma pasta acima (link, submódulo, arquivo)."""
+    return caminho.startswith(ACEITES) or any(a.startswith(f"{caminho}/") for a in ACEITES)
+
+
 def alterados(raiz, base, head):
     """Caminhos tocados entre base e head. `--no-renames`: mover ou apagar conta como mudança do caminho antigo também.
     Falha fechada: se o `git diff` falha, levanta `ErroDeDiff` em vez de devolver lista vazia."""
@@ -1349,7 +1354,7 @@ def arquivo_da_violacao(v):
 def regra_protegidos(raiz, b, h):
     if not existe(raiz, b, "tests/catraca.py"):  # introdução da própria catraca; erro do git levanta (não é "ausente")
         return []
-    return [msg_protegido(a) for a in alterados(raiz, b, h) if a.startswith(PROTEGIDOS + ACEITES) and not acrescimo_inerte(raiz, b, h, a)]
+    return [msg_protegido(a) for a in alterados(raiz, b, h) if (a.startswith(PROTEGIDOS) or toca_aceite(a)) and not acrescimo_inerte(raiz, b, h, a)]
 
 
 PRAGMA_DE_FERRAMENTA = re.compile(rb"noqa|type:\s*ignore|pragma|nosec|pylint|shellcheck|fmt:|flake8", re.I)  # comentário que desliga uma checagem
@@ -1727,7 +1732,7 @@ def pareceres_do_pedido(raiz, base, rotulado, head, ramo):
     commitado depois do rótulo, derrubava o rótulo no merge da base do passo 2b do forge-fechar). O aceite do usuário
     (`docs/security/aceites/`) nunca. Caminho com curinga fica de fora (falha fechada)."""
     def tocados(ref):
-        return {a for a in alterados(raiz, base_efetiva(raiz, base, ref), ref) if a.startswith(PARECERES) and not a.startswith(ACEITES)}
+        return {a for a in alterados(raiz, base_efetiva(raiz, base, ref), ref) if a.startswith(PARECERES) and not toca_aceite(a)}
     nome = ramo.rsplit("/", 1)[-1]
     antes = tocados(rotulado)
     livres = antes | {a for a in tocados(head) if nome and Path(a).stem == nome and Path(a).parent.as_posix() + "/" in PARECERES}
@@ -1746,8 +1751,9 @@ def violacoes_novas(atuais, rotuladas):
 
 
 # PARECER-CONTEUDO (0.43.1, P9, decisão do dono de 08/11): o rótulo fica preso aos arquivos que o fazem ser exigido. Além dos
-# PROTEGIDOS e da forma compilada, os arquivos de configuração que as regras leem (a contagem e a força dos testes vão por número).
-VIGIADOS_DO_ROTULO = PROTEGIDOS + ACEITES + ("tests/config.json", POLITICA, "hooks/hooks.json")
+# PROTEGIDOS, do aceite de risco (`toca_aceite`) e da forma compilada, os arquivos de configuração que as regras leem (a contagem e
+# a força dos testes vão por número).
+VIGIADOS_DO_ROTULO = PROTEGIDOS + ("tests/config.json", POLITICA, "hooks/hooks.json")
 
 
 def blob_e_modo(raiz, ref, caminho):
@@ -1773,12 +1779,12 @@ def deficits_dos_testes(raiz, base, head):
 
 
 def protegidos_como_no_rotulo(raiz, base, rotulado, head):
-    """True se cada arquivo vigiado (VIGIADOS_DO_ROTULO ou forma compilada) que o PR muda, no head ou no head rotulado, tem no head o
+    """True se cada arquivo vigiado (VIGIADOS_DO_ROTULO, aceite de risco ou forma compilada) que o PR muda, no head ou no head rotulado, tem no head o
     mesmo modo e blob do head rotulado (ou já não difere da base), e os testes não pioram mais do que pioravam no head rotulado.
     Push que não muda arquivo vigiado não derruba o rótulo (P9). Falha do git levanta (falha fechada)."""
     bh, br = base_efetiva(raiz, base, head), base_efetiva(raiz, base, rotulado)
     nomes = {a for a in alterados(raiz, bh, head) + alterados(raiz, br, rotulado)
-             if a.startswith(VIGIADOS_DO_ROTULO) or FORMA_COMPILADA.search(a)}
+             if a.startswith(VIGIADOS_DO_ROTULO) or toca_aceite(a) or FORMA_COMPILADA.search(a)}
     for a in sorted(nomes):
         atual = blob_e_modo(raiz, head, a)
         if atual != blob_e_modo(raiz, rotulado, a) and atual != blob_e_modo(raiz, bh, a):

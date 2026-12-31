@@ -6568,10 +6568,52 @@ class AceitePedeRotulo(Base):
                                    "--pr", "7", "--eventos", str(pasta / "eventos"), "--execucoes", str(pasta / "execucoes"), "--mesclados",
                                    str(pasta / "mesclados"), "--ultimo-push", push], capture_output=True, text=True, env=env, timeout=120)
 
-    def recusa(self, r, motivo="falta o rótulo do dono"):
+    def recusa(self, r, motivo="falta o rótulo do dono", caminho=ACEITE):
         self.assertEqual(r.returncode, catraca.ESPERA, r.stdout + r.stderr)  # a espera deixa o check obrigatório pendente
         self.assertIn(motivo, r.stdout)
-        self.assertIn(catraca.msg_protegido(self.ACEITE), r.stdout)
+        self.assertIn(catraca.msg_protegido(caminho), r.stdout)
+
+    def liga(self, rel, destino):
+        """`rel` vira (ou passa a ser) link para `destino`; devolve o commit."""
+        link = self.repo.dir / rel
+        link.parent.mkdir(parents=True, exist_ok=True)
+        link.unlink(missing_ok=True)
+        link.symlink_to(destino)
+        self.repo.commit()
+        return self.repo.git("rev-parse", "HEAD").strip()
+
+    PASTAS = ("docs/security/aceites", "docs/security", "docs")  # a dos aceites e as de cima
+
+    def test_pasta_dos_aceites_ou_acima_como_link_sem_rotulo_recusa(self):
+        for caminho in self.PASTAS:
+            with self.subTest(caminho=caminho):
+                self.repo.git("reset", "-q", "--hard", "base")
+                self.liga(caminho, "outra")
+                self.recusa(self.roda(), caminho=caminho)
+
+    def test_pasta_dos_aceites_que_vira_link_depois_do_rotulo_recusa(self):
+        for caminho in self.PASTAS:
+            with self.subTest(caminho=caminho):
+                self.repo.git("reset", "-q", "--hard", "base")
+                rotulado = self.commita(".github/workflows/ci.yml", "name: mudou\n")
+                self.liga(caminho, "outra")
+                self.recusa(self.roda([rotulo()], rotulado, push="2026-01-02T11:00:00Z"), "é anterior ao último push", caminho)
+
+    def test_link_da_pasta_dos_aceites_que_troca_de_destino_depois_do_rotulo_recusa(self):
+        for caminho in self.PASTAS:
+            with self.subTest(caminho=caminho):
+                self.repo.git("reset", "-q", "--hard", "base")
+                rotulado = self.liga(caminho, "outra")
+                self.liga(caminho, "mais-outra")
+                self.recusa(self.roda([rotulo()], rotulado, push="2026-01-02T11:00:00Z"), "é anterior ao último push", caminho)
+
+    def test_link_de_nome_vizinho_da_pasta_dos_aceites_passa_sem_rotulo(self):
+        for caminho in ("docs/security/aceite", "docs/security/aceites-x"):
+            with self.subTest(caminho=caminho):
+                self.repo.git("reset", "-q", "--hard", "base")
+                self.liga(caminho, "outra")
+                r = self.roda()
+                self.assertEqual(r.returncode, 0, r.stdout + r.stderr)
 
     def test_aceite_novo_sem_rotulo_recusa_e_diz_o_que_e(self):
         self.commita(self.ACEITE, "aceite: sim\n")
