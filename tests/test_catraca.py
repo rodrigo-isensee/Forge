@@ -949,7 +949,7 @@ class AssercaoNoAjudante(Base):
         self.assertEqual(catraca.valores_para_conferir(self.repo.dir, "base"), ["tests/test_a.py::T.test_guarda"])
 
     def test_renomeado_sem_assercao_barra_e_com_ajudante_passa(self):
-        self.assertEqual(self.afrouxados(trocar(self.A, "def test_so_chama", "def test_so_chama2")),
+        self.assertEqual(self.afrouxados(trocar(self.A, "def test_so_chama(self):\n", "def test_so_chama2(self):\n        g()\n")),
                          ["R-CONFORMIDADE: o teste tests/test_a.py::T.test_so_chama foi apagado ou renomeado"])
         self.repo.git("reset", "-q", "--hard", "base")
         self.assertEqual(self.afrouxados(trocar(self.A, "def test_guarda", "def test_guarda2")), [])
