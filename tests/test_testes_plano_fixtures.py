@@ -3,6 +3,7 @@ import sys
 import tempfile
 import unittest
 from pathlib import Path
+from unittest import mock
 
 sys.path.insert(0, str(Path(__file__).resolve().parent))  # tests/ no caminho também no modo `tests.<módulo>`
 from test_testes_tocados import RAIZ, carregar, na_raiz  # noqa: E402
@@ -48,6 +49,7 @@ class PlanoDaFixture(unittest.TestCase):
                       AQUI + 'RAIZ = AQUI.parent\ndef le(nome):\n    return RAIZ / "tests" / "hooks" / f"conformidade/{nome}.json"\n',
                       AQUI + 'class T:\n    P = AQUI / "hooks"\n    def t(self):\n        return self.P / "conformidade" / "a-bloqueia.json"\n',
                       'from pathlib import Path\nPASTA = "tests/hooks/conformidade"\nPath(PASTA).iterdir()\n',
+                      AQUI + 'def a(tmp):\n    P = tmp\ndef b():\n    P = AQUI\n    return P / "hooks" / "conformidade"\n',
                       'from pathlib import Path\nstr(Path(__file__).absolute().parent / "hooks" / "conformidade")\n'):
             with self.subTest(forma):
                 self.assertTrue(self.leem(forma))
@@ -58,8 +60,10 @@ class PlanoDaFixture(unittest.TestCase):
                       'def t(tmp):\n    return tmp / "tests" / "hooks" / "conformidade"\n',  # pasta temporária
                       AQUI + 'AQUI.parent / nome\nAQUI / nome\n',  # a pasta não se sabe
                       AQUI + 'AQUI.with_name("hooks")\n',
-                      'PASTA = "tests/hooks/conformidade"\n',  # texto solto
-                      "import test_base\n"):
+                      'PASTA = "tests/hooks/conformidade"\nprint("tests/hooks/conformidade")\n"tests/hooks" + nome\n',  # texto solto
+                      'from test_base import FIXTURES\nFIXTURES / f"parecer/{nome}.json"\n',  # outra pasta, com o nome por variável
+                      'LIMITE = 3\nprint(LIMITE)\na, b = "xy"\nPath()\nf(1)(2)\ntmp.parent\n',  # código que não monta caminho
+                      "import os, test_base\n"):
             with self.subTest(forma):
                 self.assertFalse(self.leem(forma))
 
@@ -81,6 +85,9 @@ class PlanoDaFixture(unittest.TestCase):
     def test_modulo_que_o_ast_nao_le_entra(self):
         self.assertTrue(self.leem("def (\n"))
 
+    def test_pasta_com_nome_de_modulo_nao_derruba_o_plano(self):
+        self.assertEqual(self.f.leitores_das_fixtures([CASO], self.brinquedo({**BASE, "tests/pasta.py/a.txt": ""})), {CASO: {"test_base"}})
+
     def test_sem_leitor_segue_a_regra_de_antes(self):
         raiz, solto = self.brinquedo({**BASE, "tests/provas/a.md": "x"}), "tests/provas/a.md"
         sem_mapa = []
@@ -96,7 +103,7 @@ class PlanoDaFixture(unittest.TestCase):
         raiz = self.brinquedo({**BASE, "tests/test_x.py": AQUI + "".join(f'AQUI / "{p}"\n' for p in ("mutantes", "evals", "fixtures"))})
         for caminho in ("tests/mutantes/a.json", "tests/evals/x.py", "tests/config.json", "docs/hooks/a.json",
                         "tests/fixtures/mutantes-pendentes.txt"):
-            with self.subTest(caminho):
+            with self.subTest(caminho), mock.patch.object(self.f, "textos_dos_testes", side_effect=AssertionError("leu os testes à toa")):
                 self.assertEqual(self.f.leitores_das_fixtures([caminho], raiz), {})
         self.assertEqual(self.f.leitores_das_fixtures(["tests/fixtures/a.txt"], raiz), {"tests/fixtures/a.txt": {"test_x"}})
 

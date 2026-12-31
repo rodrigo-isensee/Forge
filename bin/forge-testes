@@ -821,9 +821,9 @@ def padrao_do_caminho(no, nomes):
     elif isinstance(no, ast.Call) and isinstance(no.func, ast.Name) and no.func.id == "Path" and len(no.args) == 1:
         return padrao_do_caminho(no.args[0], nomes)
     elif isinstance(no, (ast.Name, ast.Attribute)):
-        nome = re.sub(r"^(self|cls)\.", "", ast.unparse(no))
-        base = padrao_do_caminho(no.value, nomes) if nome not in nomes and getattr(no, "attr", "") == "parent" else None
-        return nomes.get(nome) if base is None else os.path.dirname(base)
+        if getattr(no, "attr", "") == "parent" and (base := padrao_do_caminho(no.value, nomes)) is not None:
+            return os.path.dirname(base)
+        return nomes.get(re.sub(r"^(self|cls)\.", "", ast.unparse(no)))
     else:
         return None
     return None if base is None else os.path.join(base, *(padrao_do_caminho(parte, nomes) or "*" for parte in resto))

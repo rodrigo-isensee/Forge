@@ -1,0 +1,126 @@
+{
+  "pedido": "v052-testes-plano-fixtures",
+  "executor": "unittest",
+  "mutantes": [
+    {
+      "id": "M31",
+      "guarda": "nomes_de_caminho: import do módulo de tests/ traz os nomes dele",
+      "arquivo": "bin/forge-testes",
+      "de": "        elif isinstance(no, ast.Import):\n            for a in",
+      "para": "        elif False:\n            for a in",
+      "testes": ["tests.test_testes_plano_fixtures.PlanoDaFixture.test_as_formas_de_montar_o_caminho"]
+    },
+    {
+      "id": "M32",
+      "guarda": "nomes_de_caminho: import de fora de tests/ é ignorado",
+      "arquivo": "bin/forge-testes",
+      "de": "for a in (a for a in no.names if a.name in arvores):",
+      "para": "for a in no.names:",
+      "testes": ["tests.test_testes_plano_fixtures.PlanoDaFixture.test_quem_nao_le_a_fixture_fica_fora"]
+    },
+    {
+      "id": "M33",
+      "guarda": "nomes_de_caminho: o apelido do import vale",
+      "arquivo": "bin/forge-testes",
+      "de": "f\"{a.asname or a.name}.{nome}\"",
+      "para": "f\"{a.name}.{nome}\"",
+      "testes": ["tests.test_testes_plano_fixtures.PlanoDaFixture.test_as_formas_de_montar_o_caminho"]
+    },
+    {
+      "id": "M34",
+      "guarda": "nomes_de_caminho: sem apelido, vale o nome do import",
+      "arquivo": "bin/forge-testes",
+      "de": "f\"{a.asname or a.name}.{nome}\"",
+      "para": "f\"{a.asname}.{nome}\"",
+      "testes": ["tests.test_testes_plano_fixtures.PlanoDaFixture.test_as_formas_de_montar_o_caminho"]
+    },
+    {
+      "id": "M35",
+      "guarda": "nomes_de_caminho: só a atribuição tem alvo",
+      "arquivo": "bin/forge-testes",
+      "de": "        elif isinstance(no, ast.Assign) and isinstance(no.targets[0], ast.Name):",
+      "para": "        elif isinstance(no.targets[0], ast.Name):",
+      "testes": ["tests.test_testes_plano_fixtures.PlanoDaFixture.test_as_formas_de_montar_o_caminho"]
+    },
+    {
+      "id": "M36",
+      "guarda": "nomes_de_caminho: a atribuição a mais de um nome não quebra",
+      "arquivo": "bin/forge-testes",
+      "de": "        elif isinstance(no, ast.Assign) and isinstance(no.targets[0], ast.Name):",
+      "para": "        elif isinstance(no, ast.Assign):",
+      "testes": ["tests.test_testes_plano_fixtures.PlanoDaFixture.test_quem_nao_le_a_fixture_fica_fora"]
+    },
+    {
+      "id": "M37",
+      "guarda": "nomes_de_caminho: o caminho atribuído fora do nível do módulo vale",
+      "arquivo": "bin/forge-testes",
+      "de": "local = isinstance(no.value, (ast.Constant, ast.JoinedStr)) and no not in",
+      "para": "local = no not in",
+      "testes": ["tests.test_testes_plano_fixtures.PlanoDaFixture.test_as_formas_de_montar_o_caminho"]
+    },
+    {
+      "id": "M38",
+      "guarda": "nomes_de_caminho: o texto do nível do módulo vale",
+      "arquivo": "bin/forge-testes",
+      "de": "(ast.Constant, ast.JoinedStr)) and no not in arvores[modulo].body",
+      "para": "(ast.Constant, ast.JoinedStr))",
+      "testes": ["tests.test_testes_plano_fixtures.PlanoDaFixture.test_as_formas_de_montar_o_caminho"]
+    },
+    {
+      "id": "M39",
+      "guarda": "nomes_de_caminho: o texto local não toma o lugar do *",
+      "arquivo": "bin/forge-testes",
+      "de": "            if not local and (caminho :=",
+      "para": "            if (caminho :=",
+      "testes": ["tests.test_testes_plano_fixtures.PlanoDaFixture.test_texto_local_de_mesmo_nome_nao_esconde_a_leitura"]
+    },
+    {
+      "id": "M40",
+      "guarda": "nomes_de_caminho: o nome sem caminho não esconde o caminho atribuído depois",
+      "arquivo": "bin/forge-testes",
+      "de": "(caminho := padrao_do_caminho(no.value, nomes)) is not None:  # o texto local",
+      "para": "((caminho := padrao_do_caminho(no.value, nomes)) or True):  # o texto local",
+      "testes": ["tests.test_testes_plano_fixtures.PlanoDaFixture.test_as_formas_de_montar_o_caminho"]
+    },
+    {
+      "id": "M41",
+      "guarda": "caminhos_montados: percorre a árvore toda",
+      "arquivo": "bin/forge-testes",
+      "de": "    while fila:\n        no = fila.pop()\n        solto",
+      "para": "    if fila:\n        no = fila.pop()\n        solto",
+      "testes": ["tests.test_testes_plano_fixtures.PlanoDaFixture.test_as_formas_de_montar_o_caminho"]
+    },
+    {
+      "id": "M42",
+      "guarda": "caminhos_montados: o texto solto não conta",
+      "arquivo": "bin/forge-testes",
+      "de": "solto = isinstance(no, (ast.Constant, ast.JoinedStr)) or isinstance(",
+      "para": "solto = isinstance(",
+      "testes": ["tests.test_testes_plano_fixtures.PlanoDaFixture.test_quem_nao_le_a_fixture_fica_fora"]
+    },
+    {
+      "id": "M43",
+      "guarda": "caminhos_montados: o nome que recebe o texto não conta",
+      "arquivo": "bin/forge-testes",
+      "de": " or isinstance(getattr(no, \"ctx\", None), ast.Store)",
+      "para": "",
+      "testes": ["tests.test_testes_plano_fixtures.PlanoDaFixture.test_quem_nao_le_a_fixture_fica_fora"]
+    },
+    {
+      "id": "M44",
+      "guarda": "caminhos_montados: o solto não vira caminho",
+      "arquivo": "bin/forge-testes",
+      "de": "caminho = None if solto else padrao_do_caminho(no, nomes)",
+      "para": "caminho = padrao_do_caminho(no, nomes)",
+      "testes": ["tests.test_testes_plano_fixtures.PlanoDaFixture.test_quem_nao_le_a_fixture_fica_fora"]
+    },
+    {
+      "id": "M45",
+      "guarda": "caminhos_montados: a expressão inteira conta",
+      "arquivo": "bin/forge-testes",
+      "de": "        if caminho is None:\n            fila += ast",
+      "para": "        if True:\n            fila += ast",
+      "testes": ["tests.test_testes_plano_fixtures.PlanoDaFixture.test_as_formas_de_montar_o_caminho"]
+    }
+  ]
+}
