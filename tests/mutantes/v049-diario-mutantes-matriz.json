@@ -16,8 +16,8 @@
       "id": "M2",
       "guarda": "o timeout do job fica em 60 minutos",
       "arquivo": ".github/workflows/diario.yml",
-      "de": "/4)\n    runs-on: ubuntu-26.04\n    timeout-minutes: 60",
-      "para": "/4)\n    runs-on: ubuntu-26.04\n    timeout-minutes: 360",
+      "de": "/4)\n    if: github.event_name != 'pull_request'\n    runs-on: ubuntu-26.04\n    timeout-minutes: 60",
+      "para": "/4)\n    if: github.event_name != 'pull_request'\n    runs-on: ubuntu-26.04\n    timeout-minutes: 360",
       "testes": [
         "tests.test_diario_mutantes_matriz.DiarioMutantesEmTresPartes.test_matriz_de_tres_partes_dentro_do_timeout"
       ]

@@ -201,6 +201,7 @@ import subprocess
 import sys
 import tempfile
 import time
+import types
 import unicodedata
 from pathlib import Path
 
@@ -2290,10 +2291,39 @@ def arquivo_do_resultado(pedido, base_sha):
     return hashlib.sha256(f"{pedido}\0{base_sha or ''}".encode()).hexdigest()[:20] + ".json"
 
 
+def selo_do_caminho(caminho):
+    """sha256 do arquivo, ou `pasta` (os arquivos dela entram no selo um a um)."""
+    try:
+        return hashlib.sha256(Path(caminho).read_bytes()).hexdigest()
+    except IsADirectoryError:
+        return "pasta"
+
+
+def dentro_do_modulo(modulo):
+    """As pastas e os arquivos de um módulo em forma de pasta, por link também; nada se ele é um arquivo. Fora fica só o `__pycache__`,
+    que o próprio import cria. A pasta que não se lista levanta o erro: em silêncio, ela daria o selo da pasta vazia."""
+    def recusar(erro):
+        if not isinstance(erro, NotADirectoryError):
+            raise erro
+    for pasta, pastas, arquivos in os.walk(modulo, onerror=recusar, followlinks=True):
+        pastas[:] = [nome for nome in pastas if nome != "__pycache__"]
+        yield from (os.path.join(pasta, nome) for nome in pastas + arquivos)
+
+
 def escritor_do_resultado():
-    """sha256 deste `forge-check` (A1 da segurança, E20.11): o registro diz quem o gravou, e o hook, que carrega o do PLUGIN, só
-    aceita o gravado por ele (o `forge-check` de uma branch em obra ou de uma versão anterior não libera o PR)."""
-    return hashlib.sha256(Path(__file__).read_bytes()).hexdigest()
+    """O selo deste `forge-check` (A1 da segurança, E20.11): o registro diz quem o gravou, e o hook, que carrega o do PLUGIN, só
+    aceita o gravado por ele (o `forge-check` de uma branch em obra ou de uma versão anterior não libera o PR). Cobre o arquivo
+    principal e, em ordem de nome, cada `bin/forge_check_*`, inclusive a pasta, que o Python carrega no lugar do `.py`, com tudo o
+    que há nela, menos o `__pycache__` (E900.952). O que não se lê dá um selo sorteado, que não vale para ninguém: a exceção faria o hook liberar."""
+    principal = os.path.realpath(__file__)
+    pasta_bin = os.path.dirname(principal)
+    try:
+        modulos = [os.path.join(pasta_bin, nome) for nome in fnmatch.filter(os.listdir(pasta_bin), "forge_check_*")]
+        dentro = [caminho for modulo in modulos for caminho in dentro_do_modulo(modulo)]
+        partes = [f"{os.path.relpath(c, pasta_bin)}\0{selo_do_caminho(c)}\n" for c in [principal, *sorted(modulos + dentro)]]
+    except OSError:
+        return os.urandom(32).hex()
+    return hashlib.sha256(os.fsencode("".join(partes))).hexdigest()
 
 
 def podar_resultados(raiz, pasta):
@@ -4625,6 +4655,20 @@ def declarado_da_entrega(raiz, caminho, texto, branch, etapa, achado, head, base
     return anteriores, lambda nome: do_autor(nome) or anexo_do_brief_do_portao(raiz, base_sha, head, nome, branch, pedido_id)
 
 
+LINHA_DE_PARECER = "(^|[[:cntrl:]])[[:space:]]*parecer[[:space:]]*:"  # do `git grep -E`; o controle cobre o fim de linha só com CR
+
+
+def modelo_de_ameacas_declarado(raiz, head, nome, declarado, ultimos):
+    """ENTREGA-MODELO-DE-AMEACAS-COMO-PARECER (E900.891): o `nome` é documento da pasta que nunca guarda parecer, não um parecer a
+    conferir: prefixo exato (sem normalizar caixa nem caminho), declarado no brief selado, fora dos pareceres conferidos (`ultimos`),
+    arquivo comum no head (100644; nem link, nem executável, nem apagado) e sem linha `parecer:` (o `git grep` só sai com 1 se leu e não achou). O git que falha não vale."""
+    if not nome.startswith(PASTAS_RECUSADAS_DE_PARECER) or nome in ultimos or not (declarado and declarado(nome)):
+        return False
+    modo = git(raiz, "--literal-pathspecs", "ls-tree", "--full-tree", head, "--", nome)[1].partition(" blob ")[0]
+    busca = git(raiz, "grep", "-q", "-a", "-i", "-E", "-e", LINHA_DE_PARECER, f"{head}:{nome}", "--", ambiente={"LC_ALL": "C"})[0]
+    return (modo, busca) == ("100644", 1)
+
+
 def linhas_de_entrega(raiz, pedido, branch, base, base_sha, etapa, desde, briefs=(), declarado=None, ancoras=None, provas=None):
     """(rc, [(linha, reprova)]) do `cmd_entrega`, sem imprimir. Com `declarado` (0.43.1, P2: função nome -> rótulo ou None, o escopo
     declarado no brief selado), cada `escopo: confira` vira `ok (declarado no brief)` ou `fora do declarado no brief` (reprova).
@@ -4757,6 +4801,8 @@ def linhas_de_entrega(raiz, pedido, branch, base, base_sha, etapa, desde, briefs
         acrescidas, removidas = contagens.get(nome, ("?", "?"))
         tipo = next((t for t, (pasta, _) in PASTA_E_REGRA.items() if nome.startswith(pasta + "/")), None)
         if nome.startswith(ACEITES_DO_USUARIO):  # M5.1: o aceite é do usuário e nunca é parecer, ainda que o registro de autoria exista
+            tipo = None
+        if modelo_de_ameacas_declarado(raiz, head, nome, declarado, ultimos):  # não é parecer: só o escopo declarado o decide
             tipo = None
         mostrado = nome_seguro(nome)
         de_portao = etapa in ETAPAS_DE_CODIGO and tipo and not com_controle(nome)  # MP1311: em toda etapa de código
@@ -10311,83 +10357,9 @@ def arquivar_etapas_fechadas(raiz, caminho, protegidas=frozenset()):
     return len(ids), arquivo
 
 
-HORA_DO_ATE = r"\d{4}-\d{2}-\d{2} \d{2}:\d{2}"  # `arquivar-historico --ate`: a forma da marca do `## Histórico`, comparável como texto
-
-
-def linha_protegida_do_hook():
-    """HISTORICO-SEM-REMOVER-SELO: o `LINHA_PROTEGIDA` do hook `conformidade` (uma fonte só), ou None se o hook não carrega."""
-    sys.path.insert(0, str(PLUGIN / "hooks"))
-    try:
-        import conformidade
-        return conformidade.LINHA_PROTEGIDA
-    except Exception:  # noqa: BLE001 - sem o hook não se sabe o que fica no pedido, e nada se move (falha fechada)
-        return None
-    finally:
-        sys.path.remove(str(PLUGIN / "hooks"))
-
-
 def cmd_arquivar_historico(raiz, pedido, ate):
-    """v051 E2.2: move do `## Histórico` do pedido para docs/pedidos/arquivo/<id>-historico-<n>.md (n: o primeiro livre a partir de 1)
-    as linhas com marca `- AAAA-MM-DD[ HH:MM]` até `ate`, inteiras e na ordem, sob `## Histórico` (o que o `forge_erros` lê com a chave
-    do pedido de origem, E2.1). Ficam no pedido a linha de `LINHA_PROTEGIDA` do hook (selo, entrega e parecer conferidos, `DECISÃO DO
-    DONO`, toda linha do trecho que ele casa no texto), a que cita etapa ainda em `## Etapas` (o `proximo` lê nela o estado, A2 do
-    review), a sem marca e a posterior; logo abaixo do título da seção entra a referência ao arquivo. Sob a trava do pedido, o arquivo
-    recebe as linhas e o fsync antes de o pedido perdê-las (falha ao gravar: pedido intacto); acima do `TETO` do `forge_erros` (que o
-    leria ilegível) nada se move. O pedido é regravado por `pedido_travado`, a trava de todo escritor da ferramenta. (linhas, rc)."""
-    if not re.fullmatch(HORA_DO_ATE, ate):
-        return ["arquivar-historico: --ate na forma 'AAAA-MM-DD HH:MM'; nada movido"], 2
-    arq = pedido_para_anotar(raiz, pedido)
-    if arq is None or arq.is_symlink():  # o `pedido_para_anotar` só devolve arquivo regular
-        return [f"arquivar-historico: pedido {nome_seguro(sem_controle(pedido))} ausente, fora de docs/pedidos/ ou link (use o id); "
-                "nada movido"], 2
-    if (protegida := linha_protegida_do_hook()) is None:
-        return ["arquivar-historico: hook conformidade ilegível (LINHA_PROTEGIDA); nada movido"], 2
-    teto = modulo_do_bin("forge_erros").TETO
-    with pedido_travado(arq) as f:
-        texto = f.read()
-        linhas = texto.split("\n")
-        inicio = next((i for i, l in enumerate(linhas) if re.fullmatch(r"##\s+Histórico\s*", l)), None)
-        if inicio is None:
-            return [f"arquivar-historico: {caminho_impresso(arq.name)} sem ## Histórico; nada movido"], 1
-        cobertas = {texto.count("\n", 0, m.start()) + k for m in protegida.finditer(texto) for k in range(m.group(0).count("\n") + 1)}
-        listadas = set(ler_pedido_brief(texto)["etapas"])
-        fim = next((i for i in range(inicio + 1, len(linhas)) if re.match(r"#{1,2}\s", linhas[i])), len(linhas))
-        saem = [i for i in range(inicio + 1, fim) if (m := MARCA_DO_HISTORICO.match(linhas[i]))
-                and f"{m.group(1)} {m.group(2) or '00:00'}" <= ate and i not in cobertas
-                and not listadas & set(re.findall(r"[\w.]+", linhas[i]))]
-        if not saem:
-            return [f"arquivar-historico: nenhuma linha até {ate} fora das protegidas e das etapas listadas; nada movido"], 1
-        pasta = arq.parent / PASTA_DO_ARQUIVO
-        n = 1
-        while os.path.lexists(pasta / f"{arq.stem}-historico-{n}.md"):
-            n += 1
-        destino = pasta / f"{arq.stem}-historico-{n}.md"
-        nome, id_ = caminho_impresso(destino.name), caminho_impresso(arq.stem)
-        corpo = (f"# Histórico arquivado do pedido {id_}\n\nLinhas do `## Histórico` de docs/pedidos/{caminho_impresso(arq.name)} até {ate}, "
-                 "inteiras e na ordem (`forge-check arquivar-historico`, v051 E2.2); as protegidas pelo hook ficam no pedido.\n\n"
-                 "## Histórico\n" + "".join(linhas[i] + "\n" for i in saem))
-        if len(corpo.encode()) > teto:
-            return [f"arquivar-historico: o arquivo teria {len(corpo.encode())} bytes, acima do teto de {teto} da leitura; "
-                    "use um --ate mais cedo; nada movido"], 2
-        if (fd := abrir_o_arquivo(destino)) is None:
-            return [f"arquivar-historico: docs/pedidos/{PASTA_DO_ARQUIVO}/ não é pasta real ou o arquivo é link; nada movido"], 2
-        try:
-            with os.fdopen(fd, "a", encoding="utf-8") as a:
-                a.write(corpo)
-                a.flush()
-                os.fsync(a.fileno())
-        except OSError as e:
-            return [f"arquivar-historico: falha ao gravar docs/pedidos/{PASTA_DO_ARQUIVO}/{nome} ({nome_seguro(str(e))}); "
-                    "pedido intacto, apague o arquivo parcial"], 2
-        fora = set(saem)
-        resto = [l for i, l in enumerate(linhas) if i not in fora]
-        resto.insert(inicio + 1, f"Arquivo: docs/pedidos/{PASTA_DO_ARQUIVO}/{nome} ({len(saem)} linhas do Histórico até {ate}).")
-        f.seek(0)
-        f.write("\n".join(resto))
-        f.truncate()
-        tamanho = len(f.getvalue().encode())
-    return [f"arquivado: {len(saem)} linhas em docs/pedidos/{PASTA_DO_ARQUIVO}/{nome} ({len(corpo.encode())} bytes); "
-            f"pedido com {tamanho} bytes"], 0
+    """O `arquivar-historico` mora em bin/forge_check_provas.py, ao lado do leitor das partes (v052 E900.1473). (linhas, rc)."""
+    return modulo_do_bin("forge_check_provas").cmd_arquivar_historico(types.SimpleNamespace(**globals()), raiz, pedido, ate)
 
 
 def branch_do_proximo(raiz, pedido):
@@ -14677,7 +14649,7 @@ def executar(a, raiz):
             print(f"{a.cmd}: bin/forge_dono.py ausente ao lado do forge-check; nada feito")
             return 2
         return modulo.executar(a, raiz, {"pedido": pedido_para_anotar, "versao": versao_da_propria_copia, "seguro": sem_controle})
-    if a.cmd == "autorizacao":  # ADR 0018, G1.1: o Gravado-por aceito é o sha256 deste forge-check
+    if a.cmd == "autorizacao":  # ADR 0018, G1.1: o Gravado-por aceito é o selo deste forge-check
         ctx = {"gravador": escritor_do_resultado(), "seguro": sem_controle,  # A6: "fim deste pedido" só com o pedido no registro
                "pedido_existe": lambda pedido: pedido_para_anotar(raiz, pedido) is not None}
         return modulo_do_bin("forge_autorizacao").executar(a, raiz_principal(raiz), ctx)

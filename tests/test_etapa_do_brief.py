@@ -15,6 +15,7 @@ sys.path.insert(0, str(Path(__file__).resolve().parent))
 from gh_falso import com_gh_falso  # noqa: E402  (o gerar --branch consulta o PR; teste sem rede)
 from ambiente_git import remoto_sem_manutencao, sem_manutencao  # noqa: E402
 from apoio_carregar import carregar  # noqa: E402
+from apoio_forge_check_rapido import comando_do_forge_check  # noqa: E402
 from guarda_git import setUpModule, tearDownModule  # noqa: E402,F401
 import test_estado_da_branch as eb  # noqa: E402  (B1: o repositório com origin e a volta)
 from trocar_texto import trocar  # noqa: E402
@@ -99,7 +100,7 @@ class Base(unittest.TestCase):
 
     def rodar(self, *args):
         env = com_gh_falso(dict(os.environ, HOME=str(self.tmp / "home")))
-        r = subprocess.run([sys.executable, str(FORGE_CHECK), "--raiz", str(self.tmp), *map(str, args)],
+        r = subprocess.run([*comando_do_forge_check(FORGE_CHECK), "--raiz", str(self.tmp), *map(str, args)],
                            capture_output=True, text=True, env=env, timeout=60)
         return r.returncode, r.stdout
 
@@ -439,7 +440,7 @@ class TabelaDePareceres(Repo):
     def test_qa_gera_com_aviso_do_review(self):
         self.entrega({"src/app.py": "v2\n"})
         self.git("add", "docs/pedidos/exemplo.md"); self.git("commit", "-q", "-m", "historico")
-        r = subprocess.run([sys.executable, str(FORGE_CHECK), "--raiz", str(self.tmp), "brief", "gerar", "--pedido", "exemplo",
+        r = subprocess.run([*comando_do_forge_check(FORGE_CHECK), "--raiz", str(self.tmp), "brief", "gerar", "--pedido", "exemplo",
                             "--destino", "forge:qa-exemplo", "--etapa", "qa", "--branch", "melhoria/x"],
                            capture_output=True, text=True, env=com_gh_falso(dict(os.environ, HOME=str(self.tmp / "home"))), timeout=60)
         self.assertEqual(r.returncode, 0, r.stdout)
@@ -810,7 +811,7 @@ class RecusaDoIdDoPedido(unittest.TestCase):
         return subprocess.run(["git", "-C", str(self.tmp), *args], check=True, capture_output=True, text=True, env=ambiente_do_git()).stdout.strip()
 
     def pr(self, argumento, *extra):
-        r = subprocess.run([sys.executable, str(FORGE_CHECK), "--raiz", str(self.tmp), "pr", argumento, *extra],
+        r = subprocess.run([*comando_do_forge_check(FORGE_CHECK), "--raiz", str(self.tmp), "pr", argumento, *extra],
                            capture_output=True, text=True, env=dict(os.environ, HOME=str(self.tmp)), timeout=60)
         return r.returncode, r.stdout
 
@@ -1043,7 +1044,7 @@ class GerarComCumpridas(Base):
         self.gravar("docs/pedidos/exemplo.md", PEDIDO_CUMPRIDAS)
 
     def rodar(self, *args):  # ambiente limpo e Python isolado
-        r = subprocess.run([sys.executable, "-I", str(FORGE_CHECK), "--raiz", str(self.tmp), *map(str, args)], capture_output=True,
+        r = subprocess.run([*comando_do_forge_check(FORGE_CHECK, isolado=True), "--raiz", str(self.tmp), *map(str, args)], capture_output=True,
                            text=True, timeout=60, env={"PATH": "/usr/bin:/bin", "HOME": str(self.tmp / "home"), "LANG": "C.UTF-8"})
         return r.returncode, r.stdout + r.stderr
 

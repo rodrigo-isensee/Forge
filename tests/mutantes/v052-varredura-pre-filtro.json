@@ -1,0 +1,56 @@
+{
+  "pedido": "v052",
+  "executor": "unittest",
+  "mutantes": [
+    {
+      "id": "M1",
+      "guarda": "verificar-contribuicao.sh (E900.1454): o laço lê só as candidatas: sem o filtro, um grep por padrão em cada linha",
+      "arquivo": "scripts/verificar-contribuicao.sh",
+      "de": "done <<<\"$candidatas\"",
+      "para": "done <<<\"$linhas\"",
+      "testes": [
+        "tests.test_contribuicao_pre_filtro.PreFiltro.test_milhares_de_linhas_limpas_gastam_um_grep_so"
+      ]
+    },
+    {
+      "id": "M2",
+      "guarda": "verificar-contribuicao.sh (E900.1454): erro do grep do filtro recusa",
+      "arquivo": "scripts/verificar-contribuicao.sh",
+      "de": "[ \"$?\" -eq 1 ]; } <<<",
+      "para": "true; } <<<",
+      "testes": [
+        "tests.test_contribuicao_pre_filtro.PreFiltro.test_erro_do_grep_do_filtro_recusa"
+      ]
+    },
+    {
+      "id": "M3",
+      "guarda": "verificar-contribuicao.sh (E900.1454): entrada do filtro que não abre recusa: a saída 1 do redirecionamento não vale como nada achado",
+      "arquivo": "scripts/verificar-contribuicao.sh",
+      "de": "candidatas=$({ grep -aE \"${filtro[@]}\" || [ \"$?\" -eq 1 ]; } <<<\"$linhas\") ||",
+      "para": "candidatas=$(grep -aE \"${filtro[@]}\" <<<\"$linhas\") || [ \"$?\" -eq 1 ] ||",
+      "testes": [
+        "tests.test_contribuicao_pre_filtro.PreFiltro.test_entrada_do_filtro_que_nao_abre_recusa"
+      ]
+    },
+    {
+      "id": "M4",
+      "guarda": "verificar-contribuicao.sh (E900.1454): o filtro leva também o padrão de caminho pessoal",
+      "arquivo": "scripts/verificar-contribuicao.sh",
+      "de": "\"${segredos[@]}\" \"$pessoal\"; do filtro",
+      "para": "\"${segredos[@]}\"; do filtro",
+      "testes": [
+        "tests.test_contribuicao_pre_filtro.PreFiltro.test_mesmo_resultado_que_o_laco_sobre_todas_as_linhas"
+      ]
+    },
+    {
+      "id": "M5",
+      "guarda": "verificar-contribuicao.sh (E900.1454): byte inválido não faz o grep trocar as linhas por aviso de arquivo binário",
+      "arquivo": "scripts/verificar-contribuicao.sh",
+      "de": "grep -aE \"${filtro[@]}\"",
+      "para": "grep -E \"${filtro[@]}\"",
+      "testes": [
+        "tests.test_contribuicao_pre_filtro.PreFiltro.test_mesmo_resultado_que_o_laco_sobre_todas_as_linhas"
+      ]
+    }
+  ]
+}
