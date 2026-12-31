@@ -3,7 +3,6 @@ import argparse
 import contextlib
 import datetime
 import errno
-import hashlib
 import importlib.util
 import io
 import json
@@ -18,6 +17,7 @@ from pathlib import Path
 
 sys.path.insert(0, str(Path(__file__).resolve().parent))  # tests/ no caminho também no modo `tests.<módulo>`
 from ambiente_git import sem_manutencao  # noqa: E402
+from apoio_carregar import carregar  # noqa: E402
 
 BIN = Path(__file__).resolve().parent.parent / "bin"
 fa = None  # carregado em setUpModule: na base, sem o módulo, cada teste cai por conta própria (R-QA)
@@ -30,7 +30,7 @@ def setUpModule():
     spec.loader.exec_module(fa)
 
 
-GRAVADOR = hashlib.sha256((BIN / "forge-check").read_bytes()).hexdigest()
+GRAVADOR = carregar("forge_check_do_gravador", BIN / "forge-check").escritor_do_resultado()  # o selo cobre os módulos (E900.952)
 CORPO = "pode aplicar o rótulo no PR 5\n\nnão é recorte"
 UTC = datetime.timezone.utc
 
