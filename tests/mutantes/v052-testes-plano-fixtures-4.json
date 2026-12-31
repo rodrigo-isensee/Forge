@@ -3,6 +3,14 @@
   "executor": "unittest",
   "mutantes": [
     {
+      "id": "M57",
+      "guarda": "padrao_do_caminho: a parte fixa não vira *",
+      "arquivo": "bin/forge-testes",
+      "de": "padrao_do_caminho(parte, nomes) or \"*\"",
+      "para": "False or \"*\"",
+      "testes": ["tests.test_testes_plano_fixtures.PlanoDaFixture.test_os_planos_locais_levam_quem_le_a_pasta_e_so_ele"]
+    },
+    {
       "id": "M46",
       "guarda": "leitores_das_fixtures: só o arquivo de exemplo de uma subpasta de tests/",
       "arquivo": "bin/forge-testes",
@@ -31,7 +39,7 @@
       "guarda": "leitores_das_fixtures: a pasta com nome de módulo não é lida",
       "arquivo": "bin/forge-testes",
       "de": "for p in (raiz / \"tests\").glob(\"*.py\") if p.is_file()}\n    textos = {**apoios",
-      "para": "for p in (raiz / \"tests\").glob(\"*.py\")}\n    textos = {**apoios",
+      "para": "for p in (raiz / \"tests\").glob(\"*.py\") if True}\n    textos = {**apoios",
       "testes": ["tests.test_testes_plano_fixtures.PlanoDaFixture.test_pasta_com_nome_de_modulo_nao_derruba_o_plano"]
     },
     {
@@ -39,7 +47,7 @@
       "guarda": "leitores_das_fixtures: o módulo que o ast não lê entra",
       "arquivo": "bin/forge-testes",
       "de": "if montados is None or any(",
-      "para": "if montados is not None and any(",
+      "para": "if False or any(",
       "testes": ["tests.test_testes_plano_fixtures.PlanoDaFixture.test_modulo_que_o_ast_nao_le_entra"]
     },
     {
@@ -71,7 +79,7 @@
       "guarda": "leitores_das_fixtures: o apoio que importa outro apoio também leva",
       "arquivo": "bin/forge-testes",
       "de": "        while fila:\n            apoio_lido",
-      "para": "        if fila:\n            apoio_lido",
+      "para": "        while False:\n            apoio_lido",
       "testes": ["tests.test_testes_plano_fixtures.PlanoDaFixture.test_apoio_que_le_leva_quem_o_importa_e_para_no_modulo_de_teste"]
     },
     {
@@ -79,7 +87,7 @@
       "guarda": "leitores_das_fixtures: só quem importa o apoio entra",
       "arquivo": "bin/forge-testes",
       "de": " for m, texto in textos.items() if apoio_lido in importados(texto)}",
-      "para": " for m, texto in textos.items()}",
+      "para": " for m, texto in textos.items() if True}",
       "testes": ["tests.test_testes_plano_fixtures.PlanoDaFixture.test_apoio_que_le_leva_quem_o_importa_e_para_no_modulo_de_teste"]
     },
     {

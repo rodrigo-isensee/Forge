@@ -55,7 +55,7 @@
       "guarda": "padrao_do_caminho: a constante que não é texto não é caminho",
       "arquivo": "bin/forge-testes",
       "de": "return no.value if isinstance(no.value, str) else None",
-      "para": "return no.value",
+      "para": "return no.value if True else None",
       "testes": ["tests.test_testes_plano_fixtures.PlanoDaFixture.test_quem_nao_le_a_fixture_fica_fora"]
     },
     {
@@ -71,7 +71,7 @@
       "guarda": "padrao_do_caminho: na f-string, só a parte variável vira *",
       "arquivo": "bin/forge-testes",
       "de": "parte.value if isinstance(parte, ast.Constant) else \"*\"",
-      "para": "\"*\"",
+      "para": "parte.value if False else \"*\"",
       "testes": ["tests.test_testes_plano_fixtures.PlanoDaFixture.test_quem_nao_le_a_fixture_fica_fora"]
     },
     {

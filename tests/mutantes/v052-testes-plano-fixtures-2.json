@@ -63,7 +63,7 @@
       "guarda": "padrao_do_caminho: pasta temporária não é do repositório",
       "arquivo": "bin/forge-testes",
       "de": "    return None if base is None else os.path.join(base,",
-      "para": "    return os.path.join(base or \"\",",
+      "para": "    return None if False else os.path.join(base,",
       "testes": ["tests.test_testes_plano_fixtures.PlanoDaFixture.test_quem_nao_le_a_fixture_fica_fora"]
     },
     {
@@ -104,7 +104,7 @@
       "guarda": "nomes_de_caminho: o apelido do from vale",
       "arquivo": "bin/forge-testes",
       "de": "nomes.update({a.asname or a.name: de[a.name]",
-      "para": "nomes.update({a.name: de[a.name]",
+      "para": "nomes.update({False or a.name: de[a.name]",
       "testes": ["tests.test_testes_plano_fixtures.PlanoDaFixture.test_as_formas_de_montar_o_caminho"]
     },
     {
@@ -112,7 +112,7 @@
       "guarda": "nomes_de_caminho: sem apelido, vale o nome do from",
       "arquivo": "bin/forge-testes",
       "de": "nomes.update({a.asname or a.name: de[a.name]",
-      "para": "nomes.update({a.asname: de[a.name]",
+      "para": "nomes.update({a.asname or False: de[a.name]",
       "testes": ["tests.test_testes_plano_fixtures.PlanoDaFixture.test_os_planos_locais_levam_quem_le_a_pasta_e_so_ele"]
     },
     {
@@ -120,7 +120,7 @@
       "guarda": "nomes_de_caminho: o nome importado que não é caminho é ignorado",
       "arquivo": "bin/forge-testes",
       "de": " for a in no.names if a.name in de})",
-      "para": " for a in no.names})",
+      "para": " for a in no.names if True})",
       "testes": ["tests.test_testes_plano_fixtures.PlanoDaFixture.test_apoio_que_le_leva_quem_o_importa_e_para_no_modulo_de_teste"]
     }
   ]
