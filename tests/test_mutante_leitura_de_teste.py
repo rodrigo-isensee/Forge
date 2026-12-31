@@ -175,6 +175,7 @@ class GuardaDoYaml(Repositorio):
                                  ("run: |\n", "run: |\n          exit 0\n", "coberta · 6"), ("# nota", "# outra", "sem mutante · 6"),
                                  ("nota\n          # so comentário", "nota\n          # outro", "sem mutante · 6"),
                                  ("comentário\n\n          sair", "comentário\n          sair", "sem mutante · 6"),
+                                 ("nota\n          # so comentário", "nota", "sem mutante · 6"),
                                  ("# fim", "# final", "sem mutante · 6")):
             with self.subTest(de):
                 self.assertEqual(self.cobre(run, de, para), [espera])
