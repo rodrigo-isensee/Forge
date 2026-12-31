@@ -16,6 +16,7 @@ from pathlib import Path
 
 sys.path.insert(0, str(Path(__file__).resolve().parent))  # tests/ no caminho também no modo `tests.<módulo>`
 import test_fechar as base  # noqa: E402  (o módulo, não a classe: a classe seria coletada de novo aqui)
+from apoio_forge_fechar_rapido import copiar_modelo  # noqa: E402
 from trocar_texto import trocar  # noqa: E402
 
 # um arquivo de cada prefixo do portão (a catraca e os extras do script); o caminho do forge-check vai em dois pedaços, senão o mapa FORGE_CHECK do forge-testes
@@ -41,6 +42,12 @@ def parecer_texto(tipo, **campos):
 CONTEXTOS = ("parecer-review", "parecer-qa", "parecer-seguranca")
 
 
+def montar_com_pareceres(t):
+    """O modelo do repositório de partida com os três pareceres aprovados puros já na melhoria/x."""
+    copiar_modelo("fechar", t, base.montar_repositorio)
+    t.pareceres()
+
+
 def publicado(contexto, estado="success", hora="10:00"):
     """O status que o `parecer publicar` da conta dona grava."""
     return {"context": contexto, "state": estado, "creator": {"login": "dona"}, "created_at": f"2026-12-18T{hora}:00Z", "description": "aprovado · sha256 x"}
@@ -53,7 +60,7 @@ class Automatico(unittest.TestCase):
     def setUp(self):
         """A base mais os três pareceres aprovados puros no head de melhoria/x (RB5 os lê de lá)."""
         base.Fechar.setUp(self)
-        self.pareceres()
+        copiar_modelo("fechar-pareceres", self, montar_com_pareceres)
         self.botao = self.tmp / ".forge-contrib" / "mescla-automatica"  # o HOME do ambiente de teste é o tmp
         self.botao.parent.mkdir(parents=True, exist_ok=True)
         self.botao.write_text("ligada\n")
