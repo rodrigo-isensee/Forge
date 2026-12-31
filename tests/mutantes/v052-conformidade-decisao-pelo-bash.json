@@ -1,0 +1,96 @@
+{
+  "pedido": "v052-conformidade-decisao-pelo-bash",
+  "executor": "unittest",
+  "mutantes": [
+    {
+      "id": "DB1",
+      "guarda": "a escrita com a frase no pedido recusa",
+      "arquivo": "hooks/conformidade.py",
+      "de": "if not pela_ferramenta and E_PEDIDO.search(str(pedido)) and cita_a_decisao(self.linha):",
+      "para": "if False:",
+      "testes": [
+        "tests.test_decisao_pelo_bash.DecisaoPeloBash.test_escrita_com_a_frase_no_pedido_recusa"
+      ]
+    },
+    {
+      "id": "DB2",
+      "guarda": "só o pedido ou a parte recusa, não outro arquivo da pasta",
+      "arquivo": "hooks/conformidade.py",
+      "de": "if not pela_ferramenta and E_PEDIDO.search(str(pedido)) and cita_a_decisao(self.linha):",
+      "para": "if not pela_ferramenta and cita_a_decisao(self.linha):",
+      "testes": [
+        "tests.test_decisao_pelo_bash.DecisaoPeloBash.test_ler_anotar_e_gravar_relatorio_seguem_livres"
+      ]
+    },
+    {
+      "id": "DB3",
+      "guarda": "só a linha com a frase recusa",
+      "arquivo": "hooks/conformidade.py",
+      "de": "if not pela_ferramenta and E_PEDIDO.search(str(pedido)) and cita_a_decisao(self.linha):",
+      "para": "if not pela_ferramenta and E_PEDIDO.search(str(pedido)):",
+      "testes": [
+        "tests.test_decisao_pelo_bash.DecisaoPeloBash.test_ler_anotar_e_gravar_relatorio_seguem_livres"
+      ]
+    },
+    {
+      "id": "DB4",
+      "guarda": "espaços a mais fora de aspas não escondem a frase",
+      "arquivo": "hooks/conformidade.py",
+      "de": "return FRASE_DO_DONO in re.sub(r\"\\s+\", \" \", re.sub(r\"\\$(?=\\\")|[\\\"'\\\\]\", \"\", linha))",
+      "para": "return FRASE_DO_DONO in re.sub(r\"\\$(?=\\\")|[\\\"'\\\\]\", \"\", linha)",
+      "testes": [
+        "tests.test_decisao_pelo_bash.DecisaoPeloBash.test_escrita_com_a_frase_no_pedido_recusa"
+      ]
+    },
+    {
+      "id": "DB5",
+      "guarda": "o $ da aspa não esconde a frase",
+      "arquivo": "hooks/conformidade.py",
+      "de": "return FRASE_DO_DONO in re.sub(r\"\\s+\", \" \", re.sub(r\"\\$(?=\\\")|[\\\"'\\\\]\", \"\", linha))",
+      "para": "return FRASE_DO_DONO in re.sub(r\"\\s+\", \" \", re.sub(r\"[\\\"'\\\\]\", \"\", linha))",
+      "testes": [
+        "tests.test_decisao_pelo_bash.DecisaoPeloBash.test_escrita_com_a_frase_no_pedido_recusa"
+      ]
+    },
+    {
+      "id": "DB6",
+      "guarda": "aspas e barra não escondem a frase",
+      "arquivo": "hooks/conformidade.py",
+      "de": "return FRASE_DO_DONO in re.sub(r\"\\s+\", \" \", re.sub(r\"\\$(?=\\\")|[\\\"'\\\\]\", \"\", linha))",
+      "para": "return FRASE_DO_DONO in re.sub(r\"\\s+\", \" \", re.sub(r\"\\$(?=['\\\"])\", \"\", linha))",
+      "testes": [
+        "tests.test_decisao_pelo_bash.DecisaoPeloBash.test_escrita_com_a_frase_no_pedido_recusa"
+      ]
+    },
+    {
+      "id": "DB7",
+      "guarda": "a recusa vale como trava na sessão do Forge",
+      "arquivo": "hooks/conformidade.py",
+      "de": "CORRIGIR_DECISAO, trava=TRAVA, alvo=pedido)",
+      "para": "CORRIGIR_DECISAO, alvo=pedido)",
+      "testes": [
+        "tests.test_decisao_pelo_bash.DecisaoPeloBash.test_na_sessao_do_forge_vale_como_trava"
+      ]
+    },
+    {
+      "id": "DB8",
+      "guarda": "a gravação pela ferramenta segue livre",
+      "arquivo": "hooks/conformidade.py",
+      "de": "if not pela_ferramenta and E_PEDIDO.search(str(pedido)) and cita_a_decisao(self.linha):",
+      "para": "if E_PEDIDO.search(str(pedido)) and cita_a_decisao(self.linha):",
+      "testes": [
+        "tests.test_decisao_pelo_bash.DecisaoPeloBash.test_ler_anotar_e_gravar_relatorio_seguem_livres"
+      ]
+    },
+    {
+      "id": "DB9",
+      "guarda": "a saída do anonimizar não é gravação da ferramenta no pedido",
+      "arquivo": "hooks/conformidade.py",
+      "de": "pela_ferramenta=sub != \"transcricao\"",
+      "para": "pela_ferramenta=True",
+      "testes": [
+        "tests.test_decisao_pelo_bash.DecisaoPeloBash.test_escrita_com_a_frase_no_pedido_recusa"
+      ]
+    }
+  ]
+}
