@@ -1333,7 +1333,7 @@ def regra_custo(raiz, ref, permitido):
 
 
 def msg_protegido(a):
-    return msg("R-CONFORMIDADE", f"mudança em {a}", "workflows, rulesets, CODEOWNERS, hooks do git, dependabot, a catraca, os hooks que decidem o bloqueio e o forge-check são os próprios controles",
+    return msg("R-CONFORMIDADE", f"mudança em {a}", "workflows, rulesets, CODEOWNERS, hooks do git, dependabot, a catraca, os hooks que decidem o bloqueio, o forge-check e o aceite de risco são os próprios controles",
                f"só passa com o rótulo `{ROTULO}` do dono, aplicado depois do último push", ADR)
 
 
@@ -1349,7 +1349,7 @@ def arquivo_da_violacao(v):
 def regra_protegidos(raiz, b, h):
     if not existe(raiz, b, "tests/catraca.py"):  # introdução da própria catraca; erro do git levanta (não é "ausente")
         return []
-    return [msg_protegido(a) for a in alterados(raiz, b, h) if a.startswith(PROTEGIDOS) and not acrescimo_inerte(raiz, b, h, a)]
+    return [msg_protegido(a) for a in alterados(raiz, b, h) if a.startswith(PROTEGIDOS + ACEITES) and not acrescimo_inerte(raiz, b, h, a)]
 
 
 PRAGMA_DE_FERRAMENTA = re.compile(rb"noqa|type:\s*ignore|pragma|nosec|pylint|shellcheck|fmt:|flake8", re.I)  # comentário que desliga uma checagem
@@ -1736,7 +1736,7 @@ def violacoes_novas(atuais, rotuladas):
 
 # PARECER-CONTEUDO (0.43.1, P9, decisão do dono de 08/11): o rótulo fica preso aos arquivos que o fazem ser exigido. Além dos
 # PROTEGIDOS e da forma compilada, os arquivos de configuração que as regras leem (a contagem e a força dos testes vão por número).
-VIGIADOS_DO_ROTULO = PROTEGIDOS + ("tests/config.json", POLITICA, "hooks/hooks.json")
+VIGIADOS_DO_ROTULO = PROTEGIDOS + ACEITES + ("tests/config.json", POLITICA, "hooks/hooks.json")
 
 
 def blob_e_modo(raiz, ref, caminho):
