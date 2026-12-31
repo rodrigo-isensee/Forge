@@ -1,0 +1,2 @@
+### Adicionado
+- `forge-check arquivar-historico <pedido> --provas --ate '<data>'` leva as provas antigas (selo, entrega e parecer conferidos) do `## Histórico` para `docs/pedidos/arquivo/`, e `--voltar` as traz de volta. O pedido só muda depois de a parte ser relida do disco e de a sequência das provas e o conjunto das linhas saírem iguais; prova de menos de 3 dias e decisão do dono ficam no pedido. Afrouxa: a prova passa a poder sair do pedido, só pela ferramenta (decisão do dono de 29/12 18:00; v052 E900.1417)

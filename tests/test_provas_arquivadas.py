@@ -248,14 +248,13 @@ class CadaLeitor(base.Repositorio):
         self.anotar(f"brief selado docs/briefs/{arq.name} {hashlib.sha256(arq.read_bytes()).hexdigest()}", pedido)
 
     def arquivar(self, pedido="exemplo"):
-        """O que o corte 3 fará: as linhas do Histórico, da primeira prova em diante, vão para a parte; fica a referência."""
-        arq = self.proj / "docs" / "pedidos" / f"{pedido}.md"
-        antes, meio, provas_ = arq.read_text(encoding="utf-8").partition(": aberto\n")
-        dados = (CABECA + provas_).encode()
-        self.gravar(f"docs/pedidos/arquivo/{pedido}-historico-1.md", dados.decode())
-        ref = referencia(f"{pedido}-historico-1.md", dados, provas_.count("\n"))
-        arq.write_text(f"{antes}{meio}{ref}\n", encoding="utf-8")
-        return ref
+        """Pela ferramenta (v052 E900.1417): todas as provas, também as de agora, vão para a parte. Devolve a referência que fica."""
+        ate = (datetime.datetime.now() + datetime.timedelta(hours=1)).strftime("%Y-%m-%d %H:%M")
+        with mock.patch.object(fc, "RAIZES_DE_BRIEF", ()), mock.patch.object(provas, "DIAS_NO_PEDIDO", -1):
+            linhas, rc = fc.cmd_arquivar_historico(self.proj, pedido, ate, provas=True)
+        self.assertEqual(rc, 0, linhas)
+        texto = (self.proj / "docs" / "pedidos" / f"{pedido}.md").read_text(encoding="utf-8")
+        return next(linha for linha in texto.split("\n") if linha.startswith(provas.MARCA))
 
     def cli(self, *args):
         """O `main` do forge-check neste processo (80 processos custam mais de um minuto); exceção que escapa dele reprova o teste."""

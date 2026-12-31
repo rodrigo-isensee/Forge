@@ -1,0 +1,86 @@
+{
+  "pedido": "v052",
+  "executor": "unittest",
+  "mutantes": [
+    {
+      "id": "APE29",
+      "guarda": "E900.1417 pedido ausente recusa",
+      "arquivo": "bin/forge_check_provas.py",
+      "de": "    if arq is None or arq.is_symlink():\n        return recusa(",
+      "para": "    if arq.is_symlink():\n        return recusa(",
+      "testes": ["tests.test_arquivar_historico.ArquivarProvas.test_pedido_ausente_ou_por_link_recusa"]
+    },
+    {
+      "id": "APE30",
+      "guarda": "E900.1417 pedido que é link recusa",
+      "arquivo": "bin/forge_check_provas.py",
+      "de": "    if arq is None or arq.is_symlink():\n        return recusa(",
+      "para": "    if arq is None:\n        return recusa(",
+      "testes": ["tests.test_arquivar_historico.ArquivarProvas.test_pedido_ausente_ou_por_link_recusa"]
+    },
+    {
+      "id": "APE31",
+      "guarda": "E900.1417 --voltar sem prova arquivada diz que nada fez",
+      "arquivo": "bin/forge_check_provas.py",
+      "de": "            if voltar and MARCA not in texto:",
+      "para": "            if False:",
+      "testes": ["tests.test_arquivar_historico.ArquivarProvas.test_voltar_sem_parte_ou_com_parte_trocada_recusa"]
+    },
+    {
+      "id": "APE32",
+      "guarda": "E900.1417 --provas vale no pedido ainda sem parte",
+      "arquivo": "bin/forge_check_provas.py",
+      "de": "            if voltar and MARCA not in texto:",
+      "para": "            if MARCA not in texto:",
+      "testes": ["tests.test_arquivar_historico.ArquivarProvas.test_provas_mantem_sequencia_e_conjunto"]
+    },
+    {
+      "id": "APE33",
+      "guarda": "E900.1417 a falha de disco recusa e deixa o pedido igual",
+      "arquivo": "bin/forge_check_provas.py",
+      "de": "    except (OSError, ValueError) as erro:  # o `pedido_travado`",
+      "para": "    except ValueError as erro:  # o `pedido_travado`",
+      "testes": ["tests.test_arquivar_historico.ArquivarProvas.test_falha_em_cada_passo_deixa_o_pedido_igual"]
+    },
+    {
+      "id": "APE34",
+      "guarda": "E900.1417 a conferência que não bate vira recusa",
+      "arquivo": "bin/forge_check_provas.py",
+      "de": "    except (OSError, ValueError) as erro:  # o `pedido_travado`",
+      "para": "    except OSError as erro:  # o `pedido_travado`",
+      "testes": ["tests.test_arquivar_historico.ArquivarProvas.test_sequencia_ou_conjunto_diferente_nada_muda"]
+    },
+    {
+      "id": "APE35",
+      "guarda": "E900.1417 --voltar chega ao comando que traz as provas",
+      "arquivo": "bin/forge-check",
+      "de": "    if provas or voltar:\n",
+      "para": "    if provas:\n",
+      "testes": ["tests.test_arquivar_historico.ArquivarProvas.test_voltar_devolve_as_mesmas_provas"]
+    },
+    {
+      "id": "APE36",
+      "guarda": "E900.1417 --provas chega ao comando que move as provas",
+      "arquivo": "bin/forge-check",
+      "de": "    if provas or voltar:\n",
+      "para": "    if voltar:\n",
+      "testes": ["tests.test_arquivar_historico.ArquivarProvas.test_provas_mantem_sequencia_e_conjunto"]
+    },
+    {
+      "id": "APE37",
+      "guarda": "E900.1417 sem opção nenhuma o --ate segue obrigatório",
+      "arquivo": "bin/forge-check",
+      "de": "raiz, pedido, ate or \"\")",
+      "para": "raiz, pedido, ate)",
+      "testes": ["tests.test_arquivar_historico.ArquivarProvas.test_ate_e_voltar_fora_da_forma_recusam"]
+    },
+    {
+      "id": "APE38",
+      "guarda": "E900.1417 o pedido novo vai ao disco antes de trocar o antigo",
+      "arquivo": "bin/forge-check",
+      "de": "            os.fsync(f.fileno())  # v052 E900.1417: a queda deixa o arquivo de antes ou o novo inteiro\n",
+      "para": "",
+      "testes": ["tests.test_arquivar_historico.ArquivarProvas.test_falha_em_cada_passo_deixa_o_pedido_igual"]
+    }
+  ]
+}

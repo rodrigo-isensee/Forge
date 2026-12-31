@@ -1,0 +1,105 @@
+{
+  "pedido": "v052",
+  "executor": "unittest",
+  "mutantes": [
+    {
+      "id": "APE17",
+      "guarda": "E900.1417 o número já citado no pedido não se reusa",
+      "arquivo": "bin/forge_check_provas.py",
+      "de": "    while (parte := f\"{arq.stem}-historico-{n}.md\") + \" \" in texto:",
+      "para": "    while not (parte := f\"{arq.stem}-historico-{n}.md\"):",
+      "testes": [
+        "tests.test_arquivar_historico.ArquivarProvas.test_numero_ja_usado_pelo_arquivar_comum_nao_se_reusa",
+        "tests.test_arquivar_historico.ArquivarProvas.test_segunda_vez_abre_a_parte_seguinte_e_mantem_a_sequencia"
+      ]
+    },
+    {
+      "id": "APE18",
+      "guarda": "E900.1417 a parte igual que sobrou de uma queda serve de novo, sem regravar",
+      "arquivo": "bin/forge_check_provas.py",
+      "de": "    if not os.path.lexists(pasta / parte):",
+      "para": "    if True:",
+      "testes": ["tests.test_arquivar_historico.ArquivarProvas.test_repetir_depois_da_queda_reusa_a_parte"]
+    },
+    {
+      "id": "APE19",
+      "guarda": "E900.1417 a parte solta e diferente recusa",
+      "arquivo": "bin/forge_check_provas.py",
+      "de": "    elif ler_parte(pasta, parte) != dados:",
+      "para": "    elif False:",
+      "testes": ["tests.test_arquivar_historico.ArquivarProvas.test_parte_solta_e_diferente_recusa_e_nao_muda"]
+    },
+    {
+      "id": "APE20",
+      "guarda": "E900.1417 o nome da parte chega ao disco antes de o pedido citá-la",
+      "arquivo": "bin/forge_check_provas.py",
+      "de": "            os.fsync(fd)\n        finally:",
+      "para": "            pass\n        finally:",
+      "testes": ["tests.test_arquivar_historico.ArquivarProvas.test_falha_em_cada_passo_deixa_o_pedido_igual"]
+    },
+    {
+      "id": "APE21",
+      "guarda": "E900.1417 a sequência das provas diferente recusa",
+      "arquivo": "bin/forge_check_provas.py",
+      "de": "    if provas[0] != provas[1] or sorted(",
+      "para": "    if sorted(",
+      "testes": ["tests.test_arquivar_historico.ArquivarProvas.test_sequencia_ou_conjunto_diferente_nada_muda"]
+    },
+    {
+      "id": "APE22",
+      "guarda": "E900.1417 o conjunto das linhas diferente recusa",
+      "arquivo": "bin/forge_check_provas.py",
+      "de": "    if provas[0] != provas[1] or sorted(textos[0].split(\"\\n\")) != sorted(textos[1].split(\"\\n\")):",
+      "para": "    if provas[0] != provas[1]:",
+      "testes": ["tests.test_arquivar_historico.ArquivarProvas.test_sequencia_ou_conjunto_diferente_nada_muda"]
+    },
+    {
+      "id": "APE23",
+      "guarda": "E900.1417 --voltar com --ate recusa",
+      "arquivo": "bin/forge_check_provas.py",
+      "de": "    if voltar and ate:",
+      "para": "    if False:",
+      "testes": ["tests.test_arquivar_historico.ArquivarProvas.test_ate_e_voltar_fora_da_forma_recusam"]
+    },
+    {
+      "id": "APE24",
+      "guarda": "E900.1417 --provas com --ate não é --voltar com --ate",
+      "arquivo": "bin/forge_check_provas.py",
+      "de": "    if voltar and ate:",
+      "para": "    if ate:",
+      "testes": ["tests.test_arquivar_historico.ArquivarProvas.test_provas_mantem_sequencia_e_conjunto"]
+    },
+    {
+      "id": "APE25",
+      "guarda": "E900.1417 --ate fora da forma recusa",
+      "arquivo": "bin/forge_check_provas.py",
+      "de": "    if not voltar and not re.fullmatch(HORA_DO_ATE, ate or \"\"):",
+      "para": "    if not voltar and not re.match(HORA_DO_ATE, ate or \"\"):",
+      "testes": ["tests.test_arquivar_historico.ArquivarProvas.test_ate_e_voltar_fora_da_forma_recusam"]
+    },
+    {
+      "id": "APE26",
+      "guarda": "E900.1417 --voltar dispensa o --ate",
+      "arquivo": "bin/forge_check_provas.py",
+      "de": "    if not voltar and not re.fullmatch(HORA_DO_ATE, ate or \"\"):",
+      "para": "    if not re.fullmatch(HORA_DO_ATE, ate or \"\"):",
+      "testes": ["tests.test_arquivar_historico.ArquivarProvas.test_voltar_devolve_as_mesmas_provas"]
+    },
+    {
+      "id": "APE27",
+      "guarda": "E900.1417 --ate a menos de 3 dias recusa",
+      "arquivo": "bin/forge_check_provas.py",
+      "de": "datetime.timedelta(days=DIAS_NO_PEDIDO)",
+      "para": "datetime.timedelta(days=0)",
+      "testes": ["tests.test_arquivar_historico.ArquivarProvas.test_ate_a_menos_de_tres_dias_recusa"]
+    },
+    {
+      "id": "APE28",
+      "guarda": "E900.1417 a conta dos 3 dias não alcança o --voltar",
+      "arquivo": "bin/forge_check_provas.py",
+      "de": "    if not voltar and ate > (",
+      "para": "    if ate > (",
+      "testes": ["tests.test_arquivar_historico.ArquivarProvas.test_voltar_devolve_as_mesmas_provas"]
+    }
+  ]
+}
