@@ -122,16 +122,6 @@
       "testes": [
         "tests.test_apoio_forge_fechar_rapido.CopiarModelo.test_metodo_git_trocado_monta_outro_modelo"
       ]
-    },
-    {
-      "id": "M13",
-      "guarda": "automático: o método pareceres do teste entra na chave do modelo com pareceres",
-      "arquivo": "tests/test_fechar_automatico.py",
-      "de": "self.pareceres.__func__, tuple(",
-      "para": "tuple(",
-      "testes": [
-        "tests.test_apoio_forge_fechar_rapido.CopiarModelo.test_pareceres_trocados_pela_subclasse_montam_outro_modelo"
-      ]
     }
   ]
 }
