@@ -22,5 +22,17 @@
         "tests.test_arquivar_historico.ArquivarHistorico.test_hook_que_nao_carrega_da_none_e_nada_muda"
       ]
     }
+  ],
+  "isentas": [
+    {
+      "arquivo": "bin/forge-check",
+      "trecho": "(fd := abrir_o_arquivo(destino)) is None",
+      "motivo": "função movida para bin/forge_check_provas.py: a mesma condição, com o prefixo fc., tem mutante lá (v051-2 M11)"
+    },
+    {
+      "arquivo": "bin/forge-check",
+      "trecho": "(m := MARCA_DO_HISTORICO.match(linhas[i]))",
+      "motivo": "função movida para bin/forge_check_provas.py: a mesma condição, com o prefixo fc., tem mutante lá (v051-2 M7 e M8, v051-3 M17 e v051-4 M20)"
+    }
   ]
 }
