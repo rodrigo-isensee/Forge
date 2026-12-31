@@ -149,11 +149,21 @@ case "$1 $2" in
     cat "$ESTADO/suites" 2>/dev/null || echo 77
     exit 0 ;;
   "api repos/{owner}/{repo}/commits/"*"/statuses?"*)
-    # RB3 (v049 E1.2717): os statuses do head, o mais novo primeiro (statuses.json; o --jq do script roda de verdade); sem o arquivo, dois pareceres em success
+    # RB3 (v049 E1.2717): os statuses de um commit (statuses_<sha>.json, senão statuses.json; o --jq do script roda de verdade); sem os arquivos, os três
+    # pareceres aprovados pela conta `dona`
     [[ "$2" =~ ^repos/\{owner\}/\{repo\}/commits/[0-9a-f]{40}/statuses\?per_page=100$ ]] && [ "$3" = --jq ] || exit 64
     falha_n falha_statuses && { echo "HTTP 502" >&2; exit 1; }
-    if [ -f "$ESTADO/statuses.json" ]; then jq -r "$4" "$ESTADO/statuses.json"; else echo '[{"context":"parecer-review","state":"success"},{"context":"parecer-qa","state":"success"}]' | jq -r "$4"; fi
+    sha_st="${2#*/commits/}"; st="$ESTADO/statuses_${sha_st%%/*}.json"; [ -f "$st" ] || st="$ESTADO/statuses.json"
+    if [ -f "$st" ]; then jq -r "$4" "$st"; else
+      printf '{"state":"success","creator":{"login":"dona"},"created_at":"2026-12-18T10:00:00Z","description":"aprovado · sha256 x"}' \
+        | jq -c '[. + {context: ("parecer-review", "parecer-qa", "parecer-seguranca")}]' | jq -r "$4"
+    fi
     exit $? ;;
+  "api repos/{owner}/{repo}")
+    [ "${*:3}" = "--jq .owner.login" ] || exit 64
+    [ -f "$ESTADO/falha_dona" ] && exit 1
+    cat "$ESTADO/dona" 2>/dev/null || echo dona
+    exit 0 ;;
   "api repos/{owner}/{repo}/commits/"*"/pulls?"*)
     # volta 1 (A1): os PRs do sha como commits/<sha>/pulls os devolve (JSON em pulls.json, o --jq do script roda de verdade); sem o arquivo, nenhum PR (o número do PR servido pelo falso varia por teste; os casos com PRs escrevem pulls.json)
     # volta 2 (A2 do QA de c8f9e0d): como a plataforma, commits/<sha>/pulls NÃO devolve PR fechado sem merge (sonda: PR 1546, fechado, devolve 0);

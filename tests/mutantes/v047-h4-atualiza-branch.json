@@ -6,8 +6,8 @@
       "id": "M1",
       "guarda": "H4: só melhoria/* recebe o merge da base; fora dela segue sem trazer (E8)",
       "arquivo": "bin/forge-fechar",
-      "de": "  case \"$ref\" in\n    melhoria/*)\n      if [ \"$trazida\" = 0 ]",
-      "para": "  case \"$ref\" in\n    *)\n      if [ \"$trazida\" = 0 ]",
+      "de": "  case \"$ref\" in\n    melhoria/*)\n      if [ \"$trazida$automatico\" = 00 ]",
+      "para": "  case \"$ref\" in\n    *)\n      if [ \"$trazida$automatico\" = 00 ]",
       "testes": [
         "tests.test_fechar_base_andou.Teste.test_e8_fora_de_melhoria_e_o_mesmo_nenhuma_branch_recebe_o_merge"
       ]
@@ -16,8 +16,8 @@
       "id": "M2",
       "guarda": "H4: um merge da base por cadeia (a cadeia recomeçada, com --trazida, não traz de novo)",
       "arquivo": "bin/forge-fechar",
-      "de": "      if [ \"$trazida\" = 0 ]; then",
-      "para": "      if true; then",
+      "de": "      if [ \"$trazida$automatico\" = 00 ]; then",
+      "para": "      if [ \"$automatico\" = 0 ]; then",
       "testes": [
         "tests.test_fechar_base_andou.Teste.test_h4_com_trazida_nao_traz_a_base_de_novo"
       ]

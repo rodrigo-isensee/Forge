@@ -53,7 +53,10 @@
 # cadeia inteira e o merge preso ao head; a opção só acrescenta, depois do passo 3, a conferência de que o PR é elegível: melhoria/* da develop, aberto
 # (não rascunho), do próprio repositório, de autor que não é bot, sem o rótulo nem a citação afrouxa-regra no título e sem mudar arquivo do portão
 # (MANUAIS_AUTOMATICO). Qualquer outro caso (ou leitura que falha) para com código 1 e nada mesclado: vai ao merge manual, sem a opção. Não combina com
-# --promover, --corte, --laco, --lote, --limpar nem --esperar-rotulo. A opção não afrouxa nada: sem ela o caminho é o de sempre.
+# --promover, --corte, --lote, --limpar nem --esperar-rotulo. Só roda com ~/.forge-contrib/mescla-automatica dizendo `ligada` (o botão do dono; apagar
+# desliga), pede os três pareceres publicados e aprovados pela conta dona, um por vez, não traz a base, não limpa (sai 3) e grava uma linha por junção
+# em ~/.forge-contrib/mescla-automatica.log. Com --laco, sem pedido nem --ref, percorre os PRs abertos para a develop (desligada: sai 0 sem fazer nada).
+# A opção não afrouxa nada: sem ela o caminho é o de sempre.
 # --sem-limpar: faz o merge e pula o passo 7: imprime os comandos da limpeza pendente (o `--limpar` primeiro, que confere o sha; worktree, branch local se existe e branch remota) e sai com
 # código 3 (fechado, limpeza pendente). Incompatível com --limpar (erro de uso). Serve a quem prefere limpar depois (ou fora do sandbox).
 # --esperar-rotulo: em vez de parar quando o PR pede o rótulo do dono e ele não está aplicado, repete a leitura dos checks e do rótulo
@@ -414,8 +417,8 @@ fi
 if [ "$esperar_pareceres" = 1 ] && { [ "$lote$laco$corte$limpar" != 0000 ] || [ -n "$promover_sha" ]; }; then
   die "--esperar-pareceres é só do fechamento de um item na develop: não combina com --promover, --corte, --laco, --lote nem --limpar"
 fi
-if [ "$automatico" = 1 ] && { [ "$lote$laco$corte$limpar$esperar" != 00000 ] || [ -n "$promover_sha" ]; }; then
-  die "--disparo é só do fechamento de um item na develop: não combina com --promover, --corte, --laco, --lote, --limpar nem --esperar-rotulo (AUTOMATICO-ELEGIVEL)"
+if [ "$automatico" = 1 ] && { [ "$lote$corte$limpar$esperar" != 0000 ] || [ -n "$promover_sha" ]; }; then
+  die "--disparo é só do fechamento de um item na develop: não combina com --promover, --corte, --lote, --limpar nem --esperar-rotulo (AUTOMATICO-ELEGIVEL)"
 fi
 [ -n "$pedido" ] || die "informe o pedido (forge-fechar <pedido> --ref <branch>)"
 if [ -n "$promover_sha" ]; then
@@ -449,7 +452,8 @@ case "$base" in
   *) die "base fora do fluxo: $base (use origin/develop; a promoção à homolog é manual)" ;;
 esac
 if [ "$automatico" = 1 ]; then
-  case "$ref" in melhoria/*) ;; *) die "--disparo só vale para branch melhoria/* (AUTOMATICO-ELEGIVEL, RB8): $ref vai ao merge manual" ;; esac
+  case "$laco$ref" in 0melhoria/*|1laco) ;; *) die "--disparo só vale para branch melhoria/* (AUTOMATICO-ELEGIVEL, RB8): $ref vai ao merge manual" ;; esac
+  sem_limpar=1  # a junção automática não faz limpeza: imprime a pendente e sai com 3
 fi
 # faixa <nome> <valor> <mínimo> <máximo> <dígitos>: só inteiro decimal, no máximo <dígitos> dígitos (o tamanho vem antes do valor, para
 # número enorme não passar na comparação) e dentro da faixa; compara em base 10 (`08` vale 8). Devolve o valor normalizado em `faixa_valor`.
@@ -1922,9 +1926,15 @@ conferir_base() {
   fi
   n="$(git rev-list --count "$base_sha" --not "$remoto_sha")" || die "parou no passo 2b: não consegui contar os commits da base"
   msg="a base andou $n commit$([ "$n" = 1 ] || echo s) sem conflito com $ref"
+  # --disparo: nunca envia commit à branch de ninguém (o merge da base ainda pararia no RB6); com arquivo em comum com o que a base andou, vai à mão.
+  if [ "$automatico" = 1 ]; then
+    local comuns
+    comuns="$(arquivos_em_comum "$remoto_sha" "$base_sha" "$arvore_mt")" || die "parou no passo 2b: não comparei os arquivos de $ref com os que a base andou; nada foi mesclado"
+    [ -z "$comuns" ] || die "parou no passo 2b: a base andou em arquivo que o PR também muda ($(printf '%s' "$comuns" | tr '\n' ' ')); o --disparo não o junta, vai ao merge manual; nada foi mesclado"
+  fi
   case "$ref" in
     melhoria/*)
-      if [ "$trazida" = 0 ]; then
+      if [ "$trazida$automatico" = 00 ]; then
         # as recusas do passo 3 antecipadas: com mais de um PR aberto, um de fork ou um para outra base, o rótulo lido seria de outro PR
         printf '%s\n' "$lista" | awk -v b="$alvo" '$2=="OPEN" {n++; if ($3!=b || $5!="false") o=1} END {exit !(n>1 || o)}' \
           && die "parou no passo 2b: $msg, mas $ref tem mais de um PR aberto, um de fork ou um com base diferente de $alvo, e o rótulo lido seria de outro PR; nada foi enviado nem mesclado. Feche os outros (o fechamento só reusa um PR do próprio repositório para $alvo) e rode de novo"
@@ -2209,10 +2219,25 @@ pedido_da_branch() {
   [[ "$peds" =~ ^[A-Za-z0-9][A-Za-z0-9._-]{0,79}$ ]] || return 1
   printf '%s' "$peds"
 }
+# RB11, o botão do dono: a mescla automática só roda com o arquivo dizendo exatamente `ligada` (e a quebra de linha do echo), comum, sem link e do
+# próprio usuário; sem ele, ou de outro jeito, está desligada.
+# Desligar: rm ~/.forge-contrib/mescla-automatica. A linha de cada junção vai ao mesmo caminho com .log, e a trava global, com .trava.
+readonly INTERRUPTOR="${HOME:-/nonexistent}/.forge-contrib/mescla-automatica"
+ligada() { [ -n "$(find "$INTERRUPTOR" -prune -type f -user "$(id -u)" 2>/dev/null)" ] && cmp -s "$INTERRUPTOR" <(echo ligada); }
+exigir_ligada() { ligada || die "parou no passo $1: a mescla automática está DESLIGADA ($INTERRUPTOR não diz ligada); para ligar: echo ligada > $INTERRUPTOR; nada foi mesclado"; }
+buscar_a_base() {
+  git fetch -q --no-tags origin "+refs/heads/$alvo:refs/remotes/origin/$alvo" >/dev/null 2>&1 || die "parou no --disparo: não busquei a $alvo no origin; nada foi mesclado"
+}
+# fora <motivo>: no --laco --disparo, o PR que fica de fora diz por quê (n e br são os do laço); sem o --disparo, a saída de sempre.
+fora() { [ "$automatico" = 0 ] || echo "PR #$n ($br): $1; fica de fora."; }
 # fechar_laco (INTEGRADOR-EM-LACO): o aviso de PR parado, a escolha dos aprovados e os grupos pelo --lote; não volta (ver o cabeçalho).
 fechar_laco() {
   local lista n br mergeable ruins data seg ped arqs g rc rc_laco=0 grupo_arqs="" agora
   local -a aprovados=() grupo=() grupos=() itens=() cmd=()
+  if [ "$automatico" = 1 ]; then
+    if ! ligada; then echo "mescla automática DESLIGADA ($INTERRUPTOR não diz ligada): nada a fazer; para ligar: echo ligada > $INTERRUPTOR"; exit 0; fi
+    buscar_a_base
+  fi
   passo C1 "PRs abertos para a $alvo: aviso do parado há mais de 2 h e escolha dos que têm os pareceres aprovados"
   lista="$(ler "$gh" pr list --base "$alvo" --state open --limit 100 --json number,headRefName,isCrossRepository,mergeable,statusCheckRollup --jq "$JQ_LACO")" \
     || die "parou no passo C1: não consegui ler os PRs abertos para a $alvo (nada foi mesclado)"
@@ -2224,18 +2249,20 @@ fechar_laco() {
       if [ -z "$seg" ] || [ $((agora - seg)) -gt 7200 ]; then
         echo "aviso: PR #$n ($br) parado: $([ "$mergeable" = CONFLICTING ] && echo "em conflito" || echo "vermelho") e sem commit há mais de 2 h (último: ${data:-desconhecido}); trabalhe nele ou corte o item e reabra menor (decisão do dono de 24/11)" >&2
       fi
+      fora "$([ "$mergeable" = CONFLICTING ] && echo "em conflito com a $alvo" || echo "check vermelho")"
       continue
     fi
-    case "$br" in melhoria/*) ;; *) continue ;; esac
+    case "$br" in melhoria/*) ;; *) fora "a branch não é melhoria/*"; continue ;; esac
     git check-ref-format --branch "$br" >/dev/null 2>&1 || continue
     if ! git fetch -q --no-tags origin "+refs/heads/$br:refs/remotes/origin/$br" >/dev/null 2>&1; then echo "aviso: PR #$n: não busquei $br; fica para a próxima volta." >&2; continue; fi
     if ! ped="$(pedido_da_branch "$br")"; then echo "PR #$n ($br): sem um pedido só nos briefs da branch (C0-3); fica de fora."; continue; fi
     if ! "$check" pr "$ped" --ref "refs/remotes/origin/$br" --base "$base" >/dev/null 2>&1; then echo "PR #$n ($br): pareceres do pedido $ped não aprovados no head ($check pr $ped --ref origin/$br); fica de fora."; continue; fi
     aprovados+=("$ped:$br")
   done <<<"$lista"
+  local por_grupo=3; [ "$automatico" = 0 ] || por_grupo=1  # o --disparo fecha um item por vez (RB7), nunca em lote
   for g in "${aprovados[@]}"; do
     arqs="$(git diff --name-only --no-renames "$base...refs/remotes/origin/${g#*:}")" || { echo "aviso: não li o diff de ${g#*:} contra $base; fica para a próxima volta." >&2; continue; }
-    if [ "${#grupo[@]}" -ge 3 ] || awk 'NR == FNR {if (NF) d[$0] = 1; next} ($0 in d) {c = 1} END {exit !c}' <(printf '%s\n' "$grupo_arqs") <(printf '%s\n' "$arqs"); then
+    if [ "${#grupo[@]}" -ge "$por_grupo" ] || awk 'NR == FNR {if (NF) d[$0] = 1; next} ($0 in d) {c = 1} END {exit !c}' <(printf '%s\n' "$grupo_arqs") <(printf '%s\n' "$arqs"); then
       grupos+=("${grupo[*]}"); grupo=() grupo_arqs=""
     fi
     grupo+=("$g") grupo_arqs="$grupo_arqs$arqs"$'\n'
@@ -2246,8 +2273,10 @@ fechar_laco() {
     read -ra itens <<<"$g"
     if [ "${#itens[@]}" = 1 ]; then cmd=("$item_cmd" "${itens[0]%%:*}" --ref "${itens[0]#*:}"); else cmd=("$item_cmd" --lote "${itens[@]}"); fi
     cmd+=(--base "$base" --espera "$espera" --espera-ci "$espera_ci")
+    [ "$automatico" = 0 ] || cmd+=(--disparo)
     echo "grupo: ${itens[*]}"
     if [ "$seco" = 1 ]; then echo "  rodaria: forge-fechar ${cmd[*]:1}"; continue; fi
+    [ "$automatico" = 0 ] || buscar_a_base  # a junção anterior andou a base, e o passo 2b para com ela velha
     rc=0
     "${cmd[@]}" || rc=$?
     case "$rc" in
@@ -2259,6 +2288,7 @@ fechar_laco() {
   done
   echo "Laço: ${#grupos[@]} grupo(s), código $rc_laco."
   # CORTE-PELO-CONTADOR (D4): a volta sem pendência confere o corte da versão (marca, promoção e PR da main) pelo --corte.
+  [ "$automatico" = 0 ] || exit "$rc_laco"  # o disparo só junta na develop: o corte da versão fica com quem roda o laço sem ele
   if [ "$seco" = 1 ]; then echo "  rodaria: forge-fechar --corte --base $base"; elif [ "$rc_laco" = 0 ]; then
     "$item_cmd" --corte --base "$base" --espera "$espera" --espera-ci "$espera_ci" || rc_laco=$?
   fi
@@ -3122,19 +3152,42 @@ fi
 branch_criada=""  # passou do passo 2: a branch criada fica (o merge e a limpeza a usam)
 # AUTOMATICO-ELEGIVEL (v049 E1.2694, RB4 e RB8): além da PROTEGIDOS da catraca (lida de tests/catraca.py, sem cópia aqui), os caminhos do portão que ela não lista.
 readonly MANUAIS_AUTOMATICO=(.github/ hooks/ .claude-plugin/ bin/forge-fechar scripts/promover-homolog.py tests/config.json docs/regras/ docs/security/aceites/)
-# pareceres_do_head: o status mais novo de cada parecer-* do head (a API devolve o mais novo primeiro), uma linha "contexto estado" por contexto.
-pareceres_do_head() {
-  ler "$gh" api "repos/{owner}/{repo}/commits/$remoto_sha/statuses?per_page=100" --jq '[.[] | select(.context | startswith("parecer-"))] | group_by(.context) | .[] | first | "\(.context) \(.state)"'
+# exigir_pareceres <frase da leitura que falha> (RB3): o parecer-review, o parecer-qa e o parecer-seguranca têm, cada um, o status mais novo DA CONTA
+# DONA do repositório em success e com a descrição de `aprovado`. O `publicar` grava o status no commit revisado, não no head: lê o commit: de cada
+# parecer do RB6 e todo commit dele ao head (que o RB6 já provou serem só de parecer). Empate no segundo com um reprovado não aprova. Qualquer outro
+# parecer-* da conta dona (o parecer-devops) com o mais novo fora de aprovado também para.
+exigir_pareceres() {
+  local dona v c commits="" um lidos="" aprovados ruins
+  dona="$(ler "$gh" api "repos/{owner}/{repo}" --jq .owner.login)" || die "$1 (conta dona não lida; RB3); nada foi mesclado"
+  [[ "$dona" =~ ^[A-Za-z0-9-]+$ ]] || die "$1 (conta dona não lida; RB3); nada foi mesclado"
+  for v in $(printf '%s' "$commits_pareceres" | awk '{print $2}'); do
+    um="$(git rev-list "$v..$remoto_sha")" || die "$1 (não listei os commits de $v ao head; RB3); nada foi mesclado"
+    commits+="$v"$'\n'"$um"$'\n'
+  done
+  for c in $(printf '%s' "$commits" | LC_ALL=C sort -u); do
+    um="$(ler "$gh" api "repos/{owner}/{repo}/commits/$c/statuses?per_page=100" --jq '.[] | select(.context | startswith("parecer-")) | [.created_at, .context, .state, (.creator.login // "-"), ((.description // "") | split(" ")[0] // "-")] | @tsv')" \
+      || die "$1 (status do commit ${c:0:12}; RB3); nada foi mesclado"
+    lidos+="$um"$'\n'
+  done
+  aprovados="$(printf '%s' "$lidos" | awk -F'\t' -v d="$dona" 'NF >= 5 && tolower($4) == tolower(d) {ok = ($3 == "success" && $5 == "aprovado")
+    if (!($2 in t) || $1 > t[$2]) {t[$2] = $1; v[$2] = ok} else if ($1 == t[$2] && !ok) v[$2] = 0} END {for (c in v) print (v[c] ? "" : "!") c}')"
+  ruins="$(sed -n 's/^!//p' <<<"$aprovados" | LC_ALL=C sort | paste -sd, -)"
+  [ -z "$ruins" ] || die "${1%%:*}: o $ruins publicado não está aprovado pela conta $dona (RB3); nada foi mesclado (vai ao merge manual)"
+  for c in parecer-review parecer-qa parecer-seguranca; do
+    grep -qx "$c" <<<"$aprovados" || die "${1%%:*}: o $c publicado não está aprovado pela conta $dona (RB3); nada foi mesclado (vai ao merge manual)"
+  done
 }
 # reler_no_merge (--disparo, RB3, v049 E1.2717): logo antes do merge do passo 6, relê o que decidiu a elegibilidade e para sem merge se algo mudou:
 # rodada do head em qualquer status diferente de completed (CA6: um unlabeled enfileirado; waiting, pending e requested também), PR que voltou a rascunho, citação afrouxa-regra no título, no rótulo ou em item marcado do corpo (o
-# rótulo pedido e depois tirado) e o status mais novo de cada parecer-* diferente do lido no 3c. Leitura que falha também para (falha fechada).
+# rótulo pedido e depois tirado), rodada mais nova terminada sem sucesso, $alvo que andou desde o 2b (o arquivo em comum e o CI dela só valem para a base
+# lida lá; a próxima volta do laço confere de novo), parecer-* fora de aprovado e botão desligado. Leitura que falha também para (falha fechada).
 reler_no_merge() {
-  local rodando cita rasc rots texto agora
+  local rodando cita rasc rots texto
   rodando="$(ler "$gh" api "repos/{owner}/{repo}/commits/$remoto_sha/check-runs?filter=latest&per_page=100" --jq '.check_runs[] | [.name, .id, .status, (.conclusion // "-")] | @tsv')" \
     || die "parou no passo 6: não reli as rodadas do head no instante do merge (RB3); nada foi mesclado"
   rodando="$(printf '%s\n' "$rodando" | awk -F'\t' '$3 != "completed" {print $1}')"
   [ -z "$rodando" ] || die "parou no passo 6: há rodada do head em andamento no instante do merge (RB3): $(printf '%s' "$rodando" | tr '\n' ' '); nada foi mesclado"
+  espera=0 checks_do_head_verdes 6 "$SECONDS" prova  # aqui não se espera: o que não está verde agora para
   cita="$(ler "$gh" pr view "$pr_n" --json title,isDraft,isCrossRepository,author --jq '"\(.isDraft) \(.isCrossRepository) \(.author.login) \(.author.is_bot) \(.title | ascii_downcase | contains("afrouxa-regra")) fim"')" \
     || die "parou no passo 6: não reli o título do PR no instante do merge (RB3); nada foi mesclado"
   read -r rasc _ _ _ cita _ <<<"$cita"
@@ -3145,8 +3198,9 @@ reler_no_merge() {
     && ! printf '%s\n' "$texto" | tail -n +2 | grep -qiE '^[[:space:]]*([-*+]|[0-9]+[.)])[[:space:]]+\[x\].*afrouxa-regra'; }; then
     die "parou no passo 6: no instante do merge o PR #$pr_n cita ou pede afrouxa-regra (título, rótulo ou item marcado); vai ao merge manual do dono (RB3); nada foi mesclado"
   fi
-  agora="$(pareceres_do_head)" || die "parou no passo 6: não reli os pareceres do head no instante do merge (RB3); nada foi mesclado"
-  [ "$agora" = "$snap_pareceres" ] || die "parou no passo 6: o status de um parecer-* mudou desde a elegibilidade (RB3); nada foi mesclado"
+  [ "$(remoto_exato "$alvo")" = "$base_2b" ] || die "parou no passo 6: a $alvo andou desde o passo 2b (ou não a reli); nada foi mesclado; rode de novo"
+  exigir_pareceres "parou no passo 6: não reli os pareceres publicados"
+  exigir_ligada 6  # o dono desliga no meio da espera e a junção em curso para
 }
 # parecer_aprovado_puro <pasta> (--disparo, RB5, v049 E1.2731): o parecer da pasta lido NO HEAD do PR, escolhido e lido pelo próprio forge-check ao lado (o `documentos`, o `validar_documento` e o `pareceres_divergentes`: só a raiz de
 # docs/<pasta>/, sem README nem _*, CRLF e brancos como ele, o mais novo por data e nome entre os de `branch:` igual a $ref e `pedido:` igual a $pedido). Só segue com `parecer: aprovado` único no frontmatter, sem aceite do dono
@@ -3220,6 +3274,12 @@ parecer_herda_so_parecer() {
 }
 elegivel_automatico() {
   local linha rascunho fork autor bot cita_afrouxa arqs rots pasta
+  exigir_ligada "3c"
+  # RB7: uma junção automática por vez na máquina; a trava é do descritor 9 e cai com o processo. A repetição (--repetida) já está sob a do pai.
+  if [ "$repetida" = 0 ]; then
+    { mkdir -p "${INTERRUPTOR%/*}" && exec 9>>"$INTERRUPTOR.trava" && python3 -I -c 'import fcntl; fcntl.flock(9, fcntl.LOCK_EX | fcntl.LOCK_NB)'; } 2>/dev/null \
+      || die "parou no passo 3c: outra junção automática em curso (ou não criei a trava $INTERRUPTOR.trava); uma por vez (RB7); nada foi mesclado"
+  fi
   linha="$(ler "$gh" pr view "$pr_n" --json title,isDraft,isCrossRepository,author --jq '"\(.isDraft) \(.isCrossRepository) \(.author.login) \(.author.is_bot) \(.title | ascii_downcase | contains("afrouxa-regra")) \(.title)"')" \
     || die "parou no passo 3c: não li o PR #$pr_n para a conferência do --disparo; nada foi mesclado (vai ao merge manual)"
   read -r rascunho fork autor bot cita_afrouxa _ <<<"$linha"
@@ -3243,10 +3303,10 @@ for a in (x for x in saida.split("\0") if x):
     if a.startswith(c.PROTEGIDOS + extras):
         print(a)' "$(dirname "$catraca")" "$PWD" "$base" "$remoto_sha" "$blob_catraca" "${MANUAIS_AUTOMATICO[@]}")" || die "parou no passo 3c: não li os arquivos do PR #$pr_n; nada foi mesclado"
   [ -z "$arqs" ] || die "parou no passo 3c: o PR #$pr_n muda arquivo do portão ou do disparo, que vai ao merge manual (RB4): $(printf '%s' "$arqs" | tr '\n' ' ')"
-  snap_pareceres="$(pareceres_do_head)" || die "parou no passo 3c: não li os pareceres do head; nada foi mesclado (vai ao merge manual)"
   commits_pareceres=""
   for pasta in reviews qa security; do parecer_aprovado_puro "$pasta"; done
   for pasta in reviews qa security; do parecer_herda_so_parecer "$pasta"; done
+  exigir_pareceres "parou no passo 3c: não li os pareceres publicados do PR"
   echo "automático: o PR #$pr_n é elegível; segue a cadeia de sempre"
 }
 
@@ -3493,6 +3553,12 @@ print(next(n.value.value for n in arvore.body if isinstance(n, ast.Assign) and i
   if ! { [ -n "$pr_merge" ] && [ "$pr_merge" != "-" ]; }; then die "parou no passo 6: o PR #$pr_n consta MERGED sem commit de merge; confira no GitHub"; fi
   echo "merge: $pr_merge"
   marcar_mesclado
+  # RB11: uma linha por junção que o próprio --disparo fez (a de outra sessão, mesclado_por, não entra).
+  if [ "$automatico" = 1 ] && [ -z "$mesclado_por" ]; then
+    checks_reg="$(printf '%s,' "${exigidos[@]#*/}")"
+    printf '%s pr=#%s head=%s merge=%s checks=%s\n' "$(date -u +%Y-%m-%dT%H:%M:%SZ)" "$pr_n" "$remoto_sha" "$pr_merge" "${checks_reg%,}" >> "$INTERRUPTOR.log" \
+      || echo "aviso: não gravei a linha da junção do PR #$pr_n em $INTERRUPTOR.log" >&2
+  fi
   subida_extra="MERGED ${pr_merge:0:7} ${remoto_sha:0:7}"
 fi
 

@@ -38,6 +38,14 @@ def parecer_texto(tipo, **campos):
     return "---\n" + "".join(f"{k}: {v}\n" for k, v in f.items() if v is not None) + "---\n# parecer\n"
 
 
+CONTEXTOS = ("parecer-review", "parecer-qa", "parecer-seguranca")
+
+
+def publicado(contexto, estado="success", hora="10:00"):
+    """O status que o `parecer publicar` da conta dona grava."""
+    return {"context": contexto, "state": estado, "creator": {"login": "dona"}, "created_at": f"2026-12-18T{hora}:00Z", "description": "aprovado · sha256 x"}
+
+
 class Automatico(unittest.TestCase):
     tearDown, git, fechar = base.Fechar.tearDown, base.Fechar.git, base.Fechar.fechar
     chamadas, merges = base.Fechar.chamadas, base.Fechar.merges
@@ -46,6 +54,9 @@ class Automatico(unittest.TestCase):
         """A base mais os três pareceres aprovados puros no head de melhoria/x (RB5 os lê de lá)."""
         base.Fechar.setUp(self)
         self.pareceres()
+        self.botao = self.tmp / ".forge-contrib" / "mescla-automatica"  # o HOME do ambiente de teste é o tmp
+        self.botao.parent.mkdir(parents=True, exist_ok=True)
+        self.botao.write_text("ligada\n")
 
     def pareceres(self, nome="x", **por_tipo):
         """Grava (e envia) os pareceres de docs/<pasta>/<nome>.md na melhoria/x; por_tipo: pasta -> texto, ou None para não ter o arquivo."""
@@ -91,7 +102,7 @@ class Automatico(unittest.TestCase):
     def test_pr_elegivel_mescla_pela_cadeia_completa_presa_ao_head(self):
         sha = self.git("rev-parse", "melhoria/x")
         r = self.rodar()
-        self.assertEqual(r.returncode, 0, r.stderr + r.stdout)
+        self.assertEqual(r.returncode, 3, r.stderr + r.stdout)  # 3: fechado, limpeza pendente (o --disparo não limpa)
         self.assertIn("é elegível", r.stdout)
         self.assertEqual(self.merges(), [f"gh pr merge melhoria/x --merge --match-head-commit {sha}"])
 
@@ -131,7 +142,9 @@ class Automatico(unittest.TestCase):
             with self.subTest(arquivo=arquivo):
                 self.setUp()
                 self.muda(arquivo)
-                self.parou(self.rodar(), arquivo)
+                r = self.rodar()
+                self.parou(r, arquivo)
+                self.assertIn("muda arquivo do portão", r.stderr)  # quem para é o RB4: o RB6 também cita o arquivo
 
     def test_renomear_arquivo_do_portao_tambem_para(self):
         self.git("switch", "-q", "develop")
@@ -163,7 +176,7 @@ class Automatico(unittest.TestCase):
         self.assertEqual(self.chamadas(), [])
 
     def test_nao_combina_com_promocao_lote_laco_corte_limpar_nem_esperar_rotulo(self):
-        casos = (["p1:melhoria/a", "p2:melhoria/b", "--lote"], ["--laco"], ["--corte"], ["p1", "--ref", "melhoria/x", "--limpar"],
+        casos = (["p1:melhoria/a", "p2:melhoria/b", "--lote"], ["--corte"], ["p1", "--ref", "melhoria/x", "--limpar"],
                  ["p1", "--ref", "melhoria/x", "--esperar-rotulo"], ["p1", "--promover", "a" * 40])
         for args in casos:
             with self.subTest(args=args):
@@ -181,7 +194,7 @@ class Automatico(unittest.TestCase):
         json_pr = {"title": "feat: b\n\nsó o corpo", "isDraft": False, "isCrossRepository": False, "author": {"login": "autor", "is_bot": False}}
         (self.estado / "automatico_json").write_text(json.dumps(json_pr), encoding="utf-8")
         r = self.rodar()
-        self.assertEqual(r.returncode, 0, r.stderr + r.stdout)
+        self.assertEqual(r.returncode, 3, r.stderr + r.stdout)
         self.assertIn("é elegível", r.stdout)
 
     def test_diff_que_nao_le_para_sem_merge(self):  # a leitura do diff decide o portão: falha fechada
@@ -251,24 +264,24 @@ class Automatico(unittest.TestCase):
     def test_corpo_que_so_menciona_o_rotulo_segue(self):
         self.depois("texto", "feat: b\nnão se aplica: afrouxa-regra\n- [ ] afrouxa-regra pedido\n")
         r = self.rodar()
-        self.assertEqual(r.returncode, 0, r.stderr + r.stdout)
+        self.assertEqual(r.returncode, 3, r.stderr + r.stdout)
         self.assertEqual(len(self.merges()), 1)
 
     def test_parecer_que_virou_failure_depois_da_elegibilidade_para(self):  # CA5
-        (self.estado / "statuses.json").write_text(json.dumps([{"context": "parecer-qa", "state": "success"}, {"context": "parecer-review", "state": "success"}]))
-        self.depois("statuses.json", json.dumps([{"context": "parecer-qa", "state": "failure"}, {"context": "parecer-qa", "state": "success"}, {"context": "parecer-review", "state": "success"}]))
-        self.parou6(self.rodar(), "parecer-*")
+        (self.estado / "statuses.json").write_text(json.dumps([publicado(c) for c in CONTEXTOS]))
+        self.depois("statuses.json", json.dumps([publicado("parecer-qa", "failure", "11:00"), *(publicado(c) for c in CONTEXTOS)]))
+        self.parou6(self.rodar(), "parecer-qa publicado não está aprovado")
 
-    def test_status_velho_atras_do_novo_nao_conta(self):  # o mais novo vem primeiro: um failure antigo atrás do success não muda o estado
-        antigo = [{"context": "parecer-qa", "state": "success"}, {"context": "parecer-qa", "state": "failure"}]
+    def test_status_velho_atras_do_novo_nao_conta(self):  # quem decide é a data: um failure antigo não vence o success mais novo
+        antigo = [*(publicado(c) for c in CONTEXTOS), publicado("parecer-qa", "failure", "09:00")]
         (self.estado / "statuses.json").write_text(json.dumps(antigo))
         r = self.rodar()
-        self.assertEqual(r.returncode, 0, r.stderr + r.stdout)
+        self.assertEqual(r.returncode, 3, r.stderr + r.stdout)
         self.assertEqual(len(self.merges()), 1)
 
     def test_estado_igual_no_instante_do_merge_mescla(self):
         r = self.rodar()
-        self.assertEqual(r.returncode, 0, r.stderr + r.stdout)
+        self.assertEqual(r.returncode, 3, r.stderr + r.stdout)
         self.assertEqual(len(self.merges()), 1)
 
     def test_leitura_dos_pareceres_que_falha_na_elegibilidade_para(self):
@@ -277,7 +290,7 @@ class Automatico(unittest.TestCase):
 
     def test_leitura_dos_pareceres_que_falha_no_instante_do_merge_para(self):
         self.depois("falha_statuses", "3\n")
-        self.parou6(self.rodar(), "não reli os pareceres")
+        self.parou6(self.rodar(), "não reli os pareceres publicados")
 
     def test_leitura_das_rodadas_que_falha_no_instante_do_merge_para(self):
         self.depois("falha_check_runs", "3\n")
@@ -384,7 +397,7 @@ class Automatico(unittest.TestCase):
     def test_aprovado_puro_mescla_e_aceite_nao_ou_ausente_passam(self):
         self.pareceres(qa=parecer_texto("qa", aceite_usuario=None, bugs_medios=None, bugs_baixos=None))
         r = self.rodar()
-        self.assertEqual(r.returncode, 0, r.stderr + r.stdout)
+        self.assertEqual(r.returncode, 3, r.stderr + r.stdout)
         self.assertEqual(len(self.merges()), 1)
 
     def test_sem_o_disparo_o_parecer_riscos_aceitos_segue_o_caminho_manual(self):
@@ -460,7 +473,7 @@ class Automatico(unittest.TestCase):
         antes = self.git("rev-parse", "melhoria/x~1")  # o commit: dos pareceres
         self.apos(("docs/devops/p1.md", "A: o nome do pedido\n"), ("docs/qa/x.md", parecer_texto("qa", commit=antes) + "M: o da branch\n"))
         r = self.rodar()
-        self.assertEqual(r.returncode, 0, r.stderr + r.stdout)
+        self.assertEqual(r.returncode, 3, r.stderr + r.stdout)
         self.assertEqual(len(self.merges()), 1)
 
     def test_commit_em_aceites_depois_do_parecer_para(self):  # CA10 (AT8): quem para é o RB4 (arquivo do portão), antes do RB6; a guarda do RB6 é provada pelos outros arquivos

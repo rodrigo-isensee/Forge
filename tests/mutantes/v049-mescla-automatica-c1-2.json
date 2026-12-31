@@ -47,8 +47,8 @@
       "id": "M13",
       "guarda": "o disparo só vale para melhoria/*",
       "arquivo": "bin/forge-fechar",
-      "de": "case \"$ref\" in melhoria/*) ;; *) die \"--disparo só",
-      "para": "case \"$ref\" in *) ;; *) die \"--disparo só",
+      "de": "0melhoria/*|1laco) ;;",
+      "para": "*) ;;",
       "testes": [
         "tests.test_fechar_automatico.Automatico.test_branch_fora_de_melhoria_recusa_antes_de_tudo"
       ]
@@ -57,8 +57,8 @@
       "id": "M14",
       "guarda": "o disparo não combina com --limpar",
       "arquivo": "bin/forge-fechar",
-      "de": "\"$lote$laco$corte$limpar$esperar\" != 00000",
-      "para": "\"$lote$laco$corte$esperar\" != 0000",
+      "de": "\"$lote$corte$limpar$esperar\" != 0000",
+      "para": "\"$lote$corte$esperar\" != 000",
       "testes": [
         "tests.test_fechar_automatico.Automatico.test_nao_combina_com_promocao_lote_laco_corte_limpar_nem_esperar_rotulo"
       ]
@@ -67,8 +67,8 @@
       "id": "M17",
       "guarda": "o disparo não combina com --esperar-rotulo",
       "arquivo": "bin/forge-fechar",
-      "de": "\"$lote$laco$corte$limpar$esperar\" != 00000",
-      "para": "\"$lote$laco$corte$limpar\" != 0000",
+      "de": "\"$lote$corte$limpar$esperar\" != 0000",
+      "para": "\"$lote$corte$limpar\" != 000",
       "testes": [
         "tests.test_fechar_automatico.Automatico.test_nao_combina_com_promocao_lote_laco_corte_limpar_nem_esperar_rotulo"
       ]
@@ -77,8 +77,8 @@
       "id": "M15",
       "guarda": "o disparo não combina com --promover",
       "arquivo": "bin/forge-fechar",
-      "de": "if [ \"$automatico\" = 1 ] && { [ \"$lote$laco$corte$limpar$esperar\" != 00000 ] || [ -n \"$promover_sha\" ]; }",
-      "para": "if [ \"$automatico\" = 1 ] && { [ \"$lote$laco$corte$limpar$esperar\" != 00000 ]; }",
+      "de": "if [ \"$automatico\" = 1 ] && { [ \"$lote$corte$limpar$esperar\" != 0000 ] || [ -n \"$promover_sha\" ]; }",
+      "para": "if [ \"$automatico\" = 1 ] && { [ \"$lote$corte$limpar$esperar\" != 0000 ]; }",
       "testes": [
         "tests.test_fechar_automatico.Automatico.test_nao_combina_com_promocao_lote_laco_corte_limpar_nem_esperar_rotulo"
       ]
