@@ -1,0 +1,2 @@
+### Adicionado
+- brief: a decisão do dono que leva o campo `itens: OP2, DC4` entra no brief que cita um desses itens no Entregar. O `forge-check brief gerar`, também na volta, põe a referência curta (arquivo, linha e início da decisão), e a conferência avisa, sem reprovar, quando ela falta. Só por ID inteiro; na dúvida, a decisão entra, e nenhuma que já entrava sai. O campo se grava no `--contexto` do `forge-check anotar --tipo decisao` (`bin/forge_decisao_ids.py`, SUG-DECISAO-COM-IDS-DE-ITENS, v052 E900.893 e E900.1244)
