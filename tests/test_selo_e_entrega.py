@@ -20,6 +20,8 @@ from ambiente_git import remoto_sem_manutencao, sem_manutencao  # noqa: E402
 from apoio_carregar import carregar  # noqa: E402
 from trocar_texto import trocar  # noqa: E402
 
+# o `origin_do_forge` lê o repositório do manifesto; o de dev/ anda junto no mapa (test_testes_tocados exige o mesmo plano para os dois)
+COBRE = (".claude-plugin/plugin.json", "dev/.claude-plugin/plugin.json")
 RAIZ = Path(__file__).resolve().parent.parent
 FORGE_CHECK = RAIZ / "bin" / "forge-check"
 HOOKS = RAIZ / "hooks"
@@ -576,6 +578,7 @@ class Entrega(Repositorio):
         self.assertEqual(fc.entregas_conferidas(self.pedido()), [head])
 
     TROCA = "a config desta cópia troca o endereço dos remotos (url.*.insteadOf) ou não se lê; nada gravado. Corrigir: "
+    AMBIENTE = "as variáveis GIT_CONFIG_* do ambiente levam o origin desta cópia a outro repositório; nada gravado. Corrigir: "
     OUTRO = "o endereço desta cópia não é o do projeto; nada gravado. Corrigir: "
 
     def test_copia_que_troca_enderecos_nao_grava(self):
@@ -618,6 +621,36 @@ class Entrega(Repositorio):
         self.origin_do_forge("git@github.com:{}.git")
         self.assert_cumpriu(head)
 
+    def no_ambiente(self, *pares):
+        """As duas formas de pôr os `pares` (chave, valor) na config do git pelo ambiente."""
+        yield "GIT_CONFIG_COUNT", {"GIT_CONFIG_COUNT": str(len(pares)), **{f"GIT_CONFIG_{nome}_{i}": v for i, par in enumerate(pares)
+                                                                             for nome, v in zip(("KEY", "VALUE"), par)}}
+        yield "GIT_CONFIG_PARAMETERS", {"GIT_CONFIG_PARAMETERS": " ".join(f"'{chave}={valor}'" for chave, valor in pares)}
+
+    def test_ambiente_que_leva_o_origin_a_outro_repositorio_nao_grava(self):
+        """E900.1379 (S1 e S2 da segurança): o `ls-remote` da gravação lê as `GIT_CONFIG_*`; sem elas, a mesma entrega cumpre."""
+        head = self.entregue_no_forge()
+        self.origin_do_forge()
+        local, url, limpo = str(self.tmp / "origem.git"), self.git("config", "remote.origin.url"), self.env
+        for sonda, pares in (("S1", [(f"url.{local}.insteadOf", url)]), ("S2", [("remote.origin.url", ""), ("remote.origin.url", local)])):
+            for forma, variaveis in self.no_ambiente(*pares):
+                with self.subTest(sonda, forma=forma):
+                    self.env = limpo | variaveis
+                    self.assert_nao_gravou(f"origin: {self.proj}: {self.AMBIENTE}")
+                    self.assertNotIn(local, self.conferir("--so-leitura")[1])  # o endereço lido não sai na mensagem
+        self.env = limpo
+        self.assert_cumpriu(head)
+
+    def test_ambiente_que_leva_ao_mesmo_repositorio_segue_passando(self):
+        """E900.1379: a sessão que troca o ssh pelo https do mesmo repositório é legítima."""
+        head = self.entregue_no_forge()
+        self.origin_do_forge("git@github.com:{}.git")
+        limpo = self.env
+        for forma, variaveis in self.no_ambiente(("url.https://github.com/.insteadOf", "git@github.com:")):
+            with self.subTest(forma):
+                self.env = limpo | variaveis
+                self.assert_cumpriu(head)
+
     def test_clone_da_area_com_outro_origin_nao_grava(self):
         """E900.1362: o clone em `<projeto>/.forge/wt/` tem de falar com o `origin` da cópia principal."""
         self.selado()
@@ -632,6 +665,7 @@ class Entrega(Repositorio):
         self.proj = clone  # as conferências passam a sair do clone
         outra = self.tmp / "outra.git"
         self.git_em(self.tmp, "clone", "-q", "--bare", str(self.tmp / "origem.git"), str(outra))
+        remoto_sem_manutencao(outra)
         self.git("remote", "set-url", "origin", str(outra))
         self.assert_nao_gravou(f"origin: {clone}: {self.OUTRO}copie o endereço do origin da cópia principal")
         self.git("remote", "set-url", "origin", "../../../../origem.git")  # o mesmo repositório, pelo caminho relativo
@@ -676,8 +710,8 @@ class Entrega(Repositorio):
         quem confere (a cópia do autor é clone); o D2 local não roda: com o PR em outro head, ou o CI vermelho no head, a entrega não
         cumpre nem é gravada; com o CI concluído e verde no head (a `catraca`, fora da linha do CI, vermelha), cumpre. O `origin` é o
         do Forge (E900.1362), que a config do usuário leva ao repositório local."""
-        self.origin_do_forge()
         self.selado(arquivos="bin/app, docs/notas/, .claude-plugin/")
+        self.origin_do_forge()  # depois do selo: o `brief gerar` lê a develop sem a config do usuário, no endereço real
         self.gravar(".claude-plugin/plugin.json", "{}\n")
         head = self.entregar(".claude-plugin")
         self.git("switch", "-q", "--detach")

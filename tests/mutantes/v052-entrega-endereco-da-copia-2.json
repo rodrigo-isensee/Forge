@@ -31,6 +31,46 @@
       "testes": [
         "tests.test_selo_e_entrega.Entrega.test_forge_com_origin_de_outro_repositorio_nao_grava"
       ]
+    },
+    {
+      "id": "M20",
+      "guarda": "desvio_do_origin: o ambiente que leva a outro repositório recusa",
+      "arquivo": "bin/forge_pareceres.py",
+      "de": "elif do_ambiente != certo:",
+      "para": "elif False:",
+      "testes": [
+        "tests.test_selo_e_entrega.Entrega.test_ambiente_que_leva_o_origin_a_outro_repositorio_nao_grava"
+      ]
+    },
+    {
+      "id": "M21",
+      "guarda": "desvio_do_origin: o ambiente que leva ao mesmo repositório passa",
+      "arquivo": "bin/forge_pareceres.py",
+      "de": "elif do_ambiente != certo:",
+      "para": "elif True:",
+      "testes": [
+        "tests.test_selo_e_entrega.Entrega.test_ambiente_que_leva_ao_mesmo_repositorio_segue_passando"
+      ]
+    },
+    {
+      "id": "M22",
+      "guarda": "endereco_com_o_ambiente: as GIT_CONFIG_* de quem chama entram na leitura",
+      "arquivo": "bin/forge_pareceres.py",
+      "de": "env=env | do_git | {\"GIT_CONFIG_GLOBAL\": os.devnull, \"GIT_CONFIG_NOSYSTEM\": \"1\"})\n    return comparavel",
+      "para": "env=env | {\"GIT_CONFIG_GLOBAL\": os.devnull, \"GIT_CONFIG_NOSYSTEM\": \"1\"})\n    return comparavel",
+      "testes": [
+        "tests.test_selo_e_entrega.Entrega.test_ambiente_que_leva_o_origin_a_outro_repositorio_nao_grava"
+      ]
+    },
+    {
+      "id": "M23",
+      "guarda": "endereco_com_o_ambiente: a config do usuário fica de fora",
+      "arquivo": "bin/forge_pareceres.py",
+      "de": "env=env | do_git | {\"GIT_CONFIG_GLOBAL\": os.devnull, \"GIT_CONFIG_NOSYSTEM\": \"1\"})\n    return comparavel",
+      "para": "env=env | do_git | {\"GIT_CONFIG_NOSYSTEM\": \"1\"})\n    return comparavel",
+      "testes": [
+        "tests.test_selo_e_entrega.Entrega.test_ambiente_que_leva_ao_mesmo_repositorio_segue_passando"
+      ]
     }
   ]
 }

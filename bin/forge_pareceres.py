@@ -509,9 +509,24 @@ def por_escopo(raiz, neutro, padrao, env, prazo):
 
 
 def endereco_do_origin(copia):
-    """O repositório do `origin` da `copia`, comparável com o de outra: (host, dono, repo) nas formas de `REMOTO` (https e ssh dão o
-    mesmo), a pasta real no `origin` local (o relativo parte da cópia) ou o texto; sem `origin`, vazio."""
-    url = git_lido(copia, "remote", "get-url", "origin")[1].strip()
+    """O repositório do `origin` pela config da `copia`, na forma de `comparavel`."""
+    return comparavel(copia, git_lido(copia, "remote", "get-url", "origin")[1].strip())
+
+
+def endereco_com_o_ambiente(copia, env):
+    """O repositório do `origin` com as `GIT_CONFIG_*` de quem chama, que o `ls-remote` da gravação também lê: um `insteadOf` ou um
+    `remote.origin.url` delas o troca. A config do usuário e a do sistema ficam de fora, e com elas o `safe.directory`: o `*` o repõe
+    só nesta leitura, que não roda programa nem usa a rede."""
+    do_git = {k: v for k, v in os.environ.items() if k.startswith("GIT_CONFIG_")}
+    lido = subprocess.run(["git", "-C", copia, *SEM_CONFIG_DA_COPIA, "-c", "safe.directory=*", "remote", "get-url", "origin"],
+                          capture_output=True, text=True, errors="surrogateescape", timeout=30, stdin=subprocess.DEVNULL,
+                          env=env | do_git | {"GIT_CONFIG_GLOBAL": os.devnull, "GIT_CONFIG_NOSYSTEM": "1"})
+    return comparavel(copia, lido.stdout.strip())
+
+
+def comparavel(copia, url):
+    """A `url` lida na `copia`, comparável com a de outra: (host, dono, repo) nas formas de `REMOTO` (https e ssh dão o mesmo), a
+    pasta real no `origin` local (o relativo parte da cópia) ou o texto; sem `origin`, vazio."""
     pasta = os.path.join(copia, url)
     return repositorio_da_url(url) or (os.path.realpath(pasta) if url and os.path.isdir(pasta) else url)
 
@@ -524,9 +539,9 @@ def repositorio_da_url(url):
 
 def desvio_do_origin(copias, principal, forge):
     """E900.1362: [(cópia, por que o `origin` dela não serve de prova do envio)]; vazia, todas falam com o repositório do projeto. A
-    config da cópia (também por `include`) não troca endereço: `url.*.insteadOf` só vale na do usuário. No Forge, o `origin` é o
-    `repository` do manifesto do plugin que roda; no projeto, o da cópia `principal`. O endereço lido não sai na mensagem: pode
-    trazer senha."""
+    config da cópia (também por `include`) não troca endereço: `url.*.insteadOf` só vale na do usuário e, nas `GIT_CONFIG_*` do
+    ambiente, se leva ao mesmo repositório (E900.1379). No Forge, o `origin` é o `repository` do manifesto do plugin que
+    roda; no projeto, o da cópia `principal`. O endereço lido não sai na mensagem: pode trazer senha."""
     env = {k: v for k, v in os.environ.items() if not k.startswith("GIT_")}
     if forge:
         url = json.loads((Path(__file__).resolve().parent.parent / ".claude-plugin" / "plugin.json").read_text(encoding="utf-8"))["repository"]
@@ -537,6 +552,7 @@ def desvio_do_origin(copias, principal, forge):
     for copia in dict.fromkeys(str(c) for c in copias if c):
         try:
             lidas = por_escopo(copia, SEM_CONFIG_DA_COPIA, TROCA_DE_ENDERECO, env, 30)
+            do_ambiente = endereco_com_o_ambiente(copia, env)
         except (OSError, subprocess.TimeoutExpired):
             lidas = None
         if lidas is None or lidas[1]:
@@ -545,6 +561,10 @@ def desvio_do_origin(copias, principal, forge):
                             "dela, grave-a na sua (git config --global)"))
         elif endereco_do_origin(copia) != certo:
             desvios.append((copia, f"o endereço desta cópia não é o do projeto; nada gravado. Corrigir: {correcao}"))
+        elif do_ambiente != certo:
+            desvios.append((copia, "as variáveis GIT_CONFIG_* do ambiente levam o origin desta cópia a outro repositório; nada gravado. "
+                            "Corrigir: tire delas o url.*.insteadOf ou o remote.origin.url (veja com git config --show-origin "
+                            "--get-regexp '^(url|remote)[.]') e confira de novo"))
     return desvios
 
 
