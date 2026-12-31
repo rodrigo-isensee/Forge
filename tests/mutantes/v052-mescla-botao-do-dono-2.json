@@ -30,8 +30,8 @@
       "id": "BD20",
       "guarda": "o destino não conta como origem quando o botão já está na pasta",
       "arquivo": "hooks/conformidade.py",
-      "de": "            if a != alvo:\n                origem",
-      "para": "            if True:\n                origem",
+      "de": "                if a != candidato:\n                    origem",
+      "para": "                if True:\n                    origem",
       "testes": ["tests.test_mescla_botao_do_dono.ComOBotaoNoDisco.test_apagar_pelo_curinga_e_curinga_de_outros_seguem_livres"]
     },
     {

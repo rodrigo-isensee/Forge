@@ -60,10 +60,66 @@
     },
     {
       "id": "BD54",
-      "guarda": "a opção do destino, quando existe, troca o destino lido",
+      "guarda": "a opção do destino entra entre os destinos conferidos",
       "arquivo": "hooks/conformidade.py",
       "de": "if opcao := re.fullmatch(OPCAO_DO_DESTINO, a):",
       "para": "if (opcao := re.fullmatch(OPCAO_DO_DESTINO, a)) and False:",
+      "testes": ["tests.test_mescla_botao_do_dono.BotaoDoDono.test_copia_para_a_pasta_recusa"]
+    },
+    {
+      "id": "BD55",
+      "guarda": "a leitura até o último fechamento pega o sinal sem par",
+      "arquivo": "hooks/conformidade.py",
+      "de": "achou = achou or re.search(r\"\\w{3}\", ate_o_fim) and glob_casa(ate_o_fim, NOME_DO_BOTAO)",
+      "para": "achou = achou or False",
+      "testes": ["tests.test_mescla_botao_do_dono.BotaoDoDono.test_valor_que_o_hook_nao_sabe_recusa"]
+    },
+    {
+      "id": "BD56",
+      "guarda": "a leitura até o último fechamento só conta com a parte fixa",
+      "arquivo": "hooks/conformidade.py",
+      "de": "achou or re.search(r\"\\w{3}\", ate_o_fim) and glob_casa(",
+      "para": "achou or glob_casa(",
+      "testes": ["tests.test_mescla_botao_do_dono.BotaoDoDono.test_ler_apagar_e_o_resto_seguem_livres"]
+    },
+    {
+      "id": "BD57",
+      "guarda": "a leitura até o último fechamento só conta se o nome pode ser o do botão",
+      "arquivo": "hooks/conformidade.py",
+      "de": "ate_o_fim) and glob_casa(ate_o_fim, NOME_DO_BOTAO)",
+      "para": "ate_o_fim)",
+      "testes": ["tests.test_mescla_botao_do_dono.BotaoDoDono.test_ler_apagar_e_o_resto_seguem_livres"]
+    },
+    {
+      "id": "BD58",
+      "guarda": "a leitura até o último fechamento não substitui a outra",
+      "arquivo": "hooks/conformidade.py",
+      "de": "achou = achou or re.search(r\"\\w{3}\", ate_o_fim)",
+      "para": "achou = False or re.search(r\"\\w{3}\", ate_o_fim)",
+      "testes": ["tests.test_mescla_botao_do_dono.BotaoDoDono.test_valor_que_o_hook_nao_sabe_recusa"]
+    },
+    {
+      "id": "BD59",
+      "guarda": "o índice antes do valor padrão não esconde o nome",
+      "arquivo": "hooks/conformidade.py",
+      "de": "(?:\\[[^\\]]*\\])?[^-{{}}]*-)",
+      "para": "[^-{{}}]*-)",
+      "testes": ["tests.test_mescla_botao_do_dono.BotaoDoDono.test_valor_que_o_hook_nao_sabe_recusa"]
+    },
+    {
+      "id": "BD60",
+      "guarda": "a última palavra é conferida mesmo com uma opção antes",
+      "arquivo": "hooks/conformidade.py",
+      "de": "else [alvo, ultima]",
+      "para": "else [alvo]",
+      "testes": ["tests.test_mescla_botao_do_dono.BotaoDoDono.test_copia_para_a_pasta_recusa"]
+    },
+    {
+      "id": "BD61",
+      "guarda": "a opção seguinte não apaga o destino já achado",
+      "arquivo": "hooks/conformidade.py",
+      "de": "candidatos.append(opcao[1] or opcao[2] or \"\".join(args[i + 1:i + 2]))",
+      "para": "candidatos = [opcao[1] or opcao[2] or \"\".join(args[i + 1:i + 2])]",
       "testes": ["tests.test_mescla_botao_do_dono.BotaoDoDono.test_copia_para_a_pasta_recusa"]
     }
   ]

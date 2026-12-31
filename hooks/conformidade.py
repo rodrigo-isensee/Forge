@@ -566,11 +566,13 @@ NOME_DO_BOTAO = "mescla-automatica"
 BOTAO_DO_DONO = ("R-CONFORMIDADE", f"o botão da junção automática ({NOME_DO_BOTAO}) só o dono liga",
                  "peça ao dono (R-DECISAO); ler e apagar com rm seguem livres")
 # Em texto (compila só no uso: custo do corpus). O `-` do valor padrão (`${x:-nome}`, `${x-nome}`) não é parte do nome; a
-# âncora é o `${`, nunca a chave sozinha, que é a lista do bash (`{nome,x}`).
-BOTAO_NO_TEXTO = rf"(?:(?<![\w.-])|\$\{{[^-{{}}]*-){NOME_DO_BOTAO}(?![\w.-])"
+# âncora é o `${`, nunca a chave sozinha, que é a lista do bash (`{nome,x}`); o índice (`${x[-1]:-nome}`) pode ter `-`.
+BOTAO_NO_TEXTO = rf"(?:(?<![\w.-])|\$\{{[^-{{}}\[]*(?:\[[^\]]*\])?[^-{{}}]*-){NOME_DO_BOTAO}(?![\w.-])"
 # O que só o bash resolve, lido como `*`: cada pedaço até o próprio fechamento, do mais interno para fora (`checar_botao`
 # repete a troca); a crase sem aspas chega partida no espaço, sem a que fecha.
 PEDACO_OPACO = r"\$?(?:\([^()]*\)|\{[^{}]*\})|\$(?:\w+|[@*])|`[^`]*(?:`|$)"
+# A outra leitura, até o último fechamento: o sinal sem par entre aspas (`$(basename ')/x')`) engana a de cima.
+PEDACO_ATE_O_FIM = r"\$(?:\(.*\)|\{.*\}|\w+)|`.*`|`.*|\{.*\}"
 # O `-t` do `cp` e do `install`, junto de outras letras ou colado à pasta (menos depois da letra que leva valor), e o
 # `--target-directory` abreviado: o grupo é a pasta colada.
 OPCAO_DO_DESTINO = r"-[^-Sgmo]*?t(.*)|--t[a-z-]*(?:=(.*))?"
@@ -2512,7 +2514,8 @@ class Guarda:
         """MESCLA-AUTOMATICA-DEVELOP: recusa o `caminho` cujo nome, escrito ou resolvido (`alvos`: link, `..`), é o do botão.
         O curinga conta quando o botão está na pasta (sem ele, o bash grava o nome com o curinga). O nome com variável,
         substituição ou chaves conta quando pode ser o do botão e a parte fixa o identifica (três caracteres de palavra
-        seguidos); abaixo disso (`$f`, `$a-$b`), quando a linha cita o botão."""
+        seguidos); abaixo disso (`$f`, `$a-$b`), quando a linha cita o botão. Recusa se uma das duas leituras do pedaço
+        opaco casar; a que vai até o último fechamento só com a parte fixa, porque junta dois valores num só."""
         nome = Path(caminho).name
         achou = NOME_DO_BOTAO in (nome, *(a.name for a in alvos)) or CURINGA.search(nome) and glob_casa(
             nome, NOME_DO_BOTAO) and any(os.path.lexists(a.parent / NOME_DO_BOTAO) for a in alvos)
@@ -2523,26 +2526,30 @@ class Guarda:
             padrao = re.sub(r"[*$].*[(){}].*", "*", padrao.rsplit("/", 1)[-1])  # sem par (`$(echo ")" x)`): opaco até o fim
             achou = glob_casa(padrao, NOME_DO_BOTAO) and (
                 re.search(r"\w{3}", padrao) or re.search(BOTAO_NO_TEXTO, re.sub(r"[\"'\\]", "", self.linha)))
+            ate_o_fim = re.sub(PEDACO_ATE_O_FIM, "*", caminho).rsplit("/", 1)[-1]
+            achou = achou or re.search(r"\w{3}", ate_o_fim) and glob_casa(ate_o_fim, NOME_DO_BOTAO)
         if achou:
             self.barrar(*BOTAO_DO_DONO)
 
     def botao_pela_origem(self, prog, args, alvo, pasta):
         """O `cp`, o `install` e o `rsync` para a pasta do botão (ou para destino que o hook não sabe) dão ao arquivo novo o
         nome da origem; o conteúdo de uma pasta (`cp -r x/. <pasta>`) conta se o botão está nela. O destino do `cp` e do
-        `install` pode vir na opção (`OPCAO_DO_DESTINO`); no `rsync`, `-t` é a data, e o destino é a última palavra."""
-        if prog == "rsync":
-            alvo = next((a for a in reversed(args) if not a.startswith("-")), alvo)
+        `install` pode vir na opção (`OPCAO_DO_DESTINO`); no `rsync`, `-t` é a data, e o destino é a última palavra. A
+        palavra que só parece a opção (depois do `--`, valor do `-S`) não esconde o destino: confere todos os candidatos."""
+        ultima = next((a for a in reversed(args) if not a.startswith("-")), alvo)
+        candidatos = [ultima] if prog == "rsync" else [alvo, ultima]
         for i, a in enumerate(args if prog in ("cp", "install") else ()):
             if opcao := re.fullmatch(OPCAO_DO_DESTINO, a):
-                alvo = opcao[1] or opcao[2] or "".join(args[i + 1:i + 2])
-        destino = self.expandir(alvo, pasta)
-        if not VARIAVEL.search(destino) and self.resolver(destino, pasta) != contrib():
-            return
-        for a in args:
-            if a != alvo:
-                origem = self.resolver(self.expandir(a, pasta), pasta)
-                dentro = origem / NOME_DO_BOTAO
-                self.checar_botao(a, [origem, dentro] if os.path.lexists(dentro) else [origem])
+                candidatos.append(opcao[1] or opcao[2] or "".join(args[i + 1:i + 2]))
+        for candidato in dict.fromkeys(candidatos):
+            destino = self.expandir(candidato, pasta)
+            if not VARIAVEL.search(destino) and self.resolver(destino, pasta) != contrib():
+                continue
+            for a in args:
+                if a != candidato:
+                    origem = self.resolver(self.expandir(a, pasta), pasta)
+                    dentro = origem / NOME_DO_BOTAO
+                    self.checar_botao(a, [origem, dentro] if os.path.lexists(dentro) else [origem])
 
     def checar_escrita(self, caminho, pasta, parecer_conta=True, pela_ferramenta=False, apaga=False):
         """Na dúvida, recusa: o que vem depois de uma substituição (`$(git rev-parse --show-toplevel)/docs/reviews/x`) é

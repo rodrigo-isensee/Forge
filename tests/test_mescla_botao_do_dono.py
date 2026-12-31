@@ -84,6 +84,10 @@ PARA_A_PASTA = {  # o destino é a pasta, e o nome vem da origem
     "rsync-rt": "rsync -rt {fora}/cheia/ ~/.forge-contrib",  # no rsync, o `-t` é a data, não o destino
     "rsync-t-separado": "rsync -r -t {fora}/cheia/ ~/.forge-contrib",
     "rsync-opcao-no-fim": "rsync -r -t {fora}/cheia/ ~/.forge-contrib --delete",
+    # a palavra que só parece a opção (origem depois do `--`, valor do `-S`) não esconde o destino
+    "cp-origem-que-parece-a-opcao": "cp -r -- {fora}/cheia/. -tx ~/.forge-contrib",
+    "cp-sufixo-que-parece-a-opcao": "cp -r -S -t {fora}/cheia/. ~/.forge-contrib",
+    "cp-rt-e-sufixo-que-parece-a-opcao": "cp -rt ~/.forge-contrib {fora}/cheia/. -S -tx",
 }
 OPACOS = {  # o hook não sabe o valor: fecha quando o nome pode ser o do botão
     "variavel-inteira": f"f={BOTAO}; echo ligada > $f",
@@ -101,6 +105,12 @@ OPACOS = {  # o hook não sabe o valor: fecha quando o nome pode ser o do botão
     "subshell-na-substituicao": "touch ~/.forge-contrib/mescla-$( (echo automatica) )",
     "substituicao-dentro-de-outra-com-barra": 'touch "$HOME/.forge-contrib/mescla-$(basename $(dirname /a/b)/automatica)"',
     "parentese-entre-aspas": "touch \"$HOME/.forge-contrib/mescla-$(echo ')' automatica)\"",
+    "pasta-e-substituicao-dentro-de-outra-com-barra":
+        "touch \"$(echo ~/.forge-contrib)/mescla-$(basename $(dirname /a/b)/automatica)\"",
+    "pasta-e-parentese-entre-aspas": "touch \"$(echo ~/.forge-contrib)/mescla-$(echo ')' automatica)\"",
+    "parentese-sem-par-e-barra":"touch \"$HOME/.forge-contrib/mescla-$(basename ')/automatica')\"",
+    "parentese-sem-par-antes-do-fim-fixo": "touch \"$HOME/.forge-contrib/$(basename '(/mescla')-automatica\"",
+    "chave-sem-par-e-barra": "x='}/automatica'; touch \"$HOME/.forge-contrib/mescla-${x#'}'/}\"",
     "nome-em-chaves":f"touch ~/.forge-contrib/{{{NOME},x}}",
     "nome-no-valor-padrao": f"echo x > ~/.forge-contrib/${{x:-{NOME}}}",
     "nome-no-valor-padrao-sem-dois-pontos": f"echo x > ~/.forge-contrib/${{x-{NOME}}}",
@@ -108,6 +118,7 @@ OPACOS = {  # o hook não sabe o valor: fecha quando o nome pode ser o do botão
     "nome-no-valor-alternativo": f"x=1; echo x > ~/.forge-contrib/${{x:+{NOME}}}",
     "nome-no-valor-padrao-com-aspas": f"echo x > ~/.forge-contrib/${{x:-'{NOME}'}}",
     "nome-no-valor-padrao-do-parametro": f"n=${{1:-{NOME}}}; echo x > ~/.forge-contrib/$n",
+    "nome-no-valor-padrao-do-elemento": f"echo x > ~/.forge-contrib/${{x[-1]:-{NOME}}}",
     "funcao-que-repassa": f'f(){{ touch "$@"; }}; f {BOTAO}',
     "funcao-que-repassa-numa-palavra": f'f(){{ touch "$*"; }}; f {BOTAO}',
     "parametros-da-linha": f"set -- {BOTAO}; touch $@",
@@ -157,9 +168,16 @@ SEM_O_MOTIVO = {  # outra regra pode recusar (o registro de autoria, o destino q
     "valor-e-letra": 'echo k > "{fora}/${n}a"',
     "parametros-sem-citar-o-botao": 'f(){ touch "$@"; }; f {fora}/a',
     "outro-nome-no-valor-padrao": f"echo x > {{fora}}/${{x:-v052-{NOME}}}",
+    "outro-nome-no-valor-padrao-do-elemento": f"echo x > {{fora}}/${{x[-1]:-v052-{NOME}}}",
+    "le-o-botao-e-grava-outro-nome": f"cat {BOTAO}; echo x > {{fora}}/${{a}}-nota-${{b}}",
+    "cp-rt-do-conteudo-da-pasta-do-botao": "cp -rt {fora}/vazia ~/.forge-contrib/.",
     "cp-rt-de-outra-pasta": "cp -rt ~/.forge-contrib {fora}/vazia/.",
     "cp-rt-para-fora": "cp -rt {fora}/vazia {fora}/cheia/.",
     "rsync-t-para-fora": "rsync -r -t ~/.forge-contrib/ {fora}/vazia",
+    # o destino, fora da pasta da máquina, já tem um arquivo com o nome: a origem não é lida como destino
+    "rsync-t-para-fora-com-o-nome": "rsync -r -t ~/.forge-contrib/ {fora}/cheia",
+    "rsync-rt-para-fora-com-o-nome": "rsync -rt ~/.forge-contrib/ {fora}/cheia",
+    "cp-sufixo-para-fora-com-o-nome": "cp -r -S.t ~/.forge-contrib/. {fora}/cheia",
 }
 
 
