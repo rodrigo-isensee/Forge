@@ -191,6 +191,18 @@ class SlugViraOPedidoDosPareceres(Base):
         self.assertNotIn("review: sem parecer para o pedido `x`", saida)
         self.assertNotIn("review: sem parecer para o pedido `exemplo`", saida)
 
+    def test_o_comando_que_o_selar_imprime_acha_os_pareceres_do_pedido(self):
+        """SELAR-PR-NOME-PEDIDO (v052 E900.1243): o `brief selar` imprime o slug da branch; rodado como saiu, lê os pareceres do pedido."""
+        self.entregar()
+        self.parecer("docs/reviews/x.md", "exemplo")
+        self.git("push", "-q", "origin", "melhoria/x")
+        cabecalho = f"Pedido: exemplo\nBranch: melhoria/x   Base: develop   Base-sha: {'a' * 40}\nEtapa: pr\n\n## Objetivo\nX.\n"
+        [(linha, reprova)] = fc.linha_do_comando_pr(cabecalho)
+        self.assertFalse(reprova)
+        _, saida = self.rodar(*linha.removeprefix("etapa: comando forge-check ").split())
+        self.assertIn('pr: slug "x" -> pedido "exemplo"', saida)
+        self.assertNotIn("review: sem parecer", saida)
+
     def test_ajuda_diz_que_o_slug_vale(self):
         rc, saida = self.rodar("pr", "--help")
         self.assertEqual(rc, 0, saida)
