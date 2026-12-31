@@ -934,7 +934,7 @@ def _itens_da_lista(no, apagados):
 
 
 def _afirma(no):
-    return isinstance(no, ast.Assert) or isinstance(no, ast.Call) and _nome(no.func).startswith("assert")
+    return isinstance(no, ast.Assert) or _nome(getattr(no, "func", None)).startswith("assert")
 
 
 def itens_percorridos(arvore, apagados=frozenset()):
@@ -962,9 +962,9 @@ def itens_percorridos(arvore, apagados=frozenset()):
 def regra_itens_de_lista(raiz, b, h):
     """Barra o item que saiu das listas que alimentam teste num módulo tocado, mesmo com item novo no lugar. Movido no mesmo módulo
     passa; o módulo que saiu vale pelos módulos novos. Sai sem o rótulo só o item que é um arquivo apagado (não renomeado) no PR."""
-    modulos = [a for a in alterados(raiz, b, h) if a.endswith(".py") and a != "tests/catraca.py"]  # fora de tests/: não lido
-    cod, saida = git(raiz, "diff", "-M", "-l0", "--diff-filter=D", "--name-only", "-z", b, h) if modulos else (0, "")
-    if cod:
+    modulos = [a for a in alterados(raiz, b, h) if a != "tests/catraca.py" and a.endswith(".py")]  # fora de tests/: não lido
+    falhou, saida = git(raiz, "diff", "-M", "-l0", "--diff-filter=D", "--name-only", "-z", b, h)
+    if falhou:
         raise ErroDeDiff(msg_diff(b, h))
     apagados, lados = frozenset(saida.split("\0")) - {""}, []
     for ref in (b, h):
