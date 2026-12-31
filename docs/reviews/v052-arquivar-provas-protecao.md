@@ -3,58 +3,48 @@ tipo: review
 contrato: 1
 pedido: v052
 branch: melhoria/v052-arquivar-provas-protecao
-commit: ed7a5c10146b5ee7b5d2daa72f5aefa6b4ab5f9b
+commit: 88493b2d2630a1270d3d0c6f2fcfc5494d87f01a
 parecer: aprovado
 revisor: forge:tech-lead
-data: 2026-12-30
+data: 2026-12-31
 ---
-# Review: v052, a guarda da parte arquivada do registro (E900.1275, PR 2025)
-
-## Achados
-- A1 (recomendado) hooks/conformidade.py:1848 · reproduzido: selo novo depois de VT, FF, FS, NEL, U+2028 ou U+2029 passa no Edit e no Write, e o `forge-check` o conta (lê por `splitlines`). A `develop` já deixa passar. Correção: trocar o `replace` do CR por juntar o `splitlines()` com LF.
-- A2 (recomendado) hooks/conformidade.py:65 · reproduzido: em pedido CRLF com a referência, o Write que só acrescenta nota é recusado como referência escrita à mão, porque o `.*$` leva o CR do fim. Correção: no lugar do `.*$`, ir até o CR ou o LF. Nenhum dos 686 registros de hoje tem CR.
+# Review: v052, a guarda da parte arquivada do registro (E900.1399, PR 2025, volta 1)
 
 ## Sondas
 
 ## Parecer
-**Aprovado.** A parte arquivada e a linha de referência recebem as mesmas recusas do pedido, e a guarda vê a linha escondida por CR solto, que é o que a etapa pedia.
+**Aprovado.** Os dois achados do review anterior fecharam, e a conta das linhas protegidas passou a existir num lugar só. Nenhum achado novo.
 
-afrouxamento real: não. Contra a `develop`, nenhuma recusa some: o caminho aceito só cresce, as formas protegidas só ganham a da referência, e a conta antiga das linhas continua inteira, com a leitura do CR somada a ela.
+afrouxamento real: não. Contra a `develop`, toda linha que a guarda contava continua contada com a mesma chave; a volta só acrescenta uma segunda leitura e a forma da referência. Uma diferença que recusava antes ainda recusa.
 
-O rótulo é pedido porque o PR muda um arquivo de controle, não porque afrouxe. Risco: o hook recusar uma edição legítima do registro, como no A2.
+O rótulo é pedido porque o PR muda um arquivo de controle, não porque afrouxe.
 
-- ci: ed7a5c10146b5ee7b5d2daa72f5aefa6b4ab5f9b verde
+- ci: 88493b2d2630a1270d3d0c6f2fcfc5494d87f01a verde
 
-### As mesmas recusas, sem copiar a regra
-- As três guardas da edição (tirar, escrever prova, escrever decisão) usam um só reconhecedor de caminho, que serve o pedido e a parte. A forma da referência também é uma só, usada nas duas listas de linhas.
-- No Bash, a pasta `arquivo` entra na função que já listava os pedidos. Sondas além do teste, todas recusadas na parte: `cd` seguido de `rm`, `git rm`, `git checkout` da pasta, `tee`, `truncate`, NotebookEdit e caminho com `..`.
-- `rm` e `mv` com curinga passam, no pedido e na parte: a paridade se mantém, e o limite não é deste PR.
+### Delta lido
+De ed7a5c10146b5ee7b5d2daa72f5aefa6b4ab5f9b até o commit revisado, pelo `forge-check parecer delta`: `hooks/conformidade.py`, `docs/hooks.md`, `tests/test_partes_protegidas.py` e três specs de mutação. O que veio da `develop` ficou fora.
 
-### As duas leituras de `linhas_de_portao`
-Cada leitura tem a sua chave, então uma linha que some numa não compensa a que nasce na outra. A primeira é a da `develop`, sem mudança: a segunda só pode acrescentar recusa.
+### Achados do review anterior
+| Achado | Situação | Como fechou |
+|---|---|---|
+| A1, `hooks/conformidade.py:1848`, outros separadores de linha | fechado | a segunda leitura junta com LF o `splitlines()` do texto, a quebra dos leitores; o teste gera um caso por separador, no pedido e na parte, para escrever e para tirar |
+| A2, `hooks/conformidade.py:65`, pedido CRLF com a referência | fechado | a forma da referência para antes do CR ou do LF; o teste passa a escrita idêntica e a que só anota, e recusa a referência forjada |
 
-### Outros separadores de linha (A1)
-| Separador antes do selo | `develop` | Este head | Com a correção |
-|---|---|---|---|
-| LF, no pedido | recusa | recusa | recusa |
-| CR | passa | recusa | recusa |
-| VT, FF, FS, NEL, U+2028, U+2029 | passa | passa | recusa |
-| espaço (não é quebra) | passa | passa | passa |
+### A conta num lugar só
+- `linhas_da_forma` é a única função que conta as linhas de uma forma. `linhas_de_portao` (linha acrescentada) e `linhas_protegidas` (linha tirada) só a chamam, cada uma com a sua forma.
+- A busca no hook não acha outra contagem dessas duas formas. A decisão do dono segue com o predicado próprio, que já lia pelo `splitlines()` e não mudou.
+- O `arquivar-historico` do `forge-check` usa a forma protegida do hook para saber o que fica no pedido. A mudança só alcança ali o fim da linha de referência, que continua coberta.
 
-Não bloqueia no review: a etapa pedia o CR, o buraco é anterior e este PR não o aumenta. O registro do pedido já deixou o peso dele para a segurança, na E900.1277. O texto do PR diz que a conta usa a mesma quebra de quem lê; hoje isso vale para LF e CR.
+### Por que nenhuma recusa da `develop` some
+- **Primeira leitura:** é a da `develop`, sobre o texto como está. A forma nova entra como alternativa no fim da expressão, então não toma o lugar das antigas.
+- **Segunda leitura:** tem chave própria. Uma linha que some numa leitura não é compensada pela que nasce na outra.
+- **Contra o envio anterior:** a referência deixou de incluir o CR do fim. É a correção do A2: some só a recusa por diferença de CR no fim da linha. Conteúdo depois de um CR no meio continua visto pela segunda leitura.
 
-### `acrescenta_linha_de_portao` fora da `SEM_PROVA`
-Correto e necessário: o caminho saiu da função, a varredura não a acha mais, e a lista não aceita nome que sobra. A função compara o arquivo com a edição e não procura prova, então não precisa do leitor das partes. A varredura passou aqui (3 testes).
+### Testes e mutantes
+- `tests/test_partes_protegidas.py` e `tests/test_portao_pelo_resultado.py`: 16 testes verdes aqui.
+- As duas guardas novas têm mutante declarado (M1278A e M1278B), e os da leitura anterior acompanham o texto novo. As oito specs do diff estão verdes no CI; não as rodei aqui.
+- A isenção declarada na spec é correta: a condição mudou de função, e dois mutantes a provam no lugar novo.
+- Tamanho: 73 linhas de código num arquivo, dentro do teto.
 
-### Os 13 mutantes com teste curto
-Continuam morrendo, cada um pelo teste que a spec declara.
-- **Prova:** o job dessa spec está verde em 1m06s. A ferramenta roda só os testes declarados e dá verde apenas se todos os mutantes morrem; teste pulado ou sobrevivente reprova.
-- **Leitura:** conferi cada troca contra o teste dela. Todas invertem uma condição que o teste curto exercita, e os dois da guarda do pedido exigem a mensagem dessa guarda, não a de outra.
-- Nenhum saiu da spec nem virou equivalente. O tempo caiu porque módulos inteiros deixaram de rodar.
-
-Não rodei a mutação: vale a do CI.
-
-### Testes
-- `tests/test_partes_protegidas.py` e `tests/test_portao_pelo_resultado.py`: 14 testes verdes aqui.
-- Tamanho: 63 linhas de código num arquivo, dentro do teto.
-- A suíte e a mutação são as do CI. No PR, só está pendente o check que espera o parecer.
+### Limite desta revisão
+Uma comparação sorteada entre a `develop`, o envio anterior e este head foi preparada e não rodou: o hook recusou o comando, e não a refiz por outro caminho. A conclusão sobre afrouxamento vem da leitura acima e dos testes; os números sorteados do texto do PR são do autor, não conferidos aqui.
