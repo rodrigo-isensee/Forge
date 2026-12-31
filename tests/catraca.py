@@ -7,7 +7,7 @@ Modos (`--modo`): `regras` (padrão), `pr-texto` (corpo do PR em $PR_BODY, com o
 Exceção única das regras (menos `R-CUSTO`, que só tem `custo_permitido`): rótulo `afrouxa-regra` aplicado pelo `dono` (de tests/config.json da base) depois do
 último push, ou cujos arquivos protegidos (VIGIADOS_DO_ROTULO e forma compilada: mesmo blob e modo) e a piora dos testes não
 mudaram desde o rótulo (P9), ou cujo diff efetivo (merge-base, fora dos pareceres dos pedidos desta branch) não mudou desde ele, e
-cujas violações já existiam no head rotulado. Na promoção (PROMOCOES), também vale o rótulo do dono já posto num PR mesclado
+cujas violações já existiam no head rotulado. Título mudado depois do rótulo pede o rótulo de novo. Na promoção (PROMOCOES), também vale o rótulo do dono já posto num PR mesclado
 em base..head, só para as violações "mudança em <arquivo>" cujo arquivo tem o mesmo blob e modo do head rotulado (S-16). Com squash
 (develop → homolog) o head rotulado vem de `refs/pull/<n>/head`, buscado num namespace próprio (`refs/catraca/pull/<n>`), e vale
 o mesmo arquivo no merge e no head rotulado no lugar da ancestralidade (S-16-PROMOCAO-DEVELOP); qualquer falha vale como sem rótulo.
@@ -1685,6 +1685,17 @@ def rotulo_liberado(eventos, dono, ultimo_push):
     return bool(ultimo) and instante(ultimo["created_at"]) > instante(ultimo_push)
 
 
+def titulo_mudou_depois_do_rotulo(eventos, dono):
+    """True se há troca de título (`renamed`, de qualquer conta) no instante do rótulo vigente do dono ou depois dele: o título diz
+    quais regras o rótulo libera (I2312-0237 e I2312-0258). Título devolvido também conta, e a hora igual não prova a ordem."""
+    if eventos is None:
+        return False
+    rotulo = rotulo_do_dono(eventos, dono)
+    if not rotulo:
+        return False
+    return any(e.get("event") == "renamed" and instante(e["created_at"]) >= instante(rotulo["created_at"]) for e in eventos)
+
+
 def commit_do_rotulo(eventos, execucoes, numero, dono):
     """SHA do head do PR no instante em que o dono aplicou o rótulo; None se não der para saber com segurança.
 
@@ -3035,7 +3046,11 @@ def _main(a):
                 avisos.append(msg_nao_declarada(liberaveis - declaradas, liberaveis))
             custo += [x for x in viol if x.split(":", 1)[0] not in declaradas]  # regra não declarada no título
             dono, liberado, falhas = cfg.get("dono"), None, []  # E47.6: consulta sem resposta tira a espera do rótulo
-            if not custo and eventos is not None:
+            renomeado = titulo_mudou_depois_do_rotulo(eventos, dono)
+            if renomeado:
+                avisos.append(msg("R-CONFORMIDADE", f"o título do PR mudou depois do rótulo `{ROTULO}`, que deixou de valer", "o título diz ao dono "
+                                  "quais regras o rótulo libera", "confira o título e peça ao dono para tirar o rótulo e pôr de novo", ADR))
+            if not custo and eventos is not None and not renomeado:
                 if push and rotulo_liberado(eventos, dono, push):
                     liberado = "aplicado depois do último push"
                 else:
@@ -3057,6 +3072,9 @@ def _main(a):
                 motivo = "só há mudança em arquivo protegido" if so_protegido else f"o título declara `[{ROTULO}`"
                 if fonte is None or fonte.pr_atual() is None:
                     falhas.append("o PR")
+                if not falhas and renomeado:
+                    return espera(f"{motivo} e o título do PR mudou depois do rótulo do dono: acerte o título antes e peça ao dono "
+                                  "que tire o rótulo e o ponha de novo", viol)
                 if not falhas:
                     cedo = rotulo_do_dono(eventos, dono)  # I-261: o rótulo do dono anterior ao head nunca vale; a espera diz por quê
                     return espera(f"{motivo} e o rótulo do dono, posto em {cedo['created_at']}, é anterior ao último push ou à primeira "
