@@ -4,6 +4,7 @@ v052 E900.1030).
 O sinal vai a um forge-copia de verdade, preso num servidor local que nunca responde ou num programa falso. Só repositórios, pastas e
 processos do próprio teste."""
 import contextlib
+import itertools
 import os
 import pty
 import shlex
@@ -383,17 +384,18 @@ class NoProcesso(unittest.TestCase):
         grupo.assert_not_called()
 
     def test_o_sinal_no_meio_da_abertura_ainda_acha_o_comando(self):
-        """O sinal chega antes de o filho dizer o número: a parada o espera, e ele não fica."""
-        for abre in ("m.ler(['sleep', '300'])", "m.com_teto(['sleep', '300'], 60)"):
-            with self.subTest(abre=abre):
+        """O sinal chega antes de o filho dizer o número: a parada o espera, e ele não fica. Entre o número e o exec, o filho ainda tem o
+        tratador da ferramenta e pode sair por outro sinal ou código (o `depois` segura essa hora): só o 0 seria o comando ido até o fim."""
+        for abre, depois in itertools.product(("m.ler(['sleep', '300'])", "m.com_teto(['sleep', '300'], 60)"), ("pass", "time.sleep(0.5)")):
+            with self.subTest(abre=abre, depois=depois):
                 r = self.roteiro(f"""abrir, criados = subprocess.Popen, []
 def popen(cmd, preexec_fn=None, **mais):
     def antes():
+        os.kill(os.getppid(), signal.SIGTERM)  # do filho: nunca antes de ele existir
         time.sleep(0.5)
         preexec_fn()
-    signal.setitimer(signal.ITIMER_REAL, 0.2)
+        {depois}
     return abrir(cmd, preexec_fn=antes, **mais)
-signal.signal(signal.SIGALRM, lambda *_: signal.raise_signal(signal.SIGTERM))
 dar = os.killpg
 def killpg(pid, sinal):
     criados.append(pid)
@@ -403,7 +405,7 @@ with m.parada():
     try:
         {abre}
     finally:
-        print(len(criados) > 0 and os.waitid(os.P_PID, criados[0], os.WEXITED).si_status in (signal.SIGTERM, signal.SIGKILL), flush=True)
+        print(len(criados) > 0 and os.waitid(os.P_PID, criados[0], os.WEXITED).si_status != 0, flush=True)
 """)
                 self.assertEqual((r.returncode, r.stdout), (-signal.SIGTERM, "True\n"), r.stderr)
 
