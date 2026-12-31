@@ -86,8 +86,8 @@
       "id": "M41",
       "guarda": "caminhos_montados: percorre a árvore toda",
       "arquivo": "bin/forge-testes",
-      "de": "    while fila:\n        no = fila.pop()\n        solto",
-      "para": "    while False:\n        no = fila.pop()\n        solto",
+      "de": "    while nos:",
+      "para": "    while False:",
       "testes": ["tests.test_testes_plano_fixtures.PlanoDaFixture.test_as_formas_de_montar_o_caminho"]
     },
     {
@@ -110,16 +110,16 @@
       "id": "M44",
       "guarda": "caminhos_montados: o solto não vira caminho",
       "arquivo": "bin/forge-testes",
-      "de": "caminho = None if solto else padrao_do_caminho(no, nomes)",
-      "para": "caminho = None if False else padrao_do_caminho(no, nomes)",
+      "de": "montado = None if solto else padrao_do_caminho(no, nomes)",
+      "para": "montado = None if False else padrao_do_caminho(no, nomes)",
       "testes": ["tests.test_testes_plano_fixtures.PlanoDaFixture.test_quem_nao_le_a_fixture_fica_fora"]
     },
     {
       "id": "M45",
       "guarda": "caminhos_montados: a expressão inteira conta",
       "arquivo": "bin/forge-testes",
-      "de": "        if caminho is None:\n            fila += ast",
-      "para": "        if True:\n            fila += ast",
+      "de": "        if montado is None:",
+      "para": "        if True:",
       "testes": ["tests.test_testes_plano_fixtures.PlanoDaFixture.test_as_formas_de_montar_o_caminho"]
     }
   ]

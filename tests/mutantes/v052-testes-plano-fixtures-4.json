@@ -38,8 +38,8 @@
       "id": "M49",
       "guarda": "leitores_das_fixtures: a pasta com nome de módulo não é lida",
       "arquivo": "bin/forge-testes",
-      "de": "for p in (raiz / \"tests\").glob(\"*.py\") if p.is_file()}\n    textos = {**apoios",
-      "para": "for p in (raiz / \"tests\").glob(\"*.py\") if True}\n    textos = {**apoios",
+      "de": "    arquivos = [p for p in (raiz / \"tests\").glob(\"*.py\") if p.is_file()]",
+      "para": "    arquivos = [p for p in (raiz / \"tests\").glob(\"*.py\") if True]",
       "testes": ["tests.test_testes_plano_fixtures.PlanoDaFixture.test_pasta_com_nome_de_modulo_nao_derruba_o_plano"]
     },
     {
@@ -78,8 +78,8 @@
       "id": "M54",
       "guarda": "leitores_das_fixtures: o apoio que importa outro apoio também leva",
       "arquivo": "bin/forge-testes",
-      "de": "        while fila:\n            apoio_lido",
-      "para": "        while False:\n            apoio_lido",
+      "de": "        while apoios:",
+      "para": "        while False:",
       "testes": ["tests.test_testes_plano_fixtures.PlanoDaFixture.test_apoio_que_le_leva_quem_o_importa_e_para_no_modulo_de_teste"]
     },
     {
@@ -94,8 +94,8 @@
       "id": "M56",
       "guarda": "leitores_das_fixtures: o fecho para no módulo de teste",
       "arquivo": "bin/forge-testes",
-      "de": "            fila |= novos - set(testes)",
-      "para": "            fila |= novos",
+      "de": "            apoios |= novos - set(testes)",
+      "para": "            apoios |= novos",
       "testes": ["tests.test_testes_plano_fixtures.PlanoDaFixture.test_apoio_que_le_leva_quem_o_importa_e_para_no_modulo_de_teste"]
     }
   ]

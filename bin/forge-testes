@@ -851,15 +851,15 @@ def nomes_de_caminho(modulo, arvores, prontos):
 
 def caminhos_montados(arvore, nomes):
     """Os caminhos das expressões inteiras do módulo: a parte de uma expressão maior, o texto solto e o nome que o recebe não contam."""
-    achados, fila = set(), [arvore]
-    while fila:
-        no = fila.pop()
+    achados, nos = set(), [arvore]
+    while nos:
+        no = nos.pop()
         solto = isinstance(no, (ast.Constant, ast.JoinedStr)) or isinstance(getattr(no, "ctx", None), ast.Store)
-        caminho = None if solto else padrao_do_caminho(no, nomes)
-        if caminho is None:
-            fila += ast.iter_child_nodes(no)
+        montado = None if solto else padrao_do_caminho(no, nomes)
+        if montado is None:
+            nos += ast.iter_child_nodes(no)
         else:
-            achados.add(caminho)
+            achados.add(montado)
     return achados
 
 
@@ -871,8 +871,8 @@ def leitores_das_fixtures(caminhos, raiz=Path(".")):
     if not fixtures:
         return {}
     testes, arvores, lidos = textos_dos_testes(raiz), {}, {}
-    apoios = {p.stem: p.read_text(encoding="utf-8", errors="replace") for p in (raiz / "tests").glob("*.py") if p.is_file()}
-    textos = {**apoios, **testes}
+    arquivos = [p for p in (raiz / "tests").glob("*.py") if p.is_file()]
+    textos = {**{p.stem: p.read_text(encoding="utf-8", errors="replace") for p in arquivos}, **testes}
     for modulo, texto in textos.items():
         try:
             arvores[modulo] = ast.parse(texto)
@@ -886,12 +886,12 @@ def leitores_das_fixtures(caminhos, raiz=Path(".")):
         pasta = fixture.split("/")[:2]
         leem = {m for m, montados in lidos.items() if montados is None or any(
             c.split("/")[:2] == pasta and (fnmatch.fnmatchcase(fixture, c) or fixture.startswith(c + "/")) for c in montados)}
-        fila = leem - set(testes)
-        while fila:
-            apoio_lido = fila.pop()
+        apoios = leem - set(testes)
+        while apoios:
+            apoio_lido = apoios.pop()
             novos = {m for m, texto in textos.items() if apoio_lido in importados(texto)} - leem
             leem |= novos
-            fila |= novos - set(testes)
+            apoios |= novos - set(testes)
         saida[fixture] = leem & set(testes)
     return saida
 
