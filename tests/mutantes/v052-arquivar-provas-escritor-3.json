@@ -94,16 +94,16 @@
       "id": "APE44",
       "guarda": "E900.1417 a prova com data e sem hora vale 00:00",
       "arquivo": "bin/forge_check_provas.py",
-      "de": "{marca.group(2) or '00:00'}",
-      "para": "{marca.group(2)}",
+      "de": "(marca.group(2) or \"00:00\")",
+      "para": "(marca.group(2))",
       "testes": ["tests.test_arquivar_historico.ArquivarProvas.test_prova_sem_data_conta_como_posterior"]
     },
     {
       "id": "APE45",
       "guarda": "E900.1417 a hora da prova conta no corte",
       "arquivo": "bin/forge_check_provas.py",
-      "de": "{marca.group(2) or '00:00'}",
-      "para": "{'00:00'}",
+      "de": "(marca.group(2) or \"00:00\")",
+      "para": "(\"00:00\")",
       "testes": ["tests.test_arquivar_historico.ArquivarProvas.test_parte_no_limite"]
     },
     {
