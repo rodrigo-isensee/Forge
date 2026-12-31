@@ -1,0 +1,94 @@
+{
+  "pedido": "v052-copia-criacao-desfaz",
+  "executor": "unittest",
+  "mutantes": [
+    {
+      "id": "CD52",
+      "guarda": "o hook da criação recebe o ref nulo como HEAD anterior",
+      "arquivo": "bin/forge-copia",
+      "de": "real, \"0\" * len(sha), sha, \"1\"])",
+      "para": "real, sha, sha, \"1\"])",
+      "testes": ["tests.test_copia_criacao_desfaz.HookDaCriacao.test_recebe_o_mesmo_que_o_git_worktree_add_da"]
+    },
+    {
+      "id": "CD53",
+      "guarda": "o hook não herda o GIT_DIR nem o GIT_WORK_TREE",
+      "arquivo": "bin/forge-copia",
+      "de": "unset GIT_DIR GIT_WORK_TREE; cd",
+      "para": "cd",
+      "testes": ["tests.test_copia_criacao_desfaz.HookDaCriacao.test_o_git_dir_de_quem_chamou_nao_chega_ao_hook"]
+    },
+    {
+      "id": "CD54",
+      "guarda": "o hook que roda é o de quem chamou, não o da branch nova",
+      "arquivo": "bin/forge-copia",
+      "de": "\"\"\"h=$(git rev-parse",
+      "para": "\"\"\"h=$(git -C \"$0\" rev-parse",
+      "testes": ["tests.test_copia_criacao_desfaz.HookDaCriacao.test_recebe_o_mesmo_que_o_git_worktree_add_da"]
+    },
+    {
+      "id": "CD55",
+      "guarda": "o hook que reprova desfaz a criação",
+      "arquivo": "bin/forge-copia",
+      "de": "sha, \"1\"]) == 0:",
+      "para": "sha, \"1\"]) >= 0:",
+      "testes": ["tests.test_copia_criacao_desfaz.SoODesta.test_a_worktree_que_o_hook_reprova_sai_inteira"]
+    },
+    {
+      "id": "CD56",
+      "guarda": "o hook sem permissão de executar não roda nem barra",
+      "arquivo": "bin/forge-copia",
+      "de": "[ -x \"$h\" ] || exit 0",
+      "para": "[ -x \"$h\" ] || exit 3",
+      "testes": ["tests.test_copia_criacao_desfaz.HookDaCriacao.test_o_hook_sem_permissao_de_executar_nao_roda_nem_barra"]
+    },
+    {
+      "id": "CD57",
+      "guarda": "sem saber qual é o hook, a criação falha",
+      "arquivo": "bin/forge-copia",
+      "de": "hooks/post-checkout) || exit 1;",
+      "para": "hooks/post-checkout) || exit 0;",
+      "testes": ["tests.test_copia_criacao_desfaz.HookDaCriacao.test_sem_saber_qual_e_o_hook_a_criacao_falha_e_se_desfaz"]
+    },
+    {
+      "id": "CD58",
+      "guarda": "o hook roda dentro da cópia nova",
+      "arquivo": "bin/forge-copia",
+      "de": "cd \"$0\" && exec \"$h\"",
+      "para": "exec \"$h\"",
+      "testes": ["tests.test_copia_criacao_desfaz.HookDaCriacao.test_recebe_o_mesmo_que_o_git_worktree_add_da"]
+    },
+    {
+      "id": "CD59",
+      "guarda": "com os hooks desligados, a criação funciona",
+      "arquivo": "bin/forge-copia",
+      "de": "h=$(git rev-parse --git-path",
+      "para": "h=$(git rev-parse --path-format=absolute --git-path",
+      "testes": ["tests.test_copia_criacao_desfaz.HookDaCriacao.test_com_os_hooks_desligados_a_copia_nasce_como_no_git"]
+    },
+    {
+      "id": "CD60",
+      "guarda": "o caminho relativo do hook parte da pasta de quem chamou",
+      "arquivo": "bin/forge-copia",
+      "de": "*) h=$(pwd -P)/$h;; esac",
+      "para": "*) ;; esac",
+      "testes": ["tests.test_copia_criacao_desfaz.HookDaCriacao.test_recebe_o_mesmo_que_o_git_worktree_add_da"]
+    },
+    {
+      "id": "CD62",
+      "guarda": "chamado por um link, o hook acha a própria pasta",
+      "arquivo": "bin/forge-copia",
+      "de": "h=$(pwd -P)/$h",
+      "para": "h=$PWD/$h",
+      "testes": ["tests.test_copia_criacao_desfaz.HookDaCriacao.test_recebe_o_mesmo_que_o_git_worktree_add_da"]
+    },
+    {
+      "id": "CD61",
+      "guarda": "o caminho absoluto do hook fica como está",
+      "arquivo": "bin/forge-copia",
+      "de": "case $h in /*) ;; *)",
+      "para": "case $h in *)",
+      "testes": ["tests.test_copia_criacao_desfaz.HookDaCriacao.test_o_hook_que_e_um_link_recebe_o_proprio_nome"]
+    }
+  ]
+}

@@ -1,0 +1,14 @@
+{
+  "pedido": "v052-teste-pasta-neutra",
+  "executor": "unittest",
+  "mutantes": [
+    {
+      "id": "PN-M1",
+      "guarda": "PASTA_NEUTRA: fora do TMPDIR, que o agente grava",
+      "arquivo": "bin/forge_git.py",
+      "de": "PASTA_NEUTRA = Path.home() /",
+      "para": "PASTA_NEUTRA = Path(tempfile.gettempdir()) /",
+      "testes": ["tests.test_forge_git.Legitimos.test_pasta_neutra_fora_do_tmpdir_do_agente"]
+    }
+  ]
+}

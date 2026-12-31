@@ -93,7 +93,8 @@ class ModeloDePedidoNoGerar(Base):
             self.assertIn(trecho, fc.LINHA_DO_GITHOOKS)
 
     def test_portao_propoe_o_pq_do_forge_check_pr(self):
-        pq = "- PQ-N (cmd): `forge-check pr trilha --previo --base develop` · espera: rc=0, rodado depois do commit do parecer\n"
+        pq = ("- PQ-N (cmd): `forge-check pr trilha --previo --base develop` · espera: rc=0, rodado depois do commit do parecer, sem envio; "
+              "no `reprovado`, rc=1 só com a linha do veredito\n")
         for etapa in ("review", "seguranca", "qa"):
             with self.subTest(etapa):
                 self.assertIn(pq, self.gerar(etapa, "E1.2", "forge:revisor-exemplo"))

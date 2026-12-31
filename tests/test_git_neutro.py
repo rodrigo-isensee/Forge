@@ -117,18 +117,20 @@ class GitNeutro(unittest.TestCase):
         self.assertFalse(self.marca.exists())
 
     def test_filtros_do_info_attributes_e_do_gitattributes_nao_rodam(self):
+        do_usuario = self.tmp / "global"  # a da cópia o `Espelho` já não deixa ver; a do usuário só o zeramento cobre
         for nome in ("x", "a=b"):  # `=` no nome: o `-c` cortaria nele; o `--config-env` não
-            self.config(f"filter.{nome}.clean", self.armadilha)
-            self.config(f"filter.{nome}.smudge", self.armadilha)
-            self.config(f"filter.{nome}.required", "true")
+            for chave, valor in (("clean", self.armadilha), ("smudge", self.armadilha), ("required", "true")):
+                self.config(f"filter.{nome}.{chave}", valor)
+                sh_git("config", "--file", str(do_usuario), f"filter.{nome}.{chave}", valor, cwd=self.tmp)
+        ambiente = {"GIT_CONFIG_GLOBAL": str(do_usuario)}
         (self.rep / ".git" / "info").mkdir(exist_ok=True)
         (self.rep / ".git" / "info" / "attributes").write_text("d/f filter=x\n", encoding="utf-8")
         (self.rep / ".gitattributes").write_text("d/g filter=a=b\n", encoding="utf-8")
         (self.rep / "d" / "f").write_text("y\n", encoding="utf-8")
         (self.rep / "d" / "g").write_text("z\n", encoding="utf-8")
-        self.assertEqual(self.fc.git(self.rep, "add", "d/f", "d/g")[0], 0)
+        self.assertEqual(self.fc.git(self.rep, "add", "d/f", "d/g", ambiente=ambiente)[0], 0)
         (self.rep / "d" / "f").unlink()
-        self.assertEqual(self.fc.git(self.rep, "checkout", "--", "d/f")[0], 0)
+        self.assertEqual(self.fc.git(self.rep, "checkout", "--", "d/f", ambiente=ambiente)[0], 0)
         self.assertFalse(self.marca.exists())
         self.assertEqual((self.rep / "d" / "f").read_text(encoding="utf-8"), "y\n")
 
@@ -387,12 +389,13 @@ class GanchoDaConfig(GitNeutro):
 
     def test_filtro_com_nome_fora_do_utf8_nao_roda(self):
         """O mesmo caminho nos filtros, com a isca viva em qualquer git: na base, o `clean` de nome em latin-1 rodava."""
-        (self.rep / ".git" / "config").write_bytes(
-            self.original + b'[filter "revis\xe3o"]\n\tclean = %b\n' % self.armadilha.encode())
+        do_usuario = self.tmp / "global"  # a da cópia o `Espelho` já não deixa ver; a do usuário só o zeramento cobre
+        do_usuario.write_bytes(b'[filter "revis\xe3o"]\n\tclean = %b\n' % self.armadilha.encode())
+        (self.rep / ".git" / "config").write_bytes(self.original + do_usuario.read_bytes())
         (self.rep / ".git" / "info").mkdir(exist_ok=True)
         (self.rep / ".git" / "info" / "attributes").write_bytes(b"d/f filter=revis\xe3o\n")
         (self.rep / "d" / "f").write_text("y\n", encoding="utf-8")
-        self.assertEqual(self.git_do_forge("status", "--porcelain"), (0, "M d/f"))
+        self.assertEqual(self.git_do_forge("status", "--porcelain", ambiente={"GIT_CONFIG_GLOBAL": str(do_usuario)}), (0, "M d/f"))
         self.assertFalse(self.marca.exists())
 
 
