@@ -46,8 +46,8 @@
       "id": "CN5",
       "guarda": "a config posta durante o gh não chega à rede",
       "arquivo": "bin/forge-copia",
-      "de": "    if config_fora(g, real):  # COPIA-LIMPAR-CONFIG: a config posta durante o gh não chega à rede",
-      "para": "    if False:  # COPIA-LIMPAR-CONFIG: a config posta durante o gh não chega à rede",
+      "de": "    if config_fora(g, real):\n        return []",
+      "para": "    if False:\n        return []",
       "testes": [
         "tests.test_forge_copia_varrer.ConfigDaCopia.test_config_posta_antes_da_busca_no_clone"
       ]
