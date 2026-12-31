@@ -47,7 +47,7 @@
       "guarda": "ENTREGA-MODELO-DE-AMEACAS-COMO-PARECER (E900.891): sem brief que declare, a recusa fica",
       "arquivo": "bin/forge-check",
       "de": "bool(declarado and modelo_de_ameacas(raiz, head, nome, ultimos) and declarado(nome))",
-      "para": "bool(modelo_de_ameacas(raiz, head, nome, ultimos) and (not declarado or declarado(nome)))",
+      "para": "bool(modelo_de_ameacas(raiz, head, nome, ultimos) and declarado(nome))",
       "testes": [
         "tests.test_conferencia_dois_pedidos.ModeloDeAmeacasNaoEParecer.test_leitura_sem_escopo_declarado_segue_recusada"
       ]

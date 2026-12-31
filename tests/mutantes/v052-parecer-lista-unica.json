@@ -61,6 +61,16 @@
       "testes": [
         "tests.test_parecer_lista_unica.AsCopiasSaoIguais.test_hook_conformidade"
       ]
+    },
+    {
+      "id": "PLU7",
+      "guarda": "declarar no brief não basta: só o modelo de ameaças perde o tipo de parecer",
+      "arquivo": "bin/forge-check",
+      "de": "bool(declarado and modelo_de_ameacas(raiz, head, nome, ultimos) and declarado(nome))",
+      "para": "bool(declarado and declarado(nome))",
+      "testes": [
+        "tests.test_conferencia_dois_pedidos.ModeloDeAmeacasNaoEParecer.test_parecer_na_pasta_do_modelo_segue_cobrado"
+      ]
     }
   ]
 }
