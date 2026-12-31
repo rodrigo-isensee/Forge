@@ -4,7 +4,6 @@ import re
 import sys
 import unittest
 from pathlib import Path
-from unittest import mock
 
 sys.path.insert(0, str(Path(__file__).resolve().parent))
 import test_catraca  # noqa: E402
@@ -115,21 +114,14 @@ class ItemDeLista(unittest.TestCase):
             with self.subTest(nome):
                 self.assertEqual(self.itens(trocar(L, de, para)), [])
 
-    def test_arquivo_citado_apagado_no_pr_leva_o_item(self):
+    def test_arquivo_citado_apagado_ou_renomeado_no_pr_nao_solta_o_item(self):
         sem_a = trocar(L, '"docs/a.md": ("d1", "d2"), ', "")
-        self.assertEqual(self.itens(sem_a, ["docs/a.md"]), [])
-        self.assertEqual(self.itens(sem_a), ["'d1'", "'d2'", "'docs/a.md'"])
-        self.assertEqual(self.itens(sem_a, ["docs/b.md"]), ["'d1'", "'d2'", "'docs/a.md'"])
-
-    def test_arquivo_citado_so_renomeado_ou_mudado_nao_solta_o_item(self):
-        for nome, muda in (("renomeado", lambda: self.repo.git("mv", "docs/b.md", "docs/c.md")),
-                           ("mudado", lambda: self.repo.escreve("docs/b.md", "outro\n"))):
-            with self.subTest(nome):
-                self.repo.git("reset", "-q", "--hard", "base")
-                muda()
-                self.repo.escreve(ARQ, trocar(L, ', "docs/b.md": ()', ""))
-                self.repo.commit()
-                self.assertEqual(sum("('docs/b.md') saiu da lista" in v for v in self.repo.violacoes()), 1)
+        self.assertEqual(self.itens(sem_a, ["docs/a.md"]), ["'d1'", "'d2'", "'docs/a.md'"])
+        self.repo.git("reset", "-q", "--hard", "base")
+        self.repo.git("mv", "docs/b.md", "docs/c.md")
+        self.repo.escreve(ARQ, trocar(L, ', "docs/b.md": ()', ""))
+        self.repo.commit()
+        self.assertEqual(sum("('docs/b.md') saiu da lista" in v for v in self.repo.violacoes()), 1)
 
     def test_modulo_movido_vale_pelos_itens_do_novo(self):
         self.assertEqual(self.itens(None, test_m=L), [])
@@ -137,6 +129,67 @@ class ItemDeLista(unittest.TestCase):
         self.assertEqual(self.itens(None, test_m=sem_hooks), ["'hooks'"])
         self.base({ARQ: L, "tests/test_o.py": trocar(L, "class T", "class O")})  # o módulo que já existia não cobre o que saiu
         self.assertEqual(self.itens(None, test_n=sem_hooks, test_o=trocar(L, "class T", "class O") + "\n"), ["'hooks'"])
+
+    def test_item_do_modulo_novo_cobre_um_modulo_so(self):
+        outro = 'def test_o():\n    for x in ("hooks", "o1"):\n        assert f(x)\n'
+        self.base({"tests/test_o.py": outro})
+        sai = ["tests/test_o.py"]
+        self.assertEqual(self.itens(None, sai, test_m=L), ["'hooks'", "'o1'"])
+        self.assertEqual(self.itens(None, sai, test_m=L, test_n=outro), [])
+
+    def test_lista_local_do_teste(self):
+        local = L + """    def test_local(self):
+        casos = ["v1", "v2"]
+        mais = casos + ["v3", "v4"]
+        soltos = ["w1", "w2"]
+        for c in mais:
+            with self.subTest(c):
+                self.assertTrue(f(c))
+        for s in soltos:
+            prepara(s)
+        todos = ("t1", "t2")
+        self.assertTrue(all(f(x) for x in todos))
+    def outra(self):
+        mais = ["k1", "k2"]
+        return mais
+    async def test_do_modulo(self):
+        ligada = SOLTA
+        for x in ligada:
+            assert x
+"""
+        self.base({ARQ: local})
+        for nome, de, para, saiu in (
+                ("no laço", ', "v4"', "", ["'v4'"]), ("por outra local", '["v1", "v2"]', '["v1"]', ["'v2'"]),
+                ("trocado", '"v4"', '"novo"', ["'v4'"]), ("na asserção", '("t1", "t2")', '("t1",)', ["'t2'"]),
+                ("constante por uma local", '["s1", "s2"]', '["s1"]', ["'s2'"]),
+                ("laço sem asserção", '["w1", "w2"]', '["w1"]', []), ("nome igual em outra função", '["k1", "k2"]', '["k1"]', []),
+                ("reordenada", '["v1", "v2"]', '["v2", "v1"]', []), ("levada ao laço", "in mais:", 'in casos + ["v3", "v4"]:', [])):
+            with self.subTest(nome):
+                self.assertEqual(self.itens(trocar(local, de, para)), saiu)
+
+    def test_nome_de_caso_repetido_compara_o_caso_inteiro(self):
+        repetido = trocar(L, '(("c1", 1), ("c2", 2))', '(("git", "reset"), ("git", "push"), ("c2", 2))')
+        self.base({ARQ: repetido})
+        for nome, de, para, saiu in (
+                ("trocado", '("git", "reset")', '("git", "status")', ["('git', 'reset')"]),
+                ("tirado", '("git", "reset"), ', "", ["('git', 'reset')"]),
+                ("reordenado", '("git", "reset"), ("git", "push")', '("git", "push"), ("git", "reset")', []),
+                ("acrescido", '("git", "push")', '("git", "push"), ("git", "status")', []),
+                ("nome único", '("c2", 2)', '("c2", 9)', [])):
+            with self.subTest(nome):
+                self.assertEqual(self.itens(trocar(repetido, de, para)), saiu)
+
+    def test_caso_que_passa_a_repetir_o_nome_nao_acusa_nem_esconde(self):
+        dobra = trocar(L, '("c1", 1)', '("c1", 8), ("c1", 9)')
+        self.assertEqual(self.itens(dobra), [])
+        self.base({ARQ: trocar(L, '["mais"]', '["mais", "c1"]')})
+        self.assertEqual(self.itens(trocar(L, '("c1", 1)', '("c1", 1), ("c3", 9)')), ["'c1'"])
+
+    def test_lista_dentro_do_caso(self):
+        dentro = trocar(L, '("c1", 1)', '("c1", ["i1", "i2"], roda(["r1", "r2"]))')
+        self.base({ARQ: dentro})
+        self.assertEqual(self.itens(trocar(dentro, '["i1", "i2"]', '["i1"]')), ["'i2'"])
+        self.assertEqual(self.itens(trocar(dentro, '["r1", "r2"]', '["r1"]')), [])  # argumento de chamada não é lista do caso
 
     def test_modulo_ilegivel_no_head_barra(self):
         self.assertIn("'hooks'", self.itens(L + "def (\n"))
@@ -164,17 +217,11 @@ class ItemDeLista(unittest.TestCase):
         self.repo.commit()
         self.assertEqual([v for v in self.repo.violacoes() if " saiu da lista " in v], [])
 
-    def test_git_que_falha_ao_listar_os_apagados_recusa(self):
-        self.violacoes(trocar(L, '["bin", "hooks"]', '["bin"]'))
-        de_verdade = catraca.git
-        falha = lambda raiz, *args: (128, "") if "--diff-filter=D" in args else de_verdade(raiz, *args)
-        with mock.patch.object(catraca, "git", falha), self.assertRaises(catraca.ErroDeDiff):
-            catraca.regra_itens_de_lista(self.repo.dir, "base", "HEAD")
-
     def test_mensagem_e_rotulo(self):
         so_um = self.violacoes(trocar(L, '("n1", "n2")', "(40, 50)"))
         self.assertEqual(len(so_um), 2)
-        self.assertRegex(so_um[0], r"^R-CONFORMIDADE: o item [0-9a-f]{8} \('n1'\) saiu da lista que alimenta teste em tests/test_l\.py\. Por quê: "
+        self.assertRegex(so_um[0], r"^R-CONFORMIDADE: o item [0-9a-f]{8} \('n1'\) saiu da lista que alimenta teste em tests/test_l\.py, ou a lista "
+                                   r"deixou de ser percorrida à vista\. Por quê: "
                                    r".+\. Corrigir: devolva o item .+`afrouxa-regra` ao dono \(docs/regras/R-CONFORMIDADE\.md\)$")
         self.assertNotIn(catraca.NAO_LIBERAVEL, so_um[0])
 

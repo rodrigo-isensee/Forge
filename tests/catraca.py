@@ -917,19 +917,21 @@ def regra_testes_afrouxados(raiz, b, h, aprovado=None):
 
 # --- Item tirado de lista que alimenta teste (v052 E900.1525) ---------------------------------------------------------------
 # O teste que percorre uma lista perde cobertura quando um item dela sai, com as asserções e os valores esperados iguais.
-def _itens_da_lista(no, apagados):
-    """Os itens (texto normalizado) dos contêineres literais em `no`. No dicionário, a chave e os itens do valor; o caso em tupla
-    vale pelo nome (a 1.ª constante). O item que é o caminho de um arquivo de `apagados` não conta."""
+def _itens_da_lista(no):
+    """Os itens dos contêineres literais em `no`, cada um como (texto inteiro, nome, se o nome é único na lista dele). O nome do caso em
+    tupla é a 1.ª constante; o do resto, o próprio texto. A lista dentro do caso ou do valor do dicionário também dá os itens dela."""
     if isinstance(no, ast.Dict):
-        pares = [(chave or valor, valor) for chave, valor in zip(no.keys, no.values)]
+        trios = [(item, item, [valor]) for chave, valor in zip(no.keys, no.values) for item in [chave or valor]]
     elif isinstance(no, (ast.List, ast.Tuple, ast.Set)):
-        pares = [(e.elts[0] if isinstance(e, ast.Tuple) and e.elts and isinstance(e.elts[0], ast.Constant) else e, None) for e in no.elts]
+        trios = [(e, e.elts[0], [c for c in e.elts if isinstance(c, (ast.List, ast.Tuple, ast.Set, ast.Dict))])
+                 if isinstance(e, ast.Tuple) and e.elts and isinstance(e.elts[0], ast.Constant) else (e, e, []) for e in no.elts]
     else:
-        return [i for filho in ast.iter_child_nodes(no) for i in _itens_da_lista(filho, apagados)]
+        return [i for filho in ast.iter_child_nodes(no) for i in _itens_da_lista(filho)]
+    vezes = Counter(ast.unparse(nome) for _, nome, _ in trios)
     itens = []
-    for item, valor in pares:
-        if not (isinstance(item, ast.Constant) and item.value in apagados):
-            itens += [ast.unparse(item), *(_itens_da_lista(valor, apagados) if valor else ())]
+    for inteiro, nome, dentro in trios:
+        itens.append((ast.unparse(inteiro), ast.unparse(nome), vezes[ast.unparse(nome)] == 1))
+        itens += [i for lista in dentro for i in _itens_da_lista(lista)]
     return itens
 
 
@@ -937,52 +939,82 @@ def _afirma(no):
     return isinstance(no, ast.Assert) or _nome(getattr(no, "func", None)).startswith("assert")
 
 
-def itens_percorridos(arvore, apagados=frozenset()):
-    """Os itens das listas que alimentam teste no módulo: a constante do módulo ou da classe que um `for` percorre (direto ou por
-    outra constante) e a lista escrita no próprio `for` que tem asserção no corpo ou está dentro de uma."""
-    nos, constantes = list(ast.walk(arvore)), {}
-    for no in (f for dono in nos if isinstance(dono, (ast.Module, ast.ClassDef)) for f in dono.body):
+def _iteraveis_afirmados(dono):
+    """O que percorrem, em `dono`, o `for` com asserção no corpo e a compreensão dentro de uma asserção."""
+    achados = []
+    for no in ast.walk(dono):
+        if isinstance(no, (ast.For, ast.AsyncFor)) and any(map(_afirma, ast.walk(no))):
+            achados.append(no.iter)
+        elif _afirma(no):
+            achados += [c.iter for c in ast.walk(no) if isinstance(c, ast.comprehension)]
+    return achados
+
+
+def _valores_citados(fila, nos):
+    """Os valores que `nos` atribuem aos nomes citados nas expressões de `fila`, direto ou por outro nome."""
+    valores, achados = {}, []
+    for no in nos:
         if isinstance(no, (ast.Assign, ast.AnnAssign, ast.AugAssign)) and no.value:
             for alvo in no.targets if isinstance(no, ast.Assign) else [no.target]:
-                constantes.setdefault(_nome(alvo), []).append(no.value)
-    fila, listas = [no.iter for no in nos if isinstance(no, (ast.For, ast.AsyncFor, ast.comprehension))], {}
+                valores.setdefault(_nome(alvo), []).append(no.value)
     while fila:
-        for nome in {_nome(x) for x in ast.walk(fila.pop())} & constantes.keys() - {""}:
-            valores = constantes.pop(nome)
-            fila += valores
-            listas.update((id(v), v) for v in valores)
-    for no in nos:
-        if isinstance(no, (ast.For, ast.AsyncFor)) and any(map(_afirma, ast.walk(no))):
-            listas[id(no.iter)] = no.iter
-        elif _afirma(no):
-            listas.update((id(c.iter), c.iter) for c in ast.walk(no) if isinstance(c, ast.comprehension))
-    return Counter(i for lista in listas.values() for i in _itens_da_lista(lista, apagados))
+        for nome in {_nome(x) for x in ast.walk(fila.pop())} & valores.keys() - {""}:
+            citados = valores.pop(nome)
+            fila += citados
+            achados += citados
+    return achados
+
+
+def itens_percorridos(arvore):
+    """Os itens das listas que alimentam teste no módulo: a escrita no próprio laço com asserção (`_iteraveis_afirmados`), a variável
+    local que um laço assim percorre na mesma função, e a constante do módulo ou da classe que qualquer laço percorre."""
+    nos, listas = list(ast.walk(arvore)), _iteraveis_afirmados(arvore)
+    for funcao in (no for no in nos if isinstance(no, (ast.FunctionDef, ast.AsyncFunctionDef))):
+        listas += _valores_citados(_iteraveis_afirmados(funcao), ast.walk(funcao))
+    lacos = [no.iter for no in nos if isinstance(no, (ast.For, ast.AsyncFor, ast.comprehension))]
+    listas += _valores_citados(lacos + listas, (f for dono in nos if isinstance(dono, (ast.Module, ast.ClassDef)) for f in dono.body))
+    return [i for lista in {id(no): no for no in listas}.values() for i in _itens_da_lista(lista)]
+
+
+def _itens_que_faltam(antes, livres):
+    """Os itens de `antes` sem par em `livres`, que perde os pares usados. O par é o item inteiro ou, se o nome era único na lista, o nome."""
+    resto, faltam = [], []
+    for item in antes:
+        if livres[item[:2]]:
+            livres[item[:2]] -= 1
+        else:
+            resto.append(item)
+    for inteiro, nome, unico in resto:
+        par = next((p for p, sobra in livres.items() if sobra and p[1] == nome), None) if unico else None
+        if par:
+            livres[par] -= 1
+        else:
+            faltam.append(nome if unico else inteiro)
+    return sorted(faltam)
 
 
 def regra_itens_de_lista(raiz, b, h):
     """Barra o item que saiu das listas que alimentam teste num módulo tocado, mesmo com item novo no lugar. Movido no mesmo módulo
-    passa; o módulo que saiu vale pelos módulos novos. Sai sem o rótulo só o item que é um arquivo apagado (não renomeado) no PR."""
+    passa; os módulos que saíram valem pelos novos, e cada item de um novo cobre um só."""
     modulos = [a for a in alterados(raiz, b, h) if a != "tests/catraca.py" and a.endswith(".py")]  # fora de tests/: não lido
-    falhou, saida = git(raiz, "diff", "-M", "-l0", "--diff-filter=D", "--name-only", "-z", b, h)
-    if falhou:
-        raise ErroDeDiff(msg_diff(b, h))
-    apagados, lados = frozenset(saida.split("\0")) - {""}, []
+    lados = []
     for ref in (b, h):
         presentes, lado = set(listar(raiz, ref, "tests")), {}
         for arq in modulos:
             try:
                 if (arvore := _arvore_do_modulo(raiz, ref, arq, presentes)) is not None:
-                    lado[arq] = itens_percorridos(arvore, apagados)
+                    lado[arq] = itens_percorridos(arvore)
             except ILEGIVEL:  # fundo demais: conta como ilegível, igual ao módulo que o `ast.parse` recusa
                 continue
         lados.append(lado)
     antes, depois = lados
-    novos = sum((itens for arq, itens in depois.items() if arq not in antes), Counter())
+    livres = {arq: Counter(i[:2] for i in itens) for arq, itens in depois.items()}
+    novos = sum((livres[arq] for arq in depois if arq not in antes), Counter())
     return [msg("R-CONFORMIDADE", f"o item {hashlib.sha256(item.encode('utf-8', 'replace')).hexdigest()[:8]} ({' '.join(item.split())[:80]}) "
-                f"saiu da lista que alimenta teste em {arq}",
+                f"saiu da lista que alimenta teste em {arq}, ou a lista deixou de ser percorrida à vista",
                 "o teste que percorre a lista deixa de conferir o item com o CI verde, e item novo no lugar não o confere",
-                f"devolva o item à lista ou peça o rótulo `{ROTULO}` ao dono", "docs/regras/R-CONFORMIDADE.md")
-            for arq, itens in sorted(antes.items()) for item in sorted((itens - depois.get(arq, novos)).elements())]
+                f"devolva o item à lista e a lista ao laço com asserção, ou peça o rótulo `{ROTULO}` ao dono", "docs/regras/R-CONFORMIDADE.md")
+            for arq, itens in sorted(antes.items()) for item in _itens_que_faltam(itens, livres.get(arq, novos))]
 
 
 ARVORE_VAZIA = "4b825dc642cb6eb9a060e54bf8d69288fbee4904"  # sem .gitattributes; git sem `--attr-source` dá erro e recua
