@@ -6,7 +6,7 @@
       "id": "BD31",
       "guarda": "a cópia para a pasta confere a origem antes do destino",
       "arquivo": "hooks/conformidade.py",
-      "de": "                self.botao_pela_origem(args, alvo, pasta)\n",
+      "de": "                self.botao_pela_origem(prog, args, alvo, pasta)\n",
       "para": "",
       "testes": ["tests.test_mescla_botao_do_dono.BotaoDoDono.test_copia_para_a_pasta_recusa"]
     },
@@ -54,8 +54,8 @@
       "id": "BD37",
       "guarda": "o nome que só termina como o do botão segue livre no texto",
       "arquivo": "hooks/conformidade.py",
-      "de": "rf\"(?<![\\w.-]){NOME_DO_BOTAO}",
-      "para": "rf\"{NOME_DO_BOTAO}",
+      "de": "rf\"(?:(?<![\\w.-])|",
+      "para": "rf\"(?:|",
       "testes": ["tests.test_mescla_botao_do_dono.BotaoDoDono.test_ler_apagar_e_o_resto_seguem_livres"]
     }
   ]

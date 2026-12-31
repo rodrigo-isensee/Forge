@@ -1,0 +1,134 @@
+{
+  "pedido": "v052-mescla-botao-do-dono",
+  "executor": "unittest",
+  "mutantes": [
+    {
+      "id": "BD38",
+      "guarda": "o nome só de valores e uma letra não é lido como o do botão",
+      "arquivo": "hooks/conformidade.py",
+      "de": "re.search(r\"\\w{3}\", padrao) or",
+      "para": "re.search(r\"\\w\", padrao) or",
+      "testes": ["tests.test_mescla_botao_do_dono.BotaoDoDono.test_ler_apagar_e_o_resto_seguem_livres"]
+    },
+    {
+      "id": "BD39",
+      "guarda": "a troca do pedaço opaco se repete até o texto não mudar",
+      "arquivo": "hooks/conformidade.py",
+      "de": "while padrao != antes:",
+      "para": "while antes is None:",
+      "testes": ["tests.test_mescla_botao_do_dono.BotaoDoDono.test_valor_que_o_hook_nao_sabe_recusa"]
+    },
+    {
+      "id": "BD40",
+      "guarda": "o fechamento sem par conta como opaco até o fim do nome",
+      "arquivo": "hooks/conformidade.py",
+      "de": "padrao = re.sub(r\"[*$].*[(){}].*\", \"*\", padrao.rsplit(\"/\", 1)[-1])",
+      "para": "padrao = padrao.rsplit(\"/\", 1)[-1]",
+      "testes": ["tests.test_mescla_botao_do_dono.BotaoDoDono.test_valor_que_o_hook_nao_sabe_recusa"]
+    },
+    {
+      "id": "BD41",
+      "guarda": "o valor padrão da variável não esconde o nome",
+      "arquivo": "hooks/conformidade.py",
+      "de": "(?:(?<![\\w.-])|\\$\\{{[^-{{}}]*-)",
+      "para": "(?<![\\w.-])",
+      "testes": ["tests.test_mescla_botao_do_dono.BotaoDoDono.test_valor_que_o_hook_nao_sabe_recusa"]
+    },
+    {
+      "id": "BD42",
+      "guarda": "o outro nome no valor padrão segue livre",
+      "arquivo": "hooks/conformidade.py",
+      "de": "\\$\\{{[^-{{}}]*-)",
+      "para": "\\$\\{{[^{{}}]*-)",
+      "testes": ["tests.test_mescla_botao_do_dono.BotaoDoDono.test_ler_apagar_e_o_resto_seguem_livres"]
+    },
+    {
+      "id": "BD43",
+      "guarda": "os parâmetros em conjunto contam como opacos",
+      "arquivo": "hooks/conformidade.py",
+      "de": "\\$(?:\\w+|[@*])",
+      "para": "\\$(?:\\w+)",
+      "testes": ["tests.test_mescla_botao_do_dono.BotaoDoDono.test_valor_que_o_hook_nao_sabe_recusa"]
+    },
+    {
+      "id": "BD44",
+      "guarda": "a substituição para no próprio fechamento",
+      "arquivo": "hooks/conformidade.py",
+      "de": "\\([^()]*\\)",
+      "para": "\\(.*\\)",
+      "testes": ["tests.test_mescla_botao_do_dono.BotaoDoDono.test_valor_que_o_hook_nao_sabe_recusa"]
+    },
+    {
+      "id": "BD45",
+      "guarda": "a variável com chaves para no próprio fechamento",
+      "arquivo": "hooks/conformidade.py",
+      "de": "\\{[^{}]*\\})|",
+      "para": "\\{.*\\})|",
+      "testes": ["tests.test_mescla_botao_do_dono.BotaoDoDono.test_valor_que_o_hook_nao_sabe_recusa"]
+    },
+    {
+      "id": "BD46",
+      "guarda": "a crase para na próxima crase",
+      "arquivo": "hooks/conformidade.py",
+      "de": "`[^`]*(?:`|$)",
+      "para": "`.*(?:`|$)",
+      "testes": ["tests.test_mescla_botao_do_dono.BotaoDoDono.test_valor_que_o_hook_nao_sabe_recusa"]
+    },
+    {
+      "id": "BD47",
+      "guarda": "o destino do rsync não vem da opção da data",
+      "arquivo": "hooks/conformidade.py",
+      "de": "        if prog == \"rsync\":\n            alvo = next(",
+      "para": "        if False:\n            alvo = next(",
+      "testes": ["tests.test_mescla_botao_do_dono.BotaoDoDono.test_copia_para_a_pasta_recusa"]
+    },
+    {
+      "id": "BD48",
+      "guarda": "a opção depois do destino do rsync não conta como destino",
+      "arquivo": "hooks/conformidade.py",
+      "de": "alvo = next((a for a in reversed(args) if not a.startswith(\"-\")), alvo)",
+      "para": "alvo = args[-1]",
+      "testes": ["tests.test_mescla_botao_do_dono.BotaoDoDono.test_copia_para_a_pasta_recusa"]
+    },
+    {
+      "id": "BD49",
+      "guarda": "só o cp e o install têm o destino na opção",
+      "arquivo": "hooks/conformidade.py",
+      "de": "enumerate(args if prog in (\"cp\", \"install\") else ())",
+      "para": "enumerate(args)",
+      "testes": ["tests.test_mescla_botao_do_dono.BotaoDoDono.test_copia_para_a_pasta_recusa"]
+    },
+    {
+      "id": "BD50",
+      "guarda": "a letra que leva valor não esconde o destino",
+      "arquivo": "hooks/conformidade.py",
+      "de": "r\"-[^-Sgmo]*?t(.*)|",
+      "para": "r\"-[^-]*?t(.*)|",
+      "testes": ["tests.test_mescla_botao_do_dono.BotaoDoDono.test_copia_para_a_pasta_recusa"]
+    },
+    {
+      "id": "BD51",
+      "guarda": "a pasta colada ao -t é o destino",
+      "arquivo": "hooks/conformidade.py",
+      "de": "alvo = opcao[1] or opcao[2] or",
+      "para": "alvo = opcao[2] or",
+      "testes": ["tests.test_mescla_botao_do_dono.BotaoDoDono.test_copia_para_a_pasta_recusa"]
+    },
+    {
+      "id": "BD52",
+      "guarda": "a pasta depois do = da opção longa é o destino",
+      "arquivo": "hooks/conformidade.py",
+      "de": "alvo = opcao[1] or opcao[2] or",
+      "para": "alvo = opcao[1] or",
+      "testes": ["tests.test_mescla_botao_do_dono.BotaoDoDono.test_copia_para_a_pasta_recusa"]
+    },
+    {
+      "id": "BD53",
+      "guarda": "a palavra depois da opção é o destino",
+      "arquivo": "hooks/conformidade.py",
+      "de": "or opcao[2] or \"\".join(args[i + 1:i + 2])",
+      "para": "or opcao[2] or alvo",
+      "testes": ["tests.test_mescla_botao_do_dono.BotaoDoDono.test_copia_para_a_pasta_recusa"]
+    }
+  ]
+}

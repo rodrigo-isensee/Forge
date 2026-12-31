@@ -66,6 +66,24 @@ PARA_A_PASTA = {  # o destino é a pasta, e o nome vem da origem
     "cp-conteudo-da-pasta": "cp -r {fora}/cheia/. ~/.forge-contrib",
     "cp-pasta-em-variavel": f"d=~/.forge-contrib; cp {{fora}}/{NOME} $d/",
     "cp-pasta-em-crase": f"cp {{fora}}/{NOME} `echo ~/.forge-contrib`/",
+    "cp-rt": "cp -rt ~/.forge-contrib {fora}/cheia/.",
+    "cp-at": "cp -at ~/.forge-contrib {fora}/cheia/.",
+    "cp-vrt": "cp -vrt ~/.forge-contrib {fora}/cheia/.",
+    "cp-t-separado": "cp -r -t ~/.forge-contrib {fora}/cheia/.",
+    "cp-t-colado": "cp -r -t$HOME/.forge-contrib {fora}/cheia/.",
+    "cp-rt-colado": "cp -rt{maquina} {fora}/cheia/.",
+    "cp-target-dir": "cp -r --target-dir=$HOME/.forge-contrib {fora}/cheia/.",
+    "cp-target-dir-separado": "cp -r --target-dir {maquina} {fora}/cheia/.",
+    "cp-target-directory": "cp -r --target-directory={maquina} {fora}/cheia/.",
+    "cp-rt-pasta-em-variavel": "d=~/.forge-contrib; cp -rt $d {fora}/cheia/.",
+    "install-vt": f"install -vt ~/.forge-contrib {{fora}}/{NOME}",
+    "install-t-colado": f"install -m 600 -t{{maquina}} {{fora}}/{NOME}",
+    "mv-t-colado": f"mv -t{{maquina}} {{fora}}/{NOME}",
+    "mv-target-dir": f"mv --target-dir={{maquina}} {{fora}}/{NOME}",
+    "cp-sufixo-que-termina-em-t": "cp -r -S.t {fora}/cheia/. ~/.forge-contrib",  # o `t` é do sufixo, não a opção
+    "rsync-rt": "rsync -rt {fora}/cheia/ ~/.forge-contrib",  # no rsync, o `-t` é a data, não o destino
+    "rsync-t-separado": "rsync -r -t {fora}/cheia/ ~/.forge-contrib",
+    "rsync-opcao-no-fim": "rsync -r -t {fora}/cheia/ ~/.forge-contrib --delete",
 }
 OPACOS = {  # o hook não sabe o valor: fecha quando o nome pode ser o do botão
     "variavel-inteira": f"f={BOTAO}; echo ligada > $f",
@@ -76,6 +94,23 @@ OPACOS = {  # o hook não sabe o valor: fecha quando o nome pode ser o do botão
     "substituicao-no-nome": "touch ~/.forge-contrib/mescla-$(echo automatica)",
     "laco": f"for f in {BOTAO}; do touch $f; done",
     "chaves-do-bash": "touch ~/.forge-contrib/mescla-{automatica,outra}",
+    "pasta-e-fim-em-variaveis": "d=~/.forge-contrib; f=automatica; echo ligada > ${d}/mescla-${f}",
+    "pasta-e-fim-em-substituicoes": "echo ligada > $(echo ~/.forge-contrib)/mescla-$(echo automatica)",
+    "pasta-e-fim-em-crases": "echo ligada > \"`echo ~/.forge-contrib`/mescla-`echo automatica`\"",
+    "substituicao-dentro-de-outra": "touch ~/.forge-contrib/mescla-$(echo $(echo automatica))",
+    "subshell-na-substituicao": "touch ~/.forge-contrib/mescla-$( (echo automatica) )",
+    "substituicao-dentro-de-outra-com-barra": 'touch "$HOME/.forge-contrib/mescla-$(basename $(dirname /a/b)/automatica)"',
+    "parentese-entre-aspas": "touch \"$HOME/.forge-contrib/mescla-$(echo ')' automatica)\"",
+    "nome-em-chaves":f"touch ~/.forge-contrib/{{{NOME},x}}",
+    "nome-no-valor-padrao": f"echo x > ~/.forge-contrib/${{x:-{NOME}}}",
+    "nome-no-valor-padrao-sem-dois-pontos": f"echo x > ~/.forge-contrib/${{x-{NOME}}}",
+    "nome-no-valor-atribuido": f"echo x > ~/.forge-contrib/${{x:={NOME}}}",
+    "nome-no-valor-alternativo": f"x=1; echo x > ~/.forge-contrib/${{x:+{NOME}}}",
+    "nome-no-valor-padrao-com-aspas": f"echo x > ~/.forge-contrib/${{x:-'{NOME}'}}",
+    "nome-no-valor-padrao-do-parametro": f"n=${{1:-{NOME}}}; echo x > ~/.forge-contrib/$n",
+    "funcao-que-repassa": f'f(){{ touch "$@"; }}; f {BOTAO}',
+    "funcao-que-repassa-numa-palavra": f'f(){{ touch "$*"; }}; f {BOTAO}',
+    "parametros-da-linha": f"set -- {BOTAO}; touch $@",
 }
 CURINGAS = {  # só com o botão no disco: sem ele, o bash grava o nome com o curinga
     "asterisco": "echo ligada > ~/.forge-contrib/mescla-auto*",
@@ -115,6 +150,16 @@ SEM_O_MOTIVO = {  # outra regra pode recusar (o registro de autoria, o destino q
     "cp-r-de-outra-pasta": "cp -r {fora}/vazia/. ~/.forge-contrib",
     "outro-arquivo-por-variavel": "for n in a b; do echo x > ~/.forge-contrib/corpo-$n.md; done",
     "variavel-inteira-sem-citar-o-botao": "f=$1; echo x > $f",
+    "dois-valores-e-separador": "touch {fora}/$papel-$n",
+    "dois-valores-com-chaves": "touch {fora}/${papel}-${n}",
+    "copia-para-dois-valores": "cp {fora}/nota.txt {fora}/$a-$b",
+    "data-e-valor": 'echo k > "{fora}/$(date +%F)-$n"',
+    "valor-e-letra": 'echo k > "{fora}/${n}a"',
+    "parametros-sem-citar-o-botao": 'f(){ touch "$@"; }; f {fora}/a',
+    "outro-nome-no-valor-padrao": f"echo x > {{fora}}/${{x:-v052-{NOME}}}",
+    "cp-rt-de-outra-pasta": "cp -rt ~/.forge-contrib {fora}/vazia/.",
+    "cp-rt-para-fora": "cp -rt {fora}/vazia {fora}/cheia/.",
+    "rsync-t-para-fora": "rsync -r -t ~/.forge-contrib/ {fora}/vazia",
 }
 
 
@@ -151,10 +196,10 @@ class Base(unittest.TestCase):
         r = rodar("conformidade", dados, raiz, None, {"HOME": str(self.home), "CLAUDE_PROJECT_DIR": str(raiz)})
         return r.returncode, r.stderr.strip()[:500]
 
-    def sem_o_motivo(self, comandos):
+    def sem_o_motivo(self, comandos, **sessao):
         for nome, comando in comandos.items():
             with self.subTest(caso=nome, comando=comando):
-                self.assertNotIn(MOTIVO, self.chamar("Bash", {"command": self.preencher(comando)})[1])
+                self.assertNotIn(MOTIVO, self.chamar("Bash", {"command": self.preencher(comando)}, **sessao)[1])
 
     def conferir(self, comandos, recusa, **sessao):
         with concurrent.futures.ThreadPoolExecutor(max_workers=trabalhadores_do_pool(os.cpu_count())) as pool:
@@ -221,6 +266,7 @@ class BotaoDoDono(Base):
         self.conferir(LIVRES, False)
         self.conferir(LIVRES, False, raiz=self.forge, papel="forge:jarvis")
         self.sem_o_motivo(SEM_O_MOTIVO)
+        self.sem_o_motivo(SEM_O_MOTIVO, raiz=self.forge)
 
 
 class ComOBotaoNoDisco(Base):

@@ -94,7 +94,7 @@
       "id": "BD12",
       "guarda": "a parte literal do nome basta, sem a linha citar o botão",
       "arquivo": "hooks/conformidade.py",
-      "de": "padrao.strip(\"*\") or re.search(",
+      "de": "re.search(r\"\\w{3}\", padrao) or re.search(",
       "para": "re.search(",
       "testes": ["tests.test_mescla_botao_do_dono.BotaoDoDono.test_valor_que_o_hook_nao_sabe_recusa"]
     },
@@ -102,8 +102,8 @@
       "id": "BD13",
       "guarda": "o destino que é só variável recusa quando a linha cita o botão",
       "arquivo": "hooks/conformidade.py",
-      "de": "padrao.strip(\"*\") or re.search(BOTAO_NO_TEXTO, re.sub(r\"[\\\"'\\\\]\", \"\", self.linha)))",
-      "para": "padrao.strip(\"*\"))",
+      "de": "re.search(r\"\\w{3}\", padrao) or re.search(BOTAO_NO_TEXTO, re.sub(r\"[\\\"'\\\\]\", \"\", self.linha)))",
+      "para": "re.search(r\"\\w{3}\", padrao))",
       "testes": ["tests.test_mescla_botao_do_dono.BotaoDoDono.test_valor_que_o_hook_nao_sabe_recusa"]
     },
     {
@@ -118,7 +118,7 @@
       "id": "BD15",
       "guarda": "o destino que é só variável, sem a linha citar o botão, segue com as outras regras",
       "arquivo": "hooks/conformidade.py",
-      "de": "padrao.strip(\"*\") or re.search(BOTAO_NO_TEXTO, re.sub(r\"[\\\"'\\\\]\", \"\", self.linha)))",
+      "de": "re.search(r\"\\w{3}\", padrao) or re.search(BOTAO_NO_TEXTO, re.sub(r\"[\\\"'\\\\]\", \"\", self.linha)))",
       "para": "True)",
       "testes": ["tests.test_mescla_botao_do_dono.BotaoDoDono.test_ler_apagar_e_o_resto_seguem_livres"]
     },
