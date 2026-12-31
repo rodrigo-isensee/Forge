@@ -1098,12 +1098,13 @@ class FiacaoDoCI(unittest.TestCase):
 
     def test_f6_diario_roda_o_que_saiu_do_pr_na_develop_e_abre_o_cartao(self):
         """F6: o que saiu do PR (suíte no 3.14, e2e no 3.12, mutantes) roda uma vez por dia na develop, sem escrever no código;
-        só o job `cartao` escreve, e só em issues."""
+        só o job `cartao` escreve, e só em issues. Do PR, só o fechamento (a junção na develop, E900.1439)."""
         diario = (RAIZ / ".github" / "workflows" / "diario.yml").read_text(encoding="utf-8")
         self.assertIn('cron: "17 5 * * *"', diario)
-        self.assertNotIn("pull_request", diario)
+        self.assertIn("  pull_request:\n    types: [closed]\n    branches: [develop]\n", diario)
+        self.assertNotIn("pull_request_target", diario)
         self.assertNotIn("continue-on-error", diario)
-        self.assertIn("ref: develop", diario)
+        self.assertEqual(diario.count("ref: develop"), 2)  # instalação e mutantes; a suíte usa o commit da junção, ou a develop
         self.assertEqual(diario.count("persist-credentials: false"), diario.count("actions/checkout@"))
         self.assertIn('python-version: "3.14"', diario)
         self.assertIn("bash tests/e2e-instalacao.sh", diario)
@@ -1214,10 +1215,11 @@ class FiacaoDoCI(unittest.TestCase):
         `--parte "$PARTE/5"` e o rótulo `/5`, e cada job com `timeout-minutes`."""
         jobs = self.jobs_do_diario()
         self.assertEqual(sorted(jobs), ["cartao", "instalacao-doze", "mutantes", "suite-quatorze"])
-        for nome in ("suite-quatorze", "instalacao-doze", "mutantes"):
+        da_juncao = "ref: ${{ github.event.pull_request.merge_commit_sha || 'develop' }}"  # E900.1439; no dia, a develop
+        for nome, ref in (("suite-quatorze", da_juncao), ("instalacao-doze", "ref: develop"), ("mutantes", "ref: develop")):
             with self.subTest(nome):
-                self.assertRegex(jobs[nome], r"actions/checkout@\S+ # \S+\n        with:\n          ref: develop\n")
-                self.assertEqual(jobs[nome].count("ref: develop"), jobs[nome].count("actions/checkout@"))
+                self.assertRegex(jobs[nome], rf"actions/checkout@\S+ # \S+\n        with:\n          {re.escape(ref)}\n")
+                self.assertEqual(jobs[nome].count(ref), jobs[nome].count("actions/checkout@"))
         for nome, bloco in jobs.items():
             self.assertRegex(bloco, r"(?m)^    timeout-minutes: \d+$", nome)
         suite = jobs["suite-quatorze"]

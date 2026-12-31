@@ -52,6 +52,8 @@ OPCOES_DE_REDE = {"ls-remote": ("--upload-pack=git-upload-pack",),
 HTTP_E_PROXY = r"^(http[.].*|remote[.].*[.]proxy(authmethod)?)$"
 PROGRAMAS_DE_REDE = (r"^(core[.](sshcommand|askpass|alternaterefscommand)|credential[.](.*[.])?helper|alias[.].*|"
                      r"remote[.].*[.]uploadpack|protocol[.](.*[.])?allow|hook[.].*[.].*)$|" + HTTP_E_PROXY)
+# E900.1362: o que troca o endereço dos remotos; na config da cópia, a entrega recusa
+TROCA_DE_ENDERECO = r"^url[.].*[.](push)?insteadof$"
 # E900.1179: as únicas chaves do ambiente do git que o `git_lido` repassa; credencial, endereço, TLS e programa seguem fora
 PROXY_DO_AMBIENTE = r"^http[.](.*[.])?proxy(authmethod)?$"
 # E1.4219: o padrão do git para a chave http que nem o usuário define; fora daqui vale o vazio, que o git lê como ausente ou recusa
@@ -414,10 +416,15 @@ def rodada_anterior(raiz, repo, aberto, pedido, tipo, dela, contas, registro):
     return None
 
 
+def config_do_ambiente():
+    """As `GIT_CONFIG_*` de quem chama; as outras `GIT_*` herdadas (a `GIT_DIR`, por exemplo) trocariam a cópia lida."""
+    return {k: v for k, v in os.environ.items() if k.startswith("GIT_CONFIG_")}
+
+
 def proxy_do_ambiente(raiz, env):
     """E900.1179: os pares (chave, valor) de `PROXY_DO_AMBIENTE` que quem chama pôs em `GIT_CONFIG_COUNT` ou `GIT_CONFIG_PARAMETERS`
     (o `git -c`), sem `include`. O git os lê, com a cópia (`--git-dir`) e os arquivos do usuário fora desta leitura."""
-    do_git = {k: v for k, v in os.environ.items() if k.startswith("GIT_CONFIG_")}
+    do_git = config_do_ambiente()
     saida = subprocess.run(["git", f"--git-dir={os.devnull}", "config", "--no-includes", "-z", "--get-regexp", PROXY_DO_AMBIENTE],
                            cwd=raiz, capture_output=True, text=True, timeout=30,
                            env=env | do_git | {"GIT_CONFIG_GLOBAL": os.devnull, "GIT_CONFIG_NOSYSTEM": "1"}).stdout
@@ -504,6 +511,66 @@ def por_escopo(raiz, neutro, padrao, env, prazo):
         (usuario if escopo in (b"system", b"global", b"command") else copia).append((chave, valor))
         efetiva[chave] = valor  # na ordem do git: a última leitura vale
     return usuario, copia, efetiva
+
+
+def endereco_do_origin(copia):
+    """O repositório do `origin` pela config da `copia`, na forma de `comparavel`."""
+    return comparavel(copia, git_lido(copia, "remote", "get-url", "origin")[1].strip())
+
+
+def endereco_com_o_ambiente(copia, env):
+    """O repositório do `origin` com as `GIT_CONFIG_*` de quem chama, que o `ls-remote` da gravação também lê: um `insteadOf` ou um
+    `remote.origin.url` delas o troca. A config do usuário e a do sistema ficam de fora, e com elas o `safe.directory`: o `*` o repõe
+    só nesta leitura, que não roda programa nem usa a rede."""
+    do_git = config_do_ambiente()
+    lido = subprocess.run(["git", "-C", copia, *SEM_CONFIG_DA_COPIA, "-c", "safe.directory=*", "remote", "get-url", "origin"],
+                          capture_output=True, text=True, errors="surrogateescape", timeout=30, stdin=subprocess.DEVNULL,
+                          env=env | do_git | {"GIT_CONFIG_GLOBAL": os.devnull, "GIT_CONFIG_NOSYSTEM": "1"})
+    return comparavel(copia, lido.stdout.strip())
+
+
+def comparavel(copia, url):
+    """A `url` lida na `copia`, comparável com a de outra: (host, dono, repo) nas formas de `REMOTO` (https e ssh dão o mesmo), a
+    pasta real no `origin` local (o relativo parte da cópia) ou o texto; sem `origin`, vazio."""
+    pasta = os.path.join(copia, url)
+    return repositorio_da_url(url) or (os.path.realpath(pasta) if url and os.path.isdir(pasta) else url)
+
+
+def repositorio_da_url(url):
+    """(host, dono, repo) em minúsculas, ou None fora das formas de `REMOTO`."""
+    m = REMOTO.fullmatch(url)
+    return tuple(x.lower() for x in m.groups()) if m else None
+
+
+def desvio_do_origin(copias, principal, forge):
+    """E900.1362: [(cópia, por que o `origin` dela não serve de prova do envio)]; vazia, todas falam com o repositório do projeto. A
+    config da cópia (também por `include`) não troca endereço: `url.*.insteadOf` só vale na do usuário e, nas `GIT_CONFIG_*` do
+    ambiente, se leva ao mesmo repositório (E900.1379). No Forge, o `origin` é o `repository` do manifesto do plugin que
+    roda; no projeto, o da cópia `principal`. O endereço lido não sai na mensagem: pode trazer senha."""
+    env = {k: v for k, v in os.environ.items() if not k.startswith("GIT_")}
+    if forge:
+        url = json.loads((Path(__file__).resolve().parent.parent / ".claude-plugin" / "plugin.json").read_text(encoding="utf-8"))["repository"]
+        certo, correcao = repositorio_da_url(url), f"git remote set-url origin {url}"
+    else:
+        certo, correcao = endereco_do_origin(principal), "copie o endereço do origin da cópia principal do projeto (git remote set-url origin)"
+    desvios = []
+    for copia in dict.fromkeys(str(c) for c in copias if c):
+        try:
+            lidas = por_escopo(copia, SEM_CONFIG_DA_COPIA, TROCA_DE_ENDERECO, env, 30)
+            do_ambiente = endereco_com_o_ambiente(copia, env)
+        except (OSError, subprocess.TimeoutExpired):
+            lidas = None
+        if lidas is None or lidas[1]:
+            desvios.append((copia, "a config desta cópia troca o endereço dos remotos (url.*.insteadOf) ou não se lê; nada gravado. "
+                            "Corrigir: ache a chave (git config --show-origin --get-regexp insteadof), tire-a da cópia e, se precisa "
+                            "dela, grave-a na sua (git config --global)"))
+        elif endereco_do_origin(copia) != certo:
+            desvios.append((copia, f"o endereço desta cópia não é o do projeto; nada gravado. Corrigir: {correcao}"))
+        elif do_ambiente != certo:
+            desvios.append((copia, "as variáveis GIT_CONFIG_* do ambiente levam o origin desta cópia a outro repositório; nada gravado. "
+                            "Corrigir: tire delas o url.*.insteadOf ou o remote.origin.url (veja com git config --show-origin "
+                            "--get-regexp '^(url|remote)[.]') e confira de novo"))
+    return desvios
 
 
 def por_ambiente(pares):

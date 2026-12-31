@@ -1,0 +1,169 @@
+{
+  "pedido": "v052-entrega-endereco-da-copia",
+  "executor": "unittest",
+  "mutantes": [
+    {
+      "id": "M1",
+      "guarda": "entrega: o desvio do origin reprova",
+      "arquivo": "bin/forge-check",
+      "de": "{caminho_impresso(copia)}: {motivo}\", True)",
+      "para": "{caminho_impresso(copia)}: {motivo}\", False)",
+      "testes": [
+        "tests.test_selo_e_entrega.Entrega.test_copia_que_troca_enderecos_nao_grava",
+        "tests.test_selo_e_entrega.Entrega.test_forge_com_origin_de_outro_repositorio_nao_grava"
+      ]
+    },
+    {
+      "id": "M2",
+      "guarda": "entrega: a --worktree também é conferida",
+      "arquivo": "bin/forge-check",
+      "de": "desvio_do_origin((raiz, pasta), ",
+      "para": "desvio_do_origin((raiz, None), ",
+      "testes": [
+        "tests.test_selo_e_entrega.Entrega.test_worktree_dada_com_outro_origin_nao_grava"
+      ]
+    },
+    {
+      "id": "M3",
+      "guarda": "entrega: a cópia de quem confere é conferida",
+      "arquivo": "bin/forge-check",
+      "de": "desvio_do_origin((raiz, pasta), ",
+      "para": "desvio_do_origin((pasta, None), ",
+      "testes": [
+        "tests.test_selo_e_entrega.Entrega.test_worktree_dada_com_outro_origin_nao_grava"
+      ]
+    },
+    {
+      "id": "M4",
+      "guarda": "entrega: no projeto, a referência é a cópia principal, não a própria",
+      "arquivo": "bin/forge-check",
+      "de": "copias_de_estado(raiz)[0], forge)",
+      "para": "raiz, forge)",
+      "testes": [
+        "tests.test_selo_e_entrega.Entrega.test_clone_da_area_com_outro_origin_nao_grava"
+      ]
+    },
+    {
+      "id": "M5",
+      "guarda": "entrega: o head do Forge pede o repositório do manifesto",
+      "arquivo": "bin/forge-check",
+      "de": "copias_de_estado(raiz)[0], forge)",
+      "para": "copias_de_estado(raiz)[0], False)",
+      "testes": [
+        "tests.test_selo_e_entrega.Entrega.test_forge_com_origin_de_outro_repositorio_nao_grava"
+      ]
+    },
+    {
+      "id": "M6",
+      "guarda": "desvio_do_origin: insteadOf conta",
+      "arquivo": "bin/forge_pareceres.py",
+      "de": "(push)?insteadof$",
+      "para": "pushinsteadof$",
+      "testes": [
+        "tests.test_selo_e_entrega.Entrega.test_copia_que_troca_enderecos_nao_grava"
+      ]
+    },
+    {
+      "id": "M7",
+      "guarda": "desvio_do_origin: pushInsteadOf conta",
+      "arquivo": "bin/forge_pareceres.py",
+      "de": "(push)?insteadof$",
+      "para": "insteadof$",
+      "testes": [
+        "tests.test_selo_e_entrega.Entrega.test_copia_que_troca_enderecos_nao_grava"
+      ]
+    },
+    {
+      "id": "M8",
+      "guarda": "desvio_do_origin: a chave da cópia recusa",
+      "arquivo": "bin/forge_pareceres.py",
+      "de": "if lidas is None or lidas[1]:",
+      "para": "if lidas is None:",
+      "testes": [
+        "tests.test_selo_e_entrega.Entrega.test_copia_que_troca_enderecos_nao_grava"
+      ]
+    },
+    {
+      "id": "M9",
+      "guarda": "desvio_do_origin: a chave do usuário passa",
+      "arquivo": "bin/forge_pareceres.py",
+      "de": "if lidas is None or lidas[1]:",
+      "para": "if lidas is None or lidas[1] or lidas[0]:",
+      "testes": [
+        "tests.test_selo_e_entrega.Entrega.test_insteadof_do_usuario_segue_passando"
+      ]
+    },
+    {
+      "id": "M10",
+      "guarda": "desvio_do_origin: a config ilegível recusa",
+      "arquivo": "bin/forge_pareceres.py",
+      "de": "if lidas is None or lidas[1]:",
+      "para": "if False or lidas[1]:",
+      "testes": [
+        "tests.test_selo_e_entrega.Entrega.test_config_que_nao_se_le_recusa_e_copias_sem_origin_sao_iguais"
+      ]
+    },
+    {
+      "id": "M11",
+      "guarda": "desvio_do_origin: o git sem resposta recusa",
+      "arquivo": "bin/forge_pareceres.py",
+      "de": "            lidas = None\n        if",
+      "para": "            lidas = ((), (), {})\n        if",
+      "testes": [
+        "tests.test_selo_e_entrega.Entrega.test_config_que_nao_se_le_recusa_e_copias_sem_origin_sao_iguais"
+      ]
+    },
+    {
+      "id": "M12",
+      "guarda": "desvio_do_origin: o endereço diferente recusa",
+      "arquivo": "bin/forge_pareceres.py",
+      "de": "elif endereco_do_origin(copia) != certo:",
+      "para": "elif False:",
+      "testes": [
+        "tests.test_selo_e_entrega.Entrega.test_forge_com_origin_de_outro_repositorio_nao_grava",
+        "tests.test_selo_e_entrega.Entrega.test_clone_da_area_com_outro_origin_nao_grava",
+        "tests.test_selo_e_entrega.Entrega.test_worktree_dada_com_outro_origin_nao_grava"
+      ]
+    },
+    {
+      "id": "M13",
+      "guarda": "desvio_do_origin: sem --worktree, só a cópia de quem confere",
+      "arquivo": "bin/forge_pareceres.py",
+      "de": "for c in copias if c)",
+      "para": "for c in copias if True)",
+      "testes": [
+        "tests.test_selo_e_entrega.Entrega.test_config_que_nao_se_le_recusa_e_copias_sem_origin_sao_iguais"
+      ]
+    },
+    {
+      "id": "M14",
+      "guarda": "endereco_do_origin: https e ssh do mesmo repositório são iguais",
+      "arquivo": "bin/forge_pareceres.py",
+      "de": "return repositorio_da_url(url) or (",
+      "para": "return False or (",
+      "testes": [
+        "tests.test_selo_e_entrega.Entrega.test_forge_por_ssh_segue_passando"
+      ]
+    },
+    {
+      "id": "M15",
+      "guarda": "endereco_do_origin: o caminho relativo vale pela pasta real",
+      "arquivo": "bin/forge_pareceres.py",
+      "de": "(os.path.realpath(pasta) if url and os.path.isdir(pasta) else url)",
+      "para": "url",
+      "testes": [
+        "tests.test_selo_e_entrega.Entrega.test_clone_da_area_com_outro_origin_nao_grava"
+      ]
+    },
+    {
+      "id": "M16",
+      "guarda": "endereco_do_origin: sem origin, vazio e não a pasta da cópia",
+      "arquivo": "bin/forge_pareceres.py",
+      "de": "if url and os.path.isdir(pasta)",
+      "para": "if os.path.isdir(pasta)",
+      "testes": [
+        "tests.test_selo_e_entrega.Entrega.test_config_que_nao_se_le_recusa_e_copias_sem_origin_sao_iguais"
+      ]
+    }
+  ]
+}

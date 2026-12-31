@@ -6,7 +6,6 @@ todo, e a concessão nasce `ativa` só quando o leitor (G1.1) também a lê `ati
 import argparse
 import contextlib
 import datetime
-import hashlib
 import importlib.util
 import io
 import json
@@ -21,9 +20,10 @@ from pathlib import Path
 
 sys.path.insert(0, str(Path(__file__).resolve().parent))  # tests/ no caminho também no modo `tests.<módulo>`
 from ambiente_git import sem_manutencao  # noqa: E402
+from apoio_carregar import carregar  # noqa: E402
 
 BIN = Path(__file__).resolve().parent.parent / "bin"
-GRAVADOR = hashlib.sha256((BIN / "forge-check").read_bytes()).hexdigest()
+GRAVADOR = carregar("forge_check_do_gravador", BIN / "forge-check").escritor_do_resultado()  # o selo cobre os módulos (E900.952)
 UTC = datetime.timezone.utc
 SESSAO = "0b0c0d0e-0000-4000-8000-000000000001"
 FALA = "2026-11-18T00:00:00.000Z"  # 17/11 21:00 em São Paulo

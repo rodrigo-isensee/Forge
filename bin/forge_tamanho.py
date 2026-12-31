@@ -5,6 +5,7 @@ mais quebra a suíte, com o motivo no corpo do PR, na linha `teto: excedido, <n>
 de cerca de 50 etapas e o brief perto do teto de caracteres só avisam. Só biblioteca padrão; não usa nada do forge-check (quem chama
 passa a classificação de código, `e_codigo`).
 """
+import json
 import posixpath
 import re
 import unicodedata
@@ -194,6 +195,55 @@ def aviso_de_caracteres(quantos, teto):
         return None
     return (f"o brief tem {quantos} caracteres, perto do teto de {teto} (o selar recusa acima dele) mesmo sem as etapas fechadas: "
             "abra o pedido de continuação com as etapas abertas, que encurta o Fora do escopo (PEDIDO-TETO-BRIEF)")
+
+
+CAMINHO_CITADO = re.compile(r"[\w./-]+")
+
+
+def texto_lido(ler, nome):
+    """O texto de `nome` pelo `ler(nome)` de quem chama, que devolve (código, bytes) como o `git show`; None ausente ou fora do UTF-8."""
+    cod, conteudo = ler(nome)
+    try:
+        return None if cod else conteudo.decode("utf-8")
+    except UnicodeDecodeError:
+        return None
+
+
+def ler_tetos(ler, nome):
+    """O JSON de uma fonte de tetos; vazio se ela falta (projeto sem tetos) ou não se lê (o teste que a usa na recusa já reprova)."""
+    try:
+        return json.loads(texto_lido(ler, nome))
+    except (TypeError, ValueError):  # TypeError: o None da fonte ausente
+        return {}
+
+
+def tetos_dos_textos(ler):
+    """{arquivo: teto em caracteres} de cada arquivo de texto com teto próprio (v052 E900.892), das fontes que a recusa lê
+    (test_metricas_texto e test_orcamento_instrucao); com dois, vale o mais apertado. Os tetos de soma (o total que o agente carrega
+    e o núcleo) não são de um arquivo e ficam fora."""
+    tetos = {nome: teto["caracteres"] for nome, teto in ler_tetos(ler, "tests/fixtures/metricas-texto.json").items()}
+    for agente, dados in ler_tetos(ler, "docs/regras/orcamento.json").get("agentes", {}).items():
+        nome, teto = f"agents/{agente}.md", dados["teto"]["agente_caracteres"]
+        tetos[nome] = min(teto, tetos.get(nome, teto))
+    return tetos
+
+
+def linhas_da_folga(ler, texto):
+    """As linhas do brief com a folga, no commit que o `ler` lê, de cada arquivo com teto que o `texto` da etapa cita pelo caminho inteiro."""
+    citados = {caminho.rstrip(".") for caminho in CAMINHO_CITADO.findall(texto)}
+    linhas = []
+    for nome, teto in sorted(tetos_dos_textos(ler).items()):
+        if nome not in citados:
+            continue
+        conteudo = texto_lido(ler, nome)
+        if conteudo is None:
+            medida = "sem medida (arquivo ilegível)"
+        elif len(conteudo) > teto:
+            medida = f"acima do teto em {len(conteudo) - teto} caracteres"
+        else:
+            medida = f"cabem {teto - len(conteudo)} caracteres"
+        linhas.append(f"- folga do teto (na Base-sha): {nome}: {medida}")
+    return linhas
 
 
 PARTES_MINIMO, PARTES_MAXIMO = 4, 6  # H10: a entrega grande em 4 a 6 partes sem arquivo em comum (ritmo-e-corte.md)

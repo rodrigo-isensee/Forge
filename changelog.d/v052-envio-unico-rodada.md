@@ -1,0 +1,2 @@
+### Alterado
+- Cada rodada de revisão gasta um envio dos pareceres e um do conserto: o `forge-enviar-pareceres` imprime a linha `parecer conferido` de cada papel, pronta para o Histórico, e não pede de novo o parecer herdado que segue valendo; o brief do revisor diz o formato das sondas, que a prova do `pr --previo` roda sem envio e o que esperar no reprovado; a recusa do `parecer publicar` diz o caminho certo do arquivo; e a skill manda um push só com o conserto dos três portões, do CI vermelho e do conflito (v052 E900.1297)

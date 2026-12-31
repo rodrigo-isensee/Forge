@@ -16,7 +16,7 @@
       "id": "CI-M10",
       "guarda": "a suíte do diário lê a develop",
       "arquivo": ".github/workflows/diario.yml",
-      "de": "          ref: develop\n          fetch-depth: 0\n          persist-credentials: false\n      - uses: actions/setup-python@6d4fd22b20465ccc0f7354476588e8df7c9ca0e0 # v7.1.0\n        with:\n          python-version: \"3.14\"",
+      "de": "          ref: ${{ github.event.pull_request.merge_commit_sha || 'develop' }}\n          fetch-depth: 0\n          persist-credentials: false\n      - uses: actions/setup-python@6d4fd22b20465ccc0f7354476588e8df7c9ca0e0 # v7.1.0\n        with:\n          python-version: \"3.14\"",
       "para": "          fetch-depth: 0\n          persist-credentials: false\n      - uses: actions/setup-python@6d4fd22b20465ccc0f7354476588e8df7c9ca0e0 # v7.1.0\n        with:\n          python-version: \"3.14\"",
       "testes": [
         "tests.test_suite_partes.FiacaoDoCI.test_f6_diario_cada_job_le_a_develop_e_a_suite_tem_cinco_partes"
