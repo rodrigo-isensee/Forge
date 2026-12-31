@@ -35,7 +35,7 @@ def _retrato(teste):
     env = teste.env
     ambiente = tuple(sorted((nome, valor.replace(raiz, "<tmp>")) for nome, valor in env.items()))
     arquivos = (env.get("GIT_CONFIG_GLOBAL"), shutil.which("git", path=env.get("PATH")))
-    caminhos = [Path(a or "") for a in arquivos]  # sem o arquivo (variável ausente, git fora do PATH) fica a pasta atual, que não se lê
+    caminhos = [Path(a) for a in arquivos if a]  # variável ausente ou git fora do PATH: não há o que ler
     conteudos = tuple(c.read_bytes() if c.is_file() else None for c in caminhos)
     metodo = getattr(teste, "git", None)
     return ambiente, conteudos, getattr(metodo, "__func__", metodo)
