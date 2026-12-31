@@ -121,16 +121,22 @@ class ItemDeLista(unittest.TestCase):
         self.assertEqual(self.itens(sem_a), ["'d1'", "'d2'", "'docs/a.md'"])
         self.assertEqual(self.itens(sem_a, ["docs/b.md"]), ["'d1'", "'d2'", "'docs/a.md'"])
 
-    def test_arquivo_citado_so_renomeado_nao_solta_o_item(self):
-        self.repo.git("reset", "-q", "--hard", "base")
-        self.repo.git("mv", "docs/b.md", "docs/c.md")
-        self.repo.escreve(ARQ, trocar(L, ', "docs/b.md": ()', ""))
-        self.repo.commit()
-        self.assertEqual(sum("('docs/b.md') saiu da lista" in v for v in self.repo.violacoes()), 1)
+    def test_arquivo_citado_so_renomeado_ou_mudado_nao_solta_o_item(self):
+        for nome, muda in (("renomeado", lambda: self.repo.git("mv", "docs/b.md", "docs/c.md")),
+                           ("mudado", lambda: self.repo.escreve("docs/b.md", "outro\n"))):
+            with self.subTest(nome):
+                self.repo.git("reset", "-q", "--hard", "base")
+                muda()
+                self.repo.escreve(ARQ, trocar(L, ', "docs/b.md": ()', ""))
+                self.repo.commit()
+                self.assertEqual(sum("('docs/b.md') saiu da lista" in v for v in self.repo.violacoes()), 1)
 
     def test_modulo_movido_vale_pelos_itens_do_novo(self):
         self.assertEqual(self.itens(None, test_m=L), [])
-        self.assertEqual(self.itens(None, test_m=trocar(L, '["bin", "hooks"]', '["bin"]')), ["'hooks'"])
+        sem_hooks = trocar(L, '["bin", "hooks"]', '["bin"]')
+        self.assertEqual(self.itens(None, test_m=sem_hooks), ["'hooks'"])
+        self.base({ARQ: L, "tests/test_o.py": trocar(L, "class T", "class O")})  # o módulo que já existia não cobre o que saiu
+        self.assertEqual(self.itens(None, test_n=sem_hooks, test_o=trocar(L, "class T", "class O") + "\n"), ["'hooks'"])
 
     def test_modulo_ilegivel_no_head_barra(self):
         self.assertIn("'hooks'", self.itens(L + "def (\n"))
@@ -143,7 +149,7 @@ class ItemDeLista(unittest.TestCase):
 
     def test_formas_raras_da_lista(self):
         raro = trocar(trocar(L, '["mais"]', '["mais", [], (), (h(), 1)]'), "    TODOS", "    VAZIA: tuple\n    RESTO = {**OUTRA, 'r': 1}\n    TODOS")
-        raro += "    async def test_a(self):\n        async for q in ('q1', 'q2'):\n            assert q\n        for r in self.RESTO:\n            f(r)\n"
+        raro += "    async def test_a(self):\n        async for q in ('q1', 'q2'):\n            assert q\n        for r in (*self.RESTO, *self.VAZIA):\n            f(r)\n"
         self.base({ARQ: raro})
         for de, para, saiu in (("**OUTRA, ", "", ["OUTRA"]), ("('q1', 'q2')", "('q1',)", ["'q2'"]), (", (h(), 1)", "", ["(h(), 1)"]),
                                ("[], ", "", ["[]"])):

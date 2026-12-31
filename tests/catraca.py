@@ -962,7 +962,7 @@ def itens_percorridos(arvore, apagados=frozenset()):
 def regra_itens_de_lista(raiz, b, h):
     """Barra o item que saiu das listas que alimentam teste num módulo tocado, mesmo com item novo no lugar. Movido no mesmo módulo
     passa; o módulo que saiu vale pelos módulos novos. Sai sem o rótulo só o item que é um arquivo apagado (não renomeado) no PR."""
-    modulos = [a for a in alterados(raiz, b, h) if a.startswith("tests/") and a.endswith(".py") and a != "tests/catraca.py"]
+    modulos = [a for a in alterados(raiz, b, h) if a.endswith(".py") and a != "tests/catraca.py"]  # fora de tests/: não lido
     cod, saida = git(raiz, "diff", "-M", "-l0", "--diff-filter=D", "--name-only", "-z", b, h) if modulos else (0, "")
     if cod:
         raise ErroDeDiff(msg_diff(b, h))
