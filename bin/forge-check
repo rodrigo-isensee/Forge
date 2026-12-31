@@ -4655,6 +4655,20 @@ def declarado_da_entrega(raiz, caminho, texto, branch, etapa, achado, head, base
     return anteriores, lambda nome: do_autor(nome) or anexo_do_brief_do_portao(raiz, base_sha, head, nome, branch, pedido_id)
 
 
+LINHA_DE_PARECER = "(^|[[:cntrl:]])[[:space:]]*parecer[[:space:]]*:"  # do `git grep -E`; o controle cobre o fim de linha só com CR
+
+
+def modelo_de_ameacas_declarado(raiz, head, nome, declarado, ultimos):
+    """ENTREGA-MODELO-DE-AMEACAS-COMO-PARECER (E900.891): o `nome` é documento da pasta que nunca guarda parecer, não um parecer a
+    conferir: prefixo exato (sem normalizar caixa nem caminho), declarado no brief selado, fora dos pareceres conferidos (`ultimos`),
+    arquivo comum no head (100644; nem link, nem executável, nem apagado) e sem linha `parecer:` (o `git grep` só sai com 1 se leu e não achou). O git que falha não vale."""
+    if not nome.startswith(PASTAS_RECUSADAS_DE_PARECER) or nome in ultimos or not (declarado and declarado(nome)):
+        return False
+    modo = git(raiz, "--literal-pathspecs", "ls-tree", "--full-tree", head, "--", nome)[1].partition(" blob ")[0]
+    busca = git(raiz, "grep", "-q", "-a", "-i", "-E", "-e", LINHA_DE_PARECER, f"{head}:{nome}", "--", ambiente={"LC_ALL": "C"})[0]
+    return (modo, busca) == ("100644", 1)
+
+
 def linhas_de_entrega(raiz, pedido, branch, base, base_sha, etapa, desde, briefs=(), declarado=None, ancoras=None, provas=None):
     """(rc, [(linha, reprova)]) do `cmd_entrega`, sem imprimir. Com `declarado` (0.43.1, P2: função nome -> rótulo ou None, o escopo
     declarado no brief selado), cada `escopo: confira` vira `ok (declarado no brief)` ou `fora do declarado no brief` (reprova).
@@ -4787,6 +4801,8 @@ def linhas_de_entrega(raiz, pedido, branch, base, base_sha, etapa, desde, briefs
         acrescidas, removidas = contagens.get(nome, ("?", "?"))
         tipo = next((t for t, (pasta, _) in PASTA_E_REGRA.items() if nome.startswith(pasta + "/")), None)
         if nome.startswith(ACEITES_DO_USUARIO):  # M5.1: o aceite é do usuário e nunca é parecer, ainda que o registro de autoria exista
+            tipo = None
+        if modelo_de_ameacas_declarado(raiz, head, nome, declarado, ultimos):  # não é parecer: só o escopo declarado o decide
             tipo = None
         mostrado = nome_seguro(nome)
         de_portao = etapa in ETAPAS_DE_CODIGO and tipo and not com_controle(nome)  # MP1311: em toda etapa de código
