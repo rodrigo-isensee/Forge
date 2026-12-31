@@ -1,0 +1,56 @@
+{
+  "pedido": "v052-mutante-escape-registrado",
+  "executor": "unittest",
+  "mutantes": [
+    {
+      "id": "M1",
+      "guarda": "forge-mutante: a variável vazia não troca a medida e não vira aviso",
+      "arquivo": "bin/forge-mutante",
+      "de": "\"FORGE_NPROC\") if os.environ.get(nome)]",
+      "para": "\"FORGE_NPROC\") if nome in os.environ]",
+      "testes": [
+        "tests.test_mutante_escape_registrado.EscapeRegistrado.test_sem_variavel_ou_com_ela_vazia_nada_muda"
+      ]
+    },
+    {
+      "id": "M2",
+      "guarda": "forge-mutante: sem variável de escape, a saída fica como era",
+      "arquivo": "bin/forge-mutante",
+      "de": "    if trocadas:",
+      "para": "    if True:",
+      "testes": [
+        "tests.test_mutante_escape_registrado.EscapeRegistrado.test_sem_variavel_ou_com_ela_vazia_nada_muda"
+      ]
+    },
+    {
+      "id": "M3",
+      "guarda": "forge-mutante: com variável de escape, a rodada diz o nome dela",
+      "arquivo": "bin/forge-mutante",
+      "de": "    if trocadas:  # antes da vez",
+      "para": "    if not trocadas:  # antes da vez",
+      "testes": [
+        "tests.test_mutante_escape_registrado.EscapeRegistrado.test_as_tres_juntas_saem_numa_linha_so_sem_os_valores"
+      ]
+    },
+    {
+      "id": "M4",
+      "guarda": "forge-mutante: o aviso vai também ao log de prova",
+      "arquivo": "bin/forge-mutante",
+      "de": "{', '.join(trocadas)}\", file=saida, flush=True)",
+      "para": "{', '.join(trocadas)}\", flush=True)",
+      "testes": [
+        "tests.test_mutante_escape_registrado.EscapeRegistrado.test_cada_variavel_sai_pelo_nome_na_saida_e_no_log_e_a_rodada_segue"
+      ]
+    },
+    {
+      "id": "M5",
+      "guarda": "forge-mutante: o número de núcleos também é medida trocada",
+      "arquivo": "bin/forge-mutante",
+      "de": "(\"FORGE_PROC\", \"FORGE_CGROUP\", \"FORGE_NPROC\") if",
+      "para": "(\"FORGE_PROC\", \"FORGE_CGROUP\") if",
+      "testes": [
+        "tests.test_mutante_escape_registrado.EscapeRegistrado.test_cada_variavel_sai_pelo_nome_na_saida_e_no_log_e_a_rodada_segue"
+      ]
+    }
+  ]
+}
