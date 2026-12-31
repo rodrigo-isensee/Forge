@@ -12,6 +12,7 @@ from unittest import mock
 
 sys.path.insert(0, str(Path(__file__).resolve().parent))
 import test_catraca_mensagens  # noqa: E402
+from ambiente_git import sem_manutencao  # noqa: E402
 
 COBRE = ("tests/catraca.py",)
 catraca = test_catraca_mensagens.catraca
@@ -34,8 +35,8 @@ class TituloPedeRotulo(test_catraca_mensagens.Caso):
         self.escreve(arquivo, "mudou\n")
         self.git("add", "-A")
         self.git("commit", "-q", "--allow-empty", "-m", "c")  # a segunda rodada do mesmo teste não muda arquivo
-        head = subprocess.run(["git", "-C", str(self.repo), "rev-parse", "HEAD"], env=self.env, capture_output=True, text=True,
-                              check=True, timeout=60).stdout.strip()
+        head = subprocess.run(["git", "-C", str(self.repo), "rev-parse", "HEAD"], env=sem_manutencao(self.env),
+                              capture_output=True, text=True, check=True, timeout=60).stdout.strip()
         execucoes = [{"event": "pull_request", "head_sha": head, "created_at": q, "pull_requests": [{"number": 7}]}
                      for q in ("2026-01-02T09:00:00Z", "2026-01-02T10:00:05Z", "2026-01-02T10:30:05Z")]
         self.paginas = []
@@ -63,7 +64,7 @@ class TituloPedeRotulo(test_catraca_mensagens.Caso):
         rc, saida = self.roda_com_api(eventos, **kw)
         self.assertEqual(rc, catraca.ESPERA, saida)
         self.assertIn(PEDE, saida)
-        self.assertIn("ponha de novo", saida)
+        self.assertIn("acerte o título antes e peça ao dono que tire o rótulo e o ponha de novo", saida)
         self.assertNotIn("liberada", saida)
 
     def vale(self, eventos, **kw):

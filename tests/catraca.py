@@ -3073,7 +3073,8 @@ def _main(a):
                 if fonte is None or fonte.pr_atual() is None:
                     falhas.append("o PR")
                 if not falhas and renomeado:
-                    return espera(f"{motivo} e o título do PR mudou depois do rótulo do dono: tire e ponha de novo", viol)
+                    return espera(f"{motivo} e o título do PR mudou depois do rótulo do dono: acerte o título antes e peça ao dono "
+                                  "que tire o rótulo e o ponha de novo", viol)
                 if not falhas:
                     cedo = rotulo_do_dono(eventos, dono)  # I-261: o rótulo do dono anterior ao head nunca vale; a espera diz por quê
                     return espera(f"{motivo} e o rótulo do dono, posto em {cedo['created_at']}, é anterior ao último push ou à primeira "
