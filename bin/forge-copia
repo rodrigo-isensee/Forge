@@ -71,7 +71,8 @@ depois: o parecer levado por cherry-pick, com outro sha, não segura a cópia. P
 local e a branch ou tag local (com a mensagem da tag). Vale no limpar, no varrer e no --enviadas; no --entregues, que não busca nada na
 cópia, ele segura. Também seguram: a mudança que se repete no histórico local (o que foi desfeito só aqui, o commit emendado mais de uma
 vez com os mesmos arquivos, a junção só local), a combinação que nenhum commit do servidor tem, a versão intermediária que só a cópia
-tem, o commit vazio, no clone o reflog que cita commit ausente, e o origin que não responde.
+tem, o commit vazio, o commit local em clone raso (o histórico cortado esconde a repetição), no clone o reflog que cita commit ausente,
+e o origin que não responde.
 COPIA-LEVE-DISCO (v049 E1.4095): achado esse PR, a cópia é lida de novo depois da última consulta ao gh e à rede, e o escrito nesse
 intervalo segura; o histórico vem dos objetos, não do índice de commits (commit-graph) gravado, e o erro do índice segue segurando.
 FORGE-COPIA-CAMINHO-REAL: o clone fica no caminho pedido (o ~/.forge-contrib pode ser link), conferido pelo caminho real; o limpar
@@ -1764,13 +1765,15 @@ def mudancas(g, commits, caminhos=()):
 def mesmo_conteudo(g, commits, vivos):
     """COPIA-CONTEUDO-NO-SERVIDOR: cada um dos `commits` que os `vivos` não alcançam tem todas as suas mudanças (antes e depois de cada arquivo)
     num commit só do servidor, e nenhuma delas se repete no histórico local. A repetida pode ser algo já enviado e desfeito só aqui: o
-    servidor tem a primeira vez, não a volta. A mensagem não conta. Commit sem arquivo mudado e leitura que falhou: False."""
+    servidor tem a primeira vez, não a volta. A mensagem não conta. Commit sem arquivo mudado, clone raso e leitura que falhou: False."""
     rc, saida = ler([*g, "rev-list", "--ignore-missing", *commits, "--not", *vivos])
     locais = saida.split()
     if rc:
         return False
     if not locais:
         return True
+    if ler([*g, "rev-parse", "--is-shallow-repository"]) != (0, "false\n"):  # no raso, a primeira vez pode estar além do corte
+        return False
     delas = mudancas(g, locais)
     if len(delas) < len(locais):
         return False

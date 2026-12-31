@@ -158,6 +158,27 @@ class NoServidor(varrer.BaseVarrer):
                 self.mudar(d, *desfeita)
                 self.fica(d)
 
+    def raso(self):
+        """Clone só da ponta da branch: o servidor criou e apagou o a.md, e outra branch dele parou antes de apagar."""
+        self.gravar(self.outra, "v1\n", "a.md")
+        self.git(self.outra, "push", "-q", "origin", "HEAD:refs/heads/antiga")
+        self.mudar(self.outra, "a.md", None)
+        self.publicar()
+        d = self.wt / "c1"
+        self.git(self.fora, "clone", "-q", "--depth", "1", "-b", "melhoria/x", self.nu.as_uri(), str(d))
+        self.git(d, "remote", "set-url", "origin", str(self.nu))
+        self.assertEqual(self.git(d, "rev-parse", "--is-shallow-repository").stdout, "true\n")
+        return d
+
+    def test_clone_raso_com_o_apagado_trazido_de_volta_fica(self):
+        """O histórico local para no corte: a primeira vez não aparece, e a conta das repetidas não vê que a mudança é só daqui."""
+        d = self.raso()
+        self.gravar(d, "v1\n", "a.md")
+        self.fica(d)
+
+    def test_clone_raso_com_tudo_enviado_sai(self):
+        self.sai(self.raso())
+
     def test_combinacao_so_local_de_duas_branches_do_servidor_fica(self):
         for nome in ("docs/a.md", "docs/b.md"):
             self.gravar(self.outra, "x\n", nome)
@@ -211,7 +232,8 @@ class NoServidor(varrer.BaseVarrer):
         mod = varrer.carregar("forge_copia_leitura", copia.BIN)
         g, ler, feitas = ["git", *mod.BLINDADO, "-C", str(d)], mod.ler, []
         for comando, falha, esperado in (("", 0, True), ("rev-list", 1, False), ("rev-list", 2, False), ("diff-tree", 1, False),
-                                         ("diff-tree", 2, False), ("diff-tree", 3, False)):
+                                         ("diff-tree", 2, False), ("diff-tree", 3, False),
+                                         ("--is-shallow-repository", 1, False)):
             with self.subTest(comando=comando, falha=falha):
                 feitas.clear()
 

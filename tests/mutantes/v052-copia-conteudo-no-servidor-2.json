@@ -122,6 +122,26 @@
       "testes": [
         "tests.test_copia_conteudo_no_servidor.NoServidor.test_parecer_levado_por_cherry_pick_sai_em_todo_modo"
       ]
+    },
+    {
+      "id": "CN30",
+      "guarda": "o clone raso segura",
+      "arquivo": "bin/forge-copia",
+      "de": "\"--is-shallow-repository\"]) != (0, \"false\\n\"):",
+      "para": "\"--is-shallow-repository\"])[0] != 0:",
+      "testes": [
+        "tests.test_copia_conteudo_no_servidor.NoServidor.test_clone_raso_com_o_apagado_trazido_de_volta_fica"
+      ]
+    },
+    {
+      "id": "CN31",
+      "guarda": "a pergunta do clone raso que falha segura",
+      "arquivo": "bin/forge-copia",
+      "de": "\"--is-shallow-repository\"]) != (0, \"false\\n\"):",
+      "para": "\"--is-shallow-repository\"])[1] != \"false\\n\":",
+      "testes": [
+        "tests.test_copia_conteudo_no_servidor.NoServidor.test_leitura_dos_commits_que_falha_segura"
+      ]
     }
   ]
 }
