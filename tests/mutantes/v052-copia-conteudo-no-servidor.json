@@ -1,0 +1,156 @@
+{
+  "pedido": "v052-copia-conteudo-no-servidor",
+  "executor": "unittest",
+  "mutantes": [
+    {
+      "id": "CN1",
+      "guarda": "a leitura dos commits que falha no meio não solta",
+      "arquivo": "bin/forge-copia",
+      "de": "[] if rc else saida.split(\"\\0\")",
+      "para": "saida.split(\"\\0\")",
+      "testes": [
+        "tests.test_copia_conteudo_no_servidor.NoServidor.test_commit_local_que_nao_se_le_inteiro_fica"
+      ]
+    },
+    {
+      "id": "CN2",
+      "guarda": "o modo do arquivo conta",
+      "arquivo": "bin/forge-copia",
+      "de": "(*dados.split()[1:4:2], caminho)",
+      "para": "(dados.split()[3], caminho)",
+      "testes": [
+        "tests.test_copia_conteudo_no_servidor.NoServidor.test_mesmo_blob_noutro_caminho_ou_modo_fica"
+      ]
+    },
+    {
+      "id": "CN3",
+      "guarda": "sem arquivo mudado, a cópia fica",
+      "arquivo": "bin/forge-copia",
+      "de": "    if not delas:\n        return False\n    _, servidor",
+      "para": "    _, servidor",
+      "testes": [
+        "tests.test_copia_conteudo_no_servidor.NoServidor.test_commit_vazio_fica"
+      ]
+    },
+    {
+      "id": "CN4",
+      "guarda": "todo arquivo tem de estar no servidor, não um só",
+      "arquivo": "bin/forge-copia",
+      "de": "return delas <= mudancas(",
+      "para": "return delas & mudancas(",
+      "testes": [
+        "tests.test_copia_conteudo_no_servidor.NoServidor.test_um_commit_levado_e_outro_nao_fica"
+      ]
+    },
+    {
+      "id": "CN5",
+      "guarda": "a config posta durante o gh não chega à rede",
+      "arquivo": "bin/forge-copia",
+      "de": "    if config_fora(g, real):  # COPIA-LIMPAR-CONFIG: a config posta durante o gh não chega à rede",
+      "para": "    if False:",
+      "testes": [
+        "tests.test_forge_copia_varrer.ConfigDaCopia.test_config_posta_antes_da_busca_no_clone"
+      ]
+    },
+    {
+      "id": "CN6",
+      "guarda": "o servidor que falha não solta, mesmo com saída",
+      "arquivo": "bin/forge-copia",
+      "de": "teto=TETO_REDE_S)\n    if rc:\n        return []",
+      "para": "teto=TETO_REDE_S)\n    if False:\n        return []",
+      "testes": [
+        "tests.test_copia_conteudo_no_servidor.NoServidor.test_ls_remote_que_falha_depois_de_responder_fica"
+      ]
+    },
+    {
+      "id": "CN7",
+      "guarda": "a branch que a cópia não conhece é buscada",
+      "arquivo": "bin/forge-copia",
+      "de": "    if ler([*g, \"rev-list\", \"--no-walk\", *vivos])[0]:",
+      "para": "    if False:",
+      "testes": [
+        "tests.test_copia_conteudo_no_servidor.NoServidor.test_parecer_levado_por_cherry_pick_sai_em_todo_modo"
+      ]
+    },
+    {
+      "id": "CN8",
+      "guarda": "o conteúdo decide",
+      "arquivo": "bin/forge-copia",
+      "de": "return commits if mesmo_conteudo(g, commits, [*vivos, *do_pr]) else []",
+      "para": "return commits",
+      "testes": [
+        "tests.test_copia_conteudo_no_servidor.NoServidor.test_conteudo_que_nao_foi_ao_servidor_fica"
+      ]
+    },
+    {
+      "id": "CN9",
+      "guarda": "o head do PR mesclado conta como servidor",
+      "arquivo": "bin/forge-copia",
+      "de": "mesmo_conteudo(g, commits, [*vivos, *do_pr])",
+      "para": "mesmo_conteudo(g, commits, vivos)",
+      "testes": [
+        "tests.test_copia_conteudo_no_servidor.NoServidor.test_commit_emendado_com_o_mesmo_conteudo_do_pr_mesclado_sai"
+      ]
+    },
+    {
+      "id": "CN10",
+      "guarda": "sem rede, o servidor não é consultado",
+      "arquivo": "bin/forge-copia",
+      "de": "cmd[cmd.index(\"--remotes\") + 1:]) if com_rede else []",
+      "para": "cmd[cmd.index(\"--remotes\") + 1:])",
+      "testes": [
+        "tests.test_copia_conteudo_no_servidor.NoServidor.test_sem_rede_o_conteudo_nao_e_consultado"
+      ]
+    },
+    {
+      "id": "CN11",
+      "guarda": "uma consulta do conteúdo só",
+      "arquivo": "bin/forge-copia",
+      "de": "consultou, com_rede = False, True, bool(pr)",
+      "para": "consultou, com_rede = False, True, True",
+      "testes": [
+        "tests.test_copia_conteudo_no_servidor.NoServidor.test_escrita_durante_a_consulta_ao_servidor_fica"
+      ]
+    },
+    {
+      "id": "CN12",
+      "guarda": "depois do PR, o conteúdo ainda é consultado",
+      "arquivo": "bin/forge-copia",
+      "de": "consultou, com_rede = False, True, bool(pr)",
+      "para": "consultou, com_rede = False, True, False",
+      "testes": [
+        "tests.test_copia_conteudo_no_servidor.NoServidor.test_commit_emendado_com_o_mesmo_conteudo_do_pr_mesclado_sai"
+      ]
+    },
+    {
+      "id": "CN13",
+      "guarda": "o que foi escrito durante a consulta segura",
+      "arquivo": "bin/forge-copia",
+      "de": "conferir += [conferir[0], ([*cmd, *na_origem], motivo)]",
+      "para": "pass",
+      "testes": [
+        "tests.test_copia_conteudo_no_servidor.NoServidor.test_escrita_durante_a_consulta_ao_servidor_fica"
+      ]
+    },
+    {
+      "id": "CN14",
+      "guarda": "no --enviadas, o conteúdo decide",
+      "arquivo": "bin/forge-copia",
+      "de": "    if fora.strip() and mesmo_conteudo(g, fora.split(), vivos):",
+      "para": "    if fora.strip():",
+      "testes": [
+        "tests.test_forge_copia_varrer.Enviadas.test_ramo_remoto_velho_e_commit_so_no_reflog_ficam"
+      ]
+    },
+    {
+      "id": "CN15",
+      "guarda": "no --enviadas, o conteúdo num ramo vivo solta",
+      "arquivo": "bin/forge-copia",
+      "de": "    if fora.strip() and mesmo_conteudo(g, fora.split(), vivos):",
+      "para": "    if False:",
+      "testes": [
+        "tests.test_copia_conteudo_no_servidor.NoServidor.test_parecer_levado_por_cherry_pick_sai_em_todo_modo"
+      ]
+    }
+  ]
+}
