@@ -162,6 +162,14 @@ class ArquivarHistorico(unittest.TestCase):
             self.assertEqual(self.arquivar()[1], 2)
         self.assertEqual(self.pedido.read_text(encoding="utf-8"), PEDIDO)
 
+    def test_hook_que_nao_carrega_da_none_e_nada_muda(self):
+        caminhos = list(sys.path)
+        with mock.patch.dict(sys.modules, {"conformidade": None}):  # o import do hook falha
+            self.assertIsNone(provas.linha_protegida_do_hook())
+            self.assertEqual(self.arquivar()[1], 2)
+        self.assertEqual(sys.path, caminhos)
+        self.assertEqual(self.pedido.read_text(encoding="utf-8"), PEDIDO)
+
     def test_pela_linha_de_comando(self):
         env = {"PATH": os.environ.get("PATH", "/usr/bin:/bin"), "HOME": str(self.raiz), "LANG": "C.UTF-8"}
         r = subprocess.run([sys.executable, "-I", str(RAIZ / "bin" / "forge-check"), "--raiz", str(self.raiz), "arquivar-historico",

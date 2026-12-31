@@ -1,0 +1,26 @@
+{
+  "pedido": "v052",
+  "executor": "unittest",
+  "mutantes": [
+    {
+      "id": "M1",
+      "guarda": "E900.1473 hook que não carrega dá None, e nada se move (falha fechada)",
+      "arquivo": "bin/forge_check_provas.py",
+      "de": "    except Exception:  # noqa: BLE001 - sem o hook",
+      "para": "    except ZeroDivisionError:  # noqa: BLE001 - sem o hook",
+      "testes": [
+        "tests.test_arquivar_historico.ArquivarHistorico.test_hook_que_nao_carrega_da_none_e_nada_muda"
+      ]
+    },
+    {
+      "id": "M2",
+      "guarda": "E900.1473 a pasta dos hooks sai do sys.path",
+      "arquivo": "bin/forge_check_provas.py",
+      "de": "        sys.path.remove(str(plugin / \"hooks\"))\n",
+      "para": "        pass\n",
+      "testes": [
+        "tests.test_arquivar_historico.ArquivarHistorico.test_hook_que_nao_carrega_da_none_e_nada_muda"
+      ]
+    }
+  ]
+}
