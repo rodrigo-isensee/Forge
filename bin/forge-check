@@ -2298,17 +2298,27 @@ def selo_do_caminho(caminho):
         return "pasta"
 
 
+def dentro_do_modulo(modulo):
+    """As pastas e os arquivos de um módulo em forma de pasta, por link também; nada se ele é um arquivo. Fora fica só o `__pycache__`,
+    que o próprio import cria. A pasta que não se lista levanta o erro: em silêncio, ela daria o selo da pasta vazia."""
+    def recusar(erro):
+        if not isinstance(erro, NotADirectoryError):
+            raise erro
+    for pasta, pastas, arquivos in os.walk(modulo, onerror=recusar, followlinks=True):
+        pastas[:] = [nome for nome in pastas if nome != "__pycache__"]
+        yield from (os.path.join(pasta, nome) for nome in pastas + arquivos)
+
+
 def escritor_do_resultado():
     """O selo deste `forge-check` (A1 da segurança, E20.11): o registro diz quem o gravou, e o hook, que carrega o do PLUGIN, só
     aceita o gravado por ele (o `forge-check` de uma branch em obra ou de uma versão anterior não libera o PR). Cobre o arquivo
     principal e, em ordem de nome, cada `bin/forge_check_*`, inclusive a pasta, que o Python carrega no lugar do `.py`, com tudo o
-    que há nela (E900.952). O que não se lê dá um selo sorteado, que não vale para ninguém: a exceção faria o hook liberar."""
+    que há nela, menos o `__pycache__` (E900.952). O que não se lê dá um selo sorteado, que não vale para ninguém: a exceção faria o hook liberar."""
     principal = os.path.realpath(__file__)
     pasta_bin = os.path.dirname(principal)
     try:
         modulos = [os.path.join(pasta_bin, nome) for nome in fnmatch.filter(os.listdir(pasta_bin), "forge_check_*")]
-        dentro = [os.path.join(pasta, nome) for modulo in modulos for pasta, pastas, arquivos in os.walk(modulo, followlinks=True)
-                  for nome in pastas + arquivos]
+        dentro = [caminho for modulo in modulos for caminho in dentro_do_modulo(modulo)]
         partes = [f"{os.path.relpath(c, pasta_bin)}\0{selo_do_caminho(c)}\n" for c in [principal, *sorted(modulos + dentro)]]
     except OSError:
         return os.urandom(32).hex()

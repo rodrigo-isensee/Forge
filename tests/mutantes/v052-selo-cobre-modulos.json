@@ -46,8 +46,8 @@
       "id": "M5",
       "guarda": "a pasta que é link é percorrida",
       "arquivo": "bin/forge-check",
-      "de": "os.walk(modulo, followlinks=True)",
-      "para": "os.walk(modulo, followlinks=False)",
+      "de": "os.walk(modulo, onerror=recusar, followlinks=True)",
+      "para": "os.walk(modulo, onerror=recusar, followlinks=False)",
       "testes": [
         "tests.test_pr_hook_rapido.SeloCobreOsModulos.test_a_pasta_entra_inteira_e_pelo_link"
       ]
@@ -56,8 +56,8 @@
       "id": "M6",
       "guarda": "a subpasta entra pelo nome",
       "arquivo": "bin/forge-check",
-      "de": "for nome in pastas + arquivos]",
-      "para": "for nome in arquivos]",
+      "de": "for nome in pastas + arquivos)",
+      "para": "for nome in arquivos)",
       "testes": [
         "tests.test_pr_hook_rapido.SeloCobreOsModulos.test_a_pasta_entra_inteira_e_pelo_link"
       ]
@@ -69,7 +69,7 @@
       "de": "f\"{os.path.relpath(c, pasta_bin)}\\0{selo_do_caminho(c)}\\n\"",
       "para": "f\"{selo_do_caminho(c)}\\n\"",
       "testes": [
-        "tests.test_pr_hook_rapido.SeloCobreOsModulos.test_a_pasta_entra_inteira_e_pelo_link"
+        "tests.test_pr_hook_rapido.SeloCobreOsModulos.test_so_renomear_um_modulo_muda_o_selo"
       ]
     },
     {
@@ -110,6 +110,46 @@
       "para": "        return \"0\" * 64\n",
       "testes": [
         "tests.test_pr_hook_rapido.SeloCobreOsModulos.test_modulo_ilegivel_nunca_da_um_selo_que_vale"
+      ]
+    },
+    {
+      "id": "M12",
+      "guarda": "chamado por link, o selo olha a pasta do arquivo real",
+      "arquivo": "bin/forge-check",
+      "de": "principal = os.path.realpath(__file__)",
+      "para": "principal = os.path.abspath(__file__)",
+      "testes": [
+        "tests.test_pr_hook_rapido.SeloCobreOsModulos.test_chamado_por_link_o_selo_cobre_os_modulos_do_arquivo_real"
+      ]
+    },
+    {
+      "id": "M13",
+      "guarda": "a pasta que não se lista levanta o erro",
+      "arquivo": "bin/forge-check",
+      "de": "        if not isinstance(erro, NotADirectoryError):\n            raise erro\n",
+      "para": "        if not isinstance(erro, NotADirectoryError):\n            pass\n",
+      "testes": [
+        "tests.test_pr_hook_rapido.SeloCobreOsModulos.test_pasta_que_nao_se_lista_nunca_da_um_selo_que_vale"
+      ]
+    },
+    {
+      "id": "M14",
+      "guarda": "o módulo que é arquivo não vira erro",
+      "arquivo": "bin/forge-check",
+      "de": "        if not isinstance(erro, NotADirectoryError):\n            raise erro\n",
+      "para": "        if True:\n            raise erro\n",
+      "testes": [
+        "tests.test_pr_hook_rapido.SeloCobreOsModulos.test_o_hook_so_libera_pelo_resultado_dos_mesmos_modulos"
+      ]
+    },
+    {
+      "id": "M15",
+      "guarda": "o __pycache__ da pasta fica fora do selo",
+      "arquivo": "bin/forge-check",
+      "de": "if nome != \"__pycache__\"]",
+      "para": "]",
+      "testes": [
+        "tests.test_pr_hook_rapido.SeloCobreOsModulos.test_o_pycache_da_pasta_nao_muda_o_selo"
       ]
     }
   ]

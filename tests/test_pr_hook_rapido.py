@@ -187,6 +187,36 @@ class SeloCobreOsModulos(unittest.TestCase):
         b.write_text("A = 1\n", encoding="utf-8")
         self.assertNotEqual(fc.escritor_do_resultado(), antes)
 
+    def test_so_renomear_um_modulo_muda_o_selo(self):
+        """Mesmo conteúdo e mesma posição na ordem: só o nome muda (com o conteúdo ou a ordem junto, o teste não provaria o nome)."""
+        fc, pasta = self.copiar()
+        antigo, novo = pasta / "forge_check_a.py", pasta / "forge_check_aa.py"
+        antigo.write_text("A = 1\n", encoding="utf-8")
+        antes, posicao = fc.escritor_do_resultado(), sorted(pasta.glob("forge_check_*")).index(antigo)
+        antigo.rename(novo)
+        self.assertEqual(sorted(pasta.glob("forge_check_*")).index(novo), posicao)
+        self.assertNotEqual(fc.escritor_do_resultado(), antes)
+
+    def test_chamado_por_link_o_selo_cobre_os_modulos_do_arquivo_real(self):
+        fc, pasta = self.copiar()
+        link = self._pasta_temporaria() / "forge-check"
+        link.symlink_to(pasta / "forge-check")
+        antes = fc.escritor_do_resultado()
+        pelo_link = carregar("forge_check_do_selo", link)
+        self.assertEqual(Path(pelo_link.__file__), link)
+        self.assertEqual(pelo_link.escritor_do_resultado(), antes)
+        self.mudar(pasta / f"{self.MODULO}.py")
+        self.assertNotEqual(pelo_link.escritor_do_resultado(), antes)
+
+    def test_o_pycache_da_pasta_nao_muda_o_selo(self):
+        """O import do pacote cria o `__pycache__`: o mesmo `forge-check` não pode recusar o próprio resultado por isso."""
+        fc, pasta = self.copiar()
+        self.pacote(pasta)
+        antes = fc.escritor_do_resultado()
+        (pasta / self.MODULO / "__pycache__").mkdir()
+        (pasta / self.MODULO / "__pycache__" / "__init__.cpython-312.pyc").write_bytes(b"x")
+        self.assertEqual(fc.escritor_do_resultado(), antes)
+
     def test_outro_arquivo_de_bin_nao_muda_o_selo(self):
         fc, pasta = self.copiar()
         antes = fc.escritor_do_resultado()
@@ -198,6 +228,23 @@ class SeloCobreOsModulos(unittest.TestCase):
         fc, pasta = self.copiar()
         (pasta / "forge_check_quebrado.py").symlink_to(pasta / "nao-existe")
         selos = [fc.escritor_do_resultado(), fc.escritor_do_resultado()]
+        self.assertNotEqual(*selos)
+        for selo in selos:
+            self.assertRegex(selo, r"\A[0-9a-f]{64}\Z")
+
+    def test_pasta_que_nao_se_lista_nunca_da_um_selo_que_vale(self):
+        """Falha simulada (o root lista qualquer pasta): sem o erro, o selo se repetiria, igual ao da pasta vazia."""
+        fc, pasta = self.copiar()
+        self.pacote(pasta)
+        listar = os.scandir
+
+        def negar(caminho):
+            if Path(caminho).name == self.MODULO:
+                raise PermissionError(13, "negado", str(caminho))
+            return listar(caminho)
+
+        with mock.patch.object(fc.os, "scandir", negar):
+            selos = [fc.escritor_do_resultado(), fc.escritor_do_resultado()]
         self.assertNotEqual(*selos)
         for selo in selos:
             self.assertRegex(selo, r"\A[0-9a-f]{64}\Z")
