@@ -194,7 +194,7 @@ def data_da_prova(fc, linha):
     """`AAAA-MM-DD HH:MM` da linha, comparável como texto; a sem data vem depois de toda data e fica no pedido."""
     if (marca := fc.MARCA_DO_HISTORICO.match(linha)) is None:
         return "sem data"
-    return marca.group(1) + " " + (marca.group(2) or "00:00")
+    return " ".join(marca.groups("00:00"))
 
 
 def provas_que_saem(fc, linhas, ate):

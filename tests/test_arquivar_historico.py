@@ -377,8 +377,10 @@ class ArquivarProvas(unittest.TestCase):
         self.assertEqual(self.linhas_da_parte(), [SELO, sem_hora])  # a data sem hora vale 00:00, como no arquivar comum
 
     def test_so_as_provas_do_historico(self):
-        self.gravar([SELO], "\n### Notas\n" + SELO_2 + "\n")  # para os leitores, o `###` fecha a seção
-        self.assertEqual(self.mover()[1], 0)
+        # para os leitores, o `###` fecha a seção e o título repetido não a reabre
+        self.gravar([SELO], f"\n### Notas\n{SELO_2}\n\n## Histórico\n{PARECER}\n")
+        linhas, rc = self.mover()
+        self.assertEqual(rc, 0, linhas)
         self.assertEqual(self.linhas_da_parte(), [SELO])
         self.pedido.write_text("# Pedido\n\n## Notas\n" + SELO + "\n", encoding="utf-8")
         self.original = self.texto()
