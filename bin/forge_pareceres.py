@@ -416,10 +416,15 @@ def rodada_anterior(raiz, repo, aberto, pedido, tipo, dela, contas, registro):
     return None
 
 
+def config_do_ambiente():
+    """As `GIT_CONFIG_*` de quem chama; as outras `GIT_*` herdadas (a `GIT_DIR`, por exemplo) trocariam a cópia lida."""
+    return {k: v for k, v in os.environ.items() if k.startswith("GIT_CONFIG_")}
+
+
 def proxy_do_ambiente(raiz, env):
     """E900.1179: os pares (chave, valor) de `PROXY_DO_AMBIENTE` que quem chama pôs em `GIT_CONFIG_COUNT` ou `GIT_CONFIG_PARAMETERS`
     (o `git -c`), sem `include`. O git os lê, com a cópia (`--git-dir`) e os arquivos do usuário fora desta leitura."""
-    do_git = {k: v for k, v in os.environ.items() if k.startswith("GIT_CONFIG_")}
+    do_git = config_do_ambiente()
     saida = subprocess.run(["git", f"--git-dir={os.devnull}", "config", "--no-includes", "-z", "--get-regexp", PROXY_DO_AMBIENTE],
                            cwd=raiz, capture_output=True, text=True, timeout=30,
                            env=env | do_git | {"GIT_CONFIG_GLOBAL": os.devnull, "GIT_CONFIG_NOSYSTEM": "1"}).stdout
@@ -517,7 +522,7 @@ def endereco_com_o_ambiente(copia, env):
     """O repositório do `origin` com as `GIT_CONFIG_*` de quem chama, que o `ls-remote` da gravação também lê: um `insteadOf` ou um
     `remote.origin.url` delas o troca. A config do usuário e a do sistema ficam de fora, e com elas o `safe.directory`: o `*` o repõe
     só nesta leitura, que não roda programa nem usa a rede."""
-    do_git = {k: v for k, v in os.environ.items() if k.startswith("GIT_CONFIG_")}
+    do_git = config_do_ambiente()
     lido = subprocess.run(["git", "-C", copia, *SEM_CONFIG_DA_COPIA, "-c", "safe.directory=*", "remote", "get-url", "origin"],
                           capture_output=True, text=True, errors="surrogateescape", timeout=30, stdin=subprocess.DEVNULL,
                           env=env | do_git | {"GIT_CONFIG_GLOBAL": os.devnull, "GIT_CONFIG_NOSYSTEM": "1"})

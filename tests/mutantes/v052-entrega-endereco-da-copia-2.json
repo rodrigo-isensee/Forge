@@ -74,10 +74,10 @@
     },
     {
       "id": "M24",
-      "guarda": "endereco_com_o_ambiente: só as GIT_CONFIG_* entram; a GIT_DIR herdada não troca a cópia lida",
+      "guarda": "config_do_ambiente: só as GIT_CONFIG_* entram; a GIT_DIR herdada não troca a cópia lida",
       "arquivo": "bin/forge_pareceres.py",
-      "de": "if k.startswith(\"GIT_CONFIG_\")}\n    lido = ",
-      "para": "if True}\n    lido = ",
+      "de": "if k.startswith(\"GIT_CONFIG_\")}",
+      "para": "if True}",
       "testes": [
         "tests.test_selo_e_entrega.Entrega.test_config_que_nao_se_le_recusa_e_copias_sem_origin_sao_iguais"
       ]
