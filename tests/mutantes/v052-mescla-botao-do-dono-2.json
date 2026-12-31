@@ -39,7 +39,7 @@
       "guarda": "o conteúdo da pasta de origem que tem o botão recusa",
       "arquivo": "hooks/conformidade.py",
       "de": "[origem, dentro] if os.path.lexists(dentro) else [origem])",
-      "para": "[origem])",
+      "para": "[origem, dentro] if False else [origem])",
       "testes": ["tests.test_mescla_botao_do_dono.BotaoDoDono.test_copia_para_a_pasta_recusa"]
     },
     {
@@ -47,7 +47,7 @@
       "guarda": "a origem sem o botão dentro segue livre",
       "arquivo": "hooks/conformidade.py",
       "de": "[origem, dentro] if os.path.lexists(dentro) else [origem])",
-      "para": "[origem, dentro])",
+      "para": "[origem, dentro] if True else [origem])",
       "testes": ["tests.test_mescla_botao_do_dono.BotaoDoDono.test_ler_apagar_e_o_resto_seguem_livres"]
     },
     {

@@ -55,7 +55,7 @@
       "guarda": "o achado pelo nome resolvido não se perde na leitura do valor opaco",
       "arquivo": "hooks/conformidade.py",
       "de": "if not achou and (\"$\" in caminho or",
-      "para": "if (\"$\" in caminho or",
+      "para": "if True and (\"$\" in caminho or",
       "testes": ["tests.test_mescla_botao_do_dono.BotaoDoDono.test_link_recusa"]
     },
     {
@@ -87,7 +87,7 @@
       "guarda": "o nome com variável que não pode ser o do botão segue livre",
       "arquivo": "hooks/conformidade.py",
       "de": "achou = glob_casa(padrao, NOME_DO_BOTAO) and (",
-      "para": "achou = (",
+      "para": "achou = True and (",
       "testes": ["tests.test_mescla_botao_do_dono.BotaoDoDono.test_ler_apagar_e_o_resto_seguem_livres"]
     },
     {
