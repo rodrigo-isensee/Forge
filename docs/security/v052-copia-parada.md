@@ -3,20 +3,20 @@ tipo: revisao-seguranca
 contrato: 1
 pedido: v052
 branch: melhoria/v052-copia-parada
-commit: e7aebb99b93eb3ca3050f15ca04b9ee9f04cba0d
+commit: 601630877bf67cd228553c8a5eb5db01aabd0014
 parecer: aprovado
 revisor: forge:security-engineer
 data: 2026-12-30
 ---
-# Review de segurança: v052, E900.1316 (PR 2030, volta 1)
+# Review de segurança: v052, E900.1387 (PR 2030, volta 2)
 
-Aprovado. Os dois bloqueantes da rodada anterior fecharam, com prova. Fica uma recomendação de arrumação, sem caminho de ataque.
+Aprovado. O conserto do teste instável não esconde defeito: a ferramenta não mudou, e o teste segue provando que a parada acha o processo aberto e o encerra.
 
 Gatilhos: nenhum da lista (`R-SEGURANCA`).
 
-Lido: só o delta de `503e7170f62d2cee9c15870f2581bee48f479954` a `e7aebb99b93eb3ca3050f15ca04b9ee9f04cba0d`.
+Lido: só o delta de `e7aebb99b93eb3ca3050f15ca04b9ee9f04cba0d` a `601630877bf67cd228553c8a5eb5db01aabd0014`. O `forge-check parecer delta` diz que nenhum arquivo do domínio mudou.
 
-- ci: e7aebb99b93eb3ca3050f15ca04b9ee9f04cba0d verde
+- ci: 601630877bf67cd228553c8a5eb5db01aabd0014 verde
 
 ## Achados
 - A3 (recomendado) bin/forge-copia:501 · não explorável: só a trava é fechada na saída da criação; os descritores das pastas de cima (:440) e do registro (:610) ficam abertos até a ferramenta sair. Os filhos não os herdam. Fechar os três no mesmo `finally`, sem somar linha.
@@ -24,26 +24,21 @@ Lido: só o delta de `503e7170f62d2cee9c15870f2581bee48f479954` a `e7aebb99b93eb
 ## Sondas
 
 ## Detalhe dos achados
-- **A1 fechado.** Cada pasta de cima fica aberta desde a criação (`bin/forge-copia:440`) e só sai se ainda é a mesma (`bin/forge-copia:476`).
-  - S1 e S2 da rodada anterior, repetidas em clone e em worktree com os três sinais: a pasta refeita e a pasta de fora ficam. O caso novo, em que só a pasta do meio é refeita, também fica.
-  - Teste no repositório: `test_a_pasta_de_cima_que_outro_refez_fica`. O mutante que tira a conferência morre no CI.
-  - Resta o instante entre a conferência e o `rmdir`, já declarado na rodada anterior; só alcança pasta vazia.
-- **A2 fechado.** A guarda que faz a parada esperar o git do registro aponta agora para `test_worktree_parada_em_cada_ponto`. O job de `tests/mutantes/v052-copia-criacao-desfaz.json` está verde no CI do commit revisado.
-- **A3, severidade informativa.** Esforço P. Dono: autor do `bin/forge-copia`.
-  - Medido no processo: depois do bloco da criação, as pastas de cima seguem abertas no sucesso, na recusa e na parada. O do registro, por leitura.
-  - Sem ataque: a ferramenta faz uma criação por execução e o sistema fecha tudo quando ela sai. O programa de instalação, em clone e em worktree, não recebeu nenhum desses descritores.
+- **A3 segue aberto, sem mudança.** O `bin/forge-copia` é igual ao do código aprovado. Severidade informativa, esforço P, dono: autor do `bin/forge-copia`.
+- **Merge `ae99d438ca8547efa801bfcc26055a3424d9b888`:** o patch do PR é o mesmo; muda só uma linha de contexto em `tests/test_testes_tocados.py`, vinda da develop.
 
 ## Respostas às perguntas
-1. **Descritores fechados em toda saída?** Pela ferramenta, não (A3); pelo fim do processo, sim. Não vazam para os filhos.
-2. **O comando da versão só alcança o que é desta chamada?** Sim (`bin/forge-copia:735`), medido sem terminal. O processo que ele abriu sai nos três sinais, e um vizinho em sessão própria segue vivo. No SIGTERM, um vizinho no mesmo grupo da ferramenta também segue vivo. Com terminal, por leitura, vale o limite já declarado: só o filho direto.
+1. **A janela deixa processo vivo?** Não. Entre dizer o número e virar o comando, o filho morre pela parada. Medido nas quatro combinações do teste: sai pelo sinal 15 sem a espera extra e pelo 13 com ela, nunca com 0. O 13 explica o vermelho antigo, que só aceitava 15 e 9.
+2. **Encerra processo alheio?** Não. Na sonda, a parada sinalizou um grupo só, o do filho, e um processo vizinho seguiu vivo. O filho, que nessa janela ainda tem o tratador da ferramenta, não sinalizou ninguém. Por leitura, ele não passa da conferência de que o número é de um filho seu (`bin/forge-copia:377`).
+3. **O teste perdeu conferência?** Não a que protege isso. Ele ainda exige que a parada tenha sinalizado o filho, que o filho tenha acabado e que a ferramenta saia pelo SIGTERM (`tests/test_copia_parada.py:408`). O mutante que tira a espera pelo número (`encerrar(True)`, em `tests/mutantes/v052-copia-parada.json`) aponta para este teste, e o job está verde no CI.
 
 ## Há afrouxamento real de controle?
-**afrouxamento real: não.** O delta só acrescenta uma conferência antes de apagar e leva mais um comando para a parada. Risco: nenhum novo.
+**afrouxamento real: não.** Nenhum controle mudou. A asserção do teste aceita mais estados de saída (qualquer um menos 0), porque todos significam que o comando não foi até o fim; em troca, o teste cobre também a janela descoberta. O sinal parte agora do próprio filho, então não chega antes de ele existir.
 
 ## Provas
-- `tests.test_copia_parada`: 22 testes, `OK`.
-- Cinco sondas próprias, em repositórios e processos fictícios. Duas falharam na primeira rodada por erro da própria sonda; corrigidas, passaram.
-- Suíte e mutação: só no CI, verdes no commit revisado.
+- `tests.test_copia_parada.NoProcesso`: 6 testes, `OK`.
+- Uma sonda própria, com quatro combinações, só em processos dela.
+- Suíte, mutação e instalação: só no CI, verdes no commit revisado.
 
 ## Riscos aceitos e ferramentas
-Nenhum risco aceito. Ferramentas: leitura do delta, as sondas e o teste do diff.
+Nenhum risco aceito. Ferramentas: leitura do delta, a sonda e a classe do teste mudado.
