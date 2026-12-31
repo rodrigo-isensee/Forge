@@ -5244,10 +5244,13 @@ def recusa_do_publicar(raiz, arquivo):
     except ValueError:
         rel_arq = ""
     m = PARECER_A_PUBLICAR.fullmatch(rel_arq)
-    texto = p.read_text(encoding="utf-8") if m and p.is_file() else ""
+    # fora da forma o texto também se lê: a recusa diz o caminho certo, montado do frontmatter
+    texto = p.read_text(encoding="utf-8", errors="replace") if rel_arq and p.is_file() else ""
     campos = ler_frontmatter(texto)[0] or {}
     if not m or campos.get("pedido") != m.group(1) or campos.get("tipo") != m.group(2) or m.group(2) not in PAPEL_DO_PARECER:
-        return None, None, None, [f"{nome}: use .forge/pareceres/<pedido>/<tipo>.md, com `pedido:` e `tipo:` iguais ao caminho"]
+        certo = caminho_impresso(f".forge/pareceres/{campos.get('pedido', '<pedido>')}/{campos.get('tipo', '<tipo>')}.md")
+        return None, None, None, [f"{nome}: use {certo}, com `pedido:` e `tipo:` iguais ao caminho; a pasta é o `pedido:` do frontmatter, "
+                                  "nunca o nome da branch; grave ali pelo Write"]
     if termos := termos_no_publicar(raiz, texto):  # sozinha: outra violação poderia citar o trecho com o termo
         return None, None, None, termos
     rel = f"{CONTRATOS[campos['tipo']][0]}/{campos['pedido']}.md"
@@ -12262,7 +12265,7 @@ ENVIO_DO_PARECER = ("- envio: na sua cópia (a do `## Ler`), uma ação por cham
                     "se ele recusar, não commite: relate; um commit só do parecer (`git add <caminho>`), com `pedido: {pedido}` no frontmatter "
                     "(o id do pedido, nunca o nome da branch, que o `forge-check docs` recusa), mais `docs/engineering/achados-recorrentes.md` "
                     "só se a classe do achado se repete; pare no commit, sem push, e relate a cópia: quem fecha a rodada junta os pareceres "
-                    "e envia uma vez; só com o parecer sozinho na rodada ou a junção recusada (ela recusa o commit com 2 arquivos), "
+                    "e envia uma vez, também o parecer sozinho; só com a junção recusada (ela recusa o commit com 2 arquivos) e a pedido de quem fecha a rodada, "
                     "`git push origin {branch}`; atrás do remoto, `git pull --rebase origin {branch}` e o push de novo (nunca merge nem "
                     "`--force`; R-VERIFY)")
 
@@ -12273,7 +12276,9 @@ LINHA_DO_PROXIMO = "regra que só ferramenta verifica vale pelo ID: siga o que a
 
 # v0474 E3.48: o brief de portão traz o formato do bloco `## Achados` do `_modelo.md` (o `forge-check docs` o confere)
 LINHA_DOS_ACHADOS = (f"- bloco `## Achados`: uma linha por achado, `- A<n> (bloqueante|recomendado) <arquivo>:<linha> · <texto>`, texto até "
-                     f"{TETO_DO_ACHADO} caracteres; sem achado, sem o bloco (nada de \"nenhum\"); não há gravidade \"informativo\"")
+                     f"{TETO_DO_ACHADO} caracteres; sem achado, sem o bloco (nada de \"nenhum\"); não há gravidade \"informativo\"; bloco "
+                     "`## Sondas`, em qualquer parecer: só linhas `- S<n> · <entrada> · espera: <esperado> · obtido: <obtido>`, mesmo teto; "
+                     "texto livre vai em outra seção, ou o `parecer publicar` recusa")
 
 
 # PRE-ENVIO-RAPIDO (mp1311, diretriz 23 com a DECISÃO DO DONO de 13/11 17:31): caminho de código no Entregar, que pede os testes afetados
@@ -12741,7 +12746,7 @@ def montar_brief(raiz, pedido, destino, branch, base, etapa=None, volta=None, co
         saida.append(f"- PQ-N (cmd): `forge-check docs{f' --base {nome}' if nome in BASES_DO_FLUXO else ''}` · espera: rc=0")
         if interpolacao_segura(pedido=pedido_id, base=base.removeprefix("origin/")):  # K-156: a validade do parecer antes do QA
             saida.append(f"- PQ-N (cmd): `forge-check pr {caminho_impresso(pedido_id)} --previo --base {sem_controle(base.removeprefix('origin/'))}` "
-                         "· espera: rc=0, rodado depois do commit do parecer")
+                         "· espera: rc=0, rodado depois do commit do parecer, sem envio; no `reprovado`, rc=1 só com a linha do veredito")
     if etapa in ETAPAS_DE_MERGE:
         saida.append(pq_de_merge(base))
     if destino_sem_bash(destino):  # BRIEF-PASSOS-DE-COMANDO-A-PAPEL-SEM-BASH: sem Bash, só a prova de leitura de arquivo

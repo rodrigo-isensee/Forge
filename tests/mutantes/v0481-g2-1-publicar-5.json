@@ -46,8 +46,8 @@
       "id": "M28",
       "guarda": "parecer publicar: arquivo sem frontmatter recusa pelo caminho, sem quebrar",
       "arquivo": "bin/forge-check",
-      "de": "if m and p.is_file() else \"\"\n    campos = ler_frontmatter(texto)[0] or {}",
-      "para": "if m and p.is_file() else \"\"\n    campos = ler_frontmatter(texto)[0]",
+      "de": "if rel_arq and p.is_file() else \"\"\n    campos = ler_frontmatter(texto)[0] or {}",
+      "para": "if rel_arq and p.is_file() else \"\"\n    campos = ler_frontmatter(texto)[0]",
       "testes": [
         "tests.test_forge_pareceres.Comando.test_sem_frontmatter"
       ]
