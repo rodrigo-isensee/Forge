@@ -14,6 +14,7 @@ sys.path.insert(0, str(Path(__file__).resolve().parent))
 from ambiente_git import sem_manutencao  # noqa: E402
 
 RAIZ = Path(__file__).resolve().parent.parent
+COBRE = ("scripts/verificar-contribuicao.sh",)
 SCRIPT = (RAIZ / "scripts/verificar-contribuicao.sh").read_text(encoding="utf-8")
 LACO = 'done <<<"$candidatas"'
 AMBIENTE = sem_manutencao({k: v for k, v in os.environ.items() if not k.startswith("GIT_")})
