@@ -45,6 +45,6 @@ Processo mais lento de cada parte na rodada 52984781999:
 - PR, antes: 832, 463, 399, 395, 374, 296, 312, 438, 315 e 410; depois: 381, 425, 375, 339, 342, 361, 324, 390, 407 e 362.
 - Diário, antes: 932, 810, 823, 689 e 740; depois: 727, 778, 750, 686 e 717.
 
-A folga do Diário contra o prazo de 1020 s é menor que a do PR: a máquina varia entre rodadas, e a soma da suíte dividida por 5 partes de 4 processos já passa de 620 s. O ganho real se lê na rodada do CI.
+A folga do Diário contra o prazo de 1020 s é menor que a do PR: a máquina varia entre rodadas, e a soma da suíte dividida por 5 partes de 4 processos já passa de 620 s. Medido no CI, numa rodada só: a parte mais lenta foi de 682 s (PR 2046, run 52984781999) para 484 s (run 53009707997).
 
 O próximo corte é `test_catraca`, a maior unidade que resta (224 s na média, 260 s numa rodada), a 1 s do limite de 225 s.

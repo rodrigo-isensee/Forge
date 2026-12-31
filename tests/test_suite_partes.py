@@ -736,7 +736,7 @@ class AnotacaoDeTempos(unittest.TestCase):
         for i, linha in enumerate(linhas, 1):
             dado = json.loads(linha.split("::", 2)[2])
             self.assertEqual(dado["bloco"], [i, len(linhas)])
-            self.assertLessEqual(len(linha), self.f.LIMITE_DA_ANOTACAO + 400)
+            self.assertLessEqual(len(linha.split("::", 2)[2]), 4096)  # a API corta aí, e o JSON cortado não se lê
             juntos.update(dado["t"])
         self.assertEqual(juntos, unidades)
         enormes = {f"test_modulo_{i:06d}.Classe.test_algo_com_nome_longo_{i:06d}": 1.0 for i in range(6000)}
