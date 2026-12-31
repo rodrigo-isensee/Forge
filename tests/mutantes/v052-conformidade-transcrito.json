@@ -1,0 +1,136 @@
+{
+  "pedido": "v052-conformidade-transcrito",
+  "executor": "unittest",
+  "mutantes": [
+    {
+      "id": "TR1",
+      "guarda": "variável relativa não conta",
+      "arquivo": "hooks/conformidade.py",
+      "de": "if os.path.isabs(valor) else ()",
+      "para": "if valor else ()",
+      "testes": [
+        "tests.test_conformidade_transcrito.PastaDaConfiguracao.test_vizinho_e_pasta_que_a_variavel_nao_aponta_seguem_livres"
+      ]
+    },
+    {
+      "id": "TR2",
+      "guarda": "a pasta resolvida conta",
+      "arquivo": "hooks/conformidade.py",
+      "de": "dict.fromkeys((str(Path(valor)), os.path.realpath(valor)))",
+      "para": "dict.fromkeys((str(Path(valor)),))",
+      "testes": [
+        "tests.test_conformidade_transcrito.PastaDaConfiguracao.test_pelo_link_e_pela_pasta_que_ainda_nao_existe_recusa"
+      ]
+    },
+    {
+      "id": "TR3",
+      "guarda": "a pasta como escrita conta",
+      "arquivo": "hooks/conformidade.py",
+      "de": "dict.fromkeys((str(Path(valor)), os.path.realpath(valor)))",
+      "para": "dict.fromkeys((os.path.realpath(valor),))",
+      "testes": [
+        "tests.test_conformidade_transcrito.PastaDaConfiguracao.test_programa_com_o_caminho_em_literal_recusa"
+      ]
+    },
+    {
+      "id": "TR4",
+      "guarda": "só a regra de ~/.claude/ vai à pasta apontada",
+      "arquivo": "hooks/conformidade.py",
+      "de": "for p in pastas if caminho.startswith(CONFIG_DE_SEMPRE)]",
+      "para": "for p in pastas]",
+      "testes": [
+        "tests.test_conformidade_transcrito.PastaDaConfiguracao.test_marcador_do_erro_interno_conhece_a_pasta_apontada"
+      ]
+    },
+    {
+      "id": "TR5",
+      "guarda": "a regra do caminho vale na pasta apontada",
+      "arquivo": "hooks/conformidade.py",
+      "de": "if (rel := relativo_ao_pai(posix, Path(p))) is not None]",
+      "para": "if (rel := relativo_ao_pai(posix, Path(p))) is None]",
+      "testes": [
+        "tests.test_conformidade_transcrito.PastaDaConfiguracao.test_write_em_cada_caminho_protegido_da_pasta_apontada_recusa"
+      ]
+    },
+    {
+      "id": "TR6",
+      "guarda": "o destino pela variável é alvo",
+      "arquivo": "hooks/conformidade.py",
+      "de": "        alvos += self.pela_config(caminho, pasta)\n",
+      "para": "",
+      "testes": [
+        "tests.test_conformidade_transcrito.PastaDaConfiguracao.test_escrita_pelo_bash_recusa_no_caminho_literal_e_na_variavel"
+      ]
+    },
+    {
+      "id": "TR7",
+      "guarda": "sem a pasta, a variável não vira alvo",
+      "arquivo": "hooks/conformidade.py",
+      "de": "if not self.config or \"CLAUDE_CONFIG_DIR\" not in caminho:",
+      "para": "if \"CLAUDE_CONFIG_DIR\" not in caminho:",
+      "testes": [
+        "tests.test_conformidade_transcrito.PastaDaConfiguracao.test_a_variavel_na_remocao_nao_solta_a_recusa_que_ja_havia"
+      ]
+    },
+    {
+      "id": "TR8",
+      "guarda": "o caminho que cita a variável vira alvo",
+      "arquivo": "hooks/conformidade.py",
+      "de": "if not self.config or \"CLAUDE_CONFIG_DIR\" not in caminho:",
+      "para": "if not self.config or \"CLAUDE_CONFIG_DIR\" in caminho:",
+      "testes": [
+        "tests.test_conformidade_transcrito.PastaDaConfiguracao.test_escrita_pelo_bash_recusa_no_caminho_literal_e_na_variavel"
+      ]
+    },
+    {
+      "id": "TR9",
+      "guarda": "duas trocas na linha: vale o ambiente",
+      "arquivo": "hooks/conformidade.py",
+      "de": "if self.linha.count(\"CLAUDE_CONFIG_DIR=\") == 1 else None",
+      "para": "if self.linha.count(\"CLAUDE_CONFIG_DIR=\") >= 1 else None",
+      "testes": [
+        "tests.test_conformidade_transcrito.PastaDaConfiguracao.test_a_linha_que_troca_a_variavel_vale_pelo_valor_novo"
+      ]
+    },
+    {
+      "id": "TR10",
+      "guarda": "a linha que troca a variável vale pelo valor novo",
+      "arquivo": "hooks/conformidade.py",
+      "de": "if trocada and \"CLAUDE_CONFIG_DIR\" not in trocada[1]:",
+      "para": "if False and \"CLAUDE_CONFIG_DIR\" not in trocada[1]:",
+      "testes": [
+        "tests.test_conformidade_transcrito.PastaDaConfiguracao.test_a_linha_que_troca_a_variavel_vale_pelo_valor_novo"
+      ]
+    },
+    {
+      "id": "TR11",
+      "guarda": "o valor novo que cita a variável não conta",
+      "arquivo": "hooks/conformidade.py",
+      "de": "if trocada and \"CLAUDE_CONFIG_DIR\" not in trocada[1]:",
+      "para": "if trocada:",
+      "testes": [
+        "tests.test_conformidade_transcrito.PastaDaConfiguracao.test_a_linha_que_troca_a_variavel_vale_pelo_valor_novo"
+      ]
+    },
+    {
+      "id": "TR12",
+      "guarda": "a origem do link pela variável é alvo",
+      "arquivo": "hooks/conformidade.py",
+      "de": "        alvos += [alvo for a in caminhos for alvo in self.pela_config(a, pasta)]\n",
+      "para": "",
+      "testes": [
+        "tests.test_conformidade_transcrito.PastaDaConfiguracao.test_outras_grafias_da_variavel_e_o_link_recusam"
+      ]
+    },
+    {
+      "id": "TR13",
+      "guarda": "sem a pasta, a remoção não a procura",
+      "arquivo": "hooks/conformidade.py",
+      "de": "        if self.config:\n            self.remocao_na_config",
+      "para": "        if True:\n            self.remocao_na_config",
+      "testes": [
+        "tests.test_conformidade_transcrito.PastaDaConfiguracao.test_a_variavel_na_remocao_nao_solta_a_recusa_que_ja_havia"
+      ]
+    }
+  ]
+}
