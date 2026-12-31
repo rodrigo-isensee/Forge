@@ -146,8 +146,8 @@
       "id": "M15",
       "guarda": "o __pycache__ da pasta fica fora do selo",
       "arquivo": "bin/forge-check",
-      "de": "if nome != \"__pycache__\"]",
-      "para": "]",
+      "de": "nome != \"__pycache__\"",
+      "para": "True",
       "testes": [
         "tests.test_pr_hook_rapido.SeloCobreOsModulos.test_o_pycache_da_pasta_nao_muda_o_selo"
       ]
