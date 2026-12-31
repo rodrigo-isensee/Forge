@@ -6,7 +6,7 @@
       "id": "RB1",
       "guarda": "v0481 E17.1: o aceite do usuário (docs/security/aceites/) nunca fica fora da comparação do rótulo",
       "arquivo": "tests/catraca.py",
-      "de": "if a.startswith(PARECERES) and not a.startswith(ACEITES)}",
+      "de": "if a.startswith(PARECERES) and not toca_aceite(a)}",
       "para": "if a.startswith(PARECERES)}",
       "testes": [
         "tests.test_catraca.RotuloSobreviveAoConteudo.test_aceite_do_usuario_ou_parecer_de_seguranca_alheio_depois_do_rotulo_invalida"
