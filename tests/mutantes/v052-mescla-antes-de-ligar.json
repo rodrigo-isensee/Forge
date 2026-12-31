@@ -1,0 +1,14 @@
+{
+  "pedido": "v052-mescla-antes-de-ligar",
+  "executor": "unittest",
+  "mutantes": [
+    {"id": "M1", "guarda": "o botão é lido no início, antes de abrir o PR", "arquivo": "bin/forge-fechar", "de": "exigir_ligada \"0 (início)\"; ", "para": ":; ", "testes": ["tests.test_mescla_antes_de_ligar.AntesDeLigar.test_botao_desligado_para_antes_de_abrir_o_pr"]},
+    {"id": "M2", "guarda": "o registro é conferido no início", "arquivo": "bin/forge-fechar", "de": "exigir_registro \"0 (início)\"; fi", "para": ":; fi", "testes": ["tests.test_mescla_antes_de_ligar.AntesDeLigar.test_registro_que_e_pasta_ou_link_para_antes_de_mudar"]},
+    {"id": "M3", "guarda": "o ensaio não muda nada e não pede o botão", "arquivo": "bin/forge-fechar", "de": "\"$automatico$laco$seco\" = 100", "para": "\"$automatico$laco\" = 10", "testes": ["tests.test_mescla_antes_de_ligar.AntesDeLigar.test_desligada_o_ensaio_segue"]},
+    {"id": "M4", "guarda": "o registro é conferido de novo antes do merge", "arquivo": "bin/forge-fechar", "de": "  exigir_registro 6\n", "para": "  :\n", "testes": ["tests.test_mescla_antes_de_ligar.AntesDeLigar.test_registro_que_deixa_de_gravar_durante_a_espera_para_o_merge"]},
+    {"id": "M5", "guarda": "a prova é abrir o registro para escrita (morre só sem permissão de root)", "arquivo": "bin/forge-fechar", "de": "{ : >>\"$INTERRUPTOR.log\"; }", "para": "{ :; }", "testes": ["tests.test_mescla_antes_de_ligar.AntesDeLigar.test_registro_em_pasta_sem_escrita_para_antes_de_mudar"]},
+    {"id": "M6", "guarda": "link não serve de registro", "arquivo": "bin/forge-fechar", "de": "[ ! -L \"$INTERRUPTOR.log\" ]", "para": "true", "testes": ["tests.test_mescla_antes_de_ligar.AntesDeLigar.test_registro_que_e_pasta_ou_link_para_antes_de_mudar"]},
+    {"id": "M7", "guarda": "a repetição dada à mão não pula a trava global", "arquivo": "bin/forge-fechar", "de": "  { mkdir -p \"${INTERRUPTOR%/*}\" && ", "para": "  [ \"$repetida\" != 0 ] || { mkdir -p \"${INTERRUPTOR%/*}\" && ", "testes": ["tests.test_mescla_antes_de_ligar.AntesDeLigar.test_a_opcao_de_repeticao_a_mao_nao_pula_a_trava_global"]},
+    {"id": "M8", "guarda": "o recomeço trava no descritor herdado do pai, sem reabrir o arquivo", "arquivo": "bin/forge-fechar", "de": "{ [ /dev/fd/9 -ef \"$INTERRUPTOR.trava\" ] || exec 9>>\"$INTERRUPTOR.trava\"; }", "para": "exec 9>>\"$INTERRUPTOR.trava\"", "testes": ["tests.test_mescla_antes_de_ligar.AntesDeLigar.test_o_recomeco_do_pai_que_tem_a_trava_segue_ate_juntar"]}
+  ]
+}
