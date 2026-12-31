@@ -60,14 +60,19 @@ FERRAMENTAS_DE_ARQUIVO = {"Write", "Edit", "MultiEdit", "NotebookEdit"}
 # prova (`brief selar`, `entrega --pedido`). Write/Edit/MultiEdit que acrescente uma delas no pedido é recusado, de qualquer papel.
 # No Bash (M1, [B]): a linha que cita a forma do selo ou da conferência e escreve (redireção, heredoc, tee, sed, interpretador,
 # cópia) é recusada, onde quer que grave: o hook não segue `cd` nem variável até o pedido (falha fechada, ADR 0009).
-CITA_PORTAO = re.compile(r"brief selado\s+\S*docs/briefs/\S+\s+[0-9a-f]{64}|entrega conferida\s+[0-9a-f]{40}")
+# A referência às provas arquivadas (v052 E900.920) vale como elas: sem data na frente, é a linha que o leitor troca pelas da parte.
+E_PEDIDO = re.compile(r"(?:^|/)docs/pedidos/(?:arquivo/)?[^/]+\.md$")  # o pedido ou a parte arquivada, pelo caminho real
+REFERENCIA_DA_PARTE = r"^[^\S\n]*Provas arquivadas: docs/pedidos/arquivo/[^\r\n]*"  # sem o CR do CRLF
+CITA_PORTAO = re.compile(r"brief selado\s+\S*docs/briefs/\S+\s+[0-9a-f]{64}|entrega conferida\s+[0-9a-f]{40}|"
+                         r"Provas arquivadas:\s+\S*docs/pedidos/arquivo/\S+\s+[0-9a-f]{64}")
 ESCRITA_NA_LINHA = re.compile(r">|<<|\b(?:tee|sed|dd|cp|mv|install|python\w*|perl\w*|ruby\w*|node|awk|gawk|nawk|printf)\b")
-LINHA_DE_PORTAO = re.compile(r"(?m)^-\s+\d{4}-\d{2}-\d{2} \d{2}:\d{2}: (?:brief selado docs/briefs/\S+ [0-9a-f]{64}|entrega conferida [0-9a-f]{40})")
+LINHA_DE_PORTAO = re.compile(r"(?m)^-\s+\d{4}-\d{2}-\d{2} \d{2}:\d{2}: (?:brief selado docs/briefs/\S+ [0-9a-f]{64}|entrega conferida [0-9a-f]{40})|"
+                             + REFERENCIA_DA_PARTE)
 # HISTORICO-SEM-REMOVER-SELO (v048 E14.1267, A3 da segurança no #1127): a linha inteira que conta voltas ou decide não sai
 # nem muda à mão: a de portão, o `parecer conferido` e a `DECISÃO DO DONO` (com marcador e data antes, como o forge-check lê).
 LINHA_PROTEGIDA = re.compile(r"(?m)^-\s+\d{4}-\d{2}-\d{2} \d{2}:\d{2}: (?:brief selado docs/briefs/\S+ [0-9a-f]{64}|entrega "
                              r"conferida [0-9a-f]{40}|.*\bparecer conferido [0-9a-f]{40}\b).*$|^\s*(?:[-*+>]\s*)*"
-                             r"(?:\d{4}-\d{2}-\d{2}(?:[ T]\d{2}:\d{2})?:\s*)?DECISÃO DO DONO\b.*$")
+                             r"(?:\d{4}-\d{2}-\d{2}(?:[ T]\d{2}:\d{2})?:\s*)?DECISÃO DO DONO\b.*$|" + REFERENCIA_DA_PARTE)
 # DECISAO-A-MAO-RECUSADA-NA-HORA (v049 E1.2657, A6 da segurança): a linha de decisão do dono pelo mesmo predicado do leitor
 # (`ABRE_A_DECISAO` e `e_linha_de_decisao` do forge-check; paridade em tests/test_decisao_a_mao_recusada.py), linha a
 # linha pelo `splitlines()`, como o `ler_pedido_brief`.
@@ -75,11 +80,12 @@ FRASE_DO_DONO = "DECISÃO DO DONO"
 ABRE_A_DECISAO = r"^\s*(?:(?:[-*+>_]|\d+[.)])\s*)*(?:\d{4}-\d{2}-\d{2}(?:[ T]\d{2}:\d{2})?:\s*)?"
 LINHA_DE_DECISAO = re.compile(rf"{ABRE_A_DECISAO}{re.escape(FRASE_DO_DONO)}(?![^\W_])")
 ASPAS_RETAS = str.maketrans("\u201c\u201d\u2018\u2019", "\"\"''")  # S2: o Edit do Claude Code casa as curvas com as retas
+TROCAS_NAS_RETAS = 1000  # v052 E900.1075: trocas de um replace_all a partir das quais o texto é convertido de novo
 LINHA_COM_A_FRASE = re.compile(rf"(?m)^.*{re.escape(FRASE_DO_DONO)}.*$")  # S1: as linhas do `split("\\n")` com a frase
 CORRIGIR_DECISAO = ("quem grava é a ferramenta: `forge-check anotar <pedido> --tipo decisao --confere <critério> --literal "
                     "\"<fala do dono>\"` (R-DECISAO)")
-PEDIDO_NO_TEXTO = r"[^\s'\"()=,;]*docs/pedidos/[^/\s'\"()=,;]+\.md"  # texto: compila no uso (custo do corpus)
-LINHA_QUE_NAO_SAI = "linha `brief selado`, `entrega conferida`, `parecer conferido` ou `DECISÃO DO DONO`"
+PEDIDO_NO_TEXTO = r"[^\s'\"()=,;]*docs/pedidos/(?:arquivo/)?[^/\s'\"()=,;]+\.md"  # texto: compila no uso (custo do corpus)
+LINHA_QUE_NAO_SAI = "linha `brief selado`, `entrega conferida`, `parecer conferido`, `DECISÃO DO DONO` ou `Provas arquivadas`"
 HISTORICO_SO_CRESCE = ("essas linhas não saem nem mudam; acrescente pelo `forge-check anotar` ou pelo Edit que só "
                        "acrescenta; engano numa delas vira linha nova que o corrige (R-DECISAO)")
 # TEMPO-FIXTURE-INSTAVEL (E164.1): o par "git/gh ... ação" parte do início da linha (`(?<![^\n])`) e o grupo atômico fixa
@@ -1373,6 +1379,7 @@ FORGE_CHECK_GRAVA_EXATA = ("--destino-arquivo",)
 # FURO-HOOK-A, A4: o subcomando do `forge-check` que grava fora do papel só de leitura -> a pasta de destino (a política de caminhos
 # decide quem grava lá); o `transcricao anonimizar` grava no 2.º argumento. Os que gravam em caminho livre ficam na 2.ª lista.
 FORGE_CHECK_ESCRITAS = {"anotar": "docs/pedidos", "brief": "docs/briefs", "medida": "docs/kanban", "pedido": "docs/pedidos",
+                        "arquivar-historico": "docs/pedidos",  # v052 E900.903: move linhas do `## Histórico` para docs/pedidos/arquivo/
                         "pausa": ".forge", "rodar": ".forge", "meta": ".forge"}  # 0.44.2: `rodar` (S5) e `meta` (S4) gravam em .forge/run  # X1: `pausa` sem `--retomar` grava .forge/pausa.json  # S2: `pedido fala --gravar`
 FORGE_CHECK_EM_CAMINHO_LIVRE = {"movimento", "registrar", "agregar"}  # C3: `parecer agregar` grava status no GitHub, nada no disco
 # 0.43.1 (P1, P2): a forma nova grava no `## Histórico` do pedido: `brief selar` (o selo) e `entrega --pedido` (a `entrega conferida`),
@@ -1833,17 +1840,28 @@ def opcao_de_merge_que_muda_o_resultado(args):
 
 
 def linhas_de_portao(texto):
-    """O multiconjunto das linhas de `LINHA_DE_PORTAO` do texto (cada linha com a data, o arquivo e o hash dela)."""
-    return collections.Counter(LINHA_DE_PORTAO.findall(texto)) if isinstance(texto, str) else collections.Counter()
+    """As linhas de `LINHA_DE_PORTAO` do texto (cada uma com a data, o arquivo e o hash dela), pela `linhas_da_forma`."""
+    return linhas_da_forma(LINHA_DE_PORTAO, texto)
+
+
+def linhas_da_forma(forma, texto):
+    """O multiconjunto das linhas de `forma` no texto, a conta única da linha acrescentada e da tirada. Lê duas vezes: como
+    está e com cada quebra do `splitlines()` valendo LF, como os leitores (v052 E900.1278). Cada leitura tem a chave dela:
+    uma não compensa a outra na conta de quem compara. Texto que não é str vale vazio (falha fechada)."""
+    if not isinstance(texto, str):
+        return collections.Counter()
+    do_leitor = [("splitlines", linha) for linha in forma.findall("\n".join(texto.splitlines()))]
+    return collections.Counter([*forma.findall(texto), *do_leitor])
 
 
 def acrescenta_linha_de_portao(caminho, entrada, pasta):
-    """M1: True se o Write/Edit/MultiEdit em `docs/pedidos/*.md` deixa alguma linha de `LINHA_DE_PORTAO` que não havia (o
-    multiconjunto: trocar o arquivo, o hash ou o tipo da linha também conta; no Write, contra o arquivo de hoje; no Edit e no
-    MultiEdit, `new_string` contra `old_string`). Arquivo ilegível vale vazio (falha fechada). O alvo é o real (link de
-    arquivo ou de pasta resolvido pela pasta do hook, como no `checar_escrita`; v049 E1.113, A1 da segurança no PR 1171)."""
+    """M1: True se o Write/Edit/MultiEdit no pedido ou na parte (`E_PEDIDO`) deixa alguma linha de `LINHA_DE_PORTAO` que não
+    havia (o multiconjunto: trocar o arquivo, o hash ou o tipo da linha também conta; no Write, contra o arquivo de hoje; no
+    Edit e no MultiEdit, `new_string` contra `old_string` e, somado a isso, o arquivo depois das edições contra o de hoje,
+    que acha a linha montada em trechos; v052 E900.1079). Arquivo ilegível vale vazio (falha fechada). O alvo é o real (link
+    de arquivo ou de pasta resolvido pela pasta do hook, como no `checar_escrita`; v049 E1.113, A1 da segurança no PR 1171)."""
     alvo = realpath_pela_pasta(os.path.join(str(pasta), os.path.expanduser(caminho)))
-    if not re.search(r"(^|/)docs/pedidos/[^/]+\.md$", alvo):
+    if not E_PEDIDO.search(alvo):
         return False
     if "content" in entrada:
         try:
@@ -1857,7 +1875,12 @@ def acrescenta_linha_de_portao(caminho, entrada, pasta):
     for edicao in edicoes:
         novas += linhas_de_portao(edicao.get("new_string"))
         antigas += linhas_de_portao(edicao.get("old_string"))
-    return bool(novas - antigas)
+    if novas - antigas:
+        return True
+    # só a leitura que dá o texto que o Edit grava (E900.1075): outra recusaria edição que não forma a linha
+    antes = quebra_simples(texto_do_pedido(alvo))
+    depois = edicoes_em_ordem(antes, entrada, aspas=True, quebra=True)
+    return bool(linhas_de_portao(depois) - linhas_de_portao(antes))
 
 
 @functools.lru_cache(maxsize=1)
@@ -1893,14 +1916,18 @@ def linhas_de_decisao(texto):
 
 def linhas_protegidas(texto):
     """O multiconjunto das linhas inteiras de `LINHA_PROTEGIDA` unido ao das de decisão pelo predicado do leitor (o maior
-    dos dois por linha); texto que não é str vale vazio (falha fechada)."""
-    return linhas_de_decisao(texto) | (
-        collections.Counter(LINHA_PROTEGIDA.findall(texto)) if isinstance(texto, str) else collections.Counter())
+    dos dois por linha), pela `linhas_da_forma`; texto que não é str vale vazio (falha fechada)."""
+    return linhas_de_decisao(texto) | linhas_da_forma(LINHA_PROTEGIDA, texto)
+
+
+def quebra_simples(texto):
+    """O `texto` de quebra CRLF com a quebra simples, como o Edit o lê para casar o trecho (v052 E900.1181)."""
+    return texto.replace("\r\n", "\n")
 
 
 def texto_do_pedido(alvo):
-    """O texto de `alvo` (caminho real) se é `docs/pedidos/<nome>.md` regular; senão, ou ilegível, ''. Sem esperar FIFO."""
-    if not re.search(r"(?:^|/)docs/pedidos/[^/]+\.md$", str(alvo)):
+    """O texto de `alvo` (caminho real) se é pedido ou parte (`E_PEDIDO`) regular; senão, ou ilegível, ''. Sem esperar FIFO."""
+    if not E_PEDIDO.search(str(alvo)):
         return ""
     return texto_regular(alvo)
 
@@ -1919,13 +1946,14 @@ def texto_regular(alvo):
 
 
 def pedidos_no_alvo(alvo, remocao=False):
-    """HISTORICO-SEM-REMOVER-SELO: os pedidos que a escrita em `alvo` alcança: ele mesmo ou, se é a pasta `docs/pedidos`,
-    os dela; na `remocao` (`rm -r`, origem do `mv`, `find -delete`), também os da `docs` que a contém. A cópia inteira
-    (`rm -rf` de uma worktree, rotina de limpeza) fica livre, como no `checar_remocao`."""
+    """HISTORICO-SEM-REMOVER-SELO: os pedidos e as partes que a escrita em `alvo` alcança: ele mesmo ou, se é a pasta
+    `docs/pedidos` ou a `arquivo` dela, os de dentro; na `remocao` (`rm -r`, origem do `mv`, `find -delete`), também os da
+    `docs` que a contém. A cópia inteira (`rm -rf` de uma worktree, rotina de limpeza) fica livre, como no `checar_remocao`."""
     if not os.path.isdir(alvo):
         return [alvo]
-    pastas = [alvo] if (alvo.name, alvo.parent.name) == ("pedidos", "docs") else []
+    pastas = [alvo] if re.search(r"/docs/pedidos(?:/arquivo)?$", str(alvo)) else []
     pastas += [alvo / "pedidos"] if remocao and alvo.name == "docs" else []
+    pastas += [pasta / "arquivo" for pasta in pastas]
     return [p for lista in pastas if lista.is_dir() for p in sorted(lista.glob("*.md"))]
 
 
@@ -1940,21 +1968,66 @@ def remove_linha_protegida(caminho, entrada, pasta):
         return False
     if "content" not in entrada:  # Edit e MultiEdit: as edições em ordem sobre o arquivo de hoje
         # a edição que o hook não lê dá None, sem linha protegida: as de hoje faltam, e recusa (falha fechada)
-        return bool(protegidas - linhas_protegidas(edicoes_em_ordem(antes, entrada)))
+        # três leituras: a literal, a das aspas do Edit (v052 E900.908) e a dela com a quebra (v052 E900.1075); uma que
+        # tire a linha já recusa, e o conjunto confere uma vez só as que dão o mesmo texto; cada uma no texto do arquivo
+        # e nele com a quebra simples (v052 E900.1181)
+        leituras = ((False, False), (True, False), (True, True))
+        return any(linhas_protegidas(texto) - linhas_protegidas(depois) for texto in {antes, quebra_simples(antes)}
+                   for depois in {edicoes_em_ordem(texto, entrada, aspas=a, quebra=q) for a, q in leituras})
     return bool(protegidas - linhas_protegidas(entrada.get("content")))
 
 
-def edicoes_em_ordem(depois, entrada, literal=False):
+def edicoes_em_ordem(depois, entrada, literal=False, aspas=False, quebra=False):
     """O texto depois das edições do Edit ou do MultiEdit, aplicadas em ordem; None se o hook não lê uma delas ou, com
-    `literal`, se um `old_string` não está no texto (o Edit casa aspas sem ser literal: quem chama cai nas strings)."""
+    `literal`, se um `old_string` não está no texto (o Edit casa aspas sem ser literal: quem chama cai nas strings). Com
+    `aspas`, o que não está tal e qual é trocado como o Edit troca (`troca_pelas_aspas`). Com `quebra`, o `new_string`
+    vazio leva junto a quebra de linha que segue o trecho, se ele não termina em quebra e o texto tem os dois juntos."""
+    retas = None  # o texto com as aspas retas: convertido na 1.ª vez que faz falta e mantido a cada troca
     for edicao in entrada.get("edits") if isinstance(entrada.get("edits"), list) else [entrada]:
         velho, novo = (edicao.get("old_string"), edicao.get("new_string")) if isinstance(edicao, dict) else (None, None)
         if not (isinstance(velho, str) and isinstance(novo, str)):
             return None
         if literal and velho not in depois:
             return None
-        depois = depois.replace(velho, novo) if edicao.get("replace_all") is True else depois.replace(velho, novo, 1)
+        if aspas and velho not in depois:
+            retas = aspas_retas(depois) if retas is None else retas
+            velho, novo = troca_pelas_aspas(depois, retas, velho, novo)
+        if quebra and not novo and not velho.endswith("\n") and velho + "\n" in depois:
+            velho += "\n"
+        todas = edicao.get("replace_all") is True
+        retas = retas_depois_da_troca(retas, depois, velho, novo, todas)
+        depois = depois.replace(velho, novo) if todas else depois.replace(velho, novo, 1)
     return depois
+
+
+def retas_depois_da_troca(retas, texto, velho, novo, todas):
+    """v052 E900.1075: `retas` (o `texto` com as aspas retas, nas mesmas posições) depois da mesma troca, sem converter o
+    texto de novo: corta as duas nos mesmos pontos. None (converta quando precisar) se não há o que manter, se `velho` é
+    vazio ou se as trocas chegam a `TROCAS_NAS_RETAS`, quando converter sai mais barato."""
+    if retas is None or not velho:
+        return None
+    partes = texto.split(velho, TROCAS_NAS_RETAS if todas else 1)
+    if len(partes) > TROCAS_NAS_RETAS:
+        return None
+    iguais, inicio = [], 0
+    for parte in partes:
+        iguais.append(retas[inicio:inicio + len(parte)])
+        inicio += len(parte) + len(velho)
+    return aspas_retas(novo).join(iguais)
+
+
+def troca_pelas_aspas(texto, retas, velho, novo):
+    """v052 E900.908: o par que o Edit troca quando `velho` só está no `texto` com aspas de outra forma: o 1.º trecho que
+    casa em `retas` (o `texto` com as aspas retas, nas mesmas posições) e `novo` com as aspas curvas do trecho (abre no
+    começo ou depois de espaço, `(`, `[`, `{` ou travessão; senão, fecha). Sem trecho, o par como veio."""
+    inicio = retas.find(aspas_retas(velho))
+    if inicio < 0:
+        return velho, novo
+    trecho = texto[inicio:inicio + len(velho)]
+    for reta, abre, fecha in (('"', "\u201c", "\u201d"), ("'", "\u2018", "\u2019")):
+        if abre in trecho or fecha in trecho:
+            novo = re.sub(r"(?<![^ \t\n\r(\[{\u2013\u2014])" + reta, abre, novo).replace(reta, fecha)
+    return trecho, novo
 
 
 def link_duro_protegido(alvo):
@@ -1977,11 +2050,11 @@ def aspas_retas(valor):
 
 
 def pedido_por_outro_nome(alvo, raizes):
-    """S3 e S4 em toda escrita (A1 do review): `alvo` (caminho real) é um `docs/pedidos/*.md` de `raizes` por outro nome."""
+    """S3 e S4 em toda escrita (A1 do review): `alvo` (caminho real) é um pedido ou parte de `raizes` por outro nome."""
     meu = None  # o destino que ainda não existe (A1 da segurança): só pelo realpath do link simbólico
     with contextlib.suppress(OSError):
         meu = os.stat(alvo)
-    for pasta in dict.fromkeys(os.path.join(str(raiz), "docs", "pedidos") for raiz in raizes):
+    for pasta in dict.fromkeys(os.path.join(str(raiz), "docs", "pedidos", sub) for raiz in raizes for sub in ("", "arquivo")):
         if alvo.endswith(".md") and os.path.dirname(alvo) == os.path.realpath(pasta):  # a pasta por link
             return True
         for nome in glob.glob(os.path.join(glob.escape(pasta), "*.md")):  # um nome ilegível não encerra a busca
@@ -1996,13 +2069,26 @@ def pedido_por_outro_nome(alvo, raizes):
 def acrescenta_decisao(alvo, entrada, raizes=tuple):
     """DECISAO-A-MAO-RECUSADA-NA-HORA (v049 E1.2657): True se o Write, Edit ou MultiEdit no pedido (`alvo`, o caminho
     real; o link duro com linha protegida e o que um pedido das `raizes()` alcança também) deixa uma decisão do dono que não
-    havia, pelo multiconjunto do arquivo antes e depois das edições em ordem (sem casar literal, com as aspas retas; nem
-    assim, recusa se o pedido cita a frase); arquivo vazio ou ilegível, pelas strings. NotebookEdit: falha fechada."""
-    if not (re.search(r"(?:^|/)docs/pedidos/[^/]+\.md$", alvo) or link_duro_protegido(alvo) or pedido_por_outro_nome(alvo, raizes())):
+    havia (`forma_decisao`). NotebookEdit: falha fechada. O Edit e o MultiEdit são conferidos no texto do arquivo e nele
+    com a quebra simples (v052 E900.1181): um que forme a decisão já recusa; o Write, só no texto do arquivo."""
+    if not (E_PEDIDO.search(alvo) or link_duro_protegido(alvo) or pedido_por_outro_nome(alvo, raizes())):
         return False
     if "notebook_path" in entrada:
         return True
     antes = texto_regular(alvo)
+    textos = {antes} if "content" in entrada else {antes, quebra_simples(antes)}
+    return any(forma_decisao(texto, entrada) for texto in textos)
+
+
+def forma_decisao(antes, entrada):
+    """True se a escrita sobre o texto `antes` deixa uma decisão do dono que não havia, pelo multiconjunto de antes e depois
+    das edições em ordem (sem casar literal, com as aspas retas; nem assim, recusa se o pedido cita a frase); texto vazio,
+    pelas strings. Com `new_string` vazio, soma-se a leitura com a quebra de linha (v052 E900.1076)."""
+    edicoes = [e for e in (entrada.get("edits") if isinstance(entrada.get("edits"), list) else [entrada]) if isinstance(e, dict)]
+    if any(e.get("new_string") == "" for e in edicoes):
+        com_quebra = edicoes_em_ordem(antes, entrada, aspas=True, quebra=True)
+        if linhas_de_decisao(com_quebra) - linhas_de_decisao(antes):
+            return True
     depois = entrada.get("content") if "content" in entrada else edicoes_em_ordem(antes, entrada, literal=True)
     if depois is None and "content" not in entrada:  # S2: o Edit casa aspas curvas com retas, nos dois lados
         antes = aspas_retas(antes)
@@ -2011,7 +2097,6 @@ def acrescenta_decisao(alvo, entrada, raizes=tuple):
             return True  # não casou nem assim e o pedido cita a frase: na dúvida, recusa
     if "content" in entrada or (antes and depois is not None):
         return bool(linhas_de_decisao(depois) - linhas_de_decisao(antes))
-    edicoes = [e for e in (entrada.get("edits") if isinstance(entrada.get("edits"), list) else [entrada]) if isinstance(e, dict)]
     return bool(sum((linhas_de_decisao(e.get("new_string")) for e in edicoes), collections.Counter()) -
                 sum((linhas_de_decisao(e.get("old_string")) for e in edicoes), collections.Counter()))
 
@@ -2826,8 +2911,8 @@ class Guarda:
         if isinstance(caminho, str) and caminho:
             self.checar_escrita(caminho, self.h.cwd())
             if acrescenta_linha_de_portao(caminho, entrada, self.h.cwd()):
-                self.barrar("R-CONFORMIDADE", "linha `brief selado` ou `entrega conferida` escrita à mão no pedido",
-                            "quem grava é a ferramenta: `forge-check brief selar` e `forge-check entrega --pedido`",
+                self.barrar("R-CONFORMIDADE", "linha `brief selado`, `entrega conferida` ou `Provas arquivadas` escrita à mão no pedido",
+                            "quem grava é a ferramenta: `forge-check brief selar`, `entrega --pedido` e `arquivar-historico`",
                             trava=TRAVA, alvo=caminho)
             if remove_linha_protegida(caminho, entrada, self.h.cwd()):
                 self.barrar("R-CONFORMIDADE", f"{LINHA_QUE_NAO_SAI} tirada ou mudada no pedido", HISTORICO_SO_CRESCE,
@@ -2857,8 +2942,8 @@ class Guarda:
         `TETO_DE_CONFERENCIAS` conferências, de `TETO_DE_CARACTERES` caracteres conferidos ao todo ou de
         `PRAZO_DA_LINHA_S` segundos."""
         if nivel == 0 and CITA_PORTAO.search(comando) and ESCRITA_NA_LINHA.search(comando):
-            self.barrar("R-CONFORMIDADE", "linha `brief selado` ou `entrega conferida` escrita pelo Bash",
-                        "quem grava é a ferramenta: `forge-check brief selar` e `forge-check entrega --pedido`")
+            self.barrar("R-CONFORMIDADE", "linha `brief selado`, `entrega conferida` ou `Provas arquivadas` escrita pelo Bash",
+                        "quem grava é a ferramenta: `forge-check brief selar`, `entrega --pedido` e `arquivar-historico`")
         if nivel == 0:
             self.conferidas, self.conferencias, self.caracteres, self.em_curso, self.releituras = {}, 0, 0, set(), 0
             self.reavaliacao = None
@@ -4918,8 +5003,9 @@ def clone_liberado(hook, topo, comum):
         return False
     if comum.parent.parent != area or diretorio_comum(comum.parent) != comum:
         return False
-    meu = origin_do_disco(comum)
-    return bool(meu) and meu == origin_do_disco(diretorio_comum(sessao))
+    # I2312-2218 (decisão do dono de 30/12): só um `.git` do fim não conta; o resto do endereço, ao pé da letra
+    meu, da_sessao = ((origin_do_disco(c) or "").removesuffix(".git") for c in (comum, diretorio_comum(sessao)))
+    return bool(meu) and meu == da_sessao
 
 
 def origin_do_disco(comum):

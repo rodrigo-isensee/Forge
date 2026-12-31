@@ -1,0 +1,30 @@
+{
+  "pedido": "v052",
+  "executor": "unittest",
+  "mutantes": [
+    {
+      "id": "ACF17",
+      "guarda": "o nó sem valor não derruba a busca",
+      "arquivo": "tests/apoio_copia_forge_check.py",
+      "de": "if isinstance(n, ast.Constant) and",
+      "para": "if True and",
+      "testes": ["tests.test_apoio_copia_forge_check.CopiaAvulsa.test_copia_avulsa_nova_e_acusada"]
+    },
+    {
+      "id": "ACF18",
+      "guarda": "só o nome do forge-check conta, não qualquer texto",
+      "arquivo": "tests/apoio_copia_forge_check.py",
+      "de": "and n.value.rsplit(\"/\", 1)[-1] == \"forge-check\":",
+      "para": "and True:",
+      "testes": ["tests.test_apoio_copia_forge_check.CopiaAvulsa.test_o_que_nao_copia_o_script_nao_e_acusado"]
+    },
+    {
+      "id": "ACF19",
+      "guarda": "o nó que não é chamada não derruba a busca",
+      "arquivo": "tests/apoio_copia_forge_check.py",
+      "de": "elif isinstance(no, ast.Call) and no.args:",
+      "para": "elif True and no.args:",
+      "testes": ["tests.test_apoio_copia_forge_check.CopiaAvulsa.test_copia_avulsa_nova_e_acusada"]
+    }
+  ]
+}

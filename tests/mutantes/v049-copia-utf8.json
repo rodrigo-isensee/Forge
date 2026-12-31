@@ -16,8 +16,8 @@
       "id": "M2",
       "guarda": "COPIA-LIMPAR-NOME-NAO-UTF8: o ler decodifica com substituto, sem UnicodeDecodeError",
       "arquivo": "bin/forge-copia",
-      "de": "capture_output=True, text=True, errors=\"surrogateescape\")",
-      "para": "capture_output=True, text=True)",
+      "de": "capture_output=True, text=True, errors=\"surrogateescape\", **opcoes)",
+      "para": "capture_output=True, text=True, **opcoes)",
       "testes": [
         "tests.test_forge_copia.NomeNaoUtf8.test_ataque_1_limpar_com_arquivo_de_nome_nao_utf8_fica"
       ]

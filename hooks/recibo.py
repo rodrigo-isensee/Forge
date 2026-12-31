@@ -61,11 +61,19 @@ def de_conversa(registro):
         or registro.get("type") == "attachment" and isinstance(anexo, dict) and anexo.get("type") == "queued_command"
 
 
-def fecha_fala(registro, seguinte):
+def id_da_mensagem(registro):
+    """O `message.id` de um registro com `blocos`, igual em todos os da mensagem que o cliente grava partida; ou None."""
+    id_ = registro["message"].get("id")
+    return id_ if isinstance(id_, str) else None
+
+
+def fecha_fala(registro, seguinte, com_ferramenta):
     """Fala final (texto, sem `tool_use` na mensagem) seguida do próximo registro da conversa (`de_conversa`), que não
-    é do assistente nem resultado."""
+    é do assistente nem resultado. `com_ferramenta`: os ids das mensagens com `tool_use` em qualquer registro; o aviso
+    gravado entre o recibo e o agente da mesma mensagem não fecha a fala (v052 E900.1144)."""
     return registro.get("type") == "assistant" and bool(blocos(registro, "text")) and not blocos(registro, "tool_use") \
-        and seguinte.get("type") != "assistant" and not blocos(seguinte, "tool_result")
+        and seguinte.get("type") != "assistant" and not blocos(seguinte, "tool_result") \
+        and id_da_mensagem(registro) not in com_ferramenta
 
 
 def texto_do_resultado(bloco):
@@ -100,8 +108,9 @@ def falhas(hook, raiz):
         return []
     registros, textos, recibo, motivos = rodada(hook.campo("transcript_path")), [final[:TETO_DA_LEITURA]], False, []
     conversa = [i for i, r in enumerate(registros) if de_conversa(r)]
-    turno = registros[max((i + 1 for i, j in zip(conversa, conversa[1:]) if fecha_fala(registros[i], registros[j])),
-                          default=0):]
+    com_ferramenta = {id_da_mensagem(r) for r in registros if blocos(r, "tool_use")} - {None}
+    turno = registros[max((i + 1 for i, j in zip(conversa, conversa[1:])
+                           if fecha_fala(registros[i], registros[j], com_ferramenta)), default=0):]
     for registro in (r for r in turno if r.get("type") == "assistant"):
         for bloco in blocos(registro, "text", "tool_use"):
             if isinstance(bloco.get("text"), str):

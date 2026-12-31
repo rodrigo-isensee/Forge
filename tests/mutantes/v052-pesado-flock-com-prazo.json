@@ -1,0 +1,166 @@
+{
+  "pedido": "v052-pesado-flock-com-prazo",
+  "executor": "unittest",
+  "mutantes": [
+    {
+      "id": "M1",
+      "guarda": "E900.1364: o prazo se conta uma vez por hook, não a cada trava",
+      "arquivo": "hooks/pesado.py",
+      "de": "    if not hasattr(hook, \"fim_da_espera\"):",
+      "para": "    if True:",
+      "testes": [
+        "tests.test_pesado_fila.TravaInternaComPrazo.test_senha_mais_trava_dividem_um_prazo_so_abaixo_do_timeout"
+      ]
+    },
+    {
+      "id": "M2",
+      "guarda": "E900.1364: quem prende devolve que pegou",
+      "arquivo": "hooks/pesado.py",
+      "de": "LOCK_EX | fcntl.LOCK_NB)\n            return True",
+      "para": "LOCK_EX | fcntl.LOCK_NB)\n            return False",
+      "testes": [
+        "tests.test_pesado_fila.TravaInternaComPrazo.test_solta_no_ultimo_instante_pega_a_vez"
+      ]
+    },
+    {
+      "id": "M3",
+      "guarda": "E900.1364: vencido o prazo, para de tentar",
+      "arquivo": "hooks/pesado.py",
+      "de": "            if time.monotonic() >= fim:\n                return False",
+      "para": "            if time.monotonic() >= fim + 60:\n                return False",
+      "testes": [
+        "tests.test_pesado_fila.TravaInternaComPrazo.test_cada_uma_das_duas_travas_presa_recusa_no_prazo"
+      ]
+    },
+    {
+      "id": "M4",
+      "guarda": "E900.1364: vencido o prazo sem a trava, não diz que a pegou",
+      "arquivo": "hooks/pesado.py",
+      "de": "            if time.monotonic() >= fim:\n                return False",
+      "para": "            if time.monotonic() >= fim:\n                return True",
+      "testes": [
+        "tests.test_pesado_fila.TravaInternaComPrazo.test_cada_uma_das_duas_travas_presa_recusa_no_prazo"
+      ]
+    },
+    {
+      "id": "M5",
+      "guarda": "E900.1364: ao soltar a vez, o prazo é o do Post",
+      "arquivo": "hooks/pesado.py",
+      "de": "PRAZO_DO_POST_S if soltar else fim_da_espera",
+      "para": "PRAZO_DO_POST_S if False else fim_da_espera",
+      "testes": [
+        "tests.test_pesado_fila.TravaInternaComPrazo.test_ao_soltar_a_vez_avisa_registra_e_nao_recusa"
+      ]
+    },
+    {
+      "id": "M6",
+      "guarda": "E900.1364: a trava tem folga além do prazo da fila",
+      "arquivo": "hooks/pesado.py",
+      "de": "fim_da_espera(hook) + FOLGA_DA_TRAVA_S",
+      "para": "fim_da_espera(hook)",
+      "testes": [
+        "tests.test_pesado_fila.TravaInternaComPrazo.test_ocupada_um_instante_na_ultima_volta_nao_vira_recusa"
+      ]
+    },
+    {
+      "id": "M7",
+      "guarda": "E900.1364: as duas travas se pegam",
+      "arquivo": "hooks/pesado.py",
+      "de": "for f in (projeto, maquina):",
+      "para": "for f in (projeto,):",
+      "testes": [
+        "tests.test_pesado_fila.TravaInternaComPrazo.test_cada_uma_das_duas_travas_presa_recusa_no_prazo"
+      ]
+    },
+    {
+      "id": "M8",
+      "guarda": "E900.1364: tenta de novo até o prazo",
+      "arquivo": "hooks/pesado.py",
+      "de": "    while True:\n        try:\n            fcntl.flock(f,",
+      "para": "    while False:\n        try:\n            fcntl.flock(f,",
+      "testes": [
+        "tests.test_pesado_fila.TravaInternaComPrazo.test_solta_no_ultimo_instante_pega_a_vez"
+      ]
+    },
+    {
+      "id": "M9",
+      "guarda": "E900.1364: sem a trava, não segue",
+      "arquivo": "hooks/pesado.py",
+      "de": "            if not prender(f, fim):",
+      "para": "            if prender(f, fim) is None:",
+      "testes": [
+        "tests.test_pesado_fila.TravaInternaComPrazo.test_cada_uma_das_duas_travas_presa_recusa_no_prazo"
+      ]
+    },
+    {
+      "id": "M10",
+      "guarda": "E900.1364: ao soltar a vez, avisa em vez de recusar",
+      "arquivo": "hooks/pesado.py",
+      "de": "    if soltar:\n        registrar",
+      "para": "    if False:\n        registrar",
+      "testes": [
+        "tests.test_pesado_fila.TravaInternaComPrazo.test_ao_soltar_a_vez_avisa_registra_e_nao_recusa"
+      ]
+    },
+    {
+      "id": "M11",
+      "guarda": "E900.1364: ao soltar a vez, sai antes da recusa",
+      "arquivo": "hooks/pesado.py",
+      "de": "ensure_ascii=False))\n        sys.exit(0)\n    if RODADA:",
+      "para": "ensure_ascii=False))\n    if RODADA:",
+      "testes": [
+        "tests.test_pesado_fila.TravaInternaComPrazo.test_ao_soltar_a_vez_avisa_registra_e_nao_recusa"
+      ]
+    },
+    {
+      "id": "M12",
+      "guarda": "E900.1364: no `--rodada`, a saída é a do contrato",
+      "arquivo": "hooks/pesado.py",
+      "de": "    if RODADA:\n        print(mensagem(\"R-TETO\", f\"sem a vez: {causa}",
+      "para": "    if False:\n        print(mensagem(\"R-TETO\", f\"sem a vez: {causa}",
+      "testes": [
+        "tests.test_pesado_fila.TravaInternaComPrazo.test_na_rodada_sai_sem_vez"
+      ]
+    },
+    {
+      "id": "M13",
+      "guarda": "E900.1364: no `--rodada`, sai com o código sem a vez",
+      "arquivo": "hooks/pesado.py",
+      "de": "a rodada decide.\", onde), file=sys.stderr)\n        sys.exit(CONTRATO.SAIDA_SEM_VEZ)",
+      "para": "a rodada decide.\", onde), file=sys.stderr)\n        sys.exit(0)",
+      "testes": [
+        "tests.test_pesado_fila.TravaInternaComPrazo.test_na_rodada_sai_sem_vez"
+      ]
+    },
+    {
+      "id": "M14",
+      "guarda": "E900.1364: a trava presa recusa a tarefa",
+      "arquivo": "hooks/pesado.py",
+      "de": "    bloquear(\"R-TETO\", f\"sem a vez, a tarefa",
+      "para": "    print(\"R-TETO\", f\"sem a vez, a tarefa",
+      "testes": [
+        "tests.test_pesado_fila.TravaInternaComPrazo.test_presa_por_processo_vivo_recusa_e_por_morto_nao_prende"
+      ]
+    },
+    {
+      "id": "M15",
+      "guarda": "E900.1364: só o PreToolUse recusa",
+      "arquivo": "hooks/pesado.py",
+      "de": "soltar=evento != \"PreToolUse\"",
+      "para": "soltar=False",
+      "testes": [
+        "tests.test_pesado_fila.TravaInternaComPrazo.test_ao_soltar_a_vez_avisa_registra_e_nao_recusa"
+      ]
+    },
+    {
+      "id": "M16",
+      "guarda": "E900.1364: o caminho na recusa sai sem caractere de controle",
+      "arquivo": "hooks/pesado.py",
+      "de": "for c in caminho if not controle(c))",
+      "para": "for c in caminho if True)",
+      "testes": [
+        "tests.test_pesado_fila.TravaInternaComPrazo.test_o_caminho_na_recusa_sai_sem_caractere_de_controle"
+      ]
+    }
+  ]
+}

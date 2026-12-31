@@ -389,17 +389,42 @@ class MesmoPredicadoDoLeitor(unittest.TestCase):
             self.assertIsNone(self.hook.registro_do_dono.__wrapped__())
         self.assertIsNotNone(self.hook.registro_do_dono.__wrapped__())
 
-    def test_orcamento_de_um_mega(self):
-        """A11: o Write de 1 MB decidido em menos de 0,5 s, também com a linha longa sem a frase."""
+    def confere_orcamento(self):
+        """Cada Write de 1 MB decidido em menos de 0,5 s de processador deste processo (o hook decide sem processo filho):
+        o relógio conta também a fila da máquina carregada (v052 E900.1363)."""
         pasta = Path(tempfile.mkdtemp(prefix="forge-decisao-orcamento-"))
         self.addCleanup(shutil.rmtree, pasta, True)
         (pasta / "docs/pedidos").mkdir(parents=True)
         (pasta / "docs/pedidos/p1.md").write_text(PEDIDO, encoding="utf-8")
         for corpo in ("1" * 2**20, "- " * 2**19, "1." * 2**19, (HIST + DECISAO + "\n") * 2**14):
-            inicio = time.monotonic()
+            inicio = time.process_time()
             novo = self.hook.acrescenta_decisao(str(pasta / "docs/pedidos/p1.md"), {"content": PEDIDO + corpo + "\n" + NOVA})
-            self.assertLess(time.monotonic() - inicio, 0.5)
+            self.assertLess(time.process_time() - inicio, 0.5)
             self.assertTrue(novo)
+
+    def test_orcamento_de_um_mega(self):
+        """A11: o Write de 1 MB decidido em menos de 0,5 s, também com a linha longa sem a frase."""
+        self.confere_orcamento()
+
+    def test_orcamento_nao_conta_a_espera(self):
+        """E900.1363: 0,6 s parado em cada leitura, como na máquina lenta, não reprova."""
+        ler = self.hook.texto_regular
+        with mock.patch.object(self.hook, "texto_regular", side_effect=lambda alvo: time.sleep(0.6) or ler(alvo)) as leitura:
+            self.confere_orcamento()
+        self.assertEqual(leitura.call_count, 4)
+
+    def test_orcamento_reprova_a_leitura_quadratica(self):
+        """E900.1363: a leitura que relê o resto do texto a cada 32 caracteres (custo quadrático) segue reprovada."""
+        ler = self.hook.linhas_de_decisao
+
+        def quadratica(texto):
+            for i in range(0, len(texto), 32):
+                texto.count("\n", i)
+            return ler(texto)
+
+        with mock.patch.object(self.hook, "linhas_de_decisao", side_effect=quadratica):
+            with self.assertRaisesRegex(AssertionError, r"not less than 0\.5$"):
+                self.confere_orcamento()
 
 
 if __name__ == "__main__":

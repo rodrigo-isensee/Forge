@@ -1,0 +1,86 @@
+{
+ "pedido": "v052",
+ "executor": "unittest",
+ "mutantes": [
+  {
+   "id": "CSR1",
+   "guarda": "a rodada em andamento é esperada",
+   "arquivo": ".github/workflows/ci.yml",
+   "de": "^(queued|in_progress)$",
+   "para": "^(queued)$",
+   "testes": [
+    "tests.test_ci_workflow.ReaproveitaSoDeEnvioSoDeParecer.test_rodada_em_curso_e_esperada_e_so_o_verde_dela_vale"
+   ]
+  },
+  {
+   "id": "CSR2",
+   "guarda": "a espera tem prazo",
+   "arquivo": ".github/workflows/ci.yml",
+   "de": " || [ \"$SECONDS\" -ge \"$prazo\" ]; then break; fi",
+   "para": "; then break; fi",
+   "testes": [
+    "tests.test_ci_workflow.ReaproveitaSoDeEnvioSoDeParecer.test_a_espera_tem_prazo_e_estado_ilegivel_nao_espera"
+   ]
+  },
+  {
+   "id": "CSR3",
+   "guarda": "o prazo da espera cabe no job",
+   "arquivo": ".github/workflows/ci.yml",
+   "de": "timeout-minutes: 25",
+   "para": "timeout-minutes: 5",
+   "testes": [
+    "tests.test_ci_workflow.ReaproveitaSoDeEnvioSoDeParecer.test_a_espera_tem_prazo_e_estado_ilegivel_nao_espera"
+   ]
+  },
+  {
+   "id": "CSR4",
+   "guarda": "pareceres em sequência alcançam a rodada do código",
+   "arquivo": ".github/workflows/ci.yml",
+   "de": "--first-parent -n 10 \"$ANTES\"",
+   "para": "--first-parent -n 1 \"$ANTES\"",
+   "testes": [
+    "tests.test_ci_workflow.ReaproveitaSoDeEnvioSoDeParecer.test_pareceres_em_sequencia_usam_a_rodada_do_codigo"
+   ]
+  },
+  {
+   "id": "CSR5",
+   "guarda": "head com código diferente do deste envio não serve de prova",
+   "arquivo": ".github/workflows/ci.yml",
+   "de": "so_parecer \"$sha\" || break",
+   "para": "true || break",
+   "testes": [
+    "tests.test_ci_workflow.ReaproveitaSoDeEnvioSoDeParecer.test_codigo_entre_a_rodada_verde_e_o_parecer_roda_a_suite"
+   ]
+  },
+  {
+   "id": "CSR6",
+   "guarda": "a rodada do código é consultada antes das dos pareceres",
+   "arquivo": ".github/workflows/ci.yml",
+   "de": "heads=(\"$sha\" \"${heads[@]}\")",
+   "para": "heads=(\"${heads[@]}\" \"$sha\")",
+   "testes": [
+    "tests.test_ci_workflow.ReaproveitaSoDeEnvioSoDeParecer.test_pareceres_em_sequencia_usam_a_rodada_do_codigo"
+   ]
+  },
+  {
+   "id": "CSR7",
+   "guarda": "a base gravada é a ponta da develop do merge de teste",
+   "arquivo": ".github/workflows/ci.yml",
+   "de": "echo \"base=$(git rev-parse 'HEAD^1')\"",
+   "para": "echo \"base=$(git rev-parse 'HEAD^2')\"",
+   "testes": [
+    "tests.test_ci_workflow.ReaproveitaSoDeEnvioSoDeParecer.test_a_base_e_a_do_merge_de_teste_e_nao_a_do_evento"
+   ]
+  },
+  {
+   "id": "CSR8",
+   "guarda": "a base comparada é a do merge de teste, não a do evento",
+   "arquivo": ".github/workflows/ci.yml",
+   "de": "BASE_SHA: ${{ steps.testada.outputs.base }}\n          ANTES",
+   "para": "BASE_SHA: ${{ github.event.pull_request.base.sha }}\n          ANTES",
+   "testes": [
+    "tests.test_ci_workflow.ReaproveitaSoDeEnvioSoDeParecer.test_a_base_e_a_do_merge_de_teste_e_nao_a_do_evento"
+   ]
+  }
+ ]
+}

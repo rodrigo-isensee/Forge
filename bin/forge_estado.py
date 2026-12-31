@@ -202,8 +202,11 @@ def prs_abertos(ctx, raiz, agora):
 
 
 def contador(ctx, raiz, agora):
+    """A 1.ª linha do `forge-contador` com o KANBAN.md da raiz dos pedidos (N são entregas); sem o arquivo, a conta sem quadro."""
+    quadro = Path(ctx["pedidos"]) / "KANBAN.md"
     try:
-        r = subprocess.run([sys.executable, "-I", str(ctx["plugin"] / "bin" / "forge-contador"), "--raiz", str(raiz)],
+        do_quadro = ["--quadro", str(quadro)] if quadro.is_file() else []
+        r = subprocess.run([sys.executable, "-I", str(ctx["plugin"] / "bin" / "forge-contador"), "--raiz", str(raiz), *do_quadro],
                            capture_output=True, text=True, timeout=TETO_DO_CONTADOR_S, stdin=subprocess.DEVNULL)
     except subprocess.TimeoutExpired:  # DEVELOP-DO-GITHUB (v048 E14.1): o contador lê a develop do origin pela rede
         raise NaoVerificavel(f"TimeoutExpired: forge-contador passou de {TETO_DO_CONTADOR_S} s lendo a develop do "

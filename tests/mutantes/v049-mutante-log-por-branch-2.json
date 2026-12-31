@@ -6,7 +6,7 @@
       "id": "M9",
       "guarda": "a gravação reconfere no fd a branch do log antes de truncar (segurança A3)",
       "arquivo": "bin/forge-mutante",
-      "de": "        if texto and texto.splitlines()[1:2] != [f\"branch={branch}\"]:",
+      "de": "        if texto and (recusa := recusa_do_log(caminho, branch, texto)):",
       "para": "        if False:",
       "testes": [
         "tests.test_forge_mutante_log_branch.LogPorBranch.test_gravar_o_log_reconfere_a_branch_e_nao_trunca_o_log_de_outra_criado_depois_da_conferencia"

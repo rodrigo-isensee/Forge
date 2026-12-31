@@ -1,0 +1,102 @@
+{
+  "pedido": "v052-mescla-automatica-2",
+  "executor": "unittest",
+  "mutantes": [
+    {
+      "id": "M17",
+      "guarda": "os pareceres publicados são exigidos na elegibilidade",
+      "arquivo": "bin/forge-fechar",
+      "de": "exigir_pareceres \"parou no passo 3c: não li os pareceres publicados do PR\"",
+      "para": ":",
+      "testes": ["tests.test_fechar_disparo.Disparo.test_cada_um_dos_tres_pareceres_publicados_e_obrigatorio"]
+    },
+    {
+      "id": "M18",
+      "guarda": "só a junção feita pelo disparo grava a linha",
+      "arquivo": "bin/forge-fechar",
+      "de": "if [ \"$automatico\" = 1 ] && [ -z \"$mesclado_por\" ]; then",
+      "para": "if [ -z \"$mesclado_por\" ]; then",
+      "testes": ["tests.test_fechar_disparo.Disparo.test_o_merge_a_mao_nao_grava_linha"]
+    },
+    {
+      "id": "M19",
+      "guarda": "uma junção automática por vez",
+      "arquivo": "bin/forge-fechar",
+      "de": "fcntl.flock(9, fcntl.LOCK_EX | fcntl.LOCK_NB)",
+      "para": "None",
+      "testes": ["tests.test_fechar_disparo.Disparo.test_uma_juncao_por_vez"]
+    },
+    {
+      "id": "M20",
+      "guarda": "riscos-aceitos publicado não é aprovado puro",
+      "arquivo": "bin/forge-fechar",
+      "de": "&& $5 == \"aprovado\")",
+      "para": ")",
+      "testes": ["tests.test_fechar_disparo.Disparo.test_cada_um_dos_tres_pareceres_publicados_e_obrigatorio"]
+    },
+    {
+      "id": "M21",
+      "guarda": "link não liga o botão",
+      "arquivo": "bin/forge-fechar",
+      "de": "-prune -type f -user",
+      "para": "-prune -user",
+      "testes": ["tests.test_fechar_disparo.Disparo.test_link_para_um_arquivo_que_diz_ligada_conta_como_desligado"]
+    },
+    {
+      "id": "M22",
+      "guarda": "arquivo de outro usuário não liga o botão",
+      "arquivo": "bin/forge-fechar",
+      "de": "-type f -user \"$(id -u)\" 2>/dev/null)\" ] && cmp",
+      "para": "-type f 2>/dev/null)\" ] && cmp",
+      "testes": ["tests.test_fechar_disparo.Disparo.test_botao_de_outro_usuario_conta_como_desligado"]
+    },
+    {
+      "id": "M23",
+      "guarda": "qualquer parecer-* da dona fora de aprovado para",
+      "arquivo": "bin/forge-fechar",
+      "de": "[ -z \"$ruins\" ] || die",
+      "para": "true || die",
+      "testes": ["tests.test_fechar_disparo.Disparo.test_parecer_devops_reprovado_depois_da_elegibilidade_para"]
+    },
+    {
+      "id": "M24",
+      "guarda": "a conclusão das rodadas é relida no instante do merge",
+      "arquivo": "bin/forge-fechar",
+      "de": "  espera=0 checks_do_head_verdes 6 \"$SECONDS\" prova  #",
+      "para": "  : #",
+      "testes": ["tests.test_fechar_disparo.Disparo.test_rodada_mais_nova_sem_sucesso_no_instante_do_merge_para"]
+    },
+    {
+      "id": "M25",
+      "guarda": "a develop que andou desde o 2b para no instante do merge",
+      "arquivo": "bin/forge-fechar",
+      "de": "[ \"$(remoto_exato \"$alvo\")\" = \"$base_2b\" ] || die",
+      "para": "true || die",
+      "testes": ["tests.test_fechar_disparo.Disparo.test_develop_que_anda_no_passo_4_em_arquivo_do_pr_para"]
+    },
+    {
+      "id": "M26",
+      "guarda": "o motivo de ficar de fora sai só no --disparo",
+      "arquivo": "bin/forge-fechar",
+      "de": "fora() { [ \"$automatico\" = 0 ] ||",
+      "para": "fora() { false ||",
+      "testes": ["tests.test_fechar_disparo.LacoDoDisparo.test_pr_que_fica_de_fora_diz_o_motivo_so_no_disparo"]
+    },
+    {
+      "id": "M27",
+      "guarda": "o vermelho e o conflito dizem o motivo",
+      "arquivo": "bin/forge-fechar",
+      "de": "fora \"$([ \"$mergeable\" = CONFLICTING ]",
+      "para": ": \"$([ \"$mergeable\" = CONFLICTING ]",
+      "testes": ["tests.test_fechar_disparo.LacoDoDisparo.test_pr_que_fica_de_fora_diz_o_motivo_so_no_disparo"]
+    },
+    {
+      "id": "M28",
+      "guarda": "a branch fora de melhoria/* diz o motivo",
+      "arquivo": "bin/forge-fechar",
+      "de": "fora \"a branch não é melhoria/*\"; continue",
+      "para": "continue",
+      "testes": ["tests.test_fechar_disparo.LacoDoDisparo.test_pr_que_fica_de_fora_diz_o_motivo_so_no_disparo"]
+    }
+  ]
+}

@@ -6,7 +6,7 @@
       "id": "RR1",
       "guarda": "o --dry-run sem a origin/homolog local para antes do --conferir-ref, com o fetch que resolve",
       "arquivo": "bin/forge-fechar",
-      "de": "    || die \"parou no passo 1c do --dry-run: sem a origin/homolog neste clone, o 1c não roda (o --dry-run não busca no servidor); rode git fetch origin homolog e repita (nada foi aberto nem mesclado)\"",
+      "de": "    || die \"parou no passo 1c do --dry-run: sem a origin/homolog neste clone, o 1c não roda (o --dry-run não busca no servidor); rode $(comando_de_busca homolog) e repita (nada foi aberto nem mesclado)\"",
       "para": "    || true",
       "testes": ["tests.test_fechar.Fechar.test_1c_no_dry_run_sem_origin_homolog_para_com_mensagem_clara_sem_rodar_o_promover"]
     },

@@ -1,0 +1,166 @@
+{
+  "pedido": "v052-mutante-tres-casos",
+  "executor": "unittest",
+  "mutantes": [
+    {
+      "id": "TC15",
+      "guarda": "o módulo comum de tests/evals/ segue cobrado",
+      "arquivo": "bin/forge-mutante",
+      "de": "tests/evals/(test_[a-z0-9_]+|__init__)\\.py",
+      "para": "tests/evals/([a-z0-9_]+|__init__)\\.py",
+      "testes": [
+        "tests.test_mutante_tres_casos.TresCasos.test_modulo_comum_da_pasta_de_avaliacao_segue_codigo"
+      ]
+    },
+    {
+      "id": "TC16",
+      "guarda": "entre as de mesmo texto, a que o diff tocou vence a intocada",
+      "arquivo": "bin/forge-mutante",
+      "de": "for c in faltam + tocadas}.values()",
+      "para": "for c in faltam}.values()",
+      "testes": [
+        "tests.test_mutante_tres_casos.TresCasos.test_nome_curto_repetido_so_a_isenta_da_que_saiu_vale"
+      ]
+    },
+    {
+      "id": "TC17",
+      "guarda": "só a cópia que o diff tocou conta como dúvida",
+      "arquivo": "bin/forge-mutante",
+      "de": "if any(toca(c, h[0]) for h in hunks)]\n    copias",
+      "para": "if True]\n    copias",
+      "testes": [
+        "tests.test_mutante_tres_casos.TresCasos.test_nome_curto_repetido_so_a_isenta_da_que_saiu_vale"
+      ]
+    },
+    {
+      "id": "TC18",
+      "guarda": "a curta com 2+ cópias tocadas não aceita isenta",
+      "arquivo": "bin/forge-mutante",
+      "de": "None if incerta else isenta(",
+      "para": "None if False else isenta(",
+      "testes": [
+        "tests.test_mutante_tres_casos.TresCasos.test_nome_curto_com_duas_copias_tocadas_nao_aceita_isenta"
+      ]
+    },
+    {
+      "id": "TC19",
+      "guarda": "a cópia única na base não é dúvida, mesmo sem linha tocada",
+      "arquivo": "bin/forge-mutante",
+      "de": "incerta = len(nos) > 1 and",
+      "para": "incerta = len(nos) > 0 and",
+      "testes": [
+        "tests.test_mutante_tres_casos.TresCasos.test_nome_curto_sem_duvida_de_qual_saiu_segue_aceitando_a_isenta"
+      ]
+    },
+    {
+      "id": "TC20",
+      "guarda": "a recusa é só da condição curta",
+      "arquivo": "bin/forge-mutante",
+      "de": "> 1 and any(curta(antes.encode(\"utf-8\"), *no) for no in nos) and not (",
+      "para": "> 1 and not (",
+      "testes": [
+        "tests.test_mutante_tres_casos.TresCasos.test_condicao_longa_com_duas_copias_tocadas_segue_aceitando_a_isenta"
+      ]
+    },
+    {
+      "id": "TC22",
+      "guarda": "basta uma cópia curta, não só a mostrada",
+      "arquivo": "bin/forge-mutante",
+      "de": "any(curta(antes.encode(\"utf-8\"), *no) for no in nos)",
+      "para": "any(curta(antes.encode(\"utf-8\"), de, ate) for no in nos)",
+      "testes": [
+        "tests.test_mutante_tres_casos.TresCasos.test_nome_curto_repetido_na_duvida_de_qual_saiu_nao_aceita_isenta"
+      ]
+    },
+    {
+      "id": "TC23",
+      "guarda": "a repetida sem dúvida segue aceitando a isenta",
+      "arquivo": "bin/forge-mutante",
+      "de": "for no in nos) and not (\n            copias[texto] == 1 and so_saiu(",
+      "para": "for no in nos) and not (\n            False and so_saiu(",
+      "testes": [
+        "tests.test_mutante_tres_casos.TresCasos.test_nome_curto_sem_duvida_de_qual_saiu_segue_aceitando_a_isenta"
+      ]
+    },
+    {
+      "id": "TC24",
+      "guarda": "só uma cópia tocada pelo diff",
+      "arquivo": "bin/forge-mutante",
+      "de": "            copias[texto] == 1 and so_saiu(",
+      "para": "            so_saiu(",
+      "testes": [
+        "tests.test_mutante_tres_casos.TresCasos.test_nome_curto_repetido_na_duvida_de_qual_saiu_nao_aceita_isenta"
+      ]
+    },
+    {
+      "id": "TC25",
+      "guarda": "a que saiu é a mostrada e as outras seguem iguais",
+      "arquivo": "bin/forge-mutante",
+      "de": "copias[texto] == 1 and so_saiu(nos.index((de, ate)), comandos(antes, texto), comandos(depois, texto)))",
+      "para": "copias[texto] == 1)",
+      "testes": [
+        "tests.test_mutante_tres_casos.TresCasos.test_nome_curto_repetido_na_duvida_de_qual_saiu_nao_aceita_isenta"
+      ]
+    },
+    {
+      "id": "TC26",
+      "guarda": "a que saiu não tem gêmea no head",
+      "arquivo": "bin/forge-mutante",
+      "de": "return saiu not in novos and Counter(velhos)",
+      "para": "return Counter(velhos)",
+      "testes": [
+        "tests.test_mutante_tres_casos.TresCasos.test_nome_curto_repetido_na_duvida_de_qual_saiu_nao_aceita_isenta"
+      ]
+    },
+    {
+      "id": "TC27",
+      "guarda": "as cópias que ficaram seguem com o comando igual",
+      "arquivo": "bin/forge-mutante",
+      "de": "saiu not in novos and Counter(velhos) == Counter([*novos, saiu])",
+      "para": "saiu not in novos",
+      "testes": [
+        "tests.test_mutante_tres_casos.TresCasos.test_nome_curto_repetido_na_duvida_de_qual_saiu_nao_aceita_isenta"
+      ]
+    },
+    {
+      "id": "TC28",
+      "guarda": "o comando em volta da condição, não a condição sozinha",
+      "arquivo": "bin/forge-mutante",
+      "de": "        if isinstance(comando, ast.stmt):\n            dono",
+      "para": "        if True:\n            dono",
+      "testes": [
+        "tests.test_mutante_tres_casos.TresCasos.test_nome_curto_sem_duvida_de_qual_saiu_segue_aceitando_a_isenta"
+      ]
+    },
+    {
+      "id": "TC29",
+      "guarda": "só as cópias do mesmo texto entram na conta",
+      "arquivo": "bin/forge-mutante",
+      "de": "for no in nos_de_condicao(arvore) if ast.unparse(no) == texto]",
+      "para": "for no in nos_de_condicao(arvore) if True]",
+      "testes": [
+        "tests.test_mutante_tres_casos.TresCasos.test_nome_curto_sem_duvida_de_qual_saiu_segue_aceitando_a_isenta"
+      ]
+    },
+    {
+      "id": "TC30",
+      "guarda": "o índice da mostrada conta só as cópias do mesmo texto",
+      "arquivo": "bin/forge-mutante",
+      "de": "nos = [c[3:] for c in velhas if texto == c[0]]",
+      "para": "nos = [c[3:] for c in velhas if True]",
+      "testes": [
+        "tests.test_mutante_tres_casos.TresCasos.test_nome_curto_sem_duvida_de_qual_saiu_segue_aceitando_a_isenta"
+      ]
+    },
+    {
+      "id": "TC21",
+      "guarda": "só a condição curta casa com o trecho que a contém",
+      "arquivo": "bin/forge-mutante",
+      "de": "not in usadas and curta(dados, ini, fim):",
+      "para": "not in usadas:",
+      "testes": [
+        "tests.test_mutante_tres_casos.TresCasos.test_condicao_de_oito_caracteres_segue_pedindo_o_trecho_dentro_dela"
+      ]
+    }
+  ]
+}
