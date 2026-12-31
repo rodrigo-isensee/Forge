@@ -41,6 +41,56 @@
       "testes": [
         "tests.test_pre_envio_brief.Gerar.test_codigo_do_forge_prova_pelo_ci_sem_o_d2_e_fora_do_forge_nao"
       ]
+    },
+    {
+      "id": "ST-M5",
+      "guarda": "ENVIO-SO-AFETADOS (E900.1515, QA A1): a volta tira da cópia do Pronto quando as três provas retiradas",
+      "arquivo": "bin/forge-check",
+      "de": "acrescentar(sem_as_provas_retiradas(copiado(\"Pronto quando\")), pronto)",
+      "para": "acrescentar(copiado(\"Pronto quando\"), pronto)",
+      "testes": [
+        "tests.test_pre_envio_brief.VoltaSemAsProvasRetiradas.test_a_volta_gerada_sai_sem_as_tres_e_com_todo_o_resto"
+      ]
+    },
+    {
+      "id": "ST-M6",
+      "guarda": "ENVIO-SO-AFETADOS (E900.1515, QA A1): só a linha inteira igual à do gerador sai; a que continua com outro texto fica",
+      "arquivo": "bin/forge-check",
+      "de": "if not PROVA_RETIRADA.fullmatch(linha)]",
+      "para": "if not PROVA_RETIRADA.match(linha)]",
+      "testes": [
+        "tests.test_pre_envio_brief.VoltaSemAsProvasRetiradas.test_fica_a_prova_escrita_a_mao"
+      ]
+    },
+    {
+      "id": "ST-M7",
+      "guarda": "ENVIO-SO-AFETADOS (E900.1515, QA A1): a prova sem o `do autor`, que o gerador não escrevia, fica",
+      "arquivo": "bin/forge-check",
+      "de": "- PQ-(?:N|\\d+) \\(cmd, do autor\\): (?:\"",
+      "para": "- PQ-(?:N|\\d+) \\(cmd(?:, do autor)?\\): (?:\"",
+      "testes": [
+        "tests.test_pre_envio_brief.VoltaSemAsProvasRetiradas.test_fica_a_prova_escrita_a_mao"
+      ]
+    },
+    {
+      "id": "ST-M8",
+      "guarda": "ENVIO-SO-AFETADOS (E900.1515, QA A1): a prova retirada que ficou com o `PQ-N` sem número também sai",
+      "arquivo": "bin/forge-check",
+      "de": "- PQ-(?:N|\\d+) \\(cmd, do autor\\): (?:\"",
+      "para": "- PQ-\\d+ \\(cmd, do autor\\): (?:\"",
+      "testes": [
+        "tests.test_pre_envio_brief.VoltaSemAsProvasRetiradas.test_sai_cada_forma_que_o_gerador_escrevia"
+      ]
+    },
+    {
+      "id": "ST-M9",
+      "guarda": "ENVIO-SO-AFETADOS (E900.1515, QA A1): a prova dos afetados sai com qualquer branch",
+      "arquivo": "bin/forge-check",
+      "de": ".replace(\"<branch>\", r\"\\S+\") for p in PROVAS_RETIRADAS",
+      "para": " for p in PROVAS_RETIRADAS",
+      "testes": [
+        "tests.test_pre_envio_brief.VoltaSemAsProvasRetiradas.test_sai_cada_forma_que_o_gerador_escrevia"
+      ]
     }
   ],
   "isentas": [

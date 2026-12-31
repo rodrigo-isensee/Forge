@@ -17,6 +17,9 @@ from pathlib import Path
 from unittest import mock
 
 RAIZ = Path(__file__).resolve().parent.parent
+sys.path.insert(0, str(RAIZ / "tests"))
+import test_volta_por_delta  # noqa: E402  (o módulo, não a classe: os testes de lá não rodam aqui)
+from guarda_git import setUpModule, tearDownModule  # noqa: E402,F401
 
 
 def carregar(nome, rel):
@@ -140,6 +143,72 @@ class Gerar(unittest.TestCase):
     def test_parecer_sem_gh_mantem_a_regra(self):
         saida = self.gerar("seguranca", "E1.4", destino="forge:revisor-exemplo", pr=(None, "sem gh"))
         self.assertIn("aprova só com o CI do head todo verde, e2e incluso (`gh pr checks <n>`), quando houver PR", saida)
+
+
+class VoltaSemAsProvasRetiradas(unittest.TestCase):
+    """ENVIO-SO-AFETADOS (v052 E900.1515, QA A1): a volta copia o `Pronto quando` do brief anterior sem as três provas que o gerador
+    escrevia, na forma exata de cada versão dele, e com todo o resto, inclusive a prova que o autor do brief escreveu à mão."""
+    PRE_PUSH = "`FORGE_PREPUSH_SUITE=afetados .githooks/pre-push` · espera: rc=0 · "
+    GUIAR = "rode só os testes afetados para se guiar; a prova é o CI do PR no head · "
+    TEXTO = ("`python3 -m unittest tests.test_testes_tocados tests.test_forge.Orcamento tests.test_jarvis_nucleo tests.test_metricas_texto "
+             "tests.test_orcamento_instrucao` · espera: rc=0 · ")
+    ACHADOS = "`python3 -m unittest tests.test_forge_mutante.ConferirTodas` · espera: rc=0 · "
+    # por extenso, como os briefs selados as trazem: a constante do forge-check não prova a si mesma
+    RETIRADAS = (
+        PRE_PUSH + "testes afetados, com as refs do envio no stdin e em segundo plano, com log que termina em `rc=` (skill esperar-estado)",
+        PRE_PUSH + "refs no stdin, em segundo plano, log até `rc=` (esperar-estado)",
+        PRE_PUSH + GUIAR + "refs no stdin, em segundo plano, log até `rc=` (esperar-estado)",
+        "`bin/forge-testes --afetados --base refs/remotes/origin/develop` · espera: rc=0 · " + GUIAR + "em segundo plano, log até `rc=` "
+        "(esperar-estado) · as checagens baratas (sintaxe, shellcheck, neutralidade, changelog) o hook do envio roda no push",
+        "`git for-each-ref --format='%(refname) %(objectname) %(refname) 0000000000000000000000000000000000000000' refs/heads/melhoria/x | "
+        "FORGE_PREPUSH_SUITE=afetados .githooks/pre-push` · espera: rc=0 · " + GUIAR + "em segundo plano, log até `rc=` (esperar-estado); "
+        "`nada a enviar` na saída: nenhum teste rodou, não é prova",
+        TEXTO + "mapa de testes e tamanho de texto",
+        TEXTO + "tamanho de texto",
+        ACHADOS + "autoverificação contra os achados recorrentes antes de entregar (AR-12: spec de mutante alinhada à fonte; H3)",
+        ACHADOS + "achados recorrentes (AR-12, H3)",
+    )
+    # o mesmo comando ou quase, mas não a linha do gerador: escrita à mão, fica
+    A_MAO = (
+        "- PQ-11 (cmd): `python3 -m unittest -q tests.test_x` · espera: rc=0",
+        "- PQ-12 (cmd, do autor): `python3 -m unittest tests.test_x tests.test_forge_mutante` · espera: rc=0 · o teste do item",
+        "- PQ-13 (cmd): " + TEXTO + "tamanho de texto",
+        "- PQ-14 (cmd, do autor): " + TEXTO + "tamanho de texto do guia que o item muda",
+        "- PQ-15 (cmd, do autor): `python3 -m unittest tests.test_forge_mutante.ConferirTodas` · espera: rc=0",
+        "- PQ-16 (cmd, do autor): " + ACHADOS + "o item muda uma spec",
+        "- PQ-17 (cmd, do autor): " + PRE_PUSH + "o item muda o pre-push",
+        "- PQ-18 (cmd, do autor): `bin/forge-check pronto --so-corpo --corpo /c.md` · espera: rc=0 · no lugar de " + ACHADOS + "achados recorrentes (AR-12, H3)",
+        "  - PQ-19 (cmd, do autor): " + ACHADOS + "achados recorrentes (AR-12, H3)",
+    )
+
+    def test_sai_cada_forma_que_o_gerador_escrevia(self):
+        for n, prova in enumerate(self.RETIRADAS):
+            for numero in (str(n + 3), "N"):  # o `PQ-N` que ficou sem número
+                linha = f"- PQ-{numero} (cmd, do autor): {prova}"
+                with self.subTest(linha=linha):
+                    self.assertEqual(fc.sem_as_provas_retiradas(["## Pronto quando\n", linha + "\n", linha]), ["## Pronto quando\n"])
+
+    def test_fica_a_prova_escrita_a_mao(self):
+        for linha in self.A_MAO:
+            with self.subTest(linha=linha):
+                self.assertEqual(fc.sem_as_provas_retiradas([linha + "\n"]), [linha + "\n"])
+
+    def test_a_volta_gerada_sai_sem_as_tres_e_com_todo_o_resto(self):
+        repo = test_volta_por_delta.BriefDeVolta("gerar")  # o repositório, o pedido e o parecer reprovado de lá, sem os testes dele
+        self.addCleanup(repo.doCleanups)
+        repo.setUp()
+        antes = repo.brief_anterior.read_text(encoding="utf-8")
+        do_gerador = [f"- PQ-{n} (cmd, do autor): {prova}" for n, prova in enumerate(self.RETIRADAS[4::2], 4)]
+        self.assertEqual([sum(t in li for li in do_gerador) for t in ("=afetados", "tamanho de texto", "ConferirTodas")], [1, 1, 1])
+        marca = "igual ao head local.\n"
+        self.assertEqual(antes.count(marca), 1)
+        repo.brief_anterior.write_text(antes.replace(marca, marca + "\n".join([*do_gerador, *self.A_MAO]) + "\n"), encoding="utf-8")
+        rc, saida = repo.gerar()
+        self.assertEqual(rc, 0, saida)
+        pronto = "".join(fc.blocos_literais(saida)["Pronto quando"]).splitlines()
+        originais = "".join(fc.blocos_literais(antes)["Pronto quando"]).split("\n## ")[0].strip().splitlines()
+        self.assertEqual(pronto[:len(originais) + len(self.A_MAO)], [*originais, *self.A_MAO])  # na ordem, sem renumerar
+        self.assertIn("- PQ-20 (cmd, do autor): `", pronto[len(originais) + len(self.A_MAO)])  # as da volta seguem do maior número
 
 
 class LeOCiNoBrief(unittest.TestCase):

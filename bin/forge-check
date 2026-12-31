@@ -6223,9 +6223,38 @@ def branch_do_anterior_diferente(do_item, branch):
     return None
 
 
+# ENVIO-SO-AFETADOS (v052 E900.1515): as três provas que o `brief gerar` já escreveu para o autor (afetados, tamanho de texto, achados
+# recorrentes), na forma exata de cada versão dele, depois do número (ou do `PQ-N` que ficou sem ele); na dos afetados mais nova, `<branch>` é a do brief
+AFETADOS_NO_PRE_PUSH = "`FORGE_PREPUSH_SUITE=afetados .githooks/pre-push` · espera: rc=0 · "
+SO_PARA_SE_GUIAR = "rode só os testes afetados para se guiar; a prova é o CI do PR no head · "
+TAMANHO_DE_TEXTO = ("`python3 -m unittest tests.test_testes_tocados tests.test_forge.Orcamento tests.test_jarvis_nucleo "
+                    "tests.test_metricas_texto tests.test_orcamento_instrucao` · espera: rc=0 · ")
+ACHADOS_DO_AUTOR = "`python3 -m unittest tests.test_forge_mutante.ConferirTodas` · espera: rc=0 · "
+PROVAS_RETIRADAS = (
+    AFETADOS_NO_PRE_PUSH + "testes afetados, com as refs do envio no stdin e em segundo plano, com log que termina em `rc=` (skill esperar-estado)",
+    AFETADOS_NO_PRE_PUSH + "refs no stdin, em segundo plano, log até `rc=` (esperar-estado)",
+    AFETADOS_NO_PRE_PUSH + SO_PARA_SE_GUIAR + "refs no stdin, em segundo plano, log até `rc=` (esperar-estado)",
+    "`bin/forge-testes --afetados --base refs/remotes/origin/develop` · espera: rc=0 · " + SO_PARA_SE_GUIAR + "em segundo plano, log até "
+    "`rc=` (esperar-estado) · as checagens baratas (sintaxe, shellcheck, neutralidade, changelog) o hook do envio roda no push",
+    f"`git for-each-ref --format='%(refname) %(objectname) %(refname) {'0' * 40}' refs/heads/<branch> | " + AFETADOS_NO_PRE_PUSH[1:]
+    + SO_PARA_SE_GUIAR + "em segundo plano, log até `rc=` (esperar-estado); `nada a enviar` na saída: nenhum teste rodou, não é prova",
+    TAMANHO_DE_TEXTO + "mapa de testes e tamanho de texto",
+    TAMANHO_DE_TEXTO + "tamanho de texto",
+    ACHADOS_DO_AUTOR + "autoverificação contra os achados recorrentes antes de entregar (AR-12: spec de mutante alinhada à fonte; H3)",
+    ACHADOS_DO_AUTOR + "achados recorrentes (AR-12, H3)")
+PROVA_RETIRADA = re.compile(r"- PQ-(?:N|\d+) \(cmd, do autor\): (?:"
+                            + "|".join(re.escape(p).replace("<branch>", r"\S+") for p in PROVAS_RETIRADAS) + r")\n?")
+
+
+def sem_as_provas_retiradas(linhas):
+    """As `linhas` do `Pronto quando` anterior sem as `PROVAS_RETIRADAS`: sai só a linha inteira igual à que o gerador escrevia; a
+    prova escrita à mão, mesmo com o mesmo comando, fica. Os números não mudam: o que cita uma `PQ-n` continua certo."""
+    return [linha for linha in linhas if not PROVA_RETIRADA.fullmatch(linha)]
+
+
 def gerar_volta(raiz, caminho_pedido, pedido_txt, a):
-    """Brief da volta (M7): blocos do brief aprovado copiados byte a byte, Entregar dos achados bloqueantes dos pareceres, decisões
-    do dono do pedido e a prova `forge-check entrega --desde`. Devolve (texto ou None, rc, mensagens)."""
+    """Brief da volta (M7): blocos do brief aprovado copiados byte a byte (o `Pronto quando`, sem as `PROVAS_RETIRADAS`), Entregar dos
+    achados bloqueantes dos pareceres, decisões do dono do pedido e a prova `forge-check entrega --desde`. Devolve (texto ou None, rc, mensagens)."""
     ref = sha_do_commit(raiz, a.ref)
     if not ref:
         return None, 2, ["brief gerar --volta: --ref <branch da entrega> é obrigatório e precisa ser um commit (C1)"]
@@ -6376,7 +6405,7 @@ def gerar_volta(raiz, caminho_pedido, pedido_txt, a):
     if a.etapa in ETAPAS_DE_MERGE:
         pronto.append(pq_de_merge(a.base).replace("PQ-N", f"PQ-{proximo + len(pronto)}"))
     pronto.append(f"- PQ-{proximo + len(pronto)} (cmd, do autor): `bin/forge-mutante --cobertura --base {sha_base}` · espera: rc=0")
-    saida += acrescentar(copiado("Pronto quando"), pronto)
+    saida += acrescentar(sem_as_provas_retiradas(copiado("Pronto quando")), pronto)
     saida += copiado("Relatório")
     return "".join(saida), 0, []
 
