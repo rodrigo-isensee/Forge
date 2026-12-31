@@ -46,8 +46,8 @@
       "id": "R6",
       "guarda": "docs/ux entra nas pastas de parecer",
       "arquivo": "hooks/conformidade.py",
-      "de": "PASTAS_DE_PARECER = (\"reviews\", \"qa\", \"security\", \"devops\", \"ux\")",
-      "para": "PASTAS_DE_PARECER = (\"reviews\", \"qa\", \"security\", \"devops\")",
+      "de": "PASTAS_DE_PARECER = (*PASTAS_DE_ITEM, \"ux\")",
+      "para": "PASTAS_DE_PARECER = PASTAS_DE_ITEM",
       "testes": [
         "tests.test_hooks.Hooks.test_fixtures_do_v0453_parecer_pelo_bash"
       ]

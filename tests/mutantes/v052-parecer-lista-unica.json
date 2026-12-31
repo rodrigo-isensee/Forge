@@ -1,0 +1,66 @@
+{
+  "pedido": "v052-parecer-lista-unica",
+  "executor": "unittest",
+  "mutantes": [
+    {
+      "id": "PLU1",
+      "guarda": "o registro de autoria não faz do modelo de ameaças um parecer de segurança na entrega",
+      "arquivo": "bin/forge-check",
+      "de": " \\\n                and not modelo_de_ameacas(raiz, head, nome, ultimos):",
+      "para": ":",
+      "testes": [
+        "tests.test_conferencia_dois_pedidos.ModeloDeAmeacasNaoEParecer.test_modelo_fora_do_brief_com_registro_nao_sai_como_parecer"
+      ]
+    },
+    {
+      "id": "PLU2",
+      "guarda": "à frente do remoto, só passa o que o `e_parecer` do forge_pareceres diz que é parecer",
+      "arquivo": "bin/forge-check",
+      "de": "\"/_\" not in nome and e_parecer(nome))",
+      "para": "\"/_\" not in nome)",
+      "testes": [
+        "tests.test_parecer_lista_unica.OMesmoVeredito.test_o_que_nao_e_parecer_segue_recusado_nos_dois"
+      ]
+    },
+    {
+      "id": "PLU3",
+      "guarda": "a pasta com sublinhado, que o `e_parecer` aceita, segue recusada na entrega",
+      "arquivo": "bin/forge-check",
+      "de": "and \"/_\" not in nome and e_parecer(nome))",
+      "para": "and e_parecer(nome))",
+      "testes": [
+        "tests.test_parecer_lista_unica.OMesmoVeredito.test_pasta_com_sublinhado_segue_recusada_na_entrega"
+      ]
+    },
+    {
+      "id": "PLU4",
+      "guarda": "a autoria do parecer é registrada nas pastas da lista",
+      "arquivo": "hooks/conformidade.py",
+      "de": "        if rel.startswith(CAMINHOS_DE_PARECER) or PARECER_A_PUBLICAR",
+      "para": "        if PARECER_A_PUBLICAR",
+      "testes": [
+        "tests.test_parecer_lista_unica.OMesmoVeredito.test_autoria_registrada_so_nas_pastas_da_lista"
+      ]
+    },
+    {
+      "id": "PLU5",
+      "guarda": "a autoria não é registrada para a pasta de parecer dentro de outra pasta",
+      "arquivo": "hooks/conformidade.py",
+      "de": "        if rel.startswith(CAMINHOS_DE_PARECER) or PARECER_A_PUBLICAR.fullmatch(rel):",
+      "para": "        if True:",
+      "testes": [
+        "tests.test_parecer_lista_unica.OMesmoVeredito.test_autoria_registrada_so_nas_pastas_da_lista"
+      ]
+    },
+    {
+      "id": "PLU6",
+      "guarda": "a cópia do hook diverge da lista do forge_pareceres: o teste falha",
+      "arquivo": "hooks/conformidade.py",
+      "de": "PASTAS_DE_ITEM = (\"reviews\", \"qa\", \"security\", \"devops\")",
+      "para": "PASTAS_DE_ITEM = (\"reviews\", \"qa\", \"security\")",
+      "testes": [
+        "tests.test_parecer_lista_unica.AsCopiasSaoIguais.test_hook_conformidade"
+      ]
+    }
+  ]
+}

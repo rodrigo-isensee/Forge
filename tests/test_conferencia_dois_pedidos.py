@@ -1227,6 +1227,23 @@ class ModeloDeAmeacasNaoEParecer(ComRegistro, base.Conferencia):
         self.por(AMEACA)
         self.assert_cobrado(AMEACA)
 
+    def test_modelo_fora_do_brief_com_registro_nao_sai_como_parecer(self):
+        """E900.1551: sem declaração e sem parecer conferido, o registro da segurança não faz do modelo um `parecer de seguranca`: ele
+        fica fora do declarado. O arquivo com linha `parecer:` na mesma pasta e com o mesmo registro não ganha isso: segue como parecer."""
+        self.preparar("bin/app, docs/notas/")
+        self.com_registro()
+        com_linha = "docs/security/ameacas/p.md"
+        for nome, texto in ((AMEACA, self.MODELO), (com_linha, self.PARECER)):
+            self.gravar(nome, texto)
+            self.git("add", nome)
+            self.registrar(nome, "seguranca")
+        self.commit("docs: modelo de ameaças")
+        rc, saida = self.conferir()
+        self.assertEqual(rc, 1, saida)
+        self.assertIn(f'escopo: fora do declarado no brief "{AMEACA}"', saida.splitlines())
+        self.assertNotIn(f'parecer de seguranca) "{AMEACA}"', saida)
+        self.assertIn(f'escopo: ok (parecer de seguranca) "{com_linha}"', saida.splitlines())
+
     def test_leitura_sem_escopo_declarado_segue_recusada(self):
         """A3: sem brief que declare (`declarado` None), a recusa não vira `confira`."""
         self.preparar()
