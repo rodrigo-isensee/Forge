@@ -68,11 +68,51 @@
     },
     {
       "id": "APE37",
-      "guarda": "E900.1417 sem opção nenhuma o --ate segue obrigatório",
-      "arquivo": "bin/forge-check",
-      "de": "raiz, pedido, ate or \"\")",
-      "para": "raiz, pedido, ate)",
-      "testes": ["tests.test_arquivar_historico.ArquivarProvas.test_ate_e_voltar_fora_da_forma_recusam"]
+      "guarda": "E900.1417 --voltar expande as partes, --provas as cria",
+      "arquivo": "bin/forge_check_provas.py",
+      "de": "            novo = expandir(texto, arq) if voltar else",
+      "para": "            novo = expandir(texto, arq) if not voltar else",
+      "testes": ["tests.test_arquivar_historico.ArquivarProvas.test_provas_mantem_sequencia_e_conjunto"]
+    },
+    {
+      "id": "APE42",
+      "guarda": "E900.1417 --voltar com parte não cai na recusa de quem não tem",
+      "arquivo": "bin/forge_check_provas.py",
+      "de": "            if voltar and MARCA not in texto:",
+      "para": "            if voltar:",
+      "testes": ["tests.test_arquivar_historico.ArquivarProvas.test_voltar_devolve_as_mesmas_provas"]
+    },
+    {
+      "id": "APE43",
+      "guarda": "E900.1417 só as formas que os leitores aceitam são prova",
+      "arquivo": "bin/forge_check_provas.py",
+      "de": "if getattr(fc, forma).match(linha)), None)",
+      "para": "if True), None)",
+      "testes": ["tests.test_arquivar_historico.ArquivarProvas.test_provas_mantem_sequencia_e_conjunto"]
+    },
+    {
+      "id": "APE44",
+      "guarda": "E900.1417 a prova com data e sem hora vale 00:00",
+      "arquivo": "bin/forge_check_provas.py",
+      "de": "    return f\"{m.group(1)} {m.group(2) or '00:00'}\"",
+      "para": "    return f\"{m.group(1)} {m.group(2)}\"",
+      "testes": ["tests.test_arquivar_historico.ArquivarProvas.test_prova_sem_data_conta_como_posterior"]
+    },
+    {
+      "id": "APE45",
+      "guarda": "E900.1417 a hora da prova conta no corte",
+      "arquivo": "bin/forge_check_provas.py",
+      "de": "    return f\"{m.group(1)} {m.group(2) or '00:00'}\"",
+      "para": "    return f\"{m.group(1)} {'00:00'}\"",
+      "testes": ["tests.test_arquivar_historico.ArquivarProvas.test_parte_no_limite"]
+    },
+    {
+      "id": "APE46",
+      "guarda": "E900.1417 o Histórico é achado pelo cabeçalho",
+      "arquivo": "bin/forge_check_provas.py",
+      "de": "        if titulo := CABECALHO.match(linha):",
+      "para": "        if titulo := None:",
+      "testes": ["tests.test_arquivar_historico.ArquivarProvas.test_provas_mantem_sequencia_e_conjunto"]
     },
     {
       "id": "APE38",

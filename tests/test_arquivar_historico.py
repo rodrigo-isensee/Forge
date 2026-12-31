@@ -215,7 +215,7 @@ class ArquivarProvas(unittest.TestCase):
         return fc.cmd_arquivar_historico(self.raiz, "exemplo", ate, **(opcoes or {"provas": True}))
 
     def voltar(self):
-        return self.mover(None, voltar=True)
+        return self.mover("", voltar=True)
 
     def texto(self):
         return self.pedido.read_text(encoding="utf-8")
@@ -371,10 +371,10 @@ class ArquivarProvas(unittest.TestCase):
         self.assertIn(f"\n{DECISAO}\n{com_parecer}\n{SELO_2}\n", self.texto())
 
     def test_prova_sem_data_conta_como_posterior(self):
-        sem_data = "- PR 9 parecer conferido " + "9" * 40
-        self.gravar([SELO, sem_data, SELO_2])
+        sem_hora, sem_data = (f"- {data}PR 9 parecer conferido {'9' * 40}" for data in ("2026-01-02: ", ""))
+        self.gravar([SELO, sem_hora, sem_data, SELO_2])
         self.assertEqual(self.mover()[1], 0)
-        self.assertEqual(self.linhas_da_parte(), [SELO])
+        self.assertEqual(self.linhas_da_parte(), [SELO, sem_hora])  # a data sem hora vale 00:00, como no arquivar comum
 
     def test_so_as_provas_do_historico(self):
         self.gravar([SELO], "\n### Notas\n" + SELO_2 + "\n")  # para os leitores, o `###` fecha a seção
@@ -415,11 +415,11 @@ class ArquivarProvas(unittest.TestCase):
         self.assertEqual(self.mover(ha(days=3, minutes=5))[1], 0)
 
     def test_ate_e_voltar_fora_da_forma_recusam(self):
-        for ate in (None, "", "2026-01-02", "2026-01-02 23:59x"):
+        for ate in ("", "2026-01-02", "2026-01-02 23:59x"):
             with self.subTest(ate=ate):
                 self.assert_recusa(self.mover(ate), "--provas pede --ate")
         self.assert_recusa(self.mover(ATE, voltar=True), "--voltar não aceita --ate")
-        self.assert_recusa(self.mover(None, provas=False), "--ate na forma")
+        self.assert_recusa(self.mover("", provas=False), "--ate na forma")
 
     def test_pedido_ausente_ou_por_link_recusa(self):
         real = self.pedido.with_name("real.md")

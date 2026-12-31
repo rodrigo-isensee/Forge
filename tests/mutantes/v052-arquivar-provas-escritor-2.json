@@ -73,16 +73,16 @@
       "id": "APE25",
       "guarda": "E900.1417 --ate fora da forma recusa",
       "arquivo": "bin/forge_check_provas.py",
-      "de": "    if not voltar and not re.fullmatch(HORA_DO_ATE, ate or \"\"):",
-      "para": "    if not voltar and not re.match(HORA_DO_ATE, ate or \"\"):",
+      "de": "    if not voltar and not re.fullmatch(HORA_DO_ATE, ate):",
+      "para": "    if not voltar and not re.match(HORA_DO_ATE, ate):",
       "testes": ["tests.test_arquivar_historico.ArquivarProvas.test_ate_e_voltar_fora_da_forma_recusam"]
     },
     {
       "id": "APE26",
       "guarda": "E900.1417 --voltar dispensa o --ate",
       "arquivo": "bin/forge_check_provas.py",
-      "de": "    if not voltar and not re.fullmatch(HORA_DO_ATE, ate or \"\"):",
-      "para": "    if not re.fullmatch(HORA_DO_ATE, ate or \"\"):",
+      "de": "    if not voltar and not re.fullmatch(HORA_DO_ATE, ate):",
+      "para": "    if not re.fullmatch(HORA_DO_ATE, ate):",
       "testes": ["tests.test_arquivar_historico.ArquivarProvas.test_voltar_devolve_as_mesmas_provas"]
     },
     {
@@ -98,8 +98,32 @@
       "guarda": "E900.1417 a conta dos 3 dias não alcança o --voltar",
       "arquivo": "bin/forge_check_provas.py",
       "de": "    if not voltar and ate > (",
-      "para": "    if ate > (",
+      "para": "    if voltar or ate > (",
       "testes": ["tests.test_arquivar_historico.ArquivarProvas.test_voltar_devolve_as_mesmas_provas"]
+    },
+    {
+      "id": "APE39",
+      "guarda": "E900.1417 --voltar sem --ate vale",
+      "arquivo": "bin/forge_check_provas.py",
+      "de": "    if voltar and ate:",
+      "para": "    if voltar:",
+      "testes": ["tests.test_arquivar_historico.ArquivarProvas.test_voltar_devolve_as_mesmas_provas"]
+    },
+    {
+      "id": "APE40",
+      "guarda": "E900.1417 a prova que foi para a parte sai do pedido (repetida, a conferência recusa)",
+      "arquivo": "bin/forge_check_provas.py",
+      "de": "for i, linha in enumerate(linhas) if i not in fora)",
+      "para": "for i, linha in enumerate(linhas) if True)",
+      "testes": ["tests.test_arquivar_historico.ArquivarProvas.test_provas_mantem_sequencia_e_conjunto"]
+    },
+    {
+      "id": "APE41",
+      "guarda": "E900.1417 a sequência conferida é só a das provas, não a das linhas livres",
+      "arquivo": "bin/forge_check_provas.py",
+      "de": "if (tipo := tipo_da_prova(fc, linha))]",
+      "para": "if [tipo := tipo_da_prova(fc, linha)]]",
+      "testes": ["tests.test_arquivar_historico.ArquivarProvas.test_provas_mantem_sequencia_e_conjunto"]
     }
   ]
 }

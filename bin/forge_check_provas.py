@@ -248,7 +248,7 @@ def tirar_provas(fc, arq, texto, ate):
     dados = (cabeca + "".join(linhas[i] + "\n" for i in saem)).encode()
     if (tamanho := len(dados)) > TETO_DA_PARTE:
         cabe = ate_que_cabe(fc, [linhas[i] for i in saem], TETO_DA_PARTE - len(cabeca.encode()))
-        raise ValueError(f"a parte teria {tamanho} bytes, acima de {TETO_DA_PARTE}; o --ate que cabe é {cabe or 'nenhum'!r}")
+        raise ValueError(f"a parte teria {tamanho} bytes, acima de {TETO_DA_PARTE}; o --ate que cabe é {cabe!r}")
     pasta, n = arq.parent / fc.PASTA_DO_ARQUIVO, 1
     while (parte := f"{arq.stem}-historico-{n}.md") + " " in texto:  # citada no pedido: é parte ou arquivo já em uso
         n += 1
@@ -287,7 +287,7 @@ def cmd_mover_provas(fc, raiz, pedido, ate, voltar):
         return [f"arquivar-historico: {fc.nome_seguro(motivo)}; nada movido"], 2
     if voltar and ate:
         return recusa("--voltar não aceita --ate: traz de volta todas as partes")
-    if not voltar and not re.fullmatch(HORA_DO_ATE, ate or ""):
+    if not voltar and not re.fullmatch(HORA_DO_ATE, ate):
         return recusa("--provas pede --ate na forma 'AAAA-MM-DD HH:MM'")
     if not voltar and ate > (datetime.datetime.now() - datetime.timedelta(days=DIAS_NO_PEDIDO)).strftime("%Y-%m-%d %H:%M"):
         return recusa(f"--ate a menos de {DIAS_NO_PEDIDO} dias: as provas recentes ficam no pedido")
@@ -306,7 +306,7 @@ def cmd_mover_provas(fc, raiz, pedido, ate, voltar):
             f.truncate()
     except (OSError, ValueError) as erro:  # o `pedido_travado` só troca o arquivo na saída sem erro
         return recusa(str(erro))
-    return [f"provas {'de volta ao pedido' if voltar else 'arquivadas'}: pedido com {len(novo.encode())} bytes", *contagens], 0
+    return [f"arquivar-historico: feito; pedido com {len(novo.encode())} bytes", *contagens], 0
 
 
 def main(caminho):

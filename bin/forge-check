@@ -10346,7 +10346,7 @@ def cmd_arquivar_historico(raiz, pedido, ate, provas=False, voltar=False):
     modulo, nomes = modulo_do_bin("forge_check_provas"), types.SimpleNamespace(**globals())
     if provas or voltar:
         return modulo.cmd_mover_provas(nomes, raiz, pedido, ate, voltar)
-    return modulo.cmd_arquivar_historico(nomes, raiz, pedido, ate or "")
+    return modulo.cmd_arquivar_historico(nomes, raiz, pedido, ate)
 
 
 def branch_do_proximo(raiz, pedido):
@@ -14460,7 +14460,7 @@ def main():
     ah = sub.add_parser("arquivar-historico", parents=[comum], help="move as linhas do `## Histórico` até --ate, fora das protegidas "
                         "pelo hook, para docs/pedidos/arquivo/<id>-historico-<n>.md e deixa no pedido a referência (v051 E2.2)")
     ah.add_argument("pedido", help="id de docs/pedidos/<id>.md (caminho é recusado)")
-    ah.add_argument("--ate", metavar="'AAAA-MM-DD HH:MM'", help="a última marca do Histórico que sai, inclusive; só o --voltar o dispensa")
+    ah.add_argument("--ate", default="", metavar="'AAAA-MM-DD HH:MM'", help="a última marca do Histórico que sai, inclusive; só o --voltar o dispensa")
     das_provas = ah.add_mutually_exclusive_group()
     das_provas.add_argument("--provas", action="store_true", help="move as provas até --ate, de 3 dias ou mais; os leitores seguem a referência")
     das_provas.add_argument("--voltar", action="store_true", help="traz de volta ao pedido todas as provas arquivadas; as partes ficam no lugar")
