@@ -1,5 +1,5 @@
 """PRE-ENVIO-RAPIDO (mp1311, diretriz 23 com a DECISÃO DO DONO de 13/11 17:31): o `brief gerar` do Forge cobra do autor as PQs de
-pré-envio (descrição do PR pela catraca, o mapa de testes e os testes de tamanho de texto e, só quando o Entregar declara código, os testes afetados); os briefs de
+pré-envio, que é só a descrição do PR pela catraca: na máquina ele roda só o teste do próprio item (v052 E900.1515); os briefs de
 parecer só aprovam com o CI do head todo verde quando há PR. E o `forge-testes --texto` roda os testes de tamanho de texto num comando só.
 Sem rede: o `gh` e o pre-push não rodam; a decisão é lida no brief montado."""
 import importlib.machinery
@@ -48,10 +48,8 @@ DECISÃO DO DONO (2026-01-01): "A".
 """
 
 CATRACA = "bin/forge-check pronto --so-corpo --corpo "
-TEXTO = "`python3 -m unittest tests.test_testes_tocados tests.test_forge.Orcamento tests.test_jarvis_nucleo tests.test_metricas_texto " \
-        "tests.test_orcamento_instrucao`"
-AFETADOS = "| FORGE_PREPUSH_SUITE=afetados .githooks/pre-push`"
-ACHADOS = "`python3 -m unittest tests.test_forge_mutante.ConferirTodas`"
+# O que o brief já pediu e roda teste de outro item (os afetados, o tamanho de texto, os achados recorrentes): fica com o CI do PR
+DE_OUTRO_ITEM = ("FORGE_PREPUSH_SUITE", "afetados", "python3 -m unittest tests.", "ConferirTodas")
 
 
 class Gerar(unittest.TestCase):
@@ -69,30 +67,32 @@ class Gerar(unittest.TestCase):
         self.assertEqual(rc, 0, erros)
         return saida
 
-    def test_codigo_traz_descricao_texto_e_testes_afetados(self):
+    def conferir_so_o_teste_do_item(self, saida):  # ENVIO-SO-AFETADOS (v052 E900.1515)
+        self.assertEqual(saida.count(CATRACA), 1)
+        for trecho in DE_OUTRO_ITEM:
+            self.assertNotIn(trecho, saida)
+
+    def test_codigo_traz_a_descricao_e_so_o_teste_do_item(self):
         saida = self.gerar("codigo", "E1.1")
-        for trecho in (CATRACA, TEXTO, AFETADOS, ACHADOS):
-            self.assertIn(trecho, saida)
-        self.assertLess(saida.index(TEXTO), saida.index("forge-check entrega"))  # antes do PQ do autor que o selo numera
+        self.conferir_so_o_teste_do_item(saida)
+        self.assertLess(saida.index(CATRACA), saida.index("forge-check entrega"))  # antes do PQ do autor que o selo numera
         self.assertNotIn("sem PR para a branch", saida)  # a linha do CI é só do parecer
 
     def test_so_texto_fica_sem_os_testes_afetados(self):
         saida = self.gerar("codigo", "E1.2")
         self.assertIn(CATRACA, saida)
-        self.assertIn(TEXTO, saida)
-        self.assertNotIn(AFETADOS, saida)
-        self.assertNotIn(ACHADOS, saida)  # H3 (a): a autoverificação do AR-12 só com código no Entregar
+        self.assertNotIn("FORGE_PREPUSH_SUITE", saida)
+        self.assertNotIn("ConferirTodas", saida)
+        self.conferir_so_o_teste_do_item(saida)
 
     def test_juncao_fica_sem_os_testes_afetados(self):
         saida = self.gerar("pr", "E1.3")
         self.assertIn(CATRACA, saida)
-        self.assertIn(TEXTO, saida)
-        self.assertNotIn(AFETADOS, saida)
+        self.assertNotIn("FORGE_PREPUSH_SUITE", saida)
+        self.conferir_so_o_teste_do_item(saida)
 
     def test_fora_do_forge_nao_cobra_o_pre_envio_da_fabrica(self):
-        saida = self.gerar("codigo", "E1.1", forge=False)
-        for trecho in (CATRACA, TEXTO, AFETADOS):
-            self.assertNotIn(trecho, saida)
+        self.assertNotIn(CATRACA, self.gerar("codigo", "E1.1", forge=False))
 
     def conferir_sem_d2(self, saida):
         """O brief não pede o D2. A pasta temporária de quem gera entra nos caminhos de log e tem nome sorteado (`forge-partes-d2aeg98i`):
@@ -107,8 +107,7 @@ class Gerar(unittest.TestCase):
         self.assertIn(fc.PQ_DO_CI, saida)
         self.assertIn("a prova do pronto é o CI do PR no head", saida)
         self.conferir_sem_d2(saida)
-        afetados = next(l for l in saida.splitlines() if AFETADOS in l)
-        self.assertIn("rode só os testes afetados para se guiar; a prova é o CI do PR no head", afetados)
+        self.assertIn("aqui rode só o teste do próprio item; os outros ficam com o CI do PR", saida)
         self.assertNotIn(fc.PQ_DO_CI, self.gerar("codigo", "E1.1", forge=False))
 
     def test_pasta_temporaria_com_d2_no_nome_nao_reprova_e_a_opcao_reprova(self):  # TESTES-INSTAVEIS-QUE-PARAM-ENTREGA (v049 E1.3533)
@@ -125,7 +124,7 @@ class Gerar(unittest.TestCase):
 
     def test_parecer_nao_leva_o_pre_envio_do_autor(self):
         saida = self.gerar("review", "E1.4", destino="forge:revisor-exemplo")
-        self.assertNotIn(TEXTO, saida)
+        self.assertNotIn(CATRACA, saida)
 
     def test_parecer_com_pr_so_aprova_com_o_ci_do_head_verde(self):
         saida = self.gerar("review", "E1.4", destino="forge:revisor-exemplo", pr=({"number": 7, "state": "OPEN", "head": "a" * 40}, None))
@@ -391,7 +390,7 @@ class SemPrECorpoLiteral(unittest.TestCase):
         saida = self.gerar("codigo", "E1.1")
         for trecho in (fc.PQ_DO_CI, "`forge-check entrega "):
             self.assertIn("pendente até o PR", self.linha(saida, trecho), trecho)
-        for trecho in (CATRACA, TEXTO, AFETADOS, "(push)"):
+        for trecho in (CATRACA, "(push)"):
             self.assertNotIn("pendente até o PR", self.linha(saida, trecho), trecho)
 
     def test_com_pr_ou_sem_gh_nada_fica_pendente(self):
@@ -418,9 +417,6 @@ class SemPrECorpoLiteral(unittest.TestCase):
 
 
 class Texto(unittest.TestCase):
-    def test_a_lista_do_brief_e_a_do_modo_de_texto(self):
-        self.assertEqual(fc.TESTES_DE_TEXTO, ft.TESTES_DE_TEXTO)
-
     def rodar(self, *args, codigo=0):
         self.addCleanup(os.chdir, os.getcwd())  # o `main` vai para a raiz do repositório
         with mock.patch.object(ft, "git", return_value=f"{RAIZ}\n"), mock.patch.object(ft, "anotar"), \

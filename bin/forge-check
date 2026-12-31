@@ -12264,17 +12264,9 @@ LINHA_DOS_ACHADOS = (f"- bloco `## Achados`: uma linha por achado, `- A<n> (bloq
                      "texto livre vai em outra seção, ou o `parecer publicar` recusa")
 
 
-# PRE-ENVIO-RAPIDO (mp1311, diretriz 23 com a DECISÃO DO DONO de 13/11 17:31): caminho de código no Entregar, que pede os testes afetados
-CAMINHO_DE_CODIGO = re.compile(r"(?<![\w./-])(?:bin|hooks|scripts|tests)/[\w.*-]")
-# O mapa de testes e os quatro testes de tamanho de texto (ORDEM DO DONO 13/11 17:38), num `unittest` só; a mesma lista do modo de
-# texto do teste dirigido do autor, que o portão não chama (tests/test_pre_envio_brief.py confere que as duas batem)
-TESTES_DE_TEXTO = ("tests.test_testes_tocados", "tests.test_forge.Orcamento", "tests.test_jarvis_nucleo",
-                   "tests.test_metricas_texto", "tests.test_orcamento_instrucao")
-TESTE_DOS_ACHADOS = "tests.test_forge_mutante.ConferirTodas"  # H3 (a): o AR-12 de docs/engineering/achados-recorrentes.md, conferido pelo autor
-
-
 # G3-ENTREGA-PELO-CI (v0481 E28.6, F2 partes 2 e 3): no Forge, a prova do pronto é o CI do PR no head entregue, que a conferência da
-# entrega lê (`prova_do_ci`); o brief de código não pede o D2 nem a bateria local ao autor, só os testes afetados para se guiar.
+# entrega lê (`prova_do_ci`); o brief de código não pede o D2 nem a bateria local ao autor, só o teste do próprio item (ENVIO-SO-AFETADOS,
+# v052 E900.1515, decisões do dono de 31/12 10:44 e 10:48).
 # BRIEF-GERAR-DEFEITOS, corte 1C (v052 E900.755): os dois status do espera.yml que a `FORA_DA_ENTREGA` já não conta, ditos no brief
 STATUS_DE_ESPERA = ("os status `bateria (espera parecer)` e `catraca (espera rótulo)` ficam pendentes até o parecer e o rótulo e "
                     "também não contam")
@@ -12284,7 +12276,8 @@ PENDENTE_DO_CI = (" · não espere o CI: relate `pendente: CI em curso`, não `n
 # PR-RASCUNHO-NO-PRIMEIRO-COMMIT (v052 E900.1320, ordem do dono de 30/12): o `PQ_DO_CI` manda abrir o rascunho cedo
 PQ_DO_CI = ("- PQ-N (pr, do autor): `gh pr checks <n>` no head entregue · espera: concluídos e verdes "
             f"{FORA_DA_LINHA_DO_CI}; {STATUS_DE_ESPERA} · abra o PR em rascunho já no primeiro commit: a prova "
-            f"do pronto é o CI do PR no head, que a conferência da entrega lê (G3-ENTREGA-PELO-CI); o D2 e a bateria local não rodam: rode só os testes afetados para se guiar{PENDENTE_DO_CI}")
+            "do pronto é o CI do PR no head, que a conferência da entrega lê (G3-ENTREGA-PELO-CI); o D2 e a bateria local não rodam: "
+            f"aqui rode só o teste do próprio item; os outros ficam com o CI do PR{PENDENTE_DO_CI}")
 # BRIEF-SEM-PR-PROVA-PENDENTE (v048 E14.1262): a branch sem PR não cumpre as provas que o leem (o CI do head e a entrega pelo CI)
 PENDENTE_ATE_O_PR = " · até o PR abrir, relate `pendente até o PR`, não `não cumprido` (BRIEF-SEM-PR-PROVA-PENDENTE)"
 # Corte 1C: fora do Forge a entrega lê os logs do autor; a receita é a do `stacks/<nome>/pronto.md`, com o caminho que o PQ já traz
@@ -12331,28 +12324,18 @@ def corpo_do_pr(branch):
     return valor_de_shell_seguro("raiz", caminho)
 
 
-def pqs_de_pre_envio(raiz, etapa, entregar, branch=None):
-    """PRE-ENVIO-RAPIDO (mp1311, diretriz 23, parte a): as PQs que o autor roda antes do push, no Forge, nos briefs de autor (`codigo`
-    e `pr`): a descrição do PR pela catraca (o corpo em `corpo_do_pr(branch)`) e os `TESTES_DE_TEXTO` sempre; os testes afetados só no
-    `codigo` cujo Entregar declara caminho de código (bin/, hooks/, scripts/, tests/). Envio só de texto, parecer ou junção (`pr`) fica
-    sem eles. [] fora do Forge."""
+def pqs_de_pre_envio(raiz, etapa, entregar="", branch=None):
+    """PRE-ENVIO-RAPIDO (mp1311, diretriz 23, parte a): a PQ que o autor roda antes do push, no Forge, nos briefs de autor (`codigo` e
+    `pr`): a descrição do PR pela catraca (o corpo em `corpo_do_pr(branch)`). Teste de outro item fica com o CI do PR (ENVIO-SO-AFETADOS,
+    v052 E900.1515); o `entregar` não muda nada e só segue na assinatura por quem o passa pela posição. [] fora do Forge."""
     if (etapa or "codigo") not in ("codigo", "pr") or not e_o_forge(Path(raiz)):
         return []
     corpo = corpo_do_pr(branch)
     if corpo:
-        ramo, nota = branch, f"o corpo do `gh pr create --body-file {corpo}`"
-    else:  # a branch ou o caminho fora da forma de shell: o brief fica com os marcadores
-        corpo, ramo, nota = "<corpo do PR>", "<branch>", f"{PREENCHER}: o corpo do `gh pr create --body-file`"
-    linhas = [f"- PQ-N (cmd, do autor): `bin/forge-check pronto --so-corpo --corpo {corpo}` · espera: rc=0 · {nota}",
-              f"- PQ-N (cmd, do autor): `python3 -m unittest {' '.join(TESTES_DE_TEXTO)}` · espera: rc=0 · tamanho de texto"]
-    if (etapa or "codigo") == "codigo" and CAMINHO_DE_CODIGO.search(entregar):
-        # sem linha no stdin o pre-push sai 0 sem testar ("nada a enviar"): o for-each-ref a escreve como o git a passa
-        linhas.append(f"- PQ-N (cmd, do autor): `git for-each-ref --format='%(refname) %(objectname) %(refname) {'0' * 40}' refs/heads/{ramo} "
-                      "| FORGE_PREPUSH_SUITE=afetados .githooks/pre-push` · espera: rc=0 · rode só os testes "
-                      "afetados para se guiar; a prova é o CI do PR no head · em segundo plano, log até `rc=` (esperar-estado); `nada a "
-                      "enviar` na saída: nenhum teste rodou, não é prova")
-        linhas.append(f"- PQ-N (cmd, do autor): `python3 -m unittest {TESTE_DOS_ACHADOS}` · espera: rc=0 · achados recorrentes (AR-12, H3)")
-    return linhas
+        nota = f"o corpo do `gh pr create --body-file {corpo}`"
+    else:  # a branch ou o caminho fora da forma de shell: o brief fica com o marcador
+        corpo, nota = "<corpo do PR>", f"{PREENCHER}: o corpo do `gh pr create --body-file`"
+    return [f"- PQ-N (cmd, do autor): `bin/forge-check pronto --so-corpo --corpo {corpo}` · espera: rc=0 · {nota}"]
 
 
 # H3 (c) e H8 (0.47.5): o brief de portão diz, pelas linhas do `forge-check pr` da branch, se o portão precisa de agente. Só lê e avisa:
@@ -12716,7 +12699,7 @@ def montar_brief(raiz, pedido, destino, branch, base, etapa=None, volta=None, co
               f"- PQ-N (arquivo): `test -e <caminho>` · {PREENCHER}"]
     if branch and not codigo_em:  # E1.2326: com o código fora, a entrega é o commit local
         saida.append(PQ_DO_ENVIO.get(etapa, PQ_DO_PUSH).format(branch=branch))
-    saida += pqs_de_pre_envio(raiz, etapa, dados["etapas"][coberta][1] if coberta else "", branch)
+    saida += pqs_de_pre_envio(raiz, etapa, branch=branch)
     if branch and etapa in ETAPAS_DE_PARECER:
         saida += linha_do_ci_do_parecer(raiz, branch, etapa)
     if etapa == "codigo" and not branch:  # B1 (E2, versao-075): sem a branch não há o que o executor confira

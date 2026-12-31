@@ -1,0 +1,58 @@
+{
+  "pedido": "v052-brief-so-teste-do-item",
+  "executor": "unittest",
+  "mutantes": [
+    {
+      "id": "ST-M1",
+      "guarda": "ENVIO-SO-AFETADOS (E900.1515): a prova dos testes afetados não volta ao brief do autor",
+      "arquivo": "bin/forge-check",
+      "de": "--corpo {corpo}` · espera: rc=0 · {nota}\"]",
+      "para": "--corpo {corpo}` · espera: rc=0 · {nota}\", \"- PQ-N (cmd, do autor): `FORGE_PREPUSH_SUITE=afetados .githooks/pre-push` · espera: rc=0\"]",
+      "testes": [
+        "tests.test_pre_envio_brief.Gerar.test_codigo_traz_a_descricao_e_so_o_teste_do_item"
+      ]
+    },
+    {
+      "id": "ST-M2",
+      "guarda": "ENVIO-SO-AFETADOS (E900.1515): o teste de tamanho de texto, que não é do item, não volta ao brief do autor",
+      "arquivo": "bin/forge-check",
+      "de": "--corpo {corpo}` · espera: rc=0 · {nota}\"]",
+      "para": "--corpo {corpo}` · espera: rc=0 · {nota}\", \"- PQ-N (cmd, do autor): `python3 -m unittest tests.test_metricas_texto` · espera: rc=0\"]",
+      "testes": [
+        "tests.test_pre_envio_brief.Gerar.test_codigo_traz_a_descricao_e_so_o_teste_do_item"
+      ]
+    },
+    {
+      "id": "ST-M3",
+      "guarda": "ENVIO-SO-AFETADOS (E900.1515): a prova da descrição do PR fica no brief do autor",
+      "arquivo": "bin/forge-check",
+      "de": "    return [f\"- PQ-N (cmd, do autor): `bin/forge-check pronto --so-corpo",
+      "para": "    return [] and [f\"- PQ-N (cmd, do autor): `bin/forge-check pronto --so-corpo",
+      "testes": [
+        "tests.test_pre_envio_brief.Gerar.test_codigo_traz_a_descricao_e_so_o_teste_do_item"
+      ]
+    },
+    {
+      "id": "ST-M4",
+      "guarda": "ENVIO-SO-AFETADOS (E900.1515): a prova do CI diz que aqui roda só o teste do próprio item",
+      "arquivo": "bin/forge-check",
+      "de": "aqui rode só o teste do próprio item; os outros",
+      "para": "aqui rode os testes; os outros",
+      "testes": [
+        "tests.test_pre_envio_brief.Gerar.test_codigo_do_forge_prova_pelo_ci_sem_o_d2_e_fora_do_forge_nao"
+      ]
+    }
+  ],
+  "isentas": [
+    {
+      "arquivo": "bin/forge-check",
+      "trecho": "CAMINHO_DE_CODIGO.search(entregar)",
+      "motivo": "a condição saiu com as duas provas que ela ligava (afetados e achados recorrentes); que elas não voltam, ST-M1 e ST-M2 provam"
+    },
+    {
+      "arquivo": "bin/forge-check",
+      "trecho": "pqs_de_pre_envio(raiz, etapa, dados[\"etapas\"][coberta][1] if coberta else \"\", branch)",
+      "motivo": "a condição escolhia o Entregar que decidia as provas retiradas; sem elas, a chamada não o passa mais"
+    }
+  ]
+}
