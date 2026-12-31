@@ -62,8 +62,8 @@
       "id": "APE8",
       "guarda": "E900.1417 a prova sem data conta como posterior",
       "arquivo": "bin/forge_check_provas.py",
-      "de": " if m else \"sem data\"",
-      "para": " if True else \"sem data\"",
+      "de": "    if (marca := fc.MARCA_DO_HISTORICO.match(linha)) is None:",
+      "para": "    if (marca := fc.MARCA_DO_HISTORICO.match(linha)) is False:",
       "testes": ["tests.test_arquivar_historico.ArquivarProvas.test_prova_sem_data_conta_como_posterior"]
     },
     {

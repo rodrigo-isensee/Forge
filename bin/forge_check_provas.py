@@ -192,8 +192,9 @@ def tipo_da_prova(fc, linha):
 
 def data_da_prova(fc, linha):
     """`AAAA-MM-DD HH:MM` da linha, comparável como texto; a sem data vem depois de toda data e fica no pedido."""
-    m = fc.MARCA_DO_HISTORICO.match(linha)
-    return f"{m.group(1)} {m.group(2) or '00:00'}" if m else "sem data"
+    if (marca := fc.MARCA_DO_HISTORICO.match(linha)) is None:
+        return "sem data"
+    return f"{marca.group(1)} {marca.group(2) or '00:00'}"
 
 
 def provas_que_saem(fc, linhas, ate):
@@ -289,7 +290,7 @@ def cmd_mover_provas(fc, raiz, pedido, ate, voltar):
         return recusa("--voltar não aceita --ate: traz de volta todas as partes")
     if not voltar and not re.fullmatch(HORA_DO_ATE, ate):
         return recusa("--provas pede --ate na forma 'AAAA-MM-DD HH:MM'")
-    if not voltar and ate > (datetime.datetime.now() - datetime.timedelta(days=DIAS_NO_PEDIDO)).strftime("%Y-%m-%d %H:%M"):
+    if ate > (datetime.datetime.now() - datetime.timedelta(days=DIAS_NO_PEDIDO)).strftime("%Y-%m-%d %H:%M"):
         return recusa(f"--ate a menos de {DIAS_NO_PEDIDO} dias: as provas recentes ficam no pedido")
     arq = fc.pedido_para_anotar(raiz, pedido)
     if arq is None or arq.is_symlink():
