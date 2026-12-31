@@ -81,8 +81,12 @@ Uso: forge-mutante SPEC [SPEC ...] [--rev REV] [--base SHA] [--ids M1,M2] [--pra
            dentro do nó, e a isenta vale para cada condição nova com o mesmo trecho (cada uma sai na sua linha); a
            apagada mais de uma vez, o trecho único no arquivo; a apagada uma vez casa pelo texto (ISENTA-POR-TEXTO): o
            trecho uma vez dentro do nó, cada isenta cobre uma condição só, e a
-           base nova que desloca a linha não solta a isenta. `linha_base`, de specs antigas, é aceita e ignorada. Para
-           a condição `sem mutante`, cada mutante cujo `de` toca o nó sai `por quê · arq:L · <spec>:<id> · <motivo>`
+           base nova que desloca a linha não solta a isenta. A apagada uma vez com menos de 8 não brancos (`a if m else b`)
+           não comporta o trecho: vale o que a contém, único no arquivo da base, na linha que a saída aponta
+           (com o mesmo texto em mais de uma linha, a que o diff tocou). Limite: a condição curta repetida só aceita isenta
+           se o diff toca uma cópia só, e as outras seguem com o comando (o `if` e o corpo) igual; na dúvida de qual
+           saiu, nenhuma isenta vale e ela segue `apagada`.
+           `linha_base`, de specs antigas, é aceita e ignorada. Para a condição `sem mutante`, cada mutante cujo `de` toca o nó sai `por quê · arq:L · <spec>:<id> · <motivo>`
            (o `de` repetido, curto ou a troca fora do nó). O mutante declarado equivalente não prova a condição: coberta
            só por ele sai `só equivalente · arq:L · <spec>:<id> · …`. A condição nova de raiz and/or, sem par na base, pede
            por operando um mutante com teste cuja troca (os pares juntos, o texto fora da condição igual) tire do `ast` só
@@ -95,8 +99,9 @@ Uso: forge-mutante SPEC [SPEC ...] [--rev REV] [--base SHA] [--ids M1,M2] [--pra
            commit (a spec nova não versionada entra; a apagada sai; link simbólico no caminho não se segue e conta como
            ausente). Árvore suja avisa no stderr que leu a árvore, não o commit; árvore limpa é o HEAD (o CI). Com
            `--rev REV` (também `--rev HEAD`), lê o commit, como antes.
-           Nos dois modos, a spec conferida que repete o id (com a caixa) de outra spec do mesmo pedido, do diff ou não,
-           dá `<spec>: id de mutante repetido: <id> (também em <outra spec>)` (saída 1): a rodada é uma por pedido.
+           Nos dois modos, a spec conferida que repete o id (com a caixa) de outra spec do mesmo pedido que roda junto com ela
+           dá `<spec>: id de mutante repetido: <id> (também em <outra spec>)` (saída 1). Rodam juntas as partes da mesma spec
+           (`<nome>.json` e `<nome>-<n>.json`) e, com --base, todas as que o diff adiciona ou edita.
   --conferir --base SHA  em segundos, sem rodar teste nem analisar condição: nas specs que o diff adiciona ou edita, o
            `de` de cada mutante uma vez no arquivo do rev e a `linha_base` de cada isenta numa condição da base com o trecho
            (saída 1 com `<spec>: <id> · ...` por desencontro; 0 sem nada a conferir; 2 entrada inválida). Entram também as
@@ -215,7 +220,9 @@ MAXIMO_DO_DIFF = 4 << 20
 MAXIMO_DE_CONDICOES = 5000
 MAXIMO_DE_ISENTAS = 8
 SPEC_DO_DIFF = re.compile(r"tests/mutantes/[^/]+\.json")
-FORA_DA_COBERTURA = re.compile(r".*\.md|changelog\.d/.*")
+# o teste de avaliação não se cobra nem se muta (o módulo comum da pasta, sim); a isenta velha que o cita segue válida, sem efeito
+AVALIACAO = re.compile(r"tests/evals/(test_[a-z0-9_]+|__init__)\.py")
+FORA_DA_COBERTURA = re.compile(rf".*\.md|changelog\.d/.*|{AVALIACAO.pattern}")
 # H5 (E2.642 da v047): o plano do `forge-testes --listar` para os caminhos do diff; só a linha do plano dirigido limita.
 FORGE_TESTES = Path(__file__).resolve().parent / "forge-testes"
 PLANO_DIRIGIDO = re.compile(r"forge-testes: dirigido \((.+)\)\. O CI do PR roda a suíte inteira\.")
@@ -481,6 +488,8 @@ def validar_spec(dados):
         if len({de for de, _ in pares}) != len(pares):
             problemas.append(f"{nome}: de repetido entre as trocas")
         problemas += [f"{nome}: {p}" for p in validar_caminho(m["arquivo"])]
+        if AVALIACAO.fullmatch(m["arquivo"]):
+            problemas.append(f"{nome}: arquivo de teste não se muta")
         if "equivalente" in m:
             if not isinstance(m["equivalente"], str) or len(m["equivalente"].strip()) < 20:
                 problemas.append(f"{nome}: equivalente exige a justificativa (texto de 20+ caracteres)")
@@ -572,6 +581,12 @@ def pedido_da_spec(pedido, nome):
     o sufixo só sai quando o nome do arquivo o traz igual (pedido de fato diferente continua diferente)."""
     m = SUFIXO_DE_SPEC.fullmatch(os.path.basename(nome))
     return m.group(1) if m and pedido == f"{m.group(1)}-{m.group(2)}" else pedido
+
+
+def nome_sem_parte(nome):
+    """O nome comum às partes de uma spec dividida: `<nome>.json` e `<nome>-<n>.json` rodam juntas."""
+    m = SUFIXO_DE_SPEC.fullmatch(os.path.basename(nome))
+    return m.group(1) if m else os.path.basename(nome).removesuffix(".json")
 
 
 def validar_specs(lista, nomes=None):
@@ -877,16 +892,25 @@ def ocorrencias(dados, trecho):
     return [m.start() for m in re.finditer(b"(?=" + re.escape(trecho) + b")", dados)]
 
 
+def curta(dados, ini, fim):
+    """O nó dos bytes [ini, fim] tem menos de 8 não brancos, o mínimo do trecho de uma isenta (ISENTA-NOME-CURTO)?"""
+    return len("".join(dados[ini:fim].decode("utf-8").split())) < 8
+
+
 def cruza(i, usadas, arquivo, dados, ini, fim, pelo_texto, nova=None):
     """A isenção `i` cruza a condição dos bytes [ini, fim] de `dados`? A condição nova (`nova`: os nós [de, ate] das
     condições novas de mesmo texto): o trecho dentro do nó e toda ocorrência dele no arquivo inteira num desses nós; vale
     para as cópias da mesma condição, nunca para outra condição, cópia fora do hunk ou comentário (E17.5). A apagada
     mais de uma vez: trecho único no arquivo e dentro do nó. A apagada uma vez (`pelo_texto`, ISENTA-POR-TEXTO): o
     trecho uma vez na fatia de bytes do nó e a isenção ainda não usada (uma condição por isenta), sem número de linha
-    (`linha_base` é ignorada: a base nova desloca a linha, não o texto)."""
+    (`linha_base` é ignorada: a base nova desloca a linha, não o texto); o nó de menos de 8 não brancos não comporta o
+    trecho e casa com o que o contém inteiro, único no arquivo (ISENTA-NOME-CURTO)."""
     trecho = i["trecho"].encode("utf-8")
     if i["arquivo"] != arquivo:
         return False
+    if pelo_texto and id(i) not in usadas and curta(dados, ini, fim):
+        todas = ocorrencias(dados, trecho)
+        return len(todas) == 1 and cabe(ini, fim - ini, todas[0], todas[0] + len(trecho))
     if pelo_texto:
         return id(i) not in usadas and dados[ini:fim].count(trecho) == 1
     if nova is not None:
@@ -932,6 +956,22 @@ def descontar_editadas(velhas, novas, falta):
             soltas_n.remove(j)
             pares[j] = i
     return pares
+
+
+def comandos(fonte, texto):
+    """O `ast.dump` do comando mais interno (o `if` com o corpo) de cada cópia da condição `texto`, na ordem de `condicoes`."""
+    arvore, dono = ast.parse(fonte), {}
+    for comando in ast.walk(arvore):  # de fora para dentro: o mais interno fica
+        if isinstance(comando, ast.stmt):
+            dono.update((id(no), comando) for no in ast.walk(comando))
+    return [ast.dump(dono[id(no)]) for no in nos_de_condicao(arvore) if ast.unparse(no) == texto]
+
+
+def so_saiu(qual, velhos, novos):
+    """Dos `comandos` da base, saiu só o de índice `qual`, sem gêmeo no head, e os outros seguem iguais? Não olha as linhas
+    do diff, que o alinhamento do git pode pôr na cópia que ficou."""
+    saiu = velhos[qual]
+    return saiu not in novos and Counter(velhos) == Counter([*novos, saiu])
 
 
 def operandos_sem_credito(k, grupos, arquivo, depois, ini, fim, cache):
@@ -1015,8 +1055,21 @@ def analisar_com_textos(arquivo, hunks, antes, depois, mutantes, isentas, usadas
             saida.append(f"sem mutante · {arquivo}:{ini} · {' '.join(texto.split())[:60]}")
             saida += [f"por quê · {arquivo}:{ini} · {espec}:{m['id']} · {motivo}" for espec, m in mutantes
                       if (motivo := por_que_nao_cobre(m, arquivo, depois, de, ate))]
-    for texto, ini, fim, de, ate in {c[0]: c for c in reversed(velhas) if falta[c[0]]}.values():
-        motivo = isenta(isentas, usadas, arquivo, antes, de, ate, falta[texto] == 1)  # 2+ apagadas: pelo texto não
+    # entre as de mesmo texto, a 1.ª que o diff tocou; a repetida que é curta em alguma cópia só aceita isenta sem dúvida de qual
+    # saiu: uma cópia tocada, e as outras com o comando igual (`so_saiu`)
+    faltam = [c for c in reversed(velhas) if falta[c[0]]]
+    tocadas = [c for c in faltam if any(toca(c, h[0]) for h in hunks)]
+    copias = Counter(c[0] for c in tocadas)
+    for texto, ini, fim, de, ate in {c[0]: c for c in faltam + tocadas}.values():
+        nos = [c[3:] for c in velhas if texto == c[0]]
+        incerta = len(nos) > 1 and any(curta(antes.encode("utf-8"), *no) for no in nos) and not (
+            copias[texto] == 1 and so_saiu(nos.index((de, ate)), comandos(antes, texto), comandos(depois, texto)))
+        if incerta and any(i["arquivo"] == arquivo for i in isentas):  # a recusa sem trecho que resolva diz o que fazer
+            print(f"forge-mutante: {rotulo}:{ini}(base): condição curta repetida sem como saber qual saiu não aceita isenta: "
+                  "se outra cópia mudou, faça essa mudança em outro PR; se são iguais, diferencie-as num PR antes",
+                  file=sys.stderr)
+        # 2+ apagadas: pelo texto não
+        motivo = None if incerta else isenta(isentas, usadas, arquivo, antes, de, ate, falta[texto] == 1)
         textos[len(saida)] = (" ".join(texto.split()), falta[texto])  # a isenta não começa com `apagada`: fica
         saida.append(f"isenta · {arquivo}:{ini}(base) · {motivo}" if motivo else
                      f"apagada · {arquivo}:{ini}(base) · {' '.join(texto.split())[:60]}")
@@ -1436,9 +1489,10 @@ def specs_do_rev(rev, arvore=False):
     return sha_rev, nomes
 
 
-def ids_repetidos(conferidas, nomes, lido):
+def ids_repetidos(conferidas, nomes, lido, juntas):
     """`<spec>: id de mutante repetido: <id> (também em <outra>)` de cada spec conferida que repete o id (com a caixa)
-    de outra spec do mesmo pedido: a rodada é uma por pedido e recusa o repetido (rc 2), que só aparecia no QA ou no CI.
+    de outra spec do mesmo pedido que roda junto com ela (a rodada recusa o repetido, rc 2): a de `juntas` (as do diff) ou
+    outra parte da mesma spec (`nome_sem_parte`). As que não rodam juntas podem repetir (I2312-0886).
     As specs de `nomes` fora das conferidas só entram na comparação; a ilegível ou inválida fica de fora."""
     todas = dict(conferidas)
     for nome in filter(SPEC_DO_DIFF.fullmatch, sorted(set(nomes) - set(conferidas))):
@@ -1454,7 +1508,8 @@ def ids_repetidos(conferidas, nomes, lido):
             donos.setdefault((pedido_da_spec(todas[nome]["pedido"], nome), m["id"]), []).append(nome)
     return [f"{spec}: id de mutante repetido: {m['id']} (também em {outras[0]})" for spec, dados in conferidas.items()
             for m in dados["mutantes"]
-            if (outras := [n for n in donos[(pedido_da_spec(dados["pedido"], spec), m["id"])] if n != spec])]
+            if (outras := [n for n in donos[(pedido_da_spec(dados["pedido"], spec), m["id"])]
+                         if n != spec and (n in juntas or nome_sem_parte(n) == nome_sem_parte(spec))])]
 
 
 def conferir(base, rev, todas=False, arvore=False, trecho=None):
@@ -1497,7 +1552,7 @@ def conferir(base, rev, todas=False, arvore=False, trecho=None):
         if conferidas and not todas:  # o --base compara as specs do diff com as do rev (ou da árvore), fora do diff
             nomes = specs_na_arvore() if arvore else git("ls-tree", "-z", "--name-only", sha_rev, "--", "tests/mutantes/").split("\0")
         proprias = {n: d for n, d in conferidas.items() if n in nomes_do_modo or n in do_trecho}  # sem as do arquivo tocado
-        saida += ids_repetidos(proprias, nomes, lido)
+        saida += ids_repetidos(proprias, nomes, lido, () if todas else proprias)
     except (RuntimeError, ValueError, OSError) as erro:
         print(f"forge-mutante: {sem_controle(str(erro))}", file=sys.stderr)
         return 2
