@@ -23,8 +23,8 @@ class BriefSemBash(unittest.TestCase):
     def setUp(self):
         self.tmp = Path(tempfile.mkdtemp(prefix="forge-sem-bash-")).resolve()
         self.addCleanup(shutil.rmtree, self.tmp, True)
-        env = sem_manutencao({"PATH": "/usr/bin:/bin", "HOME": str(self.tmp), "GIT_CONFIG_NOSYSTEM": "1"})
-        subprocess.run(["git", "init", "-q", "-b", "develop", str(self.tmp)], check=True, env=env, timeout=60)
+        self.env = sem_manutencao({"PATH": "/usr/bin:/bin", "HOME": str(self.tmp), "GIT_CONFIG_NOSYSTEM": "1"})
+        subprocess.run(["git", "init", "-q", "-b", "develop", str(self.tmp)], check=True, env=self.env, timeout=60)
         (self.tmp / "docs" / "pedidos").mkdir(parents=True)
         (self.tmp / "docs" / "pedidos" / "exemplo.md").write_text(PEDIDO, encoding="utf-8")
         sem_host = mock.patch.object(fc, "RAIZES_DE_BRIEF", ())
@@ -50,6 +50,47 @@ class BriefSemBash(unittest.TestCase):
         self.assertIn("- PQ-N (arquivo): `test -e <caminho>`", "\n".join(provas))
         self.assertTrue(any(p.startswith("- PQ-N (cmd): `<comando>`") for p in provas))
         self.assertTrue(any(p.startswith(f"- PQ-N (push): `git ls-remote origin refs/heads/{BRANCH}`") for p in provas))
+
+    def montar(self, destino, etapa, branch=BRANCH):
+        with redirect_stderr(io.StringIO()):
+            return fc.montar_brief(self.tmp, "exemplo", destino, branch, "develop", etapa)
+
+    def test_etapa_de_comando_nao_vai_a_papel_sem_bash(self):
+        """BRIEF-PAPEL-SEM-BASH (v052 E900.1243): parecer, PR e merge rodam git, forge-check ou envio."""
+        for etapa in ("review", "seguranca", "qa", "pr", "merge-integracao", "pedido-de-merge-ao-dono"):
+            with self.subTest(etapa=etapa):
+                texto, rc, erros = self.montar("forge:software-architect", etapa)
+                self.assertEqual((texto, rc), (None, 1))
+                self.assertIn(f"forge:software-architect não tem Bash em `tools:` e a etapa {etapa} roda git", "\n".join(erros))
+        self.assertEqual(self.montar("forge:tech-lead", "review")[1:], (0, []), "com Bash, o parecer segue")
+
+    def test_codigo_a_papel_sem_bash_diz_quem_roda_os_comandos(self):
+        texto, rc, erros = self.montar("forge:software-architect", "codigo")
+        self.assertEqual(rc, 0, erros)
+        self.assertIn(f"## Ler\n{fc.LINHA_SEM_BASH}\n", texto)
+        self.assertNotIn(f"## {fc.SECAO_DAS_FORMAS}", texto)
+        texto, rc, erros = self.montar("forge:node-backend", "codigo")
+        self.assertEqual(rc, 0, erros)
+        self.assertNotIn(fc.LINHA_SEM_BASH, texto)
+        self.assertIn(f"## {fc.SECAO_DAS_FORMAS}", texto)
+
+    def test_o_brief_traz_a_folga_do_arquivo_citado_medida_no_commit_da_base(self):
+        """BRIEF-SEM-PR-PROVA-PENDENTE: a folga sai do commit do Base-sha, não da árvore de quem gera (que pode estar atrasada)."""
+        git = lambda *a: subprocess.run(["git", "-C", str(self.tmp), "-c", "user.name=t", "-c", "user.email=t@example.com", *a],  # noqa: E731
+                                        check=True, env=self.env, capture_output=True, timeout=60)
+        for rel, texto in (("tests/fixtures/metricas-texto.json", '{"agents/x.md": {"caracteres": 10}}'), ("agents/x.md", "ação\n")):
+            (self.tmp / rel).parent.mkdir(parents=True, exist_ok=True)
+            (self.tmp / rel).write_text(texto, encoding="utf-8")
+        pedido = self.tmp / "docs" / "pedidos" / "exemplo.md"
+        pedido.write_text(PEDIDO.replace("implementação do recurso X.", "implementação em agents/x.md."), encoding="utf-8")
+        git("add", "tests", "agents")
+        git("commit", "-q", "-m", "base")
+        git("update-ref", "refs/remotes/origin/develop", "HEAD")
+        (self.tmp / "agents" / "x.md").write_text("mudado fora do commit", encoding="utf-8")
+        texto, rc, erros = self.montar("forge:node-backend", "codigo", None)
+        self.assertEqual(rc, 0, erros)
+        decisoes = texto[texto.index("## Decisões e restrições"):texto.index("## Fora do escopo")]
+        self.assertIn("\n- folga do teto (na Base-sha): agents/x.md: cabem 5 caracteres\n", decisoes)
 
     def test_quem_tem_bash_pelo_tools_do_agente(self):
         self.assertTrue(fc.destino_sem_bash("forge:software-architect"))
