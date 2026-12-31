@@ -3,74 +3,58 @@ tipo: qa
 contrato: 1
 pedido: v052
 branch: melhoria/v052-rascunho-primeiro-commit
-commit: 8c982feae25cd3fcf336aeffd376fa6a709dd5a5
-parecer: reprovado
-escopo: completo
+commit: 1196342f4439b3ff9a2cfc7cdb5626fa091cd052
+parecer: aprovado
+escopo: incremental
 bugs_criticos: 0
-bugs_altos: 3
-bugs_medios: 1
-bugs_baixos: 2
+bugs_altos: 0
+bugs_medios: 0
+bugs_baixos: 1
 data: 2026-12-30
 ---
-# QA: v052, PR 2033 (PR em rascunho no primeiro commit, E900.1318)
+# QA: v052, PR 2033 (PR em rascunho no primeiro commit, volta 1, E900.1336)
 
-Reprovado: o CI do head está vermelho por três defeitos do diff. O uso da ferramenta funciona nos caminhos pedidos.
+Aprovado no que mudou desde 8c982feae: A1, A2, A3, A4 e A6 fecharam. A5 segue aberto, de fora por decisão, e vai às ideias.
 
-afrouxamento real: não. A abertura deixa de esperar mutantes e catraca, mas o PR segue em rascunho e o CI roda os dois antes do merge.
+afrouxamento real: não. A abertura deixa de esperar mutantes e catraca, e o risco fica contido porque o PR segue em rascunho e o CI roda os dois antes do merge; o delta só acrescenta recusas.
 
-CI lido no head 8c982feae25cd3fcf336aeffd376fa6a709dd5a5: `bateria` e as partes 2, 3 e 6 da suíte vermelhas; mutação das specs do diff, `catraca` e as demais partes verdes. Sem linha `ci:`.
+- ci: 1196342f4439b3ff9a2cfc7cdb5626fa091cd052 verde
+
+`gh pr checks 2033` no head: as 10 partes da suíte, a mutação das specs do diff, a instalação e a `catraca` em `pass`; só `bateria (espera parecer)` pendente, à espera do parecer.
+
+Os testes e as sondas rodaram em ed4382ea. O head revisado é o merge da develop 09edac6e sobre ele, sem conflito: o patch-id do diff contra a develop, fora das pastas de parecer, é o mesmo antes e depois (e24152a8). Os testes não foram refeitos.
 
 ## Achados
 
-- A1 (bloqueante) agents/tech-lead.md:17 · A cláusula `em templates/projeto/docs/reviews/_modelo.md` foi encurtada; tests.test_modelos_citados cai em 2 testes (CI, parte 2; reproduzido).
-- A2 (bloqueante) agents/tech-lead.md:26 · A frase `Antes do push` sumiu; tests.test_forge.VerificadoresDoAutor cai (CI, parte 3).
-- A3 (bloqueante) tests/test_abrir_pr_primeiro_commit.py:20 · `git` com `env=self.env` sem o ponto único; tests.test_ambiente_git cai (CI, parte 6; reproduzido).
-- A4 (recomendado) bin/forge-abrir-pr:329 · O sha da marca é lido depois das conferências: commit com push durante o `--revisao` sai como `pronto no head` sem ter sido conferido (reproduzido).
-- A5 (recomendado) bin/forge-abrir-pr:64 · Linha do autor que começa com `Revisão: ainda não` ou `Revisão: pronto no head`, em qualquer ponto do corpo, é apagada (reproduzido).
-- A6 (recomendado) bin/forge-abrir-pr:462 · Só o `--primeiro-commit` chama o `gh` com `GITHUB_TOKEN`; os outros modos o retiram antes (reproduzido com `gh` falso).
-
-## Correção mínima (dono: autor da branch)
-
-Provada em cópia descartável: os três vermelhos somem e `test_orcamento_instrucao` segue verde.
-
-- A1: trocar ` (no Forge, sob ...)` pela redação da base, `; no repositório do próprio Forge, em ...`.
-- A2: `**Antes do push do `--revisao`, o autor roda**`.
-- Teto de caracteres do `tech-lead` (8615): restaurar a cláusula estoura. Couberam, com 8613, estes cortes: `(decisão do dono M8, 2026-10-24)` para `(M8)`; `que passa no teste do próprio módulo` para `com o teste do módulo verde`; `tudo conferido` para `conferido`; tirar `no head` de `gh pr ready só com pareceres aprovados no head`.
-- A3: `env=sem_manutencao(self.env)` e o `from ambiente_git import sem_manutencao`.
-- A4 (cartão, ou na mesma volta): guardar o head antes das conferências e recusar se mudou até a publicação.
-- A5: ancorar a expressão só no topo do corpo (`\A`, sem `re.M`).
-- A6: retirar o `GITHUB_TOKEN` antes do desvio do `--primeiro-commit`.
+- A5 (recomendado) bin/forge-abrir-pr:64 · Linha do autor que começa com `Revisão: ainda não` ou `Revisão: pronto no head`, em qualquer ponto do corpo, é apagada (código igual ao da rodada anterior, onde foi reproduzido).
 
 ## Critério → teste → resultado
 
 | Critério | Teste | Fronteira protegida | Resultado |
 |---|---|---|---|
-| Caminho inteiro, corpo certo a cada passo | CT-01 | commits novos entre os passos | passou |
-| Commit depois de `pronto` | CT-02 | marca de head antigo | passou com ressalva; A4 |
-| `--revisao` com conferência vermelha | CT-03 | spec desatualizada | passou |
-| `--primeiro-commit` repetido ou com PR aberto | CT-04 | PR existente | passou |
-| Sem as opções, como antes | CT-05 | n/a | passou |
+| Nenhuma conferência some (A1 a A3) | `test_modelos_citados`, `test_forge.VerificadoresDoAutor`, `test_ambiente_git`, `test_orcamento_instrucao` | teto de instrução | passou (54 testes) |
+| Head que muda no meio é recusado (A4) | S1 a S3 e o teste novo | commit no `ls-remote`, no `merge-tree` e sem push | passou |
+| Só PR aberto é editado | S4 e `test_revisao_so_edita_pr_aberto` | MERGED, CLOSED, resposta vazia | passou |
+| `gh` sem GITHUB_TOKEN nos dois modos (A6) | S4 e `test_o_gh_nao_recebe_o_github_token` | os dois modos | passou |
 | Texto do autor preservado | CT-06 | linha que imita a marca | falhou; A5 |
-| Nenhuma conferência some | CT-07 | suíte do CI | falhou; A1 a A3 |
 
 ## Cenários e resultado real
 
-Repositório local com `origin` próprio e `gh` falso que guarda o estado do PR.
+Repositório local com `origin` próprio e `gh` falso; nenhum PR de verdade foi aberto ou editado.
 
-- CT-01: o rascunho nasce com `Revisão: ainda não`; depois de outro commit, o `--revisao` troca para `pronto no head <sha>` e a lista de arquivos ganha o novo. As seções do autor seguem iguais.
-- CT-02: a ferramenta não percebe sozinha um commit novo. A marca fica com o sha antigo, e só quem compara com o head do PR vê; rodar `--revisao` de novo confere e atualiza.
-- CT-03: rc=1 com a linha `mutante:`, sem chamar o `gh`; o corpo não muda. A marca de um head anterior continua lá, com o sha dele.
-- CT-04: o `gh pr create` falha, rc=1, e o corpo fica intacto.
-- CT-05: mesma chamada `pr create --draft` e corpo sem linha `Revisão:`.
-- Texto posto direto no PR: o `--revisao` troca o corpo inteiro pelo das seções passadas, como a ajuda declara.
+- S1 e S2: commit com push durante o `--revisao`: rc=1 com `head: era ... e agora é ...`, sem chamar o `gh`.
+- S3: commit sem push durante o `--revisao`: rc=1 com `remoto:` e `head:`, sem chamar o `gh`.
+- S4: com PR mesclado, o `--revisao` só faz o `pr view`, rc=1, sem `pr edit`; o `gh` não recebe o token em nenhum dos modos.
 
-Testes: `tests.test_abrir_pr_primeiro_commit`, 7 verdes. `forge-mutante --cobertura --base 01d3db6d1c4901a9d2d702d1fcd9833e11b581e0` lista as guardas do diff como cobertas; a prova dos mutantes é o job de mutação do CI, verde.
+`tests.test_abrir_pr_primeiro_commit`: 10 verdes. `forge-mutante --cobertura --base 8c982feae25cd3fcf336aeffd376fa6a709dd5a5` lista as guardas do delta como cobertas pela spec de `tests/mutantes/v052-rascunho-primeiro-commit.json`; a prova dos mutantes é o job de mutação do CI, verde em 1196342f.
 
-Vermelho antes do verde:
+Vermelho antes do verde, sobre o delta:
 
 ```
-vermelho: base=01d3db6d1c49 head=8c982feae25c módulos=test_abrir_pr_primeiro_commit (restrito por --modulos)
-contagem: não prova (passa na base)=1; prova (asserção)=6
+vermelho: base=8c982feae25c head=ed4382eaf1fe módulos=test_abrir_pr_primeiro_commit (restrito por --modulos)
+test_o_gh_nao_recebe_o_github_token · H=ok · B=falha · prova (asserção)
+test_revisao_recusa_o_head_que_mudou_durante_a_conferencia · H=ok · B=falha · prova (asserção)
+test_revisao_so_edita_pr_aberto · H=ok · B=falha · prova (asserção)
+test_revisao_verde_troca_o_corpo_do_pr_e_diz_o_head · H=ok · B=falha · prova (asserção)
+contagem: não prova (passa na base)=6; prova (asserção)=4
 ```
-
-O que não prova é o de erro de uso com as duas opções juntas, que na base também sai com 2.
