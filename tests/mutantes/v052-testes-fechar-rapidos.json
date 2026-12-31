@@ -127,8 +127,8 @@
       "id": "M13",
       "guarda": "apoio: variável ausente vira caminho que não se lê",
       "arquivo": "tests/apoio_forge_fechar_rapido.py",
-      "de": "for a in arquivos if a]",
-      "para": "for a in arquivos]",
+      "de": "if a]",
+      "para": "if True]",
       "testes": [
         "tests.test_apoio_forge_fechar_rapido.CopiarModelo.test_monta_uma_vez_e_cada_copia_tem_o_seu_remoto"
       ]
@@ -140,7 +140,7 @@
       "de": "if c.is_file() else",
       "para": "if True else",
       "testes": [
-        "tests.test_apoio_forge_fechar_rapido.CopiarModelo.test_monta_uma_vez_e_cada_copia_tem_o_seu_remoto"
+        "tests.test_apoio_forge_fechar_rapido.CopiarModelo.test_config_global_que_nao_existe_nao_quebra_o_retrato"
       ]
     }
   ]

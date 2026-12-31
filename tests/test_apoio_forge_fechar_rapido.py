@@ -133,6 +133,12 @@ class CopiarModelo(unittest.TestCase):
         self.assertEqual(montar_de("config", "[core]\n\tautocrlf = false\n", falso), 2)
         self.assertEqual(montar_de("git", "", falso + "# outro\n"), 3)
 
+    def test_config_global_que_nao_existe_nao_quebra_o_retrato(self):
+        um = self.falso("um")
+        um.env = sem_manutencao(dict(self.env, GIT_CONFIG_GLOBAL=str(um.tmp / "nao-existe")))
+        apoio.copiar_modelo("k", um, self.montar)
+        self.assertEqual(self.montagens, 1)
+
     def test_metodo_git_trocado_monta_outro_modelo(self):
         um, dois, tres = self.falso("um"), self.falso("dois"), self.falso("tres")
         um.git = dois.git = self.git
