@@ -79,6 +79,49 @@ class PastaDaConfiguracao(unittest.TestCase):
             with self.subTest(alvo=alvo.name, valor=str(valor)):
                 self.libera(self.write(alvo, valor))
 
+    def test_o_arquivo_de_configuracao_de_dentro_da_pasta_apontada_recusa(self):
+        """E900.1541: com a variável, o `~/.claude.json` em uso é o de dentro da pasta apontada; o do home segue protegido."""
+        link = self.tmp / "atalho"
+        link.symlink_to(self.config)
+        dentro = self.config / ".claude.json"
+        for alvo, valor in ((dentro, self.config), (dentro, link), (link / ".claude.json", self.config),
+                            (self.home / ".claude.json", self.config), (self.home / ".claude.json", None)):
+            with self.subTest(alvo=str(alvo), valor=str(valor)):
+                self.recusa(self.write(alvo, valor), "~/.claude.json")
+        with self.subTest(ferramenta="Edit"):
+            self.recusa(self.rodar("Edit", {"file_path": str(dentro), "old_string": "a", "new_string": "b"}, self.config),
+                        "~/.claude.json")
+        for comando in (f"printf x > {dentro}", 'printf x > "$CLAUDE_CONFIG_DIR/.claude.json"', f"rm -f {dentro}",
+                        f"mv a.json {dentro}", "sed -i s/a/b/ ${CLAUDE_CONFIG_DIR}/.claude.json", f"ln {dentro} b.json",
+                        'cd "$CLAUDE_CONFIG_DIR" && printf x > .claude.json',
+                        f"python3 -c \"open('{dentro}', 'w').write('x')\""):
+            with self.subTest(comando=comando):
+                self.recusa(self.bash(comando, self.config), "~/.claude.json")
+
+    def test_o_arquivo_de_mesmo_nome_fora_da_pasta_apontada_segue_livre(self):
+        for alvo, valor in ((self.config / ".claude.json", None), (self.config / ".claude.json", "cfg"),
+                            (self.config / "sub" / ".claude.json", self.config), (self.proj / ".claude.json", self.config),
+                            (self.config / ".claude.json.md", self.config)):
+            with self.subTest(alvo=str(alvo), valor=str(valor)):
+                self.libera(self.write(alvo, valor))
+        self.libera(self.bash(f"cat {self.config}/.claude.json", self.config))
+
+    def test_sem_a_variavel_a_pasta_apontada_nao_soma_passo_por_regra(self):
+        """E900.1541 (custo do corpus): sem pasta apontada, nenhuma chamada a `na_config` nem a `pela_config`; com ela, a
+        variável é lida uma vez por montagem dos termos, e não uma por regra."""
+        pol = conformidade.politica()
+        with mock.patch.object(conformidade, "na_config", side_effect=AssertionError("passo por regra")), \
+                mock.patch.object(conformidade.Guarda, "pela_config", side_effect=AssertionError("passo por alvo")), \
+                mock.patch.dict(os.environ, {"HOME": str(self.home), "CLAUDE_CONFIG_DIR": ""}):
+            guarda = conformidade.Guarda(mock.Mock(raiz=self.proj, cwd=lambda: self.proj), pol, "dev")
+            self.assertTrue(conformidade.termos_da_politica(pol).search("~/.claude/settings.json"))
+            guarda.checar_texto("open('notas.md', 'w').write('x')")
+            self.assertEqual(guarda.alvos_da_escrita("notas.md", self.proj), [self.proj / "notas.md"])
+            guarda.link_em_protegido(["a.md", "b.md"], self.proj)
+        with mock.patch.object(conformidade, "pastas_da_config", return_value=(str(self.config),)) as leitura:
+            conformidade.termos_da_politica(pol)
+        self.assertEqual(leitura.call_count, 1)
+
     def test_pelo_link_e_pela_pasta_que_ainda_nao_existe_recusa(self):
         link = self.tmp / "atalho"
         link.symlink_to(self.config)

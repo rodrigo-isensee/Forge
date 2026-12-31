@@ -86,8 +86,8 @@
       "id": "TR22",
       "guarda": "o texto do programa conhece a pasta",
       "arquivo": "hooks/conformidade.py",
-      "de": "(e[\"caminho\"], *na_config(e[\"caminho\"], self.config))]:",
-      "para": "(e[\"caminho\"],)]:",
+      "de": "        if self.config:  # TRANSCRITO: os mesmos caminhos, na pasta apontada\n",
+      "para": "        if False:  # TRANSCRITO: os mesmos caminhos, na pasta apontada\n",
       "testes": [
         "tests.test_conformidade_transcrito.PastaDaConfiguracao.test_programa_com_o_caminho_em_literal_recusa"
       ]
@@ -96,10 +96,50 @@
       "id": "TR23",
       "guarda": "o marcador do erro interno conhece a pasta",
       "arquivo": "hooks/conformidade.py",
-      "de": "        variantes += na_config(caminho, pastas_da_config())\n",
-      "para": "",
+      "de": "        if apontadas:\n",
+      "para": "        if False:\n",
       "testes": [
         "tests.test_conformidade_transcrito.PastaDaConfiguracao.test_marcador_do_erro_interno_conhece_a_pasta_apontada"
+      ]
+    },
+    {
+      "id": "TR27",
+      "guarda": "sem a pasta, os termos não a procuram",
+      "arquivo": "hooks/conformidade.py",
+      "de": "        if apontadas:\n",
+      "para": "        if True:\n",
+      "testes": [
+        "tests.test_conformidade_transcrito.PastaDaConfiguracao.test_sem_a_variavel_a_pasta_apontada_nao_soma_passo_por_regra"
+      ]
+    },
+    {
+      "id": "TR28",
+      "guarda": "a pasta apontada é lida uma vez, fora do laço",
+      "arquivo": "hooks/conformidade.py",
+      "de": "            variantes += na_config(caminho, apontadas)\n",
+      "para": "            variantes += na_config(caminho, pastas_da_config())\n",
+      "testes": [
+        "tests.test_conformidade_transcrito.PastaDaConfiguracao.test_sem_a_variavel_a_pasta_apontada_nao_soma_passo_por_regra"
+      ]
+    },
+    {
+      "id": "TR29",
+      "guarda": "sem a pasta, o texto do programa não a procura",
+      "arquivo": "hooks/conformidade.py",
+      "de": "        if self.config:  # TRANSCRITO: os mesmos caminhos, na pasta apontada\n",
+      "para": "        if True:  # TRANSCRITO: os mesmos caminhos, na pasta apontada\n",
+      "testes": [
+        "tests.test_conformidade_transcrito.PastaDaConfiguracao.test_sem_a_variavel_a_pasta_apontada_nao_soma_passo_por_regra"
+      ]
+    },
+    {
+      "id": "TR30",
+      "guarda": "o ~/.claude.json vai à pasta apontada",
+      "arquivo": "hooks/conformidade.py",
+      "de": "    if caminho == CONFIG_DO_HOME:\n",
+      "para": "    if False:\n",
+      "testes": [
+        "tests.test_conformidade_transcrito.PastaDaConfiguracao.test_o_arquivo_de_configuracao_de_dentro_da_pasta_apontada_recusa"
       ]
     }
   ]
