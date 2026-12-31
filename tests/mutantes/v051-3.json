@@ -5,7 +5,7 @@
     {
       "id": "M12",
       "guarda": "E2.2 o arquivo seguinte nunca sobrescreve nem acrescenta ao anterior",
-      "arquivo": "bin/forge-check",
+      "arquivo": "bin/forge_check_provas.py",
       "de": "        while os.path.lexists(pasta / f\"{arq.stem}-historico-{n}.md\"):",
       "para": "        while False:",
       "testes": [
@@ -15,7 +15,7 @@
     {
       "id": "M13",
       "guarda": "E2.2 pedido sem ## Histórico nada muda",
-      "arquivo": "bin/forge-check",
+      "arquivo": "bin/forge_check_provas.py",
       "de": "        if inicio is None:\n            return [f\"arquivar-historico:",
       "para": "        if False:\n            return [f\"arquivar-historico:",
       "testes": [
@@ -25,7 +25,7 @@
     {
       "id": "M14",
       "guarda": "E2.2 pedido ausente ou por caminho recusa",
-      "arquivo": "bin/forge-check",
+      "arquivo": "bin/forge_check_provas.py",
       "de": "    if arq is None or arq.is_symlink():  # o `pedido_para_anotar`",
       "para": "    if False or arq.is_symlink():  # o `pedido_para_anotar`",
       "testes": [
@@ -35,7 +35,7 @@
     {
       "id": "M15",
       "guarda": "E2.2 o título `## Histórico` abre a seção",
-      "arquivo": "bin/forge-check",
+      "arquivo": "bin/forge_check_provas.py",
       "de": "re.fullmatch(r\"##\\s+Histórico\\s*\", l)), None)\n        if inicio is None:\n            return [f\"arquivar-historico:",
       "para": "re.fullmatch(r\"##\\s+Histórico\\s*x\", l)), None)\n        if inicio is None:\n            return [f\"arquivar-historico:",
       "testes": [
@@ -45,7 +45,7 @@
     {
       "id": "M16",
       "guarda": "E2.2 a seção seguinte fecha o Histórico (nada fora dele sai)",
-      "arquivo": "bin/forge-check",
+      "arquivo": "bin/forge_check_provas.py",
       "de": "if re.match(r\"#{1,2}\\s\", linhas[i])), len(linhas))\n        saem",
       "para": "if re.match(r\"#{1,2}\\sx\", linhas[i])), len(linhas))\n        saem",
       "testes": [
@@ -55,9 +55,9 @@
     {
       "id": "M17",
       "guarda": "E2.2 só a linha com marca de data sai",
-      "arquivo": "bin/forge-check",
-      "de": "if (m := MARCA_DO_HISTORICO.match(linhas[i]))\n",
-      "para": "if ((m := MARCA_DO_HISTORICO.match(linhas[i])) or True)\n",
+      "arquivo": "bin/forge_check_provas.py",
+      "de": "if (m := fc.MARCA_DO_HISTORICO.match(linhas[i]))\n",
+      "para": "if ((m := fc.MARCA_DO_HISTORICO.match(linhas[i])) or True)\n",
       "testes": [
         "tests.test_arquivar_historico.ArquivarHistorico.test_move_as_fechadas_e_deixa_protegidas_posteriores_e_referencia"
       ]
@@ -65,7 +65,7 @@
     {
       "id": "M18",
       "guarda": "E2.2 o pedido perde só as linhas movidas",
-      "arquivo": "bin/forge-check",
+      "arquivo": "bin/forge_check_provas.py",
       "de": "resto = [l for i, l in enumerate(linhas) if i not in fora]\n        resto.insert(inicio + 1, f\"Arquivo:",
       "para": "resto = [l for i, l in enumerate(linhas) if i in fora]\n        resto.insert(inicio + 1, f\"Arquivo:",
       "testes": [
