@@ -3182,6 +3182,29 @@ exigir_pareceres() {
     grep -qx "$c" <<<"$aprovados" || die "${1%%:*}: o $c publicado não está aprovado pela conta $dona (RB3); nada foi mesclado (vai ao merge manual)"
   done
 }
+# exigir_protecao (--disparo, RB10, v052 E900.1446): o servidor confirma, logo antes do merge, que a $alvo segue protegida. Lê as regras que valem para ela,
+# cada ruleset que as traz e o aplicativo de cada check do head. Para se: um dos CHECKS_EXIGIDOS não é exigido lá; um ruleset tem quem passe por cima
+# (bypass_actors) ou não mostra a lista (o GitHub só a dá a quem pode escrever no ruleset); um exigido não fixa o aplicativo (integration_id), tem execução
+# de outro aplicativo ou não está verde na mais recente. Página cheia é leitura incompleta. Só lê, e só no --disparo: a junção à mão não passa aqui.
+exigir_protecao() {
+  local api="repos/{owner}/{repo}" nao="nada foi mesclado (vai ao merge manual)" regras rodadas id n par app nome lido
+  regras="$(ler "$gh" api "$api/rules/branches/$alvo?per_page=100" --jq 'if length >= 100 then error("página cheia") else .[] end | ["ruleset", .ruleset_id], (select(.type == "required_status_checks") | .parameters.required_status_checks[] | ["check", (.integration_id // "nenhum"), .context]) | @tsv')" \
+    || die "parou no passo 6: não li inteiras as regras da $alvo no servidor (RB10); $nao"
+  for par in "${CHECKS_EXIGIDOS[@]}"; do
+    awk -F'\t' -v n="${par#*/}" '$3 == n {f = 1} END {exit !f}' <<<"$regras" || die "parou no passo 6: o servidor não exige o check ${par#*/} na $alvo (RB10); $nao"
+  done
+  while IFS= read -r id; do
+    n="$(ler "$gh" api "$api/rulesets/$id" --jq 'if (.bypass_actors | type) == "array" then (.bypass_actors | length) else "ausente" end')" || die "parou no passo 6: não li o ruleset $id da $alvo (RB10); $nao"
+    [ "$n" != ausente ] || die "parou no passo 6: o ruleset $id veio sem bypass_actors, leitura incompleta (RB10): falta à credencial do gh a permissão de escrita em Administration do repositório; $nao"
+    [ "$n" = 0 ] || die "parou no passo 6: há quem passe por cima do ruleset $id da $alvo (bypass_actors: ${n:-não lido}; RB10); $nao"
+  done < <(awk -F'\t' '$1 == "ruleset" {print $2}' <<<"$regras" | LC_ALL=C sort -u)
+  rodadas="$(ler "$gh" api "$api/commits/$remoto_sha/check-runs?filter=latest&per_page=100" --jq 'if .total_count != (.check_runs | length) then error("incompleta") else .check_runs[] end | [.name, .id, .status, (.conclusion // "-"), (.app.id // "-")] | @tsv')" \
+    || die "parou no passo 6: não li inteiros os aplicativos dos checks do head (RB10); $nao"
+  while IFS=$'\t' read -r _ app nome; do
+    lido="$(awk -F'\t' -v n="$nome" -v a="$app" '$1 != n {next} $5 != a {fora = "execução do aplicativo " $5} $4 != "skipped" && $2 + 0 > id {id = $2 + 0; e = $3 "/" $4} END {print (fora ? fora : e)}' <<<"$rodadas")"
+    [ "$lido" = completed/success ] || die "parou no passo 6: o check $nome não está verde só pelo aplicativo que o servidor exige ($app; lido: ${lido:-ausente}; RB10); $nao"
+  done < <(awk -F'\t' '$1 == "check"' <<<"$regras")
+}
 # reler_no_merge (--disparo, RB3, v049 E1.2717): logo antes do merge do passo 6, relê o que decidiu a elegibilidade e para sem merge se algo mudou:
 # rodada do head em qualquer status diferente de completed (CA6: um unlabeled enfileirado; waiting, pending e requested também), PR que voltou a rascunho, citação afrouxa-regra no título, no rótulo ou em item marcado do corpo (o
 # rótulo pedido e depois tirado), rodada mais nova terminada sem sucesso, $alvo que andou desde o 2b (o arquivo em comum e o CI dela só valem para a base
@@ -3203,6 +3226,7 @@ reler_no_merge() {
     && ! printf '%s\n' "$texto" | tail -n +2 | grep -qiE '^[[:space:]]*([-*+]|[0-9]+[.)])[[:space:]]+\[x\].*afrouxa-regra'; }; then
     die "parou no passo 6: no instante do merge o PR #$pr_n cita ou pede afrouxa-regra (título, rótulo ou item marcado); vai ao merge manual do dono (RB3); nada foi mesclado"
   fi
+  exigir_protecao
   [ "$(remoto_exato "$alvo")" = "$base_2b" ] || die "parou no passo 6: a $alvo andou desde o passo 2b (ou não a reli); nada foi mesclado; rode de novo"
   exigir_pareceres "parou no passo 6: não reli os pareceres publicados"
   exigir_ligada 6  # o dono desliga no meio da espera e a junção em curso para
