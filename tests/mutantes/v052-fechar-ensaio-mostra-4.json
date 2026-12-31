@@ -1,0 +1,54 @@
+{
+  "pedido": "v052-fechar-ensaio-mostra-4",
+  "executor": "unittest",
+  "mutantes": [
+    {
+      "id": "EM-M48",
+      "guarda": "motivo: entrada mexida há menos de 2 dias",
+      "arquivo": "bin/forge-fechar",
+      "de": "  porque=\"mudou há menos de 2 dias, ou não se lê inteira\"\n",
+      "para": "",
+      "testes": ["tests.test_fechar_ensaio_mostra.LimparMostra.test_lista_as_copias_e_avisa_da_faxina_em_outras_branches"]
+    },
+    {
+      "id": "EM-M49",
+      "guarda": "motivo: solta com repositório dentro",
+      "arquivo": "bin/forge-fechar",
+      "de": "    porque=\"solta com repositório dentro\"\n",
+      "para": "",
+      "testes": ["tests.test_fechar_ensaio_mostra.LimparMostra.test_lista_as_copias_e_avisa_da_faxina_em_outras_branches"]
+    },
+    {
+      "id": "EM-M50",
+      "guarda": "motivo: worktree, repositório que roda ou outro origin",
+      "arquivo": "bin/forge-fechar",
+      "de": "  porque=\"é worktree, é o repositório que roda, tem outro origin ou não li as branches do servidor\"\n",
+      "para": "",
+      "testes": ["tests.test_fechar_ensaio_mostra.LimparMostra.test_lista_as_copias_e_avisa_da_faxina_em_outras_branches"]
+    },
+    {
+      "id": "EM-M51",
+      "guarda": "motivo: branch viva e não mesclada",
+      "arquivo": "bin/forge-fechar",
+      "de": "  porque=\"a branch ${br#refs/heads/} ainda está no servidor (ou o HEAD é destacado) e o commit não foi mesclado\"\n",
+      "para": "",
+      "testes": ["tests.test_fechar_ensaio_mostra.LimparMostra.test_lista_as_copias_e_avisa_da_faxina_em_outras_branches"]
+    },
+    {
+      "id": "EM-M52",
+      "guarda": "motivo: trabalho fora do servidor",
+      "arquivo": "bin/forge-fechar",
+      "de": "  porque=\"tem trabalho fora do servidor (mudança, arquivo ignorado, stash, commit), worktree ligada ou algo que o git não lê\"\n",
+      "para": "",
+      "testes": ["tests.test_fechar_ensaio_mostra.LimparMostra.test_lista_as_copias_e_avisa_da_faxina_em_outras_branches"]
+    },
+    {
+      "id": "EM-M53",
+      "guarda": "motivo: a lixeira das cópias",
+      "arquivo": "bin/forge-fechar",
+      "de": "    porque=\"é a lixeira das cópias\"\n",
+      "para": "    porque=\"\"\n",
+      "testes": ["tests.test_fechar_ensaio_mostra.LimparMostra.test_lista_as_copias_e_avisa_da_faxina_em_outras_branches"]
+    }
+  ]
+}
