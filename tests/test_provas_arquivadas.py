@@ -45,7 +45,7 @@ SEM_PROVA = {
     "bin/forge-status:linhas",
     "bin/forge_erros.py:erros_dos_pedidos",  # já lê a pasta arquivo/ por conta própria: pelas partes, contaria em dobro
     # escrevem no pedido, ou comparam o arquivo com o que vai ser escrito nele
-    "bin/forge-adotar:registrar_pedido", "bin/forge-check:anotar_no_pedido", "bin/forge-check:cmd_arquivar_historico",
+    "bin/forge-adotar:registrar_pedido", "bin/forge-check:anotar_no_pedido", "bin/forge_check_provas.py:cmd_arquivar_historico",
     # citam a pasta dos pedidos e abrem outro arquivo
     "bin/forge-check:cmd_transcricao_custo", "bin/forge_patch.py:preparar", "bin/forge_voltas.py:cmd_voltas", "bin/forge_dono.py:cmd_fala",
 }

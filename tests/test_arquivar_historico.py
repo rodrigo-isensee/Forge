@@ -14,9 +14,11 @@ from unittest import mock
 sys.path.insert(0, str(Path(__file__).resolve().parent))  # tests/ no caminho também no modo `tests.<módulo>`
 from apoio_carregar import carregar  # noqa: E402
 
+COBRE = ("bin/forge-check", "bin/forge_check_provas.py", "bin/forge_erros.py")
 RAIZ = Path(__file__).resolve().parent.parent
 fc = carregar("forge_check_arquivar_historico", RAIZ / "bin" / "forge-check")
 fe = fc.modulo_do_bin("forge_erros")
+provas = fc.modulo_do_bin("forge_check_provas")  # onde o comando mora (v052 E900.1473)
 
 SELO = "- 2026-01-01 09:05: brief selado docs/briefs/exemplo-dev-1.md " + "a" * 64
 ERRO_VELHO = "- 2026-01-01 09:10: ERRO-JARVIS: forma: brief sem a marca. Prevenção: conferir antes."
@@ -72,7 +74,7 @@ class ArquivarHistorico(unittest.TestCase):
 
     def test_protegidas_pelo_hook_seguem_no_pedido(self):
         self.arquivar("2026-12-31 23:59")
-        self.assertEqual(fc.linha_protegida_do_hook().findall(PEDIDO), fc.linha_protegida_do_hook().findall(self.pedido.read_text("utf-8")))
+        self.assertEqual(provas.linha_protegida_do_hook().findall(PEDIDO), provas.linha_protegida_do_hook().findall(self.pedido.read_text("utf-8")))
         self.assertEqual(self.historico_do_arquivo(), [*FECHADAS, ABERTA])
 
     def test_estado_das_etapas_listadas_nao_muda(self):  # A2 do review (S1): `entregue` e `em curso` seguem lidos no pedido
@@ -156,8 +158,16 @@ class ArquivarHistorico(unittest.TestCase):
         self.assertEqual(real.read_text(encoding="utf-8"), PEDIDO)
 
     def test_hook_ilegivel_recusa(self):
-        with mock.patch.object(fc, "linha_protegida_do_hook", return_value=None):
+        with mock.patch.object(provas, "linha_protegida_do_hook", return_value=None):
             self.assertEqual(self.arquivar()[1], 2)
+        self.assertEqual(self.pedido.read_text(encoding="utf-8"), PEDIDO)
+
+    def test_hook_que_nao_carrega_da_none_e_nada_muda(self):
+        caminhos = list(sys.path)
+        with mock.patch.dict(sys.modules, {"conformidade": None}):  # o import do hook falha
+            self.assertIsNone(provas.linha_protegida_do_hook())
+            self.assertEqual(self.arquivar()[1], 2)
+        self.assertEqual(sys.path, caminhos)
         self.assertEqual(self.pedido.read_text(encoding="utf-8"), PEDIDO)
 
     def test_pela_linha_de_comando(self):

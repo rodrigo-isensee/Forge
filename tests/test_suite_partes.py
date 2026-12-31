@@ -736,7 +736,7 @@ class AnotacaoDeTempos(unittest.TestCase):
         for i, linha in enumerate(linhas, 1):
             dado = json.loads(linha.split("::", 2)[2])
             self.assertEqual(dado["bloco"], [i, len(linhas)])
-            self.assertLessEqual(len(linha), self.f.LIMITE_DA_ANOTACAO + 400)
+            self.assertLessEqual(len(linha.split("::", 2)[2]), 4096)  # a API corta aí, e o JSON cortado não se lê
             juntos.update(dado["t"])
         self.assertEqual(juntos, unidades)
         enormes = {f"test_modulo_{i:06d}.Classe.test_algo_com_nome_longo_{i:06d}": 1.0 for i in range(6000)}
@@ -1098,12 +1098,13 @@ class FiacaoDoCI(unittest.TestCase):
 
     def test_f6_diario_roda_o_que_saiu_do_pr_na_develop_e_abre_o_cartao(self):
         """F6: o que saiu do PR (suíte no 3.14, e2e no 3.12, mutantes) roda uma vez por dia na develop, sem escrever no código;
-        só o job `cartao` escreve, e só em issues."""
+        só o job `cartao` escreve, e só em issues. Do PR, só o fechamento (a junção na develop, E900.1439)."""
         diario = (RAIZ / ".github" / "workflows" / "diario.yml").read_text(encoding="utf-8")
         self.assertIn('cron: "17 5 * * *"', diario)
-        self.assertNotIn("pull_request", diario)
+        self.assertIn("  pull_request:\n    types: [closed]\n    branches: [develop]\n", diario)
+        self.assertNotIn("pull_request_target", diario)
         self.assertNotIn("continue-on-error", diario)
-        self.assertIn("ref: develop", diario)
+        self.assertEqual(diario.count("ref: develop"), 2)  # instalação e mutantes; a suíte usa o commit da junção, ou a develop
         self.assertEqual(diario.count("persist-credentials: false"), diario.count("actions/checkout@"))
         self.assertIn('python-version: "3.14"', diario)
         self.assertIn("bash tests/e2e-instalacao.sh", diario)
@@ -1214,10 +1215,11 @@ class FiacaoDoCI(unittest.TestCase):
         `--parte "$PARTE/5"` e o rótulo `/5`, e cada job com `timeout-minutes`."""
         jobs = self.jobs_do_diario()
         self.assertEqual(sorted(jobs), ["cartao", "instalacao-doze", "mutantes", "suite-quatorze"])
-        for nome in ("suite-quatorze", "instalacao-doze", "mutantes"):
+        da_juncao = "ref: ${{ github.event.pull_request.merge_commit_sha || 'develop' }}"  # E900.1439; no dia, a develop
+        for nome, ref in (("suite-quatorze", da_juncao), ("instalacao-doze", "ref: develop"), ("mutantes", "ref: develop")):
             with self.subTest(nome):
-                self.assertRegex(jobs[nome], r"actions/checkout@\S+ # \S+\n        with:\n          ref: develop\n")
-                self.assertEqual(jobs[nome].count("ref: develop"), jobs[nome].count("actions/checkout@"))
+                self.assertRegex(jobs[nome], rf"actions/checkout@\S+ # \S+\n        with:\n          {re.escape(ref)}\n")
+                self.assertEqual(jobs[nome].count(ref), jobs[nome].count("actions/checkout@"))
         for nome, bloco in jobs.items():
             self.assertRegex(bloco, r"(?m)^    timeout-minutes: \d+$", nome)
         suite = jobs["suite-quatorze"]
@@ -1303,6 +1305,43 @@ class ReaproveitaEntradaInvalida(unittest.TestCase):
     def test_entrada_valida_nao_imprime_vazio(self):  # controle: o vazio acima vem do except, não de filtro que nunca imprime
         r = self.filtro(["verdes"], json.dumps({"jobs": [{"name": "teto de pulados (python 3.12)", "conclusion": "success"}]}))
         self.assertEqual((r.returncode, r.stdout), (0, "1\n"))
+
+
+class ForgeCheckSemRecompilarNosModulosLentos(unittest.TestCase):
+    """TESTES-20-MAIS-LENTOS: os módulos que mais chamam o forge-check o rodam pelo bytecode em cache, o mesmo programa."""
+
+    def test_os_auxiliares_usam_o_lancador(self):
+        import test_etapa_do_brief as etapa  # noqa: PLC0415
+        import test_selo_e_entrega as selo  # noqa: PLC0415
+        import test_volta_por_delta as volta  # noqa: PLC0415
+        from apoio_forge_check_rapido import comando_do_forge_check as rapido  # noqa: PLC0415
+        raiz = Path("raiz-de-brinquedo")
+        falso = unittest.mock.Mock(tmp=raiz, proj=raiz, repo=raiz, home=raiz, env={}, mostra_origem=True)
+        casos = (("selo", selo.Repositorio.rodar, (), rapido(isolado=True)),
+                 ("volta", volta.Repositorio.check, (), rapido()),
+                 ("etapa", etapa.Base.rodar, (), rapido()),
+                 ("etapa pr", etapa.RecusaDoIdDoPedido.pr, ("p1",), rapido()),
+                 ("etapa isolada", etapa.GerarComCumpridas.rodar, (), rapido(isolado=True)))
+        feito = subprocess.CompletedProcess([], 0, "", "")
+        for nome, auxiliar, args, inicio in casos:
+            with self.subTest(nome), unittest.mock.patch.object(subprocess, "run", return_value=feito) as run:
+                auxiliar(falso, *args)
+                self.assertEqual(run.call_args.args[0][:len(inicio)], inicio)
+
+    def test_o_isolado_e_o_mesmo_programa_que_o_python_menos_i(self):
+        from apoio_forge_check_rapido import FORGE_CHECK, LANCADOR, comando_do_forge_check as rapido  # noqa: PLC0415
+        self.assertEqual(rapido(isolado=True)[:3], [sys.executable, "-I", "-c"])
+        sonda = "import sys\nprint(sys.flags.isolated, sys.path, sys.argv, __name__)\n"
+        with tempfile.TemporaryDirectory() as d:
+            script = Path(d, "sonda")
+            script.write_text(sonda, encoding="utf-8")
+            direto, lancado = (subprocess.run([sys.executable, "-I", *c, str(script), "a"], capture_output=True, text=True, cwd=d)
+                               for c in ([], ["-c", LANCADOR]))
+            self.assertEqual((lancado.returncode, lancado.stdout), (0, direto.stdout), lancado.stderr)
+            # a cópia do forge-check de um teste roda direto, sem ganhar __pycache__
+            self.assertEqual(rapido(script), [sys.executable, str(script)])
+            self.assertEqual(rapido(script, isolado=True), [sys.executable, "-I", str(script)])
+        self.assertEqual(rapido(str(FORGE_CHECK))[-1], str(FORGE_CHECK))
 
 
 if __name__ == "__main__":
