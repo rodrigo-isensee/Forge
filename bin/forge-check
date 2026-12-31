@@ -13741,7 +13741,7 @@ def recusa_da_gravacao(raiz, branch, head):
 def cmd_entrega_conferir(raiz, pedido, branch, etapa, worktree=None, gravar=True, so_leitura=False):
     """P2 (0.43.1): a conferência de entrega por ferramenta. Acha o brief selado da branch e da etapa, calcula Base, Base-sha e Desde
     (nada digitado), roda o escopo do `entrega` com o escopo declarado no brief, as provas e a contagem de commits; sem reprovação e com
-    o head na ponta da branch no `origin` (`recusa_da_gravacao`), grava
+    o head na ponta da branch no `origin` (`recusa_da_gravacao`), que tem de ser o do projeto (`desvio_do_origin`), grava
     `- <data> <hora>: entrega conferida <sha40>` no `## Histórico` (único escritor; o mesmo sha não se grava duas vezes). rc 0 cumpriu,
     1 não cumpriu, 2 entrada ilegível. D4 (0.44.0): `so_leitura` (a forma do conferente) não grava e não roda os PQ `cmd`."""
     if etapa == ATO_GITHUB:
@@ -13797,14 +13797,16 @@ def cmd_entrega_conferir(raiz, pedido, branch, etapa, worktree=None, gravar=True
         return 2
     pasta, da_worktree = estado_da_worktree(raiz, branch, head, worktree)
     linhas += da_worktree
+    no_head = [git(raiz, "cat-file", "-e", f"{head}:{nome}")[0] == 0 for nome in (".claude-plugin/plugin.json", ".forge/versao")]
+    forge = no_head == [True, False]  # G3-ENTREGA-PELO-CI: o head do Forge prova pelo CI do PR; o D2 local não roda
+    desvios = modulo_do_bin("forge_pareceres").desvio_do_origin((raiz, pasta), copias_de_estado(raiz)[0], forge)  # E900.1362
+    linhas += [(f"origin: {caminho_impresso(copia)}: {motivo}", True) for copia, motivo in desvios]
     inicio = valido or base_sha
     cod, contagem = git(raiz, "rev-list", "--count", f"{inicio}..{head}")
     linhas.append((f"commits: {contagem if not cod else '?'} em {inicio[:12]}..{head[:12]}", bool(cod)))
     linhas += conferir_provas(raiz, brief, branch, head, pasta, so_leitura)
     linhas += testes_enfraquecidos_da_volta(raiz, brief, inicio_da_volta(raiz, base, inicio, head), head)  # R-QA: a 3ª volta
     if etapa == "codigo":  # D2-NO-BRIEF: a entrega com o D2 vermelho volta sem passar pelas revisões
-        no_head = [git(raiz, "cat-file", "-e", f"{head}:{nome}")[0] == 0 for nome in (".claude-plugin/plugin.json", ".forge/versao")]
-        forge = no_head == [True, False]  # G3-ENTREGA-PELO-CI: o head do Forge prova pelo CI do PR; o D2 local não roda
         linhas += prova_do_ci(raiz, branch, head) if forge else prova_do_pronto(pasta, base, so_leitura)
     if etapa == "codigo" and not cod:  # T1: código sem teste no intervalo da delegação, sinalizado sem reprovar (a classe T isenta)
         aviso = aviso_de_codigo_sem_teste(raiz, f"{inicio}..{head}", nomes_do_intervalo(raiz, inicio, head),
