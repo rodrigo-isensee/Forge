@@ -54,7 +54,7 @@
 # (não rascunho), do próprio repositório, de autor que não é bot, sem o rótulo nem a citação afrouxa-regra no título e sem mudar arquivo do portão
 # (MANUAIS_AUTOMATICO). Qualquer outro caso (ou leitura que falha) para com código 1 e nada mesclado: vai ao merge manual, sem a opção. Não combina com
 # --promover, --corte, --lote, --limpar nem --esperar-rotulo. Só roda com ~/.forge-contrib/mescla-automatica dizendo `ligada` (o botão do dono; apagar
-# desliga), pede os três pareceres publicados e aprovados pela conta dona, um por vez, não traz a base, não limpa (sai 3) e grava uma linha por junção
+# desliga; lido no início, com o registro gravável, e relido antes do merge), pede os três pareceres publicados e aprovados pela conta dona, um por vez, não traz a base, não limpa (sai 3) e grava uma linha por junção
 # em ~/.forge-contrib/mescla-automatica.log. Com --laco, sem pedido nem --ref, percorre os PRs abertos para a develop (desligada: sai 0 sem fazer nada).
 # A opção não afrouxa nada: sem ela o caminho é o de sempre.
 # --sem-limpar: faz o merge e pula o passo 7: imprime os comandos da limpeza pendente (o `--limpar` primeiro, que confere o sha; worktree, branch local se existe e branch remota) e sai com
@@ -455,6 +455,17 @@ if [ "$automatico" = 1 ]; then
   case "$laco$ref" in 0melhoria/*|1laco) ;; *) die "--disparo só vale para branch melhoria/* (AUTOMATICO-ELEGIVEL, RB8): $ref vai ao merge manual" ;; esac
   sem_limpar=1  # a junção automática não faz limpeza: imprime a pendente e sai com 3
 fi
+# RB11, o botão do dono: a mescla automática só roda com o arquivo dizendo exatamente `ligada` (e a quebra de linha do echo), comum, sem link e do
+# próprio usuário; sem ele, ou de outro jeito, está desligada.
+# Desligar: rm ~/.forge-contrib/mescla-automatica. A linha de cada junção vai ao mesmo caminho com .log, e a trava global, com .trava.
+readonly INTERRUPTOR="${HOME:-/nonexistent}/.forge-contrib/mescla-automatica"
+ligada() { [ -n "$(find "$INTERRUPTOR" -prune -type f -user "$(id -u)" 2>/dev/null)" ] && cmp -s "$INTERRUPTOR" <(echo ligada); }
+exigir_ligada() { ligada || die "parou no passo $1: a mescla automática está DESLIGADA ($INTERRUPTOR não diz ligada); para ligar: echo ligada > $INTERRUPTOR; nada foi mesclado"; }
+# A junção não acontece sem registro: abrir para acrescentar não escreve nada e falha sem permissão; link, pasta e fila não servem.
+registro_grava() { [ ! -L "$INTERRUPTOR.log" ] && { [ ! -e "$INTERRUPTOR.log" ] || [ -f "$INTERRUPTOR.log" ]; } && { : >>"$INTERRUPTOR.log"; } 2>/dev/null; }
+exigir_registro() { registro_grava || die "parou no passo $1: não gravo o registro das junções em $INTERRUPTOR.log (confira a permissão e se é arquivo comum); nada foi mesclado"; }
+# No início, antes de qualquer mudança (PR, branch, trava): desligada ou sem registro, o --disparo para aqui; o 3c e o 6 releem. O --laco tem a saída dele.
+if [ "$automatico$laco$seco" = 100 ]; then exigir_ligada "0 (início)"; exigir_registro "0 (início)"; fi
 # faixa <nome> <valor> <mínimo> <máximo> <dígitos>: só inteiro decimal, no máximo <dígitos> dígitos (o tamanho vem antes do valor, para
 # número enorme não passar na comparação) e dentro da faixa; compara em base 10 (`08` vale 8). Devolve o valor normalizado em `faixa_valor`.
 faixa() {
@@ -2219,12 +2230,6 @@ pedido_da_branch() {
   [[ "$peds" =~ ^[A-Za-z0-9][A-Za-z0-9._-]{0,79}$ ]] || return 1
   printf '%s' "$peds"
 }
-# RB11, o botão do dono: a mescla automática só roda com o arquivo dizendo exatamente `ligada` (e a quebra de linha do echo), comum, sem link e do
-# próprio usuário; sem ele, ou de outro jeito, está desligada.
-# Desligar: rm ~/.forge-contrib/mescla-automatica. A linha de cada junção vai ao mesmo caminho com .log, e a trava global, com .trava.
-readonly INTERRUPTOR="${HOME:-/nonexistent}/.forge-contrib/mescla-automatica"
-ligada() { [ -n "$(find "$INTERRUPTOR" -prune -type f -user "$(id -u)" 2>/dev/null)" ] && cmp -s "$INTERRUPTOR" <(echo ligada); }
-exigir_ligada() { ligada || die "parou no passo $1: a mescla automática está DESLIGADA ($INTERRUPTOR não diz ligada); para ligar: echo ligada > $INTERRUPTOR; nada foi mesclado"; }
 buscar_a_base() {
   git fetch -q --no-tags origin "+refs/heads/$alvo:refs/remotes/origin/$alvo" >/dev/null 2>&1 || die "parou no --disparo: não busquei a $alvo no origin; nada foi mesclado"
 }
@@ -3201,6 +3206,7 @@ reler_no_merge() {
   [ "$(remoto_exato "$alvo")" = "$base_2b" ] || die "parou no passo 6: a $alvo andou desde o passo 2b (ou não a reli); nada foi mesclado; rode de novo"
   exigir_pareceres "parou no passo 6: não reli os pareceres publicados"
   exigir_ligada 6  # o dono desliga no meio da espera e a junção em curso para
+  exigir_registro 6
 }
 # parecer_aprovado_puro <pasta> (--disparo, RB5, v049 E1.2731): o parecer da pasta lido NO HEAD do PR, escolhido e lido pelo próprio forge-check ao lado (o `documentos`, o `validar_documento` e o `pareceres_divergentes`: só a raiz de
 # docs/<pasta>/, sem README nem _*, CRLF e brancos como ele, o mais novo por data e nome entre os de `branch:` igual a $ref e `pedido:` igual a $pedido). Só segue com `parecer: aprovado` único no frontmatter, sem aceite do dono
@@ -3275,11 +3281,11 @@ parecer_herda_so_parecer() {
 elegivel_automatico() {
   local linha rascunho fork autor bot cita_afrouxa arqs rots pasta
   exigir_ligada "3c"
-  # RB7: uma junção automática por vez na máquina; a trava é do descritor 9 e cai com o processo. A repetição (--repetida) já está sob a do pai.
-  if [ "$repetida" = 0 ]; then
-    { mkdir -p "${INTERRUPTOR%/*}" && exec 9>>"$INTERRUPTOR.trava" && python3 -I -c 'import fcntl; fcntl.flock(9, fcntl.LOCK_EX | fcntl.LOCK_NB)'; } 2>/dev/null \
-      || die "parou no passo 3c: outra junção automática em curso (ou não criei a trava $INTERRUPTOR.trava); uma por vez (RB7); nada foi mesclado"
-  fi
+  # RB7: uma junção automática por vez na máquina; a trava é do descritor 9 e cai com o processo. Nada a dispensa: a repetição herda o 9 do pai,
+  # que já tem a trava, e travar nele de novo passa; chamada à mão (--repetida) não o herda, abre o arquivo e disputa a trava.
+  { mkdir -p "${INTERRUPTOR%/*}" && { [ /dev/fd/9 -ef "$INTERRUPTOR.trava" ] || exec 9>>"$INTERRUPTOR.trava"; } \
+    && python3 -I -c 'import fcntl; fcntl.flock(9, fcntl.LOCK_EX | fcntl.LOCK_NB)'; } 2>/dev/null \
+    || die "parou no passo 3c: outra junção automática em curso (ou não criei a trava $INTERRUPTOR.trava); uma por vez (RB7); nada foi mesclado"
   linha="$(ler "$gh" pr view "$pr_n" --json title,isDraft,isCrossRepository,author --jq '"\(.isDraft) \(.isCrossRepository) \(.author.login) \(.author.is_bot) \(.title | ascii_downcase | contains("afrouxa-regra")) \(.title)"')" \
     || die "parou no passo 3c: não li o PR #$pr_n para a conferência do --disparo; nada foi mesclado (vai ao merge manual)"
   read -r rascunho fork autor bot cita_afrouxa _ <<<"$linha"

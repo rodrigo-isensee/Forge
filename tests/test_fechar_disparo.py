@@ -51,7 +51,7 @@ class Disparo(unittest.TestCase):
 
     def test_sem_o_arquivo_do_dono_o_disparo_esta_desligado(self):
         self.botao.unlink()
-        self.parou(self.rodar(), "passo 3c: a mescla automática está DESLIGADA")  # já na elegibilidade, não só na releitura do passo 6
+        self.parou(self.rodar(), "passo 0 (início): a mescla automática está DESLIGADA")
         self.assertEqual(self.registro_de_juncoes(), [])
 
     def test_outro_texto_no_arquivo_tambem_desliga(self):
@@ -68,14 +68,14 @@ class Disparo(unittest.TestCase):
         alvo = self.tmp / "alvo"
         self.botao.rename(alvo)
         self.botao.symlink_to(alvo)
-        self.parou(self.rodar(), "passo 3c: a mescla automática está DESLIGADA")
+        self.parou(self.rodar(), "passo 0 (início): a mescla automática está DESLIGADA")
 
     def test_botao_de_outro_usuario_conta_como_desligado(self):
         """O `id` falso faz o usuário da rodada ser outro que não o dono do arquivo (trocar o dono pediria root)."""
         falso = self.tmp / "bin" / "id"
         falso.write_text(f"#!/bin/sh\necho {os.getuid() + 1}\n", encoding="utf-8")
         falso.chmod(0o755)
-        self.parou(self.rodar(), "passo 3c: a mescla automática está DESLIGADA")
+        self.parou(self.rodar(), "passo 0 (início): a mescla automática está DESLIGADA")
 
     def test_desligar_no_meio_da_espera_para_a_juncao(self):
         # o botão é arquivo comum: o nome do estado, que o `gh` falso regrava no meio, é outro nome do mesmo arquivo (hard link)

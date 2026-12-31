@@ -128,7 +128,7 @@
       "arquivo": "bin/forge-fechar",
       "de": "exigir_ligada \"3c\"",
       "para": ":",
-      "testes": ["tests.test_fechar_disparo.Disparo.test_sem_o_arquivo_do_dono_o_disparo_esta_desligado"]
+      "testes": ["tests.test_mescla_antes_de_ligar.AntesDeLigar.test_botao_desligado_depois_do_inicio_para_na_elegibilidade"]
     }
   ]
 }
