@@ -747,6 +747,9 @@ class Limpar(Base):
         self.fica(d, "commit fora da origem")
 
     def test_worktree_com_commit_fora_da_origem_fica(self):
+        nu = self.fora / "nu.git"  # servidor à parte: com o origin no próprio principal, a branch da worktree já estaria nele
+        self.git(self.origem, "clone", "-q", "--bare", ".", str(nu))
+        self.git(self.origem, "remote", "set-url", "origin", str(nu))
         d = self.pasta / "wt" / "w3"
         self.copia("worktree", str(d), "--branch", "melhoria/w3")
         self.git(d, "-c", "user.name=t", "-c", "user.email=t@t", "commit", "-q", "--allow-empty", "-m", "local")

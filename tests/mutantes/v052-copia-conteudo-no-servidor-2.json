@@ -13,13 +13,114 @@
       ]
     },
     {
-      "id": "CN18",
-      "guarda": "sem commit fora, o --enviadas não pergunta pelo conteúdo",
+      "id": "CN19",
+      "guarda": "sem o principal, a rede roda na cópia (operando lido)",
       "arquivo": "bin/forge-copia",
-      "de": "    if fora.strip() and mesmo_conteudo(",
-      "para": "    if mesmo_conteudo(",
+      "de": "no_servidor(lido, real, rede or lido,",
+      "para": "no_servidor(lido, real, rede or False,",
       "testes": [
-        "tests.test_forge_copia_varrer.Enviadas.test_git_que_decide_falhando_segura"
+        "tests.test_copia_conteudo_no_servidor.NoServidor.test_parecer_levado_por_cherry_pick_sai_em_todo_modo"
+      ]
+    },
+    {
+      "id": "CN20",
+      "guarda": "a busca não renova a hora dos objetos da cópia",
+      "arquivo": "bin/forge-copia",
+      "de": "rede += [\"-c\", \"fetch.unpackLimit=1\"]",
+      "para": "rede += []",
+      "testes": [
+        "tests.test_copia_conteudo_no_servidor.NoServidor.test_parecer_levado_por_cherry_pick_sai_em_todo_modo"
+      ]
+    },
+    {
+      "id": "CN21",
+      "guarda": "a mudança que se repete no histórico local segura",
+      "arquivo": "bin/forge-copia",
+      "de": "    if any(vezes[m] != 1 for dela",
+      "para": "    if False and any(vezes[m] != 1 for dela",
+      "testes": [
+        "tests.test_copia_conteudo_no_servidor.NoServidor.test_desfazer_so_na_copia_o_que_ja_foi_enviado_fica",
+        "tests.test_copia_conteudo_no_servidor.NoServidor.test_desfazer_so_na_copia_o_que_foi_levado_por_cherry_pick_fica"
+      ]
+    },
+    {
+      "id": "CN22",
+      "guarda": "o conteúdo de antes conta",
+      "arquivo": "bin/forge-copia",
+      "de": ".add((campo, next(campos)))",
+      "para": ".add((campo[8:15] + campo[56:], next(campos)))",
+      "testes": [
+        "tests.test_copia_conteudo_no_servidor.NoServidor.test_apagar_versao_que_o_servidor_nao_apagou_fica"
+      ]
+    },
+    {
+      "id": "CN23",
+      "guarda": "o commit que o servidor já alcança não conta",
+      "arquivo": "bin/forge-copia",
+      "de": "    if not locais:",
+      "para": "    if False:",
+      "testes": [
+        "tests.test_copia_conteudo_no_servidor.NoServidor.test_commit_que_a_branch_viva_ja_alcanca_nao_conta"
+      ]
+    },
+    {
+      "id": "CN27",
+      "guarda": "a conta dos commits locais que falha segura",
+      "arquivo": "bin/forge-copia",
+      "de": "    if rc:\n        return False\n    if not locais:",
+      "para": "    if False:\n        return False\n    if not locais:",
+      "testes": [
+        "tests.test_copia_conteudo_no_servidor.NoServidor.test_leitura_dos_commits_que_falha_segura"
+      ]
+    },
+    {
+      "id": "CN28",
+      "guarda": "o histórico local que não se lê segura",
+      "arquivo": "bin/forge-copia",
+      "de": "\"rev-list\", *locais])\n    if rc:",
+      "para": "\"rev-list\", *locais])\n    if False:",
+      "testes": [
+        "tests.test_copia_conteudo_no_servidor.NoServidor.test_leitura_dos_commits_que_falha_segura"
+      ]
+    },
+    {
+      "id": "CN24",
+      "guarda": "o reflog que cita commit ausente segura o clone (operando aviso)",
+      "arquivo": "bin/forge-copia",
+      "de": "        if rc or aviso:\n",
+      "para": "        if rc or False:\n",
+      "testes": [
+        "tests.test_copia_conteudo_no_servidor.NoServidor.test_commit_ausente_citado_no_reflog_fica"
+      ]
+    },
+    {
+      "id": "CN25",
+      "guarda": "o reflog que não se lê segura o clone (operando rc)",
+      "arquivo": "bin/forge-copia",
+      "de": "        if rc or aviso:\n",
+      "para": "        if False or aviso:\n",
+      "testes": [
+        "tests.test_copia_conteudo_no_servidor.NoServidor.test_reflog_que_falha_sem_aviso_fica"
+      ]
+    },
+    {
+      "id": "CN26",
+      "guarda": "o reflog do principal não segura a worktree",
+      "arquivo": "bin/forge-copia",
+      "de": "    if not worktree:  # os objetos",
+      "para": "    if True:  # os objetos",
+      "testes": [
+        "tests.test_copia_conteudo_no_servidor.NoServidor.test_commit_ausente_no_reflog_do_principal_nao_segura_a_worktree"
+      ]
+    },
+    {
+      "id": "CN29",
+      "guarda": "cada arquivo mudado entra na conta do commit",
+      "arquivo": "bin/forge-copia",
+      "de": "        if campo.startswith(\":\"):",
+      "para": "        if False:",
+      "testes": [
+        "tests.test_copia_conteudo_no_servidor.NoServidor.test_parecer_levado_por_cherry_pick_sai_em_todo_modo"
       ]
     }
   ]

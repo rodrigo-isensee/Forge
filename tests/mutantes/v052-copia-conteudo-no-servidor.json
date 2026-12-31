@@ -6,40 +6,41 @@
       "id": "CN1",
       "guarda": "a leitura dos commits que falha no meio não solta",
       "arquivo": "bin/forge-copia",
-      "de": "campos = [] if rc else",
-      "para": "campos = [] if False else",
+      "de": "iter([] if rc else saida",
+      "para": "iter([] if False else saida",
       "testes": [
-        "tests.test_copia_conteudo_no_servidor.NoServidor.test_commit_local_que_nao_se_le_inteiro_fica"
+        "tests.test_copia_conteudo_no_servidor.NoServidor.test_leitura_dos_commits_que_falha_segura"
       ]
     },
     {
       "id": "CN2",
       "guarda": "o modo do arquivo conta",
       "arquivo": "bin/forge-copia",
-      "de": "(*dados.split()[1:4:2], caminho)",
-      "para": "(dados.split()[3], caminho)",
+      "de": ".add((campo, next(campos)))",
+      "para": ".add((campo[15:], next(campos)))",
       "testes": [
         "tests.test_copia_conteudo_no_servidor.NoServidor.test_mesmo_blob_noutro_caminho_ou_modo_fica"
       ]
     },
     {
       "id": "CN3",
-      "guarda": "sem arquivo mudado, a cópia fica",
+      "guarda": "commit que não muda arquivo nenhum segura, mesmo junto de um levado",
       "arquivo": "bin/forge-copia",
-      "de": "    if not delas:",
+      "de": "    if len(delas) < len(locais):",
       "para": "    if False:",
       "testes": [
-        "tests.test_copia_conteudo_no_servidor.NoServidor.test_commit_vazio_fica"
+        "tests.test_copia_conteudo_no_servidor.NoServidor.test_commit_vazio_fica",
+        "tests.test_copia_conteudo_no_servidor.NoServidor.test_commit_vazio_junto_de_um_levado_fica"
       ]
     },
     {
       "id": "CN4",
-      "guarda": "todo arquivo tem de estar no servidor, não um só",
+      "guarda": "toda mudança do commit tem de estar num commit só do servidor",
       "arquivo": "bin/forge-copia",
-      "de": "return delas <= mudancas(",
-      "para": "return delas & mudancas(",
+      "de": "any(dela <= dele for dele in deles)",
+      "para": "any(dela & dele for dele in deles)",
       "testes": [
-        "tests.test_copia_conteudo_no_servidor.NoServidor.test_um_commit_levado_e_outro_nao_fica"
+        "tests.test_copia_conteudo_no_servidor.NoServidor.test_combinacao_so_local_de_duas_branches_do_servidor_fica"
       ]
     },
     {
@@ -136,8 +137,8 @@
       "id": "CN14",
       "guarda": "no --enviadas, o conteúdo decide",
       "arquivo": "bin/forge-copia",
-      "de": "    if fora.strip() and mesmo_conteudo(g, fora.split(), vivos):",
-      "para": "    if fora.strip():",
+      "de": "    if mesmo_conteudo(g, fora.split(), vivos):",
+      "para": "    if True:",
       "testes": [
         "tests.test_forge_copia_varrer.Enviadas.test_ramo_remoto_velho_e_commit_so_no_reflog_ficam"
       ]
@@ -146,7 +147,7 @@
       "id": "CN15",
       "guarda": "no --enviadas, o conteúdo num ramo vivo solta",
       "arquivo": "bin/forge-copia",
-      "de": "    if fora.strip() and mesmo_conteudo(g, fora.split(), vivos):",
+      "de": "    if mesmo_conteudo(g, fora.split(), vivos):",
       "para": "    if False:",
       "testes": [
         "tests.test_copia_conteudo_no_servidor.NoServidor.test_parecer_levado_por_cherry_pick_sai_em_todo_modo"
@@ -154,10 +155,10 @@
     },
     {
       "id": "CN16",
-      "guarda": "no --apagar, a rede roda no principal, não na cópia",
+      "guarda": "no --apagar, a rede roda no principal, não na cópia (operando rede)",
       "arquivo": "bin/forge-copia",
       "de": "no_servidor(lido, real, rede or lido,",
-      "para": "no_servidor(lido, real, lido,",
+      "para": "no_servidor(lido, real, False or lido,",
       "testes": [
         "tests.test_copia_conteudo_no_servidor.NoServidor.test_parecer_levado_por_cherry_pick_sai_em_todo_modo"
       ]

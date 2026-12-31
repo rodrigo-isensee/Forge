@@ -35,10 +35,6 @@ class NoServidor(varrer.BaseVarrer):
         self.git(self.fora, "clone", "-q", "-b", "develop", str(self.nu), str(self.outra))
         self.git(self.outra, "switch", "-q", "-c", "melhoria/x")
 
-    def retrato(self):
-        """Sem a hora: a busca que traz um objeto que a cópia já tem não grava outro, só renova a hora dele, também pelo alternates."""
-        return {caminho[:3] for caminho in super().retrato()}
-
     def gravar(self, d, texto, nome="docs/parecer.md"):
         (d / nome).parent.mkdir(exist_ok=True)
         (d / nome).write_text(texto)
@@ -117,6 +113,152 @@ class NoServidor(varrer.BaseVarrer):
         self.git(d, *QUEM, "commit", "-q", "-a", "--amend", "-m", "final")
         self.levar(d)
         self.fica(d)
+
+    def publicar_da(self, d, *versoes):
+        """Grava as versões na cópia, um commit cada (None apaga), e envia todas: o servidor e a cópia têm o mesmo histórico."""
+        for nome, texto in versoes:
+            self.mudar(d, nome, texto)
+        self.git(d, "push", "-q", "origin", "HEAD:refs/heads/melhoria/x")
+        self.git(d, "fetch", "-q", "origin")
+
+    def mudar(self, d, nome, texto):
+        if texto is not None:
+            return self.gravar(d, texto, nome)
+        self.git(d, "rm", "-q", nome)
+        self.git(d, *QUEM, "commit", "-q", "-m", f"apaga {nome}")
+
+    def test_desfazer_so_na_copia_o_que_ja_foi_enviado_fica(self):
+        """O servidor já teve o conteúdo antigo, mas segue com o novo: o que se perderia é a mudança."""
+        casos = {
+            "reversão": ([("a.md", "v1\n"), ("a.md", "v2\n")], ("a.md", "v1\n")),
+            "apagado de novo": ([("a.md", "v1\n"), ("a.md", None), ("a.md", "v1\n")], ("a.md", None)),
+            "volta de um arquivo só": ([("a.md", "a1\n"), ("b.md", "b1\n"), ("a.md", "a2\n"), ("b.md", "b2\n")], ("a.md", "a1\n")),
+        }
+        for caso, (enviadas, desfeita) in casos.items():
+            with self.subTest(caso=caso):
+                self.setUp()
+                d = self.novo("c1")
+                self.publicar_da(d, *enviadas)
+                self.mudar(d, *desfeita)
+                self.fica(d)
+
+    def test_desfazer_so_na_copia_o_que_foi_levado_por_cherry_pick_fica(self):
+        """O histórico do servidor não é ancestral do local: quem segura é o conteúdo de antes de cada mudança e a conta das repetidas."""
+        casos = {
+            "reversão": ([("docs/a.md", "v1\n"), ("docs/a.md", "v2\n")], ("docs/a.md", "v1\n")),
+            "apagado de novo": ([("docs/a.md", "v1\n"), ("docs/a.md", None), ("docs/a.md", "v1\n")], ("docs/a.md", None)),
+        }
+        for caso, (levadas, desfeita) in casos.items():
+            with self.subTest(caso=caso):
+                self.setUp()
+                d = self.novo("c1")
+                for mudanca in levadas:
+                    self.mudar(d, *mudanca)
+                self.levar(d, len(levadas))
+                self.mudar(d, *desfeita)
+                self.fica(d)
+
+    def test_combinacao_so_local_de_duas_branches_do_servidor_fica(self):
+        for nome in ("docs/a.md", "docs/b.md"):
+            self.gravar(self.outra, "x\n", nome)
+            self.git(self.outra, "push", "-q", "origin", f"HEAD:refs/heads/ramo-{nome[5]}")
+            self.git(self.outra, "reset", "-q", "--hard", "HEAD~1")
+        d = self.novo("c1")
+        (d / "docs").mkdir(exist_ok=True)
+        for nome in ("docs/a.md", "docs/b.md"):
+            (d / nome).write_text("x\n")
+        self.git(d, "add", "docs")
+        self.git(d, *QUEM, "commit", "-q", "-m", "junta as duas")
+        self.fica(d)
+        self.git(self.outra, "fetch", "-q", str(d), "HEAD")  # o mesmo commit, inteiro, junto de mais um arquivo: agora o servidor o tem
+        self.git(self.outra, *QUEM, "cherry-pick", "-n", "FETCH_HEAD")
+        self.gravar(self.outra, "de outro\n", "outro.md")
+        self.publicar()
+        self.sai(d)
+
+    def test_commit_vazio_junto_de_um_levado_fica(self):
+        d = self.com_parecer()
+        self.levar(d)
+        self.git(d, *QUEM, "commit", "-q", "--allow-empty", "-m", "nota que só existe aqui")
+        self.fica(d)
+
+    def test_apagar_versao_que_o_servidor_nao_apagou_fica(self):
+        """Outra branch apagou o arquivo, mas numa versão anterior: o conteúdo de antes também conta."""
+        d = self.novo("c1")
+        self.publicar_da(d, ("a.md", "v1\n"))
+        self.git(self.outra, "fetch", "-q", "origin", "melhoria/x")
+        self.git(self.outra, "reset", "-q", "--hard", "FETCH_HEAD")
+        self.mudar(self.outra, "a.md", None)
+        self.git(self.outra, "push", "-q", "origin", "HEAD:refs/heads/outra")
+        self.publicar_da(d, ("a.md", "v2\n"))
+        self.mudar(d, "a.md", None)
+        self.fica(d)
+
+    def test_commit_que_a_branch_viva_ja_alcanca_nao_conta(self):
+        """Enviado de verdade, com o mesmo sha, sem que as refs da cópia saibam."""
+        d = self.com_parecer()
+        self.git(self.outra, "fetch", "-q", str(d), "HEAD")
+        self.git(self.outra, "reset", "-q", "--hard", "FETCH_HEAD")
+        self.publicar()
+        self.sai(d)
+
+    def test_leitura_dos_commits_que_falha_segura(self):
+        """O código de erro vale mais que a saída: com ele, a lista pode estar pela metade."""
+        d = self.com_parecer()
+        self.levar(d)
+        self.git(d, "fetch", "-q", str(self.nu), "melhoria/x")
+        commits, vivos = (self.git(d, "rev-parse", ref).stdout.split() for ref in ("HEAD", "FETCH_HEAD"))
+        mod = varrer.carregar("forge_copia_leitura", copia.BIN)
+        g, ler, feitas = ["git", *mod.BLINDADO, "-C", str(d)], mod.ler, []
+        for comando, falha, esperado in (("", 0, True), ("rev-list", 1, False), ("rev-list", 2, False), ("diff-tree", 1, False),
+                                         ("diff-tree", 2, False), ("diff-tree", 3, False)):
+            with self.subTest(comando=comando, falha=falha):
+                feitas.clear()
+
+                def com_falha(cmd, *resto, **mais):
+                    rc, saida = ler(cmd, *resto, **mais)
+                    if comando in cmd:
+                        feitas.append(cmd)
+                        rc = 128 if len(feitas) == falha else rc
+                    return rc, saida
+                mod.ler = com_falha
+                self.assertIs(mod.mesmo_conteudo(g, commits, vivos), esperado)
+                self.assertGreaterEqual(len(feitas), falha)  # a leitura que falharia existe
+
+    def reflog_com_ausente(self, d):
+        ponta, ausente, quem = self.git(d, "rev-parse", "HEAD").stdout.strip(), "1" * 40, "t <t@t> 1000000000 +0000\treset\n"
+        with (d / ".git/logs/HEAD").open("a") as f:
+            f.write(f"{ponta} {ausente} {quem}{ausente} {ponta} {quem}")
+
+    def test_commit_ausente_citado_no_reflog_fica(self):
+        """Como no so_no_reflog do forge-fechar: o que o reflog cita e a cópia não tem mais não se sabe se foi ao servidor."""
+        d = self.com_parecer()
+        self.levar(d)
+        self.reflog_com_ausente(d)
+        self.envelhecer(d)
+        for modo in MODOS:
+            r = self.rodar(d, modo)
+            self.assertIn("reflog que cita commit ausente", r.stdout + r.stderr, modo)
+            self.assertTrue((d / ".git").exists(), modo)
+
+    def test_commit_ausente_no_reflog_do_principal_nao_segura_a_worktree(self):
+        d = self.com_parecer("worktree")
+        self.levar(d)
+        self.reflog_com_ausente(self.origem)
+        self.sai(d)
+
+    def test_clone_com_o_reflog_expirado_sai(self):
+        d = self.com_parecer()
+        self.levar(d)
+        self.git(d, "reflog", "expire", "--expire=all", "--all")
+        self.sai(d)
+
+    def test_reflog_que_falha_sem_aviso_fica(self):
+        d = self.com_parecer()
+        self.levar(d)
+        self.git_falho("rev-list --no-walk --reflog")
+        self.assertIn("reflog que cita commit ausente", self.copia("limpar", str(d)).stderr)
+        self.assertTrue(d.is_dir())
 
     def test_arquivo_nao_rastreado_fica(self):
         d = self.com_parecer()

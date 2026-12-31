@@ -65,11 +65,13 @@ por troca de nome para o .lixo/ e rmtree pelo fd, só se a pasta movida é a con
 sai 1), e a administração dela depois, pelo fd; travada (git worktree lock) fica com 1; nunca `git worktree remove` nem `prune`.
 COPIA-LIMPAR-PR-MESCLADO: com a branch remota apagada, o commit contido no refs/pull/<n>/head de um PR MERGED da branch (do próprio
 repositório, pelo gh com --state merged) conta como na origem; o resto da conferência fica igual.
-COPIA-CONTEUDO-NO-SERVIDOR (v052 E900.1418, decisão do dono): o commit local (no clone, também o do reflog) cujos arquivos, com o mesmo
-modo, blob e caminho, algum commit das branches do origin (ls-remote de agora) ou do PR mesclado já tem conta como na origem: o parecer
-levado por cherry-pick, com outro sha, não segura a cópia, e a mensagem do commit local se perde com ela. Vale no limpar, no varrer e no
---enviadas; no --entregues, que não busca nada na cópia, ele segura. Também seguram a versão intermediária que só a cópia tem, a cópia
-em que esses commits não mudam arquivo nenhum e o origin que não responde.
+COPIA-CONTEUDO-NO-SERVIDOR (v052 E900.1418, decisão do dono): o commit local (no clone, também o do reflog) conta como na origem se um commit
+só das branches do origin (ls-remote de agora) ou do PR mesclado fez todas as mudanças dele, com o mesmo modo, blob e caminho, antes e
+depois: o parecer levado por cherry-pick, com outro sha, não segura a cópia. Perdem-se com ela a mensagem, o autor e a data do commit
+local e a branch ou tag local (com a mensagem da tag). Vale no limpar, no varrer e no --enviadas; no --entregues, que não busca nada na
+cópia, ele segura. Também seguram: a mudança que se repete no histórico local (o que foi desfeito só aqui, o commit emendado mais de uma
+vez com os mesmos arquivos, a junção só local), a combinação que nenhum commit do servidor tem, a versão intermediária que só a cópia
+tem, o commit vazio, no clone o reflog que cita commit ausente, e o origin que não responde.
 COPIA-LEVE-DISCO (v049 E1.4095): achado esse PR, a cópia é lida de novo depois da última consulta ao gh e à rede, e o escrito nesse
 intervalo segura; o histórico vem dos objetos, não do índice de commits (commit-graph) gravado, e o erro do índice segue segurando.
 FORGE-COPIA-CAMINHO-REAL: o clone fica no caminho pedido (o ~/.forge-contrib pode ser link), conferido pelo caminho real; o limpar
@@ -184,6 +186,7 @@ fica: saem a pasta (a que já existia vazia se esvazia), o registro e a branch d
 COPIA-GC-AUTO: o clone nasce com gc.auto 0 e maintenance.auto false (config local); a limpeza do git roda à parte: `git -C <cópia> gc`.
 Saída: 0 criou (ou apagou); 1 git ou instalação falhou; 2 recusou."""
 import argparse
+import collections
 import contextlib
 import datetime
 import errno
@@ -1717,6 +1720,8 @@ def trazer(rede, *refs):
     e a cópia fica."""
     # o alternates (o do ensaio ou o da base) não roda programa da config; fora do BLINDADO: o clone da base usa as refs do --reference
     rede = [*rede, "-c", "core.alternateRefsCommand=true"]
+    # o pacote fica inteiro: aberto, o git renova a hora de cada objeto que a cópia já tem, e o ensaio não muda nada nela
+    rede += ["-c", "fetch.unpackLimit=1"]
     ler([*rede, *COM_INDICE, "fetch", "-q", "--no-tags", "--no-recurse-submodules", "--no-write-fetch-head", "--no-auto-gc", "--refmap=", "origin", *refs])
 
 
@@ -1743,23 +1748,42 @@ def head_do_pr_mesclado(g, real, branch, rede):
 
 
 def mudancas(g, commits, caminhos=()):
-    """COPIA-CONTEUDO-NO-SERVIDOR: {(modo, blob, caminho)} de cada arquivo que os commits mudaram, contra cada pai, como o `mudancas` do
-    forge-fechar (zeros: apagado); com `caminhos`, só neles. Vazio se o git falhou: a lista pela metade não solta nada."""
+    """COPIA-CONTEUDO-NO-SERVIDOR: {commit: {(modos e blobs de antes e de depois, caminho)}} de cada arquivo que o commit mudou, contra cada
+    pai; com `caminhos`, só neles. O commit que não muda nada não entra. Vazio se o git falhou: a lista pela metade não solta nada."""
     rc, saida = ler([*g, "--literal-pathspecs", "diff-tree", "--stdin", "-r", "-m", "--root", "--raw", "--no-abbrev", "--no-renames",
-                     "--no-commit-id", "--ignore-submodules=none", "-z", "--", *caminhos], entrada="".join(f"{c}\n" for c in commits))
-    campos = [] if rc else saida.split("\0")  # ":<modo> <modo> <blob> <blob> <letra>" e o caminho, alternados
-    return {(*dados.split()[1:4:2], caminho) for dados, caminho in zip(campos[0::2], campos[1::2])}
+                     "--ignore-submodules=none", "-z", "--", *caminhos], entrada="".join(f"{c}\n" for c in commits))
+    achadas, campos, commit = {}, iter([] if rc else saida.split("\0")), ""
+    for campo in campos:  # o commit e, de cada arquivo, ":<modo> <modo> <blob> <blob> <letra>" e o caminho
+        if campo.startswith(":"):
+            achadas.setdefault(commit, set()).add((campo, next(campos)))
+        else:
+            commit = campo
+    return achadas
 
 
 def mesmo_conteudo(g, commits, vivos):
-    """COPIA-CONTEUDO-NO-SERVIDOR, o critério do so_no_reflog do forge-fechar: todo arquivo que os `commits` deixaram, algum commit que os
-    `vivos` alcançam deixou igual (modo, blob e caminho); nunca "o objeto existe". A mensagem não conta. Mais estrito que ele num ponto:
-    sem nenhum arquivo mudado (só commit vazio, ou leitura que falhou), False. Servidor lido pela metade só segura mais."""
-    delas = mudancas(g, commits)
-    if not delas:
+    """COPIA-CONTEUDO-NO-SERVIDOR: cada um dos `commits` que os `vivos` não alcançam tem todas as suas mudanças (antes e depois de cada arquivo)
+    num commit só do servidor, e nenhuma delas se repete no histórico local. A repetida pode ser algo já enviado e desfeito só aqui: o
+    servidor tem a primeira vez, não a volta. A mensagem não conta. Commit sem arquivo mudado e leitura que falhou: False."""
+    rc, saida = ler([*g, "rev-list", "--ignore-missing", *commits, "--not", *vivos])
+    locais = saida.split()
+    if rc:
         return False
-    _, servidor = ler([*g, "rev-list", "--ignore-missing", *vivos])
-    return delas <= mudancas(g, servidor.split(), sorted({caminho for *_, caminho in delas}))
+    if not locais:
+        return True
+    delas = mudancas(g, locais)
+    if len(delas) < len(locais):
+        return False
+    caminhos = sorted({caminho for dela in delas.values() for _, caminho in dela})
+    rc, historico = ler([*g, "rev-list", *locais])
+    if rc:
+        return False
+    vezes = collections.Counter(m for feitas in mudancas(g, historico.split(), caminhos).values() for m in feitas)
+    if any(vezes[m] != 1 for dela in delas.values() for m in dela):
+        return False
+    _, servidor = ler([*g, "rev-list", "--ignore-missing", *vivos])  # lido pela metade, só segura mais
+    deles = mudancas(g, servidor.split(), caminhos).values()
+    return all(any(dela <= dele for dele in deles) for dela in delas.values())
 
 
 def no_servidor(g, real, rede, commits, do_pr):
@@ -1956,6 +1980,10 @@ def sujeira(g, real, worktree, branch, rede=None, pr_mesclado=True, sombra=False
     if ligadas:
         return (f"o clone {real} tem registro de worktree ligada em {registros!r} (não vazia, link ou ilegível), que o `git worktree list` "
                 "pode não mostrar; ele fica (confira os commits dessa worktree, tire o registro e repita a limpeza)")
+    if not worktree:  # os objetos da worktree são do principal, que fica; o commit ausente dá rc 0, só com aviso, como no so_no_reflog
+        rc, _, aviso = ler_com_aviso([*g, "rev-list", "--no-walk", "--reflog", "--all"])  # sem o --all, o reflog vazio é erro de uso
+        if rc or aviso:
+            return f"o clone {real} tem reflog que cita commit ausente ou que não se lê inteiro; ele fica (confira com `git reflog --all`)"
     return None
 
 
@@ -2212,7 +2240,7 @@ def enviada(g, real, worktree, branch, env):
     rc_wt, refs = ler([*g, "for-each-ref", "--format=%(objectname)", "refs/worktree/", "refs/bisect/"])  # A1e: as refs só dela
     rc, revs = rc or rc_wt, revs + refs.split()
     rc_rev, fora = ler_nos_dois(g, "rev-list", "--ignore-missing", *revs, "--not", *vivos)  # o vivo que a cópia não tem não solta nada
-    if fora.strip() and mesmo_conteudo(g, fora.split(), vivos):
+    if mesmo_conteudo(g, fora.split(), vivos):
         fora = ""
     if rc or rc_rev or fora.strip():
         return "commit fora dos ramos vivos do origin (ls-remote de agora)", None
