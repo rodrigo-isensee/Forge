@@ -60,7 +60,9 @@ class Automatico(unittest.TestCase):
     def setUp(self):
         """A base mais os três pareceres aprovados puros no head de melhoria/x (RB5 os lê de lá)."""
         base.Fechar.setUp(self)
-        copiar_modelo("fechar-pareceres", self, montar_com_pareceres)
+        # o que os pareceres põem no modelo vai na chave: quem troca o método, os textos ou o repositório de partida monta o seu
+        chave = ("fechar-pareceres", base.montar_repositorio, self.pareceres.__func__, tuple((p, parecer_texto(t)) for p, t in PASTAS.items()))
+        copiar_modelo(chave, self, montar_com_pareceres)
         self.botao = self.tmp / ".forge-contrib" / "mescla-automatica"  # o HOME do ambiente de teste é o tmp
         self.botao.parent.mkdir(parents=True, exist_ok=True)
         self.botao.write_text("ligada\n")
