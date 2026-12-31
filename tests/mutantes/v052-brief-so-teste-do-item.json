@@ -86,10 +86,40 @@
       "id": "ST-M9",
       "guarda": "ENVIO-SO-AFETADOS (E900.1515, QA A1): a prova dos afetados sai com qualquer branch",
       "arquivo": "bin/forge-check",
-      "de": ".replace(\"<branch>\", r\"\\S+\") for p in PROVAS_RETIRADAS",
-      "para": " for p in PROVAS_RETIRADAS",
+      "de": ".replace(\"<palavra>\", r\"[^\\s`]+\")",
+      "para": "",
       "testes": [
         "tests.test_pre_envio_brief.VoltaSemAsProvasRetiradas.test_sai_cada_forma_que_o_gerador_escrevia"
+      ]
+    },
+    {
+      "id": "ST-M10",
+      "guarda": "ENVIO-SO-AFETADOS (E900.1515, QA A6): a prova dos afetados com a linha das refs sai com o formato que o gerador escrevia",
+      "arquivo": "bin/forge-check",
+      "de": ".replace(\"<formato>\", \"[^'`]+\")",
+      "para": "",
+      "testes": [
+        "tests.test_pre_envio_brief.VoltaSemAsProvasRetiradas.test_sai_cada_forma_que_o_gerador_escrevia"
+      ]
+    },
+    {
+      "id": "ST-M11",
+      "guarda": "ENVIO-SO-AFETADOS (E900.1515, QA A5): no lugar do script vale uma palavra só; o comando com outra antes, escrito à mão, fica",
+      "arquivo": "bin/forge-check",
+      "de": "r\"[^\\s`]+\"",
+      "para": "r\"[^`]+\"",
+      "testes": [
+        "tests.test_pre_envio_brief.VoltaSemAsProvasRetiradas.test_fica_a_prova_escrita_a_mao"
+      ]
+    },
+    {
+      "id": "ST-M12",
+      "guarda": "ENVIO-SO-AFETADOS (E900.1515, QA A6): o formato das refs acaba na aspa; o comando com outra opção, escrito à mão, fica",
+      "arquivo": "bin/forge-check",
+      "de": "\"<formato>\", \"[^'`]+\"",
+      "para": "\"<formato>\", \"[^`]+\"",
+      "testes": [
+        "tests.test_pre_envio_brief.VoltaSemAsProvasRetiradas.test_fica_a_prova_escrita_a_mao"
       ]
     }
   ],

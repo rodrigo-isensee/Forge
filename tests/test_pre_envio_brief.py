@@ -179,6 +179,11 @@ class VoltaSemAsProvasRetiradas(unittest.TestCase):
         "- PQ-17 (cmd, do autor): " + PRE_PUSH + "o item muda o pre-push",
         "- PQ-18 (cmd, do autor): `bin/forge-check pronto --so-corpo --corpo /c.md` · espera: rc=0 · no lugar de " + ACHADOS + "achados recorrentes (AR-12, H3)",
         "  - PQ-19 (cmd, do autor): " + ACHADOS + "achados recorrentes (AR-12, H3)",
+        # os dois comandos que o filtro reconhece sem o nome do script e sem o formato das refs
+        "- PQ-20 (cmd, do autor): `bin/forge-testes --afetados --base refs/remotes/origin/develop` · espera: rc=0 · o item muda o mapa",
+        "- PQ-21 (cmd, do autor): " + RETIRADAS[3].replace("`bin/", "`FORGE_X=1 bin/", 1),
+        "- PQ-22 (cmd, do autor): " + RETIRADAS[4].split(GUIAR)[0] + "o item muda o pre-push",
+        "- PQ-23 (cmd, do autor): " + RETIRADAS[4].replace("' refs/", "' --count='1' refs/", 1),
     )
 
     def test_sai_cada_forma_que_o_gerador_escrevia(self):
@@ -208,7 +213,7 @@ class VoltaSemAsProvasRetiradas(unittest.TestCase):
         pronto = "".join(fc.blocos_literais(saida)["Pronto quando"]).splitlines()
         originais = "".join(fc.blocos_literais(antes)["Pronto quando"]).split("\n## ")[0].strip().splitlines()
         self.assertEqual(pronto[:len(originais) + len(self.A_MAO)], [*originais, *self.A_MAO])  # na ordem, sem renumerar
-        self.assertIn("- PQ-20 (cmd, do autor): `", pronto[len(originais) + len(self.A_MAO)])  # as da volta seguem do maior número
+        self.assertIn("- PQ-24 (cmd, do autor): `", pronto[len(originais) + len(self.A_MAO)])  # as da volta seguem do maior número
 
 
 class LeOCiNoBrief(unittest.TestCase):

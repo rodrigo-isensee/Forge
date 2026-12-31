@@ -6224,7 +6224,8 @@ def branch_do_anterior_diferente(do_item, branch):
 
 
 # ENVIO-SO-AFETADOS (v052 E900.1515): as três provas que o `brief gerar` já escreveu para o autor (afetados, tamanho de texto, achados
-# recorrentes), na forma exata de cada versão dele, depois do número (ou do `PQ-N` que ficou sem ele); na dos afetados mais nova, `<branch>` é a do brief
+# recorrentes), na forma de cada versão dele, depois do número (ou do `PQ-N` que ficou sem ele). O que identifica a linha são as opções
+# e o texto que a segue, inteiro: `<palavra>` (o script, que o portão não cita, ou a branch) e `<formato>` (o das refs) valem qualquer um
 AFETADOS_NO_PRE_PUSH = "`FORGE_PREPUSH_SUITE=afetados .githooks/pre-push` · espera: rc=0 · "
 SO_PARA_SE_GUIAR = "rode só os testes afetados para se guiar; a prova é o CI do PR no head · "
 TAMANHO_DE_TEXTO = ("`python3 -m unittest tests.test_testes_tocados tests.test_forge.Orcamento tests.test_jarvis_nucleo "
@@ -6234,20 +6235,21 @@ PROVAS_RETIRADAS = (
     AFETADOS_NO_PRE_PUSH + "testes afetados, com as refs do envio no stdin e em segundo plano, com log que termina em `rc=` (skill esperar-estado)",
     AFETADOS_NO_PRE_PUSH + "refs no stdin, em segundo plano, log até `rc=` (esperar-estado)",
     AFETADOS_NO_PRE_PUSH + SO_PARA_SE_GUIAR + "refs no stdin, em segundo plano, log até `rc=` (esperar-estado)",
-    "`bin/forge-testes --afetados --base refs/remotes/origin/develop` · espera: rc=0 · " + SO_PARA_SE_GUIAR + "em segundo plano, log até "
+    "`<palavra> --afetados --base refs/remotes/origin/develop` · espera: rc=0 · " + SO_PARA_SE_GUIAR + "em segundo plano, log até "
     "`rc=` (esperar-estado) · as checagens baratas (sintaxe, shellcheck, neutralidade, changelog) o hook do envio roda no push",
-    f"`git for-each-ref --format='%(refname) %(objectname) %(refname) {'0' * 40}' refs/heads/<branch> | " + AFETADOS_NO_PRE_PUSH[1:]
+    "`git for-each-ref --format='<formato>' refs/heads/<palavra> | " + AFETADOS_NO_PRE_PUSH[1:]
     + SO_PARA_SE_GUIAR + "em segundo plano, log até `rc=` (esperar-estado); `nada a enviar` na saída: nenhum teste rodou, não é prova",
     TAMANHO_DE_TEXTO + "mapa de testes e tamanho de texto",
     TAMANHO_DE_TEXTO + "tamanho de texto",
     ACHADOS_DO_AUTOR + "autoverificação contra os achados recorrentes antes de entregar (AR-12: spec de mutante alinhada à fonte; H3)",
     ACHADOS_DO_AUTOR + "achados recorrentes (AR-12, H3)")
 PROVA_RETIRADA = re.compile(r"- PQ-(?:N|\d+) \(cmd, do autor\): (?:"
-                            + "|".join(re.escape(p).replace("<branch>", r"\S+") for p in PROVAS_RETIRADAS) + r")\n?")
+                            + "|".join(re.escape(p).replace("<palavra>", r"[^\s`]+").replace("<formato>", "[^'`]+") for p in PROVAS_RETIRADAS)
+                            + r")\n?")
 
 
 def sem_as_provas_retiradas(linhas):
-    """As `linhas` do `Pronto quando` anterior sem as `PROVAS_RETIRADAS`: sai só a linha inteira igual à que o gerador escrevia; a
+    """As `linhas` do `Pronto quando` anterior sem as `PROVAS_RETIRADAS`: sai só a linha inteira na forma que o gerador escrevia; a
     prova escrita à mão, mesmo com o mesmo comando, fica. Os números não mudam: o que cita uma `PQ-n` continua certo."""
     return [linha for linha in linhas if not PROVA_RETIRADA.fullmatch(linha)]
 
