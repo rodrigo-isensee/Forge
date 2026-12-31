@@ -9,7 +9,7 @@ from guarda_git import setUpModule, tearDownModule  # noqa: E402,F401
 from test_decisao_a_mao_recusada import P1, dados, executar  # noqa: E402
 from test_historico_sem_remover_selo import troca  # noqa: E402
 
-MOTIVO = "linha `brief selado` ou `entrega conferida` escrita à mão no pedido"
+MOTIVO = "linha `brief selado`, `entrega conferida` ou `Provas arquivadas` escrita à mão no pedido"
 SELO = "- 2026-11-09 10:00: brief selado docs/briefs/p1-dev-1.md " + "a" * 64
 CONFERIDA = "- 2026-11-09 11:00: entrega conferida " + "b" * 40
 QUASE = SELO.replace("brief selado", "brief nota selado")
