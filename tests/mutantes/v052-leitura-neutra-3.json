@@ -1,0 +1,38 @@
+{
+  "pedido": "v052-leitura-neutra-3",
+  "executor": "unittest",
+  "mutantes": [
+    {
+      "id": "LN-M31",
+      "guarda": "GIT_FILTRO: a cópia esparsa segue vista como esparsa",
+      "arquivo": "bin/forge-check",
+      "de": "|sparsecheckout|sparsecheckoutcone|",
+      "para": "|sparsecheckoutcone|",
+      "testes": ["tests.test_leitura_neutra.CopiaComum.test_copia_esparsa_acusa_o_arquivo_mudado_fora_do_recorte"]
+    },
+    {
+      "id": "LN-M32",
+      "guarda": "GIT_FILTRO: o modo cone da cópia segue valendo",
+      "arquivo": "bin/forge-check",
+      "de": "|sparsecheckout|sparsecheckoutcone|",
+      "para": "|sparsecheckout|",
+      "testes": ["tests.test_leitura_neutra.CopiaComum.test_modo_cone_da_copia_segue_valendo"]
+    },
+    {
+      "id": "LN-M33",
+      "guarda": "GIT_FILTRO: o arquivo de atributos da cópia segue valendo",
+      "arquivo": "bin/forge-check",
+      "de": "|attributesfile|",
+      "para": "|",
+      "testes": ["tests.test_leitura_neutra.CopiaComum.test_arquivo_de_atributos_da_copia_vale_e_nao_roda_programa"]
+    },
+    {
+      "id": "LN-M34",
+      "guarda": "GIT_LISTAGEM: só o worktree list dispensa o zeramento dos filtros",
+      "arquivo": "bin/forge-check",
+      "de": "args[:2] == GIT_LISTAGEM",
+      "para": "args[:1] == GIT_LISTAGEM[:1]",
+      "testes": ["tests.test_leitura_neutra.CopiaComum.test_worktree_add_nao_roda_o_filtro_da_copia"]
+    }
+  ]
+}

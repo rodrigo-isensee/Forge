@@ -130,6 +130,26 @@ class EnvioUnico(tfp.GhFalso):
         r = self.rodar("faltam: parecer-qa")
         self.assertEqual((r.returncode, self.envios()), (0, 1), r.stderr)
 
+    def test_imprime_a_linha_de_parecer_conferido_de_cada_papel(self):
+        """v052 E900.1297: a linha sai pronta para o `## Histórico`, com o commit junto (não o da cópia), e o `forge-check` a lê."""
+        self.revisor("review"), self.revisor("qa", "reprovado"), self.revisor("revisao-seguranca")
+        r = self.rodar("faltam: parecer-qa")
+        linhas = [linha for linha in r.stdout.splitlines() if linha.startswith("- ")]
+        commits = self.git("rev-list", "--reverse", f"{self.sha}..HEAD").split()
+        self.assertEqual((len(linhas), len(commits)), (3, 3), r.stdout + r.stderr)
+        for linha, tipo, c in zip(linhas, PASTA, commits):
+            with self.subTest(tipo=tipo):
+                veredito = "reprovado" if tipo == "qa" else "aprovado"
+                self.assertRegex(linha, rf"^- \d{{4}}-\d\d-\d\d \d\d:\d\d: PR 7 parecer conferido {c} "
+                                        rf"\({tipo}, {PASTA[tipo]}/v9\.md, {veredito} sobre {self.sha}\); enviado$")
+                self.assertEqual(tfp.fc().PARECER_CONFERIDO.match(linha)[1], c)
+
+    def test_parecer_sozinho_sai_pelo_mesmo_comando(self):
+        self.revisor("qa")
+        r = self.rodar()
+        self.assertEqual((r.returncode, self.envios()), (0, 1), r.stderr)
+        self.assertEqual(r.stdout.count(" parecer conferido "), 1)
+
     def test_recusa_a_falta_de_um_exigido_nao_publicado(self):
         self.revisor("review"), self.revisor("qa")
         self.recusa(self.rodar("faltam: parecer-seguranca"), "falta o commit de: parecer-seguranca")
@@ -188,6 +208,42 @@ class EnvioUnico(tfp.GhFalso):
         self.recusa(self.rodar("faltam: parecer-qa"), "falta o commit de: parecer-qa")
         r = self.rodar()
         self.assertEqual((r.returncode, self.envios()), (0, 1), r.stderr)
+
+    def seguranca_da_rodada_anterior(self, mudou, commitado=None):
+        """A segurança publicou e enviou no commit anterior; o conserto mudou o arquivo `mudou`; só review e QA revalidam no head novo.
+        `commitado`: o texto do documento na branch, se não for o publicado."""
+        origem = self.sha
+        texto = tfp.parecer(origem, tipo="revisao-seguranca")
+        self.publicar_status("revisao-seguranca", texto, sha=origem)
+        self.outros = {origem: [[self.statuses[0]]]}
+        self.commitar(self.repo, "docs/security/v9.md", commitado or texto, "revisao-seguranca")
+        (self.repo / mudou).parent.mkdir(exist_ok=True)
+        enviado = self.git("rev-parse", "HEAD")
+        self.codigo_novo(mudou)
+        self.estado(pr_view=self.estado()["pr_view"] | {"commits": [{"oid": c} for c in (origem, enviado, self.sha)]})
+        self.revisor("review"), self.revisor("qa")
+        del self.statuses[0]
+        return texto
+
+    def test_parecer_herdado_que_segue_valendo_nao_falta(self):
+        """v052 E900.1322: o conserto só de teste deixa a segurança em `revalida: não`; os outros dois saem num envio só."""
+        self.seguranca_da_rodada_anterior("tests/test_app.py")
+        r = self.rodar("faltam: parecer-seguranca")
+        self.assertEqual((r.returncode, self.envios()), (0, 1), r.stderr)
+        self.assertIn("pareceres=2 envios=1", r.stdout)
+        self.assertNotIn("parecer-seguranca", r.stdout)
+
+    def test_parecer_herdado_com_o_dominio_mudado_falta(self):
+        texto = self.seguranca_da_rodada_anterior("bin/app.py")
+        self.recusa(self.rodar("faltam: parecer-seguranca"), "falta o commit de: parecer-seguranca")
+        # o `commit:` trocado só na árvore, sem commit, não o faz valer
+        doc = self.repo / "docs" / "security" / "v9.md"
+        doc.write_text(re.sub(r"(?m)^commit: .*$", f"commit: {self.sha}", texto), encoding="utf-8")
+        self.recusa(self.rodar("faltam: parecer-seguranca"), "falta o commit de: parecer-seguranca")
+
+    def test_parecer_herdado_diferente_do_publicado_falta(self):
+        self.seguranca_da_rodada_anterior("tests/test_app.py", commitado=tfp.parecer(self.sha, tipo="revisao-seguranca") + "\nAdendo.\n")
+        self.recusa(self.rodar("faltam: parecer-seguranca"), "falta o commit de: parecer-seguranca")
 
     def test_git_herdado_de_um_hook_nao_troca_a_raiz(self):
         self.os_tres()
@@ -485,6 +541,11 @@ class Receita(unittest.TestCase):
         texto = (tfp.RAIZ / "skills" / "briefs-e-conferencia" / "envio-de-parecer.md").read_text(encoding="utf-8")
         self.assertIn("forge-enviar-pareceres <pedido>", texto)
         self.assertIn("o sha do commit na cópia do revisor não serve para o `parecer conferido`", texto)
+        self.assertIn("Parecer sozinho na rodada sai pelo mesmo comando", texto)
+
+    def test_a_volta_do_autor_e_um_push_so(self):
+        texto = (tfp.RAIZ / "skills" / "briefs-e-conferencia" / "autor-ate-o-merge.md").read_text(encoding="utf-8")
+        self.assertIn("o conserto dos três portões, o do CI vermelho e o do conflito, e faz um `git push` só, no fim", texto)
 
 
 if __name__ == "__main__":

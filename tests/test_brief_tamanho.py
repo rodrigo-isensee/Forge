@@ -62,7 +62,8 @@ class BriefDePedidoGrande(unittest.TestCase):
     def test_portao_traz_o_formato_dos_achados_e_o_autor_nao(self):
         saida = self.gerar("review", "E1.2", "forge:revisor-exemplo")
         self.assertIn(fc.LINHA_DOS_ACHADOS + "\n", saida)
-        for trecho in ("- A<n> (bloqueante|recomendado) <arquivo>:<linha> · <texto>", "até 300 caracteres", '"nenhum"', '"informativo"'):
+        for trecho in ("- A<n> (bloqueante|recomendado) <arquivo>:<linha> · <texto>", "até 300 caracteres", '"nenhum"', '"informativo"',
+                       "`## Sondas`, em qualquer parecer: só linhas `- S<n> · <entrada> · espera: <esperado> · obtido: <obtido>`"):
             self.assertIn(trecho, fc.LINHA_DOS_ACHADOS)
         self.assertNotIn(fc.LINHA_DOS_ACHADOS, self.gerar("codigo", "E1.1", "forge:dev-exemplo"))
 
