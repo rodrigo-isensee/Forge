@@ -16,7 +16,7 @@ sys.path.insert(0, str(RAIZ / "tests"))
 from guarda_git import setUpModule, tearDownModule  # noqa: E402,F401
 from test_hooks import modulos_dos_hooks, repositorio_vazio, rodar, trabalhadores_do_pool  # noqa: E402
 
-COBRE = ("hooks/conformidade.py",)
+COBRE = ("hooks/conformidade.py", "bin/forge-fechar")
 NOME = "mescla-automatica"
 BOTAO = f"~/.forge-contrib/{NOME}"
 MOTIVO = "o botão da junção automática"
