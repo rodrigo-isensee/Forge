@@ -71,6 +71,16 @@
       "testes": [
         "tests.test_selo_e_entrega.Entrega.test_ambiente_que_leva_ao_mesmo_repositorio_segue_passando"
       ]
+    },
+    {
+      "id": "M24",
+      "guarda": "endereco_com_o_ambiente: só as GIT_CONFIG_* entram; a GIT_DIR herdada não troca a cópia lida",
+      "arquivo": "bin/forge_pareceres.py",
+      "de": "if k.startswith(\"GIT_CONFIG_\")}\n    lido = ",
+      "para": "if True}\n    lido = ",
+      "testes": [
+        "tests.test_selo_e_entrega.Entrega.test_config_que_nao_se_le_recusa_e_copias_sem_origin_sao_iguais"
+      ]
     }
   ]
 }

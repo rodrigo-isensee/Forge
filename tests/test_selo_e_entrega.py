@@ -683,7 +683,8 @@ class Entrega(Repositorio):
         self.git("config", "url./outro/.insteadOf", "/nenhum/")
         with mock.patch.dict(os.environ, {"GIT_DIR": str(self.tmp / "outra" / ".git")}):  # a herdada não troca a cópia lida
             self.assertEqual(len(pareceres.desvio_do_origin((self.proj,), self.proj, False)), 1)
-        self.git("config", "--unset", "url./outro/.insteadOf")
+            self.git("config", "--unset", "url./outro/.insteadOf")
+            self.assertEqual(pareceres.desvio_do_origin((self.proj,), self.proj, False), [])  # nem a leitura com o ambiente
         self.git("remote", "remove", "origin")
         self.assertEqual(pareceres.desvio_do_origin((self.proj, self.tmp / "outra"), self.proj, False), [])
 
