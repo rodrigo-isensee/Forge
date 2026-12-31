@@ -57,6 +57,14 @@
       "de": "rf\"(?:(?<![\\w.-])|",
       "para": "rf\"(?:|",
       "testes": ["tests.test_mescla_botao_do_dono.BotaoDoDono.test_ler_apagar_e_o_resto_seguem_livres"]
+    },
+    {
+      "id": "BD54",
+      "guarda": "a opção do destino, quando existe, troca o destino lido",
+      "arquivo": "hooks/conformidade.py",
+      "de": "if opcao := re.fullmatch(OPCAO_DO_DESTINO, a):",
+      "para": "if (opcao := re.fullmatch(OPCAO_DO_DESTINO, a)) and False:",
+      "testes": ["tests.test_mescla_botao_do_dono.BotaoDoDono.test_copia_para_a_pasta_recusa"]
     }
   ]
 }

@@ -87,7 +87,7 @@
       "guarda": "a opção depois do destino do rsync não conta como destino",
       "arquivo": "hooks/conformidade.py",
       "de": "alvo = next((a for a in reversed(args) if not a.startswith(\"-\")), alvo)",
-      "para": "alvo = args[-1]",
+      "para": "alvo = next((a for a in reversed(args) if True), alvo)",
       "testes": ["tests.test_mescla_botao_do_dono.BotaoDoDono.test_copia_para_a_pasta_recusa"]
     },
     {
@@ -95,7 +95,7 @@
       "guarda": "só o cp e o install têm o destino na opção",
       "arquivo": "hooks/conformidade.py",
       "de": "enumerate(args if prog in (\"cp\", \"install\") else ())",
-      "para": "enumerate(args)",
+      "para": "enumerate(args if True else ())",
       "testes": ["tests.test_mescla_botao_do_dono.BotaoDoDono.test_copia_para_a_pasta_recusa"]
     },
     {
