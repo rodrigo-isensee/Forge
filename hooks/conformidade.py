@@ -559,6 +559,23 @@ PASTAS_PROTEGIDAS = {".forge", ".githooks", ".claude"}
 MARCA_DA_SUITE = re.compile(r"forge-suite-[^/]*\.(verde|dirigida)(\.novo)?|forge-suite-verde(\.\d{1,10})?")
 PROVA_DA_SUITE = ("R-VERIFY", "a prova da suíte só é gravada pelo pre-push e pela suíte (scripts/suite-paralela.py)",
                   "rode o push ou .githooks/pre-push --suite")
+# MESCLA-AUTOMATICA-DEVELOP (v052 E900.1504): o botão da junção automática (o `INTERRUPTOR` do bin/forge-fechar) só o dono
+# liga. Vale o nome, em qualquer pasta, papel e sessão, como a prova da suíte; o `.log` e a `.trava` são outros nomes.
+# Ler e apagar (`rm`, `unlink`, `find -delete`) seguem livres. Limites em docs/hooks.md: a proteção de verdade é o ambiente.
+NOME_DO_BOTAO = "mescla-automatica"
+BOTAO_DO_DONO = ("R-CONFORMIDADE", f"o botão da junção automática ({NOME_DO_BOTAO}) só o dono liga",
+                 "peça ao dono (R-DECISAO); ler e apagar com rm seguem livres")
+# Em texto (compila só no uso: custo do corpus). O `-` do valor padrão (`${x:-nome}`, `${x-nome}`) não é parte do nome; a
+# âncora é o `${`, nunca a chave sozinha, que é a lista do bash (`{nome,x}`); o índice (`${x[-1]:-nome}`) pode ter `-`.
+BOTAO_NO_TEXTO = rf"(?:(?<![\w.-])|\$\{{[^-{{}}\[]*(?:\[[^\]]*\])?[^-{{}}]*-){NOME_DO_BOTAO}(?![\w.-])"
+# O que só o bash resolve, lido como `*`: cada pedaço até o próprio fechamento, do mais interno para fora (`checar_botao`
+# repete a troca); a crase sem aspas chega partida no espaço, sem a que fecha.
+PEDACO_OPACO = r"\$?(?:\([^()]*\)|\{[^{}]*\})|\$(?:\w+|[@*])|`[^`]*(?:`|$)"
+# A outra leitura, até o último fechamento: o sinal sem par entre aspas (`$(basename ')/x')`) engana a de cima.
+PEDACO_ATE_O_FIM = r"\$(?:\(.*\)|\{.*\}|\w+)|`.*`|`.*|\{.*\}"
+# O `-t` do `cp` e do `install`, junto de outras letras ou colado à pasta (menos depois da letra que leva valor), e o
+# `--target-directory` abreviado: o grupo é a pasta colada.
+OPCAO_DO_DESTINO = r"-[^-Sgmo]*?t(.*)|--t[a-z-]*(?:=(.*))?"
 # PROFUNDIDADE-BASH-C (v0457 E17.1): acima do teto de aninhamento o hook não lê a linha; recusa em toda sessão e pasta,
 # também fora de projeto (a `GuardaDaProva` a deixa passar), e não só quando ela aponta para o Forge.
 PROFUNDIDADE_EXCEDIDA = ("R-CONFORMIDADE", f"comando aninhado (bash -c, eval, $(, crase, heredoc) em mais de {PROFUNDIDADE} "
@@ -2493,13 +2510,57 @@ class Guarda:
             self.barrar("R-CONFORMIDADE", f"FIFO ou nó (mkfifo, mknod) no .git ou sob ele, ou alvo opaco: {caminho}",
                         "não crie arquivo especial no .git: ele prende o git e os hooks", trava=TRAVA)
 
-    def checar_escrita(self, caminho, pasta, parecer_conta=True, pela_ferramenta=False):
+    def checar_botao(self, caminho, alvos):
+        """MESCLA-AUTOMATICA-DEVELOP: recusa o `caminho` cujo nome, escrito ou resolvido (`alvos`: link, `..`), é o do botão.
+        O curinga conta quando o botão está na pasta (sem ele, o bash grava o nome com o curinga). O nome com variável,
+        substituição ou chaves conta quando pode ser o do botão e a parte fixa o identifica (três caracteres de palavra
+        seguidos); abaixo disso (`$f`, `$a-$b`), quando a linha cita o botão. Recusa se uma das duas leituras do pedaço
+        opaco casar; a que vai até o último fechamento só com a parte fixa, porque junta dois valores num só."""
+        nome = Path(caminho).name
+        achou = NOME_DO_BOTAO in (nome, *(a.name for a in alvos)) or CURINGA.search(nome) and glob_casa(
+            nome, NOME_DO_BOTAO) and any(os.path.lexists(a.parent / NOME_DO_BOTAO) for a in alvos)
+        if not achou and ("$" in caminho or "`" in caminho or "{" in caminho):
+            padrao, antes = caminho, None
+            while padrao != antes:
+                antes, padrao = padrao, re.sub(PEDACO_OPACO, "*", padrao)
+            padrao = re.sub(r"[*$].*[(){}].*", "*", padrao.rsplit("/", 1)[-1])  # sem par (`$(echo ")" x)`): opaco até o fim
+            achou = glob_casa(padrao, NOME_DO_BOTAO) and (
+                re.search(r"\w{3}", padrao) or re.search(BOTAO_NO_TEXTO, re.sub(r"[\"'\\]", "", self.linha)))
+            ate_o_fim = re.sub(PEDACO_ATE_O_FIM, "*", caminho).rsplit("/", 1)[-1]
+            achou = achou or re.search(r"\w{3}", ate_o_fim) and glob_casa(ate_o_fim, NOME_DO_BOTAO)
+        if achou:
+            self.barrar(*BOTAO_DO_DONO)
+
+    def botao_pela_origem(self, prog, args, alvo, pasta):
+        """O `cp`, o `install` e o `rsync` para a pasta do botão (ou para destino que o hook não sabe) dão ao arquivo novo o
+        nome da origem; o conteúdo de uma pasta (`cp -r x/. <pasta>`) conta se o botão está nela. O destino do `cp` e do
+        `install` pode vir na opção (`OPCAO_DO_DESTINO`); no `rsync`, `-t` é a data, e o destino é a última palavra. A
+        palavra que só parece a opção (depois do `--`, valor do `-S`) não esconde o destino: confere todos os candidatos."""
+        ultima = next((a for a in reversed(args) if not a.startswith("-")), alvo)
+        candidatos = [ultima] if prog == "rsync" else [alvo, ultima]
+        for i, a in enumerate(args if prog in ("cp", "install") else ()):
+            if opcao := re.fullmatch(OPCAO_DO_DESTINO, a):
+                candidatos.append(opcao[1] or opcao[2] or "".join(args[i + 1:i + 2]))
+        for candidato in dict.fromkeys(candidatos):
+            destino = self.expandir(candidato, pasta)
+            if not VARIAVEL.search(destino) and self.resolver(destino, pasta) != contrib():
+                continue
+            for a in args:
+                if a != candidato:
+                    origem = self.resolver(self.expandir(a, pasta), pasta)
+                    dentro = origem / NOME_DO_BOTAO
+                    self.checar_botao(a, [origem, dentro] if os.path.lexists(dentro) else [origem])
+
+    def checar_escrita(self, caminho, pasta, parecer_conta=True, pela_ferramenta=False, apaga=False):
         """Na dúvida, recusa: o que vem depois de uma substituição (`$(git rev-parse --show-toplevel)/docs/reviews/x`) é
         conferido também a partir da raiz do projeto. Pelo Bash, o parecer recusa depois da regra do caminho (0.45.3);
-        `parecer_conta=False` no `git` e na remoção; `pela_ferramenta`: quem grava no pedido é o `forge-check`."""
+        `parecer_conta=False` no `git` e na remoção; `pela_ferramenta`: quem grava no pedido é o `forge-check`; `apaga`:
+        a escrita só remove o arquivo, e desligar o botão do dono segue livre."""
         if MARCA_DA_SUITE.fullmatch(Path(caminho).name):  # S8 (C-2): o nome literal, antes da expansão
             self.barrar(*PROVA_DA_SUITE)
         alvos = self.alvos_da_escrita(caminho, pasta)
+        if not apaga:
+            self.checar_botao(caminho, alvos)
         self.curinga_na_prova(Path(caminho).name, self.pastas_do_curinga(caminho, pasta, alvos=alvos))
         for alvo in alvos:
             achado = self.caminho_barrado(alvo)
@@ -2848,7 +2909,7 @@ class Guarda:
         for j, a in enumerate(expressao):
             if a == "-delete":
                 for p in partidas:
-                    self.checar_escrita(p, pasta, parecer_conta=False)
+                    self.checar_escrita(p, pasta, parecer_conta=False, apaga=True)
                     self.checar_remocao(p, pasta)
             elif a in FIND_GRAVA and j + 1 < len(expressao):
                 self.checar_escrita(expressao[j + 1], pasta)
@@ -2893,6 +2954,8 @@ class Guarda:
             return
         if any(MARCA_DA_SUITE.fullmatch(Path(t).name) for t in re.split(r"[\s'\"(),;=]+", texto)):  # S8
             self.barrar(*PROVA_DA_SUITE)
+        if re.search(BOTAO_NO_TEXTO, texto):
+            self.barrar(*BOTAO_DO_DONO)
         for citado in re.findall(PEDIDO_NO_TEXTO, texto):  # HISTORICO-SEM-REMOVER-SELO: o pedido em literal no programa
             self.historico_pelo_bash(self.resolver(citado, Path(self.h.cwd())))
         raiz = Path(os.path.realpath(self.h.raiz))
@@ -3372,7 +3435,8 @@ class Guarda:
         elif prog in TODOS_OS_ARGUMENTOS or (prog == "sed" and sed_no_lugar(args)):
             for a in args:
                 if not a.startswith("-"):
-                    self.checar_escrita(a, pasta, parecer_conta=prog == "mv" or prog not in REMOCAO)
+                    self.checar_escrita(a, pasta, apaga=prog in ("rm", "unlink"),
+                                        parecer_conta=prog == "mv" or prog not in REMOCAO)
                     if prog in REMOCAO:  # o destino do `mv` (o último) não sai
                         self.checar_remocao(a, pasta, sai=prog != "mv" or a is not args[-1])
                     if prog == "mv" and a is args[-1]:  # C6 (PR-3b): o destino que recebe a pasta, como o do `cp -r`
@@ -3388,10 +3452,14 @@ class Guarda:
                     self.curinga_na_prova(nomes[0], self.pastas_do_curinga(a, pasta))
                     if any(map(MARCA_DA_SUITE.fullmatch, nomes)):
                         self.barrar(*PROVA_DA_SUITE)
+            if prog in ("ln", "link") or any(re.fullmatch(LINK_DO_CP, a) for a in args):  # outro nome para o botão
+                for a in args:
+                    self.checar_botao(a, [self.resolver(self.expandir(a, pasta), pasta)])
             alvo = next((args[i + 1] for i, a in enumerate(args[:-1]) if a in ("-t", "--target-directory")), None)
             alvo = alvo or next((a.split("=", 1)[1] for a in args if a.startswith("--target-directory=")), None)  # A5
             alvo = alvo or next((a for a in reversed(args) if not a.startswith("-") or "`" in a), None)  # A3: `x --y`/config
             if alvo:
+                self.botao_pela_origem(prog, args, alvo, pasta)
                 self.checar_escrita(alvo, pasta)
                 self.registro_abaixo(alvo, pasta)
             # N3: depois da escrita no destino, para a regra do papel falar primeiro
@@ -5343,6 +5411,8 @@ class GuardaDaProva(Guarda):
             super().barrar(rid, o_que, corrigir, alvo=alvo, grupo=grupo)
         if (rid, o_que, corrigir) == PROFUNDIDADE_EXCEDIDA:
             super().barrar(rid, o_que, corrigir, alvo=alvo, grupo=grupo)
+        if (rid, o_que, corrigir) == BOTAO_DO_DONO:
+            super().barrar(rid, o_que, corrigir, alvo=alvo, grupo=grupo)
         if self.recusa_do_estado(o_que):
             super().barrar(rid, o_que, corrigir, alvo=alvo, grupo=grupo)
         if self.na_raiz_em_vigor(alvo):
@@ -5608,6 +5678,8 @@ def prova_fora_de_projeto(hook, pol, papel, ferramenta, entrada, raiz, travas=Fa
         palavras = re.split(r"[\s'\"(),;=<>|&]+", alvo) if isinstance(alvo, str) else []
         if any(MARCA_DA_SUITE.fullmatch(Path(t).name) for t in palavras):
             Guarda.barrar(guarda, *PROVA_DA_SUITE)
+        if re.search(BOTAO_NO_TEXTO, str(alvo)):
+            Guarda.barrar(guarda, *BOTAO_DO_DONO)
         if guarda.no_clone and isinstance(alvo, str) and ESTADO_NO_TEXTO.search(juntar_continuacoes(alvo)):
             hook.registrar_erro(erro)
             Guarda.barrar(guarda, "R-CONFORMIDADE", "linha que o hook não lê ou erro interno, e ela cita o estado dos "
@@ -5660,7 +5732,7 @@ def termos_da_politica(pol):
         return None
     home = os.path.expanduser("~")
     homes = dict.fromkeys(("~", "$HOME", "${HOME}", home, os.path.realpath(home)))  # sem home, o termo a mais só marca a mais
-    padroes = []
+    padroes = [BOTAO_NO_TEXTO]  # MESCLA-AUTOMATICA-DEVELOP: o erro interno na escrita do botão também falha fechado
     for entrada in caminhos:
         caminho = entrada.get("caminho") if isinstance(entrada, dict) else None
         if not isinstance(caminho, str) or not caminho.rstrip("/"):
