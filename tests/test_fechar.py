@@ -125,6 +125,21 @@ case "$1 $2" in
     # merged_apos N: o merge direto deu certo, mas o GitHub só mostra o MERGED na N-ésima leitura do estado
     if [ -f "$ESTADO/merged_apos" ]; then : > "$ESTADO/mergeado"; exit 0; fi
     echo MERGED > "$ESTADO/estado"; exit 0 ;;
+  "api repos/{owner}/{repo}/rules/branches/develop?per_page=100"|"api repos/{owner}/{repo}/rulesets/"*|"api repos/{owner}/{repo}/commits/"*"/check-runs?"*)
+    # RB10 (v052 E900.1446): a proteção lida antes da junção automática; o --jq do script roda de verdade sobre regras.json, ruleset_<id>.json e
+    # apps.json (sem o arquivo, a develop protegida e os três checks do aplicativo 15368). JSON vazio falha, como o 404. As outras leituras seguem abaixo.
+    if [[ "$2" != *"/check-runs?"* || "$*" == *".app.id"* ]]; then
+      [ "$3" = --jq ] || exit 64
+      tres='["bateria","bateria (python 3.14)","catraca"]'
+      case "$2" in
+        */rules/*) f=regras.json; padrao="$(jq -nc "$tres"' | [{type: "required_status_checks", ruleset_id: 1, parameters: {required_status_checks: map({context: ., integration_id: 15368})}}, {type: "deletion", ruleset_id: 2}]')" ;;
+        */rulesets/*) f="ruleset_${2##*/}.json"; padrao='{"bypass_actors":[]}' ;;
+        *) f=apps.json; padrao="$(jq -nc "$tres"' | {total_count: 3, check_runs: map({name: ., id: 900, status: "completed", conclusion: "success", app: {id: 15368}})}')" ;;
+      esac
+      dado="$(cat "$ESTADO/$f" 2>/dev/null || printf '%s' "$padrao")"
+      [ -n "$dado" ] || { echo "HTTP 404" >&2; exit 1; }
+      jq -r "$4" <<<"$dado"; exit $?
+    fi ;;&
   "api repos/{owner}/{repo}/rules/branches/"*)
     # E114.5 (A3 da segurança): exigidos_<branch> traz os contextos que o ruleset da branch exige (a saída do --jq); sem ele, a leitura falha (404)
     cat "$ESTADO/exigidos_${2##*/}" 2>/dev/null || exit 1
