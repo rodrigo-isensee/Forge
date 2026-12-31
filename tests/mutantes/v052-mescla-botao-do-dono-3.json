@@ -1,0 +1,62 @@
+{
+  "pedido": "v052-mescla-botao-do-dono",
+  "executor": "unittest",
+  "mutantes": [
+    {
+      "id": "BD31",
+      "guarda": "a cópia para a pasta confere a origem antes do destino",
+      "arquivo": "hooks/conformidade.py",
+      "de": "                self.botao_pela_origem(args, alvo, pasta)\n",
+      "para": "",
+      "testes": ["tests.test_mescla_botao_do_dono.BotaoDoDono.test_copia_para_a_pasta_recusa"]
+    },
+    {
+      "id": "BD32",
+      "guarda": "a recusa do botão vale também fora de projeto e na sessão do Forge",
+      "arquivo": "hooks/conformidade.py",
+      "de": "if (rid, o_que, corrigir) == BOTAO_DO_DONO:",
+      "para": "if False:",
+      "testes": ["tests.test_mescla_botao_do_dono.BotaoDoDono.test_todo_papel_e_toda_sessao_recusam"]
+    },
+    {
+      "id": "BD33",
+      "guarda": "a linha que o hook não lê e cita o botão recusa",
+      "arquivo": "hooks/conformidade.py",
+      "de": "if re.search(BOTAO_NO_TEXTO, str(alvo)):",
+      "para": "if False:",
+      "testes": ["tests.test_mescla_botao_do_dono.BotaoDoDono.test_linha_que_o_hook_nao_le_e_cita_o_botao_recusa"]
+    },
+    {
+      "id": "BD34",
+      "guarda": "a linha que o hook não lê e não cita o botão segue como antes",
+      "arquivo": "hooks/conformidade.py",
+      "de": "if re.search(BOTAO_NO_TEXTO, str(alvo)):",
+      "para": "if True:",
+      "testes": ["tests.test_mescla_botao_do_dono.BotaoDoDono.test_linha_que_o_hook_nao_le_e_cita_o_botao_recusa"]
+    },
+    {
+      "id": "BD35",
+      "guarda": "o erro interno na escrita do botão falha fechado",
+      "arquivo": "hooks/conformidade.py",
+      "de": "padroes = [BOTAO_NO_TEXTO]",
+      "para": "padroes = []",
+      "testes": ["tests.test_mescla_botao_do_dono.BotaoDoDono.test_erro_interno_na_escrita_do_botao_falha_fechado"]
+    },
+    {
+      "id": "BD36",
+      "guarda": "o .log e a .trava são outros nomes no texto",
+      "arquivo": "hooks/conformidade.py",
+      "de": "{NOME_DO_BOTAO}(?![\\w.-])\"",
+      "para": "{NOME_DO_BOTAO}\"",
+      "testes": ["tests.test_mescla_botao_do_dono.BotaoDoDono.test_ler_apagar_e_o_resto_seguem_livres"]
+    },
+    {
+      "id": "BD37",
+      "guarda": "o nome que só termina como o do botão segue livre no texto",
+      "arquivo": "hooks/conformidade.py",
+      "de": "rf\"(?<![\\w.-]){NOME_DO_BOTAO}",
+      "para": "rf\"{NOME_DO_BOTAO}",
+      "testes": ["tests.test_mescla_botao_do_dono.BotaoDoDono.test_ler_apagar_e_o_resto_seguem_livres"]
+    }
+  ]
+}

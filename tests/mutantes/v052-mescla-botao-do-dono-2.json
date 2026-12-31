@@ -1,0 +1,118 @@
+{
+  "pedido": "v052-mescla-botao-do-dono",
+  "executor": "unittest",
+  "mutantes": [
+    {
+      "id": "BD17",
+      "guarda": "o destino que o hook não sabe conta como a pasta do botão",
+      "arquivo": "hooks/conformidade.py",
+      "de": "if not VARIAVEL.search(destino) and self.resolver(destino, pasta) != contrib():",
+      "para": "if self.resolver(destino, pasta) != contrib():",
+      "testes": ["tests.test_mescla_botao_do_dono.BotaoDoDono.test_copia_para_a_pasta_recusa"]
+    },
+    {
+      "id": "BD18",
+      "guarda": "a cópia para a pasta do botão confere o nome da origem",
+      "arquivo": "hooks/conformidade.py",
+      "de": "if not VARIAVEL.search(destino) and self.resolver(destino, pasta) != contrib():",
+      "para": "if not VARIAVEL.search(destino):",
+      "testes": ["tests.test_mescla_botao_do_dono.BotaoDoDono.test_copia_para_a_pasta_recusa"]
+    },
+    {
+      "id": "BD19",
+      "guarda": "copiar o botão para fora (ler) segue livre",
+      "arquivo": "hooks/conformidade.py",
+      "de": "if not VARIAVEL.search(destino) and self.resolver(destino, pasta) != contrib():",
+      "para": "if False:",
+      "testes": ["tests.test_mescla_botao_do_dono.BotaoDoDono.test_ler_apagar_e_o_resto_seguem_livres"]
+    },
+    {
+      "id": "BD20",
+      "guarda": "o destino não conta como origem quando o botão já está na pasta",
+      "arquivo": "hooks/conformidade.py",
+      "de": "            if a != alvo:\n                origem",
+      "para": "            if True:\n                origem",
+      "testes": ["tests.test_mescla_botao_do_dono.ComOBotaoNoDisco.test_apagar_pelo_curinga_e_curinga_de_outros_seguem_livres"]
+    },
+    {
+      "id": "BD21",
+      "guarda": "o conteúdo da pasta de origem que tem o botão recusa",
+      "arquivo": "hooks/conformidade.py",
+      "de": "[origem, dentro] if os.path.lexists(dentro) else [origem])",
+      "para": "[origem])",
+      "testes": ["tests.test_mescla_botao_do_dono.BotaoDoDono.test_copia_para_a_pasta_recusa"]
+    },
+    {
+      "id": "BD22",
+      "guarda": "a origem sem o botão dentro segue livre",
+      "arquivo": "hooks/conformidade.py",
+      "de": "[origem, dentro] if os.path.lexists(dentro) else [origem])",
+      "para": "[origem, dentro])",
+      "testes": ["tests.test_mescla_botao_do_dono.BotaoDoDono.test_ler_apagar_e_o_resto_seguem_livres"]
+    },
+    {
+      "id": "BD23",
+      "guarda": "apagar segue livre",
+      "arquivo": "hooks/conformidade.py",
+      "de": "        if not apaga:\n",
+      "para": "        if True:\n",
+      "testes": ["tests.test_mescla_botao_do_dono.BotaoDoDono.test_ler_apagar_e_o_resto_seguem_livres"]
+    },
+    {
+      "id": "BD24",
+      "guarda": "toda escrita que não apaga confere o botão",
+      "arquivo": "hooks/conformidade.py",
+      "de": "        if not apaga:\n",
+      "para": "        if False:\n",
+      "testes": ["tests.test_mescla_botao_do_dono.BotaoDoDono.test_ferramentas_de_edicao_recusam"]
+    },
+    {
+      "id": "BD25",
+      "guarda": "o find -delete do botão segue livre",
+      "arquivo": "hooks/conformidade.py",
+      "de": "parecer_conta=False, apaga=True)",
+      "para": "parecer_conta=False)",
+      "testes": ["tests.test_mescla_botao_do_dono.BotaoDoDono.test_ler_apagar_e_o_resto_seguem_livres"]
+    },
+    {
+      "id": "BD26",
+      "guarda": "o texto de interpretador que escreve e cita o botão recusa",
+      "arquivo": "hooks/conformidade.py",
+      "de": "        if re.search(BOTAO_NO_TEXTO, texto):",
+      "para": "        if False:",
+      "testes": ["tests.test_mescla_botao_do_dono.BotaoDoDono.test_caminho_literal_recusa"]
+    },
+    {
+      "id": "BD27",
+      "guarda": "o unlink do botão segue livre",
+      "arquivo": "hooks/conformidade.py",
+      "de": "apaga=prog in (\"rm\", \"unlink\"),",
+      "para": "apaga=prog == \"rm\",",
+      "testes": ["tests.test_mescla_botao_do_dono.BotaoDoDono.test_ler_apagar_e_o_resto_seguem_livres"]
+    },
+    {
+      "id": "BD28",
+      "guarda": "só o rm e o unlink apagam: mover, truncar e tocar recusam",
+      "arquivo": "hooks/conformidade.py",
+      "de": "apaga=prog in (\"rm\", \"unlink\"),",
+      "para": "apaga=True,",
+      "testes": ["tests.test_mescla_botao_do_dono.BotaoDoDono.test_caminho_literal_recusa"]
+    },
+    {
+      "id": "BD29",
+      "guarda": "o ln e o link com o botão de origem recusam",
+      "arquivo": "hooks/conformidade.py",
+      "de": "if prog in (\"ln\", \"link\") or any(re.fullmatch(LINK_DO_CP, a) for a in args):  # outro nome",
+      "para": "if any(re.fullmatch(LINK_DO_CP, a) for a in args):  # outro nome",
+      "testes": ["tests.test_mescla_botao_do_dono.BotaoDoDono.test_link_recusa"]
+    },
+    {
+      "id": "BD30",
+      "guarda": "o cp que liga por link com o botão de origem recusa",
+      "arquivo": "hooks/conformidade.py",
+      "de": "if prog in (\"ln\", \"link\") or any(re.fullmatch(LINK_DO_CP, a) for a in args):  # outro nome",
+      "para": "if prog in (\"ln\", \"link\"):  # outro nome",
+      "testes": ["tests.test_mescla_botao_do_dono.BotaoDoDono.test_link_recusa"]
+    }
+  ]
+}
