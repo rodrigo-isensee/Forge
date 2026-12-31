@@ -4,7 +4,7 @@ name: CI
 # (F6 v0481, CI-RAPIDO v047; jobs "suíte (python 3.12, parte K/10)", pelo scripts/suite-partes.py, o mecanismo do
 # scripts/suite-paralela.py), os demais passos da bateria num job (bateria (passos)) e um job agregador por versão com o nome do
 # check exigido: "bateria" junta as partes e os passos; "bateria (python 3.14)" junta a instalação e a fumaça no 3.14 (SUITE-NO-CI,
-# decisão do dono de 2026-11-08: a suíte inteira roda uma vez, no CI; a suíte no 3.14 e os mutantes rodam por dia, no diario.yml).
+# decisão do dono de 2026-11-08: a suíte inteira roda uma vez, no CI; a suíte no 3.14 roda no diario.yml, por dia e a cada PR mesclado na develop; os mutantes, por dia).
 # Push na develop: o job "arvore-envio" (F6) pergunta a scripts/arvore-testada.py --do-pr se o PR mesclado já provou a árvore
 # (run do ci.yml do PR com o job "bateria" verde, A1 da segurança do #929; E14.839: a árvore do commit é a do head ou a que o job
 # "suíte inteira, árvore testada <árvore>" do run do PR selou, a do merge de teste, quando a develop andou depois do último envio); sem prova, a mesma suíte inteira em 10 partes no 3.12

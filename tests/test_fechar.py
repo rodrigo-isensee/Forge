@@ -125,6 +125,21 @@ case "$1 $2" in
     # merged_apos N: o merge direto deu certo, mas o GitHub só mostra o MERGED na N-ésima leitura do estado
     if [ -f "$ESTADO/merged_apos" ]; then : > "$ESTADO/mergeado"; exit 0; fi
     echo MERGED > "$ESTADO/estado"; exit 0 ;;
+  "api repos/{owner}/{repo}/rules/branches/develop?per_page=100"|"api repos/{owner}/{repo}/rulesets/"*|"api repos/{owner}/{repo}/commits/"*"/check-runs?"*)
+    # RB10 (v052 E900.1446): a proteção lida antes da junção automática; o --jq do script roda de verdade sobre regras.json, ruleset_<id>.json e
+    # apps.json (sem o arquivo, a develop protegida e os três checks do aplicativo 15368). JSON vazio falha, como o 404. As outras leituras seguem abaixo.
+    if [[ "$2" != *"/check-runs?"* || "$*" == *".app.id"* ]]; then
+      [ "$3" = --jq ] || exit 64
+      tres='["bateria","bateria (python 3.14)","catraca"]'
+      case "$2" in
+        */rules/*) f=regras.json; padrao="$(jq -nc "$tres"' | [{type: "required_status_checks", ruleset_id: 1, parameters: {required_status_checks: map({context: ., integration_id: 15368})}}, {type: "deletion", ruleset_id: 2}]')" ;;
+        */rulesets/*) f="ruleset_${2##*/}.json"; padrao='{"bypass_actors":[]}' ;;
+        *) f=apps.json; padrao="$(jq -nc "$tres"' | {total_count: 3, check_runs: map({name: ., id: 900, status: "completed", conclusion: "success", app: {id: 15368}})}')" ;;
+      esac
+      dado="$(cat "$ESTADO/$f" 2>/dev/null || printf '%s' "$padrao")"
+      [ -n "$dado" ] || { echo "HTTP 404" >&2; exit 1; }
+      jq -r "$4" <<<"$dado"; exit $?
+    fi ;;&
   "api repos/{owner}/{repo}/rules/branches/"*)
     # E114.5 (A3 da segurança): exigidos_<branch> traz os contextos que o ruleset da branch exige (a saída do --jq); sem ele, a leitura falha (404)
     cat "$ESTADO/exigidos_${2##*/}" 2>/dev/null || exit 1
@@ -149,11 +164,21 @@ case "$1 $2" in
     cat "$ESTADO/suites" 2>/dev/null || echo 77
     exit 0 ;;
   "api repos/{owner}/{repo}/commits/"*"/statuses?"*)
-    # RB3 (v049 E1.2717): os statuses do head, o mais novo primeiro (statuses.json; o --jq do script roda de verdade); sem o arquivo, dois pareceres em success
+    # RB3 (v049 E1.2717): os statuses de um commit (statuses_<sha>.json, senão statuses.json; o --jq do script roda de verdade); sem os arquivos, os três
+    # pareceres aprovados pela conta `dona`
     [[ "$2" =~ ^repos/\{owner\}/\{repo\}/commits/[0-9a-f]{40}/statuses\?per_page=100$ ]] && [ "$3" = --jq ] || exit 64
     falha_n falha_statuses && { echo "HTTP 502" >&2; exit 1; }
-    if [ -f "$ESTADO/statuses.json" ]; then jq -r "$4" "$ESTADO/statuses.json"; else echo '[{"context":"parecer-review","state":"success"},{"context":"parecer-qa","state":"success"}]' | jq -r "$4"; fi
+    sha_st="${2#*/commits/}"; st="$ESTADO/statuses_${sha_st%%/*}.json"; [ -f "$st" ] || st="$ESTADO/statuses.json"
+    if [ -f "$st" ]; then jq -r "$4" "$st"; else
+      printf '{"state":"success","creator":{"login":"dona"},"created_at":"2026-12-18T10:00:00Z","description":"aprovado · sha256 x"}' \
+        | jq -c '[. + {context: ("parecer-review", "parecer-qa", "parecer-seguranca")}]' | jq -r "$4"
+    fi
     exit $? ;;
+  "api repos/{owner}/{repo}")
+    [ "${*:3}" = "--jq .owner.login" ] || exit 64
+    [ -f "$ESTADO/falha_dona" ] && exit 1
+    cat "$ESTADO/dona" 2>/dev/null || echo dona
+    exit 0 ;;
   "api repos/{owner}/{repo}/commits/"*"/pulls?"*)
     # volta 1 (A1): os PRs do sha como commits/<sha>/pulls os devolve (JSON em pulls.json, o --jq do script roda de verdade); sem o arquivo, nenhum PR (o número do PR servido pelo falso varia por teste; os casos com PRs escrevem pulls.json)
     # volta 2 (A2 do QA de c8f9e0d): como a plataforma, commits/<sha>/pulls NÃO devolve PR fechado sem merge (sonda: PR 1546, fechado, devolve 0);

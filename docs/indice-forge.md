@@ -9,7 +9,7 @@ Os arquivos versionados de `bin/`, `hooks/` e `scripts/` e o que cada um faz (a 
 | Arquivo | O que faz |
 | --- | --- |
 | `forge` | despachante de subcomandos. `forge <sub> [args]` executa `bin/forge-<sub>`. |
-| `forge-abrir-pr` | abre o PR da branch atual em rascunho, só depois das conferências locais (O2-ABRIR-PR-UNICO, PR1 a PR3). |
+| `forge-abrir-pr` | abre o PR da branch atual em rascunho, no primeiro commit ou depois das conferências locais (O2-ABRIR-PR-UNICO, PR1 a PR3). |
 | `forge-adotar` | traz um projeto que já existe para o Forge, sem quebrar nada (ADR 0015, item 4; fase E, L46). |
 | `forge-atualizar` | atualiza o Forge do projeto com ponto de retorno (primeiro uso, F5). Rode no terminal, dentro do projeto. |
 | `forge-changelog` | changelog por fragmentos (ADR 0006), para PRs paralelos não conflitarem no CHANGELOG.md. Só biblioteca padrão. |
@@ -40,10 +40,12 @@ Os arquivos versionados de `bin/`, `hooks/` e `scripts/` e o que cada um faz (a 
 | `forge_apoio_testes.py` | o que `bin/forge-testes` e `bin/forge-mutante` têm em comum: a linha de contexto do log (MAQ-A7), com as outras |
 | `forge_autorizacao.py` | as autorizações do dono gravadas (ADR 0018, G1.1: formato, integridade e estado; G1.2: gravar). Só biblioteca padrão. |
 | `forge_check_brief_cache.py` | o cache do `brief gerar` só dentro do processo (N1) e a conferência de frescor antes de gravar (v049 E1.1561). |
-| `forge_check_provas.py` | o leitor do pedido com as provas arquivadas (v052 E900.907, corte 1 do ARQUIVAR-REGISTRO-PEDIDO-GRANDE). |
+| `forge_check_provas.py` | o leitor do pedido com as provas arquivadas e o `arquivar-historico` (v052 E900.907 e E900.1473, ARQUIVAR-REGISTRO-PEDIDO-GRANDE). |
+| `forge_check_transcript.py` | o leitor de cada linha da transcrição para o `forge-check transcricao custo` (v052 E900.1238), fora do script pelo teto de condições. |
 | `forge_comparar.py` | `forge-check comparar <base> <head>` (AE7.1, v0478 E58.30): o "só aperta" medido nos hooks da base e do head. |
 | `forge_controle.py` | salva a pasta de controle (quadro, pedidos, briefs, retros, pareceres) num commit local (AE3.1, v0478 E108.1). |
 | `forge_corrigidos.py` | `forge-check corrigidos` e `forge-check afrouxamentos` (M14b; FILA-31 F6, 0.45.7 E5.3): os PRs `fix` que corrigem PR já |
+| `forge_decisao_ids.py` | a decisão do dono que cita itens pelo ID entra no brief que trata deles (v052 E900.893, SUG-DECISAO-COM-IDS-DE-ITENS). |
 | `forge_decisor.py` | decisão óbvia por regra fixa (orkastery 3, 0.44.2). Só biblioteca padrão. |
 | `forge_disco.py` | o uso do disco e o limiar único da cópia de trabalho (MP6, v0474 E3.251). |
 | `forge_disparados.py` | H1 das vagas cheias (v049 E1.1562): os briefs já disparados, que o `forge-check` (H1b) tira dos briefs prontos. |

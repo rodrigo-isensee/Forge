@@ -1,0 +1,97 @@
+{
+  "pedido": "v052-decisao-por-ids-3",
+  "executor": "unittest",
+  "mutantes": [
+    {
+      "id": "M31",
+      "guarda": "campo no meio da frase nao deixa duvida",
+      "arquivo": "bin/forge_decisao_ids.py",
+      "de": " for m in campos if not crua[:m.start()].rstrip()[-1:].isalnum()):",
+      "para": " for m in campos):",
+      "testes": [
+        "tests.test_decisao_por_ids.Casamento.test_campo_no_meio_da_frase_nao_deixa_duvida"
+      ]
+    },
+    {
+      "id": "M32",
+      "guarda": "a posicao do campo e lida na linha crua",
+      "arquivo": "bin/forge_decisao_ids.py",
+      "de": "if not crua[:m.start()]",
+      "para": "if not linha[:m.start()]",
+      "testes": [
+        "tests.test_decisao_por_ids.Casamento.test_campo_no_meio_da_frase_nao_deixa_duvida",
+        "tests.test_decisao_por_ids.Casamento.test_na_duvida_entra"
+      ]
+    },
+    {
+      "id": "M33",
+      "guarda": "a aplicavel ja copiada nao se repete",
+      "arquivo": "bin/forge_decisao_ids.py",
+      "de": "com_itens(fontes, aplicaveis, texto) if d not in aplicaveis]",
+      "para": "com_itens(fontes, aplicaveis, texto) if True]",
+      "testes": [
+        "tests.test_decisao_por_ids.NoBrief.test_a_ja_copiada_inteira_nao_se_repete"
+      ]
+    },
+    {
+      "id": "M34",
+      "guarda": "a presente no brief nao vira aviso",
+      "arquivo": "bin/forge_decisao_ids.py",
+      "de": "in curtas if inicio not in presentes]",
+      "para": "in curtas if True]",
+      "testes": [
+        "tests.test_decisao_por_ids.NoBrief.test_conferencia_aceita_a_referencia_e_a_copia_inteira"
+      ]
+    },
+    {
+      "id": "M35",
+      "guarda": "a referencia e curta",
+      "arquivo": "bin/forge_decisao_ids.py",
+      "de": "chave(linha)[:INICIO].rstrip()",
+      "para": "chave(linha)",
+      "testes": [
+        "tests.test_decisao_por_ids.NoBrief.test_referencia_e_curta"
+      ]
+    },
+    {
+      "id": "M36",
+      "guarda": "a falta avisa e nao reprova",
+      "arquivo": "bin/forge-check",
+      "de": "falta a de item do Entregar {nome_seguro(r)}\", False)",
+      "para": "falta a de item do Entregar {nome_seguro(r)}\", True)",
+      "testes": [
+        "tests.test_decisao_por_ids.NoBrief.test_conferencia_avisa_a_que_falta"
+      ]
+    },
+    {
+      "id": "M37",
+      "guarda": "a volta le o Entregar anterior",
+      "arquivo": "bin/forge-check",
+      "de": "cobre_anterior, branch, anteriores + \"\".join(entregar))",
+      "para": "cobre_anterior, branch, \"\".join(entregar))",
+      "testes": [
+        "tests.test_decisao_por_ids.NaVolta.test_volta_traz_a_do_anterior_e_a_do_achado"
+      ]
+    },
+    {
+      "id": "M38",
+      "guarda": "a volta le os achados",
+      "arquivo": "bin/forge-check",
+      "de": "cobre_anterior, branch, anteriores + \"\".join(entregar))",
+      "para": "cobre_anterior, branch, anteriores)",
+      "testes": [
+        "tests.test_decisao_por_ids.NaVolta.test_volta_traz_a_do_anterior_e_a_do_achado"
+      ]
+    },
+    {
+      "id": "M39",
+      "guarda": "o gerador le o Entregar do brief",
+      "arquivo": "bin/forge-check",
+      "de": "linhas_da_referencia(id_impresso, cobradas, coberta, branch, entregar)",
+      "para": "linhas_da_referencia(id_impresso, cobradas, coberta, branch)",
+      "testes": [
+        "tests.test_decisao_por_ids.NoBrief.test_brief_gerado_do_pedido_le_o_entregar"
+      ]
+    }
+  ]
+}

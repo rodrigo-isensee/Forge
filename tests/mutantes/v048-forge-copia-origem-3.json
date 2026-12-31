@@ -46,8 +46,8 @@
       "id": "M21",
       "guarda": "a worktree que falha apaga a branch que criou",
       "arquivo": "bin/forge-copia",
-      "de": "    if ler([\"git\", \"update-ref\", \"-d\", ref, sha])[0] == 0:",
-      "para": "    if False:",
+      "de": "criada.desfazer(True) or f'apaguei",
+      "para": "'' or f'apaguei",
       "testes": [
         "tests.test_forge_copia.Worktree.test_worktree_que_falha_apaga_a_branch_que_criou"
       ]

@@ -792,7 +792,7 @@ def _perfil_do_teste(fn, pulos_da_classe, ajudantes=None, fundo=FUNDO_DOS_AJUDAN
 
 
 def testes_da_arvore(arvore, fundo=FUNDO_DOS_AJUDANTES, teto=TETO_DAS_EXPANSOES, onde="o módulo"):
-    """{`Classe.test_x` ou `test_x`: perfil} dos testes no corpo do módulo e das classes (aninhadas inclusive). O módulo que
+    """{`Classe.test_x` ou `test_x`: perfil + (classe, def)} dos testes no corpo do módulo e das classes (aninhadas inclusive). O módulo que
     estoura o teto conta só as asserções diretas, como antes dos ajudantes: nada do que barrava deixa de barrar, e o lado que
     perde as dos ajudantes barra como "perdeu asserção" (falha fechada; tratá-lo como ilegível soltaria os testes da base)."""
     testes, orcamento = {}, [teto]
@@ -805,7 +805,7 @@ def testes_da_arvore(arvore, fundo=FUNDO_DOS_AJUDANTES, teto=TETO_DAS_EXPANSOES,
             if isinstance(filho, ast.ClassDef):
                 visita(filho, prefixo + filho.name + ".", pulos_da_classe + _pulos_dos_decoradores(filho), _metodos(filho, classes))
             elif isinstance(filho, FUNCOES) and filho.name.startswith("test_"):
-                testes[prefixo + filho.name] = _perfil_do_teste(filho, pulos_da_classe, ajudantes, fundo)
+                testes[prefixo + filho.name] = (*_perfil_do_teste(filho, pulos_da_classe, ajudantes, fundo), (prefixo, filho))
     try:
         visita(arvore, "", 0, {})
     except AjudantesDemais:
@@ -843,6 +843,20 @@ def mesmas_assercoes(antes, depois):
     return antes[0] > 0 and depois[0] == antes[0] and depois[3] == antes[3] and not afrouxamentos(antes, depois)
 
 
+def _sem_o_nome(teste):
+    prefixo, fn = teste[4]
+    return prefixo, ast.dump(type(fn)(**{**dict(ast.iter_fields(fn)), "name": ""}))
+
+
+def so_renomeado(antes, depois):
+    """O mesmo `def` (corpo, argumentos e decoradores) na mesma classe, só com outro nome, e sem perda (classe pulada, ajudante
+    afrouxado). Vale também sem asserção à vista: a que está no ajudante de outro módulo conta zero em `mesmas_assercoes`."""
+    try:
+        return not afrouxamentos(antes, depois) and _sem_o_nome(antes) == _sem_o_nome(depois)
+    except RecursionError:  # fundo demais para comparar: segue apagado (falha fechada)
+        return False
+
+
 def _testes_por_modulo(raiz, ref, modulos):
     presentes = set(listar(raiz, ref, "tests"))
     return {arq: testes_da_arvore(a, onde=f"{arq} em {ref}") for arq in modulos
@@ -851,7 +865,8 @@ def _testes_por_modulo(raiz, ref, modulos):
 
 def perdas_dos_testes(raiz, b, h):
     """[(módulo, teste, perdas)] de cada `def test_*` de `b` num módulo tocado que afrouxou em `h`. Movido de módulo vale pela
-    cópia menos afrouxada; sem cópia, o teste novo de `h` com as mesmas asserções é o renomeado (cada novo serve a um só)."""
+    cópia menos afrouxada; sem cópia, o teste novo de `h` com as mesmas asserções, ou só renomeado no mesmo módulo, é o
+    renomeado (cada novo serve a um só)."""
     modulos = [a for a in alterados(raiz, b, h) if a.endswith(".py") and a != "tests/catraca.py"]  # fora de tests/: não lido
     tb, th = _testes_por_modulo(raiz, b, modulos), _testes_por_modulo(raiz, h, modulos)
     nomes_da_base = {nome for testes in tb.values() for nome in testes}
@@ -865,6 +880,9 @@ def perdas_dos_testes(raiz, b, h):
                 perdas = min((afrouxamentos(antes, c) for c in copias), key=lambda p: (len(_duras(p)), len(p)))
             else:
                 gemeo = next((i for i, n in enumerate(novos) if mesmas_assercoes(antes, n)), None)
+                if gemeo is None:
+                    daqui = th.get(arq, {}).values()
+                    gemeo = next((i for i, n in enumerate(novos) if any(n is t for t in daqui) and so_renomeado(antes, n)), None)
                 perdas = ["foi apagado ou renomeado"] if gemeo is None else []
                 if gemeo is not None:
                     del novos[gemeo]
@@ -880,7 +898,7 @@ def _msg_afrouxado(arq, nome, perdas):
 
 
 def regra_testes_afrouxados(raiz, b, h, aprovado=None):
-    """Contra a base, barra o teste apagado (sem renomeado de mesmas asserções), pulado, esvaziado ou com asserção a menos. O valor
+    """Contra a base, barra o teste apagado (sem renomeado de mesmas asserções ou corpo), pulado, esvaziado ou com asserção a menos. O valor
     esperado trocado só barra na volta, contra o commit `aprovado` pelos revisores; na primeira entrega, `valores_para_conferir`."""
     contra_a_base = perdas_dos_testes(raiz, b, h)
     v = [_msg_afrouxado(arq, nome, _duras(perdas)) for arq, nome, perdas in contra_a_base if _duras(perdas)]
@@ -1515,7 +1533,10 @@ DINAMICOS = frozenset({"exec", "eval", "compile", "__import__", "__builtins__", 
                       | {"Popen", "run", "call", "check_call", "check_output", "getoutput", "getstatusoutput", "system", "popen",
                          "execv", "execve", "execl", "execle", "execlp", "execlpe", "execvp", "execvpe", "spawnv", "spawnve", "spawnl",
                          "spawnle", "spawnlp", "spawnvp"}  # criam processo (A9: a guarda rodada de fora)
-                      | {"getattr", "globals", "vars", "locals", "__dict__", "__getattribute__"})  # reflexão: chegam a exec sem o nome
+                      | {"getattr", "globals", "vars", "locals", "__dict__", "__getattribute__"}  # reflexão: chegam a exec sem o nome
+                      | {"posix_spawn", "posix_spawnp", "fork", "forkpty", "startfile", "create_subprocess_exec",
+                         "create_subprocess_shell", "exec_module", "load_module", "__globals__", "__subclasses__", "f_globals",
+                         "f_locals", "f_builtins", "attrgetter", "methodcaller"})  # os mesmos três fins, por outro nome (v052 E900.947)
 LINHA_AFROUXA = re.compile(r"^\s*afrouxa\s*:", re.M | re.I)
 
 
@@ -1529,13 +1550,21 @@ def forge_pareceres():
 
 
 def _usos(arvore):
-    """Módulos importados (uma vez cada) e nomes que carregam código (DINAMICOS, contados) de uma árvore de sintaxe."""
+    """Módulos importados (uma vez cada) e nomes que carregam código (DINAMICOS, contados) de uma árvore de sintaxe. O nome conta
+    como nome ou atributo e, em chave própria (`indireto`: trocar um pelo outro também é uso a mais), como item de `import`, texto
+    entre colchetes e atributo de `case`; o texto solto, que o hook usa como dado, não."""
     usos = Counter()
     for no in ast.walk(arvore):
         if isinstance(no, (ast.Import, ast.ImportFrom)):
             modulos = [no.module] if isinstance(no, ast.ImportFrom) else [a.name for a in no.names]
             usos.update({f"import {'.' * getattr(no, 'level', 0)}{m}": 1 for m in modulos})
         usos.update(n for n in (getattr(no, "id", None), getattr(no, "attr", None)) if n in DINAMICOS)
+        indiretos = [*getattr(no, "kwd_attrs", ())]
+        if isinstance(no, ast.alias):
+            indiretos.append(no.name)
+        if isinstance(no, ast.Subscript) and isinstance(no.slice, ast.Constant):
+            indiretos.append(no.slice.value)
+        usos.update(f"indireto {n}" for n in indiretos if n in DINAMICOS)
     return usos
 
 
@@ -1576,7 +1605,10 @@ def dia_a_dia_sem_afrouxar(raiz, b, h, sha, dia):
 def origem_do_parecer(raiz, fp, repo, contas, sha, contexto):
     """(origem, status): o status `contexto` mais novo das `contas` entre o head do PR (`sha`) e os ancestrais de 1.º pai dos
     quais o diff até `sha` fica só em PARECERES (os portões commitam o parecer depois do Revisar-sha, como a herança do
-    `vigentes`); o 1.º commit com outro arquivo encerra a busca, e o status dele e dos anteriores não vale. Sem status: levanta."""
+    `vigentes`); o 1.º commit com outro arquivo encerra a busca, e o status dele e dos anteriores não vale. Do status achado
+    até `sha`, o arquivo também tem de ser parecer para as outras ferramentas (`e_parecer` e `so_pareceres_a_frente`, com as pastas
+    recusadas do forge-check); conferido depois da busca, para o reprovado mais novo de um commit anterior não sumir (v052 E900.947).
+    Sem status, com arquivo recusado ou com o comentário apontado por mais de um status (`repetido`): levanta."""
     achados = []
     for c in git(raiz, "rev-list", "--first-parent", "--max-count=50", sha)[1].split():
         cod, nomes = git(raiz, "diff", "--no-renames", "--name-only", "-z", c, sha)
@@ -1584,7 +1616,15 @@ def origem_do_parecer(raiz, fp, repo, contas, sha, contexto):
             break
         achados += [(fp.quando(s), c, s) for s in fp.statuses_de(raiz, repo, c)
                     if s.get("context") == contexto and fp.login(s.get("creator")) in contas]
-    return max(achados, key=lambda a: a[0])[1:]
+    _, origem, status = max(achados, key=lambda a: a[0])
+    nomes = git(raiz, "diff", "--no-renames", "--name-only", "-z", origem, sha)[1]
+    if not all(fp.e_parecer(p) for p in nomes.split("\0") if p):
+        raise fp.Recusa("depois do status há arquivo que não é parecer")
+    if forge_check().so_pareceres_a_frente(raiz, origem, sha)[0] is not None:
+        raise fp.Recusa("depois do status há arquivo que o forge-check não aceita como parecer")
+    if fp.repetido(status, achados):
+        raise fp.Recusa("comentário apontado por mais de um status do contexto")
+    return origem, status
 
 
 def parecer_publicado_nao_afrouxa(raiz, ramo, sha, fp):
