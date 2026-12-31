@@ -3,7 +3,7 @@ tipo: qa
 contrato: 1
 pedido: v052
 branch: melhoria/v052-copia-parada
-commit: e7aebb99b93eb3ca3050f15ca04b9ee9f04cba0d
+commit: 601630877bf67cd228553c8a5eb5db01aabd0014
 parecer: aprovado
 escopo: incremental
 bugs_criticos: 0
@@ -12,66 +12,52 @@ bugs_medios: 0
 bugs_baixos: 2
 data: 2026-12-30
 ---
-# QA: v052, a parada da ferramenta de cópias (E900.1315, volta 1 do PR 2030)
+# QA: v052, a parada da ferramenta de cópias (E900.1386, delta do PR 2030)
 
-Aprovado. O que reprovou o head `a8834277e5deea6c848bbdce70334a1ece29bf57` fechou: o teste do neto do hook agora cai sem a guarda e passa com ela. Ficam dois achados recomendados, de severidade baixa, para cartão.
+Aprovado. O conserto do teste instável não esconde defeito do código: o teste cai sem a guarda e passou nas 15 rodadas com ela, na máquina cheia. Seguem abertos os dois achados recomendados do parecer anterior (commit 0ea6455eb9e3), que o delta não toca.
 
-Uma checagem pedida para a etapa não passou por inteiro: com terminal, a parada encerra o comando da versão, mas não o que ele abriu (A4). Não bloqueia porque o limite está declarado no corpo do PR, é o mesmo do comando de instalação e só aparece se o comando da versão deixar um processo para trás. A correção, ensaiada, não soma linhas.
+- ci: 601630877bf67cd228553c8a5eb5db01aabd0014 verde
 
-- ci: e7aebb99b93eb3ca3050f15ca04b9ee9f04cba0d verde
+CI lido por `gh pr checks 2030`: as 10 partes da suíte, a instalação, as specs de mutação do diff (entre elas `tests/mutantes/v052-copia-parada.json`) e a catraca verdes; o único pendente é `bateria (suíte verde, falta parecer)`, que espera o parecer.
 
-CI lido por `gh pr checks 2030`: 10 partes da suíte, as specs de mutação do diff e a catraca verdes; o único pendente é `bateria (suíte verde, falta parecer)`, que espera o parecer.
-
-afrouxamento real: não. Nenhuma recusa nem conferência fica mais fraca: o desfazer remove menos pasta que não é dele, e a parada alcança mais do que abriu. Risco: entre a conferência da pasta de cima e a remoção resta um instante, que só alcança pasta vazia.
+afrouxamento real: não. O delta não muda código: nenhuma recusa nem conferência da ferramenta fica mais fraca. No teste, a asserção do status do filho passou de "TERM ou KILL" para "diferente de 0"; continua exigindo que a ferramenta o tenha alcançado (`killpg` chamado), que ele tenha saído e que a ferramenta saia pelo TERM, e o teste segue caindo sem a guarda.
 
 ## Achados
 - A3 (recomendado) bin/forge-copia:401 · limpar parado no meio da busca no remoto sai pelo sinal sem mensagem. Já vinha do parecer anterior e segue fora deste PR, nas ideias.
 - A4 (recomendado) bin/forge-copia:735 · com terminal, TERM, HUP ou Ctrl-C na parada deixam vivo o neto do comando da versão até a sessão do terminal acabar. Trocar `encerravel()` por `encerravel(True)` resolve sem somar linha.
 
-## Passos do A4
-1. Em repositório descartável, comando de versão do modelo de dependências igual a `sh -c "sleep 300 & echo $! > <arquivo>; wait"`.
-2. `forge-copia clone ... --instalar` num terminal, com um shell vivo à frente; parar com TERM ou HUP só na ferramenta, ou com Ctrl-C.
-3. Esperado: o `sleep` encerrado. Obtido nos três: a ferramenta sai pelo sinal, a pasta de cópias fica vazia e o `sleep` segue vivo; morre quando o terminal fecha.
-4. Com `encerravel(True)` em cópia descartável: o `sleep` morre nos três, e os 2 testes da classe `Espera` passam.
-
-O Ctrl-C não está no texto do limite declarado, que fala só de TERM e HUP. Severidade: baixa. Dono: `tech-lead`.
-
 ## O que mudou desde o parecer anterior
+Passos, esperado e obtido do A4: parecer anterior, no commit 0ea6455eb9e3bb69f584a802dc6fdd2110b932a8. Severidade baixa; dono: `tech-lead`.
+
+`forge-check parecer delta` lista `tests/test_copia_parada.py` e `tests/test_testes_tocados.py`.
+
 | Item | Conferência | Resultado |
 |---|---|---|
-| A1: teste do neto do hook | 5 rodadas com a guarda de `bin/forge-copia:612` e 5 sem ela | com: 5 passam; sem: 5 caem (o neto vivo e o destino recriado) |
-| A2: teste instável | módulo inteiro 4 vezes, carga de 14 a 31; o teste que falhava, mais 26 vezes | sem falha |
-| Comando da versão, sem terminal | TERM, HUP e INT só na ferramenta | neto encerrado, pasta de cópias vazia |
-| Comando da versão, com terminal | TERM, HUP e Ctrl-C | neto vivo até o fim da sessão (A4) |
-| Pasta de cima refeita por outro, ou trocada por link | teste novo, clone e worktree; rodado sem a guarda | passa com ela (fica) e cai sem ela |
-| Comando da versão fora da parada | teste novo rodado sem a guarda | cai |
+| Merge da develop (ae99d438c) | diff do PR antes (a29105be75a0..e7aebb99b93e) e depois (09edac6ee609..ae99d438c), sem as pastas de parecer | mesmas linhas `+` e `-`; difere só uma linha de contexto vinda da develop, em `tests/test_testes_tocados.py` |
+| Teste instável (601630877) | a classe `NoProcesso` 15 vezes | 15 rodadas sem falha (carga de 17 a 33) |
+| Causa da instabilidade | status do filho nas 4 combinações, 3 rodadas, em cópia descartável | sem a espera depois do número: sinal 15; com ela: sinal 13 |
+| Guarda tirada (`bin/forge-copia:388`, a segunda chamada de `encerrar`) | o teste 2 vezes em cópia descartável | cai nas duas: 3 das 4 combinações na primeira, 4 na segunda |
+
+Sobre o sinal 13 (SIGPIPE, causa lida no código): entre dizer o número e o exec, o filho ainda tem o tratador da ferramenta. O SIGTERM faz o `preexec_fn` falhar e o filho morre ao avisar o pai, que já fechou o canal. O comando não chega a rodar, e a asserção antiga (só TERM ou KILL) é que reprovava esse desfecho.
+
+Sem a guarda, o caso `m.ler` sem a espera passou em uma das duas rodadas: depende da hora. Os dois casos de `m.com_teto` caíram nas duas, e o teste inteiro também.
 
 ## Critério → teste → resultado
 | Critério | Teste | Fronteira protegida | Resultado |
 |---|---|---|---|
-| CA-1: TERM e INT na busca no remoto, sem processo vivo | classe `Limpeza` | origin que nunca responde | passou (A3) |
-| CA-2: TERM e INT no clone e na worktree, sem cópia pela metade | `Espera` e `SobrasDaCriacao` | momento do sinal | passou |
-| CA-3: parada no hook, inclusive com neto que ignora o pedido | classe `Limpeza` | sessão própria | passou |
-| CA-4: parada na instalação, na versão e na espera de dependências | `Espera` | comando em curso | passou sem terminal; A4 com terminal |
-| CA-5: o neto do hook não recria o destino | `test_com_terminal_o_neto_do_hook_nao_recria_o_destino` | shell vivo à frente | passou |
-| CA-6: o desfazer não apaga o que não criou | `test_a_pasta_de_cima_que_outro_refez_fica` e o das pastas que já existiam | pasta refeita, link | passou |
+| CA-1: TERM e INT na busca no remoto, sem processo vivo | classe `Limpeza` | origin que nunca responde | passou no CI (A3) |
+| CA-2: TERM e INT no clone e na worktree, sem cópia pela metade | `Espera`, `SobrasDaCriacao` e o teste mudado | momento do sinal, antes do número e antes do exec | passou |
+| CA-3: parada no hook, inclusive com neto que ignora o pedido | classe `Limpeza` | sessão própria | passou no CI |
+| CA-4: parada na instalação, na versão e na espera de dependências | `Espera` | comando em curso | passou no CI; A4 com terminal |
+| CA-5: o neto do hook não recria o destino | `test_com_terminal_o_neto_do_hook_nao_recria_o_destino` | shell vivo à frente | passou no CI |
+| CA-6: o desfazer não apaga o que não criou | `test_a_pasta_de_cima_que_outro_refez_fica` | pasta refeita, link | passou no CI |
 | CA-7: uso comum igual | suíte do CI | com e sem terminal | passou no CI |
 
 ## Testes, vermelho e mutação
-`python3 -B -m unittest tests.test_copia_parada` no head: 22 testes, `OK`, repetido 4 vezes.
+`python3 -B -m unittest tests.test_copia_parada.NoProcesso` no head: 6 testes, `OK`, 15 vezes. O resto do módulo e da suíte é o do CI.
 
-Carga pelo `cpu.stat` do cgroup (não há `cpu.pressure`), das 19:14 ao fim das rodadas: usage_usec de 778344190997 a 780736038946; throttled_usec de 974220962092 a 978034208878.
+Vermelho do teste mudado, com a guarda tirada: `Ran 1 test`, `FAILED (failures=1, errors=2)` e, na segunda rodada, `FAILED (failures=2, errors=2)`. Não se usa `forge-testes --vermelho`: o delta não muda código para reverter.
 
-Mutação: a do CI, verde em todas as specs do diff. `bin/forge-mutante --cobertura` sobre `a8834277e5de` e sobre `a29105be75a0` não lista condição sem mutante. Aqui, rodadas à mão em cópia descartável, sem cada uma das três guardas (hook, pasta de cima e comando da versão): os três testes caem.
+Mutação: a do CI. O `bin/forge-mutante` local, chamado duas vezes para a guarda acima, não executou nada (semáforo da máquina, CPU estrangulada); a prova local é a remoção à mão. O delta não muda linha de guarda.
 
-Os dois que passam na base são esperados: a base não removia pasta de cima (o teste prova contra o head anterior, sem a guarda), e o outro confere o ajudante de teste.
-
-```
-vermelho: base=a29105be75a0 head=e7aebb99b93e módulos=test_copia_parada (restrito por --modulos)
-revertidos à base: bin/forge-copia, changelog.d/v052-copia-parada.md, docs/qa/v052-copia-parada.md, docs/reviews/v052-copia-parada.md, docs/security/v052-copia-parada.md
-tests.test_copia_parada.SobrasDaCriacao.test_com_terminal_o_neto_do_hook_nao_recria_o_destino · H=ok · B=falha · prova (asserção)
-tests.test_copia_parada.Espera.test_o_neto_do_comando_da_versao_tambem_para · H=ok · B=falha · prova (asserção)
-tests.test_copia_parada.SobrasDaCriacao.test_a_pasta_de_cima_que_outro_refez_fica · H=ok · B=ok · não prova (passa na base)
-tests.test_copia_parada.Tabela.test_o_processo_de_outro_espaco_nao_conta · H=ok · B=ok · não prova (passa na base)
-contagem: não prova (passa na base)=2; prova (API ausente)=2; prova (asserção)=16; prova (exceção)=2
-```
+Carga, pelo `cpu.stat` do cgroup: usage_usec 816346385064 às 21:52 e 818307732167 às 22:00; throttled_usec 1039330075269 no fim (a leitura do início não o trouxe).
