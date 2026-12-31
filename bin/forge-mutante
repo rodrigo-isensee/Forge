@@ -1099,6 +1099,9 @@ CHAVE_EM_FLUXO = re.compile(r"""[{,\[][ ]*(\?[ ]+)?(?:[!&][^\s,\[\]{}]*[ ]+)*(?:
 TAG_LARGA = re.compile(r"(?<![^\s{,\[])!\S*")
 TAG_OU_ANCORA_LARGA = re.compile(r"(?<![^\s{,\[])[!&]\S*")
 COMENTARIO = re.compile(r"[ \t]#.*")
+# o valor simples de if/run (sem aspas no começo, bloco `|` ou fluxo): aspas dentro dele são texto, todo ` #` é comentário
+VALOR_SIMPLES = re.compile(r"""(["']?)(?:if|run)\1[ ]*:[ ]+(?![ |>"'!&*\[{#])""")
+ASPAS_OU_COMENTARIO = re.compile(r"""('[^']*'|"(?:[^"\\]|\\[\s\S])*+"|\\[\s\S])|[ \t]#.*""")
 
 
 def guardas_do_yaml(linhas, novas):
@@ -1129,13 +1132,50 @@ def guardas_do_yaml(linhas, novas):
     return list(blocos.values())
 
 
+def guardas_sem_comentario(texto):
+    """[(linhas, conteúdo)] de cada guarda do YAML inteiro (`guardas_do_yaml`), o conteúdo sem comentário nem linha em
+    branco; None se ele não se lê. No valor simples, o ` #` corta sempre; nos outros (entre aspas, fluxo, `run: |`), só fora
+    das aspas. Lido por linha: no texto de um `run: |` que não é comando (heredoc), o ` #` também corta."""
+    linhas = texto.split("\n")
+    blocos = guardas_do_yaml(linhas, range(1, len(linhas) + 1))
+    if blocos is None:
+        return None
+    guardas = []
+    for bloco in blocos:
+        corpo, chave = "\n".join(linhas[n - 1] for n in bloco), CHAVE_DE_GUARDA.match(linhas[bloco[0] - 1])
+        if chave and VALOR_SIMPLES.match(corpo, chave.end()):
+            corpo = COMENTARIO.sub("", corpo)
+        else:
+            corpo = ASPAS_OU_COMENTARIO.sub(r"\1", corpo)
+        guardas.append((bloco, [x.rstrip() for x in corpo.split("\n") if x.strip()]))
+    return guardas
+
+
+def linhas_das_guardas_mudadas(antes, depois):
+    """As linhas de cada guarda de `antes` cujo conteúdo muda em `depois` (as duas de `guardas_sem_comentario`). Com o mesmo
+    número de guardas, compara par a par; senão, vale o trecho fora do começo e do fim comuns, em qualquer alinhamento (de
+    duas iguais, a que saiu pode ser uma ou outra: decide a faixa do `de`). Mutado que não se lê: todas mudam."""
+    if depois is None:
+        return {n for bloco, _ in antes for n in bloco}
+    velhas, novas = [c for _, c in antes], [c for _, c in depois]
+    if len(velhas) == len(novas):
+        mudam = [bloco for (bloco, velha), nova in zip(antes, novas) if velha != nova]
+    else:
+        prefixo = len(os.path.commonprefix([velhas, novas]))
+        sufixo = len(os.path.commonprefix([velhas[::-1], novas[::-1]]))
+        comum = min(prefixo + sufixo, len(velhas), len(novas))
+        mudam = [bloco for bloco, _ in antes[comum - sufixo:prefixo + len(velhas) - comum]]
+    return {n for bloco in mudam for n in bloco}
+
+
 def analisar_texto(arquivo, hunks, dados, mutantes, isentas=(), usadas=None):
     """Linhas de um arquivo que não é Python (shell, YAML, JSON), por hunk: `coberta · arq:L · <spec>:<id>` do mutante do
     arquivo cujo `de`, único no arquivo (como o `mutar` pede), cai numa linha nova que conta, ou `texto sem mutante · arq:L
     · <60 caracteres>` na 1.ª que conta, sem nenhum; comentário (`#`) e linha em branco não contam. As linhas só informam:
     o prefixo próprio as deixa fora do rc. No `.yml` e `.yaml`, cada bloco de `if:` ou `run:` (`guardas_do_yaml`) sai à
     parte, na ordem das linhas, como guarda: `coberta`, `isenta · arq:L · motivo` (o trecho único no arquivo e dentro
-    das linhas novas do bloco, como `cruza`) ou `sem mutante`, que conta no rc. None se não lê (binário, fora do
+    das linhas novas do bloco, como `cruza`) ou `sem mutante`, que conta no rc; o mutante que não muda o conteúdo do bloco
+    (só o comentário, ou só a linha vizinha que o `de` também traz) não o cobre. None se não lê (binário, fora do
     UTF-8, `\\r` solto, grande demais, YAML com tabulação na coluna 0 fora de comentário): o arquivo segue
     `não coberto`."""
     try:
@@ -1146,24 +1186,30 @@ def analisar_texto(arquivo, hunks, dados, mutantes, isentas=(), usadas=None):
         return None
     linhas, nome, saida, faixas = texto.split("\n"), sem_controle(arquivo), [], []
     inicio = list(itertools.accumulate((len(x.encode("utf-8")) + 1 for x in linhas), initial=0))  # byte de cada linha
-    for espec, m in mutantes:  # a faixa de linhas de cada mutante sai uma vez por arquivo, fora do laço dos hunks
-        if m["arquivo"] == arquivo and texto.count(m["de"]) == 1:
-            ini = texto.count("\n", 0, texto.find(m["de"])) + 1
-            faixas.append((ini, ini + m["de"].count("\n"), f"{espec}:{m['id']}"))
     grupos = [(novo, False) for _velho, novo in hunks]  # (linhas novas, é guarda do YAML)
+    guardas = None
     if arquivo.endswith((".yml", ".yaml")):
         blocos = guardas_do_yaml(linhas, {n for novo, _ in grupos for n in novo})
         if blocos is None:
             return None
+        guardas = guardas_sem_comentario(texto)
         dentro = {n for b in blocos for n in b}
         grupos = sorted([(b, True) for b in blocos] + [([n for n in novo if n not in dentro], False) for novo, _ in grupos],
                         key=lambda g: g[0][:1])
+    for espec, m in mutantes:  # a faixa de linhas de cada mutante sai uma vez por arquivo, fora do laço dos hunks
+        if m["arquivo"] == arquivo and texto.count(m["de"]) == 1:
+            ini = texto.count("\n", 0, texto.find(m["de"])) + 1
+            mudadas = () if guardas is None else linhas_das_guardas_mudadas(
+                guardas, guardas_sem_comentario(texto.replace(m["de"], m["para"])))
+            faixas.append((ini, ini + m["de"].count("\n"), f"{espec}:{m['id']}", mudadas))
     for novo, guarda in grupos:
         contam = [n for n in novo if linhas[n - 1].strip() and not linhas[n - 1].lstrip().startswith("#")]
         if not contam:
             continue
         cobertas = {}
-        for ini, fim, rotulo in faixas:
+        for ini, fim, rotulo, mudadas in faixas:
+            if guarda and novo[0] not in mudadas:
+                continue
             caem = [n for n in contam if ini <= n <= fim]
             if caem:
                 cobertas.setdefault(f"coberta · {nome}:{caem[0]} · {rotulo}", None)
@@ -1319,36 +1365,45 @@ def modulo_de_teste(sha, arquivo):
         return f"{arquivo} não faz parse"
 
 
-def definidos(corpo):
-    """Nome -> nó do que o corpo (módulo ou classe) define, também dentro de if, try, with, for e match."""
+def definidos(corpo, antes=None, bloco=False):
+    """Nome -> nós que o corpo (módulo ou classe) pode deixar nele, também dentro de if, try, with, for e match. A definição
+    solta no corpo substitui as de cima, como na importação; a de dentro de um bloco (`bloco`) só se soma, porque ele pode
+    não rodar. `antes`: só as que começam acima dessa linha."""
     nomes = {}
     for no in corpo:
+        if antes and getattr(no, "lineno", 0) >= antes:  # o `case` não tem linha
+            continue
+        solta = not bloco
         if isinstance(no, (ast.FunctionDef, ast.AsyncFunctionDef, ast.ClassDef)):
-            achados = {no.name: no}
+            achados = {no.name: [no]}
         elif isinstance(no, (ast.Assign, ast.AnnAssign)):
-            achados = {t.id: no for t in getattr(no, "targets", [getattr(no, "target", None)]) if isinstance(t, ast.Name)}
+            achados = {t.id: [no] for alvo in getattr(no, "targets", [getattr(no, "target", None)]) for t in ast.walk(alvo)
+                       if no.value and isinstance(t, ast.Name) and isinstance(t.ctx, ast.Store)}  # `x: int` não atribui
         elif isinstance(no, (ast.Import, ast.ImportFrom)):
-            achados = {(a.asname or a.name).split(".")[0]: no for a in no.names}
+            achados = {(a.asname or a.name).split(".")[0]: [no] for a in no.names}
         else:
+            solta = False
             achados = definidos([f for f in ast.iter_child_nodes(no)
-                                 if isinstance(f, (ast.stmt, ast.excepthandler, ast.match_case))])
-        for nome, alvo in achados.items():
-            nomes.setdefault(nome, alvo)
+                                 if isinstance(f, (ast.stmt, ast.excepthandler, ast.match_case))], antes, True)
+        for nome, alvos in achados.items():
+            nomes[nome] = alvos if solta else nomes.get(nome, []) + alvos
     return nomes
 
 
 def tem_membro(classe, nome, modulo, vistos=frozenset()):
     """A classe define ou herda `nome`. Base que não é classe do módulo nem do unittest (importada, expressão) não se lê
-    aqui: conta como tendo, para não reprovar o que pode existir."""
+    aqui: conta como tendo, para não reprovar o que pode existir. A base é a definida acima da classe (`class T(T)` herda da
+    anterior); sem nenhuma acima, a do módulo."""
     if nome in definidos(classe.body):
         return True
     for base in classe.bases:
-        local = definidos(modulo.body).get(getattr(base, "id", None))
-        if isinstance(local, ast.ClassDef):
-            if local not in vistos and tem_membro(local, nome, modulo, vistos | {local}):
+        ident = getattr(base, "id", None)
+        for local in definidos(modulo.body, classe.lineno).get(ident) or definidos(modulo.body).get(ident) or [None]:
+            if isinstance(local, ast.ClassDef):
+                if local not in vistos and tem_membro(local, nome, modulo, vistos | {local}):
+                    return True
+            elif getattr(base, "id", getattr(base, "attr", None)) not in BASES_SEM_TESTE:
                 return True
-        elif getattr(base, "id", getattr(base, "attr", None)) not in BASES_SEM_TESTE:
-            return True
     return False
 
 
@@ -1368,13 +1423,14 @@ def por_que_o_teste_nao_resolve(teste, sha):
                 return None
             if resto[0] not in nomes:
                 return f"{arquivo} sem {resto[0]}"
-            no = nomes[resto[0]]
+            nos = nomes[resto[0]]
             for i, nome in enumerate(resto[1:], 1):
-                if not isinstance(no, (ast.ClassDef, ast.FunctionDef, ast.AsyncFunctionDef)):
+                if not all(isinstance(no, (ast.ClassDef, ast.FunctionDef, ast.AsyncFunctionDef)) for no in nos):
                     return None  # importado, atribuído ou herdado: só a execução decide
-                if not isinstance(no, ast.ClassDef) or not tem_membro(no, nome, modulo):
+                nos = [alvo for no in nos if isinstance(no, ast.ClassDef) and tem_membro(no, nome, modulo)
+                       for alvo in definidos(no.body).get(nome, [None])]  # None: herdado
+                if not nos:
                     return f"{'.'.join(resto[:i])} sem {nome}"
-                no = definidos(no.body).get(nome)
             return None
     return "módulo ausente"
 

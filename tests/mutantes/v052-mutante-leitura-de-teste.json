@@ -1,0 +1,148 @@
+{
+  "pedido": "v052-mutante-leitura-de-teste",
+  "executor": "unittest",
+  "mutantes": [
+    {
+      "id": "LT1",
+      "guarda": "nome em tupla, lista ou estrela conta",
+      "arquivo": "bin/forge-mutante",
+      "de": "for t in ast.walk(alvo)\n",
+      "para": "for t in [alvo]\n",
+      "testes": [
+        "tests.test_mutante_leitura_de_teste.NomeDoTeste.test_nome_atribuido_em_tupla_lista_ou_estrela_resolve",
+        "tests.test_mutante_leitura_de_teste.NomeDoTeste.test_metodo_atribuido_em_tupla_resolve"
+      ]
+    },
+    {
+      "id": "LT2",
+      "guarda": "anotação sem valor não atribui",
+      "arquivo": "bin/forge-mutante",
+      "de": "if no.value and isinstance(t, ast.Name)",
+      "para": "if isinstance(t, ast.Name)",
+      "testes": [
+        "tests.test_mutante_leitura_de_teste.NomeDoTeste.test_anotacao_sem_valor_nao_redefine_nem_define"
+      ]
+    },
+    {
+      "id": "LT3",
+      "guarda": "nome só lido no alvo não conta",
+      "arquivo": "bin/forge-mutante",
+      "de": "isinstance(t, ast.Name) and isinstance(t.ctx, ast.Store)}",
+      "para": "isinstance(t, ast.Name)}",
+      "testes": [
+        "tests.test_mutante_leitura_de_teste.NomeDoTeste.test_nome_so_lido_no_alvo_da_atribuicao_nao_conta"
+      ]
+    },
+    {
+      "id": "LT4",
+      "guarda": "a definição solta substitui a de cima",
+      "arquivo": "bin/forge-mutante",
+      "de": "alvos if solta else nomes",
+      "para": "alvos if False else nomes",
+      "testes": [
+        "tests.test_mutante_leitura_de_teste.NomeDoTeste.test_classe_redefinida_vale_a_ultima",
+        "tests.test_mutante_leitura_de_teste.NomeDoTeste.test_metodo_e_classe_de_dentro_redefinidos"
+      ]
+    },
+    {
+      "id": "LT5",
+      "guarda": "a de dentro do bloco se soma",
+      "arquivo": "bin/forge-mutante",
+      "de": "alvos if solta else nomes",
+      "para": "alvos if True else nomes",
+      "testes": [
+        "tests.test_mutante_leitura_de_teste.NomeDoTeste.test_redefinida_dentro_de_bloco_vale_qualquer_uma"
+      ]
+    },
+    {
+      "id": "LT6",
+      "guarda": "dois ramos do mesmo bloco se somam",
+      "arquivo": "bin/forge-mutante",
+      "de": "solta = not bloco",
+      "para": "solta = True",
+      "testes": [
+        "tests.test_mutante_leitura_de_teste.NomeDoTeste.test_redefinida_dentro_de_bloco_vale_qualquer_uma"
+      ]
+    },
+    {
+      "id": "LT7",
+      "guarda": "o bloco solto no corpo também se soma",
+      "arquivo": "bin/forge-mutante",
+      "de": "            solta = False\n",
+      "para": "            solta = not bloco\n",
+      "testes": [
+        "tests.test_mutante_leitura_de_teste.NomeDoTeste.test_redefinida_dentro_de_bloco_vale_qualquer_uma"
+      ]
+    },
+    {
+      "id": "LT8",
+      "guarda": "a base é a de cima da classe",
+      "arquivo": "bin/forge-mutante",
+      "de": "if antes and getattr(no, \"lineno\", 0) >= antes:",
+      "para": "if antes:",
+      "testes": [
+        "tests.test_mutante_leitura_de_teste.NomeDoTeste.test_base_e_a_definida_acima_da_classe"
+      ]
+    },
+    {
+      "id": "LT9",
+      "guarda": "sem limite de linha, lê o corpo todo",
+      "arquivo": "bin/forge-mutante",
+      "de": "if antes and getattr(no, \"lineno\", 0) >= antes:",
+      "para": "if getattr(no, \"lineno\", 0) >= antes:",
+      "testes": [
+        "tests.test_mutante_leitura_de_teste.NomeDoTeste.test_classe_redefinida_vale_a_ultima"
+      ]
+    },
+    {
+      "id": "LT10",
+      "guarda": "a base de dentro de bloco também respeita a linha",
+      "arquivo": "bin/forge-mutante",
+      "de": "definidos(modulo.body, classe.lineno).get(ident) or definidos(modulo.body).get(ident)",
+      "para": "definidos(modulo.body).get(ident)",
+      "testes": [
+        "tests.test_mutante_leitura_de_teste.NomeDoTeste.test_base_e_a_definida_acima_da_classe"
+      ]
+    },
+    {
+      "id": "LT11",
+      "guarda": "a base só abaixo segue lida",
+      "arquivo": "bin/forge-mutante",
+      "de": ".get(ident) or definidos(modulo.body).get(ident) or [None]",
+      "para": ".get(ident) or [None]",
+      "testes": [
+        "tests.test_mutante_leitura_de_teste.NomeDoTeste.test_base_so_abaixo_da_classe_segue_lida"
+      ]
+    },
+    {
+      "id": "LT12",
+      "guarda": "base fora do módulo segue contando",
+      "arquivo": "bin/forge-mutante",
+      "de": "definidos(modulo.body).get(ident) or [None]:",
+      "para": "definidos(modulo.body).get(ident) or []:",
+      "testes": [
+        "tests.test_mutante_leitura_de_teste.NomeDoTeste.test_base_que_nao_e_nome_do_modulo_segue_contando"
+      ]
+    },
+    {
+      "id": "LT13",
+      "guarda": "basta uma das definições não ser classe para só a execução decidir",
+      "arquivo": "bin/forge-mutante",
+      "de": "if not all(isinstance(no, (ast.ClassDef,",
+      "para": "if not any(isinstance(no, (ast.ClassDef,",
+      "testes": [
+        "tests.test_mutante_leitura_de_teste.NomeDoTeste.test_nome_ora_classe_ora_atribuido_so_a_execucao_decide"
+      ]
+    },
+    {
+      "id": "LT14",
+      "guarda": "nenhuma das definições tem o nome: não resolve",
+      "arquivo": "bin/forge-mutante",
+      "de": "                if not nos:",
+      "para": "                if False:",
+      "testes": [
+        "tests.test_mutante_leitura_de_teste.NomeDoTeste.test_classe_redefinida_vale_a_ultima"
+      ]
+    }
+  ]
+}

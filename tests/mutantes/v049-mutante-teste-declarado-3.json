@@ -6,8 +6,8 @@
       "id": "M17",
       "guarda": "a base do unittest não tem teste",
       "arquivo": "bin/forge-mutante",
-      "de": "        elif getattr(base, \"id\", getattr(base, \"attr\", None)) not in BASES_SEM_TESTE:",
-      "para": "        elif getattr(base, \"id\", getattr(base, \"attr\", None)) in BASES_SEM_TESTE:",
+      "de": "            elif getattr(base, \"id\", getattr(base, \"attr\", None)) not in BASES_SEM_TESTE:",
+      "para": "            elif getattr(base, \"id\", getattr(base, \"attr\", None)) in BASES_SEM_TESTE:",
       "testes": [
         "tests.test_forge_mutante.ConferirTodas.test_teste_declarado_que_nao_resolve_sai_1_com_spec_id_e_nome"
       ]
@@ -36,8 +36,8 @@
       "id": "M20",
       "guarda": "só o nome simples atribuído conta",
       "arquivo": "bin/forge-mutante",
-      "de": "if isinstance(t, ast.Name)}",
-      "para": "if isinstance(t, ast.Attribute)}",
+      "de": "if no.value and isinstance(t, ast.Name) and",
+      "para": "if no.value and isinstance(t, ast.Attribute) and",
       "testes": [
         "tests.test_forge_mutante.ConferirTodas.test_teste_declarado_que_nao_resolve_sai_1_com_spec_id_e_nome"
       ]
@@ -76,8 +76,8 @@
       "id": "M24",
       "guarda": "definição dentro de if, try, with e for conta",
       "arquivo": "bin/forge-mutante",
-      "de": "if isinstance(f, (ast.stmt, ast.excepthandler, ast.match_case))])",
-      "para": "if isinstance(f, (ast.excepthandler, ast.match_case))])",
+      "de": "if isinstance(f, (ast.stmt, ast.excepthandler, ast.match_case))]",
+      "para": "if isinstance(f, (ast.excepthandler, ast.match_case))]",
       "testes": [
         "tests.test_forge_mutante.ConferirTodas.test_teste_declarado_que_nao_resolve_sai_1_com_spec_id_e_nome"
       ]

@@ -1,0 +1,167 @@
+{
+  "pedido": "v052-mutante-leitura-de-teste",
+  "executor": "unittest",
+  "mutantes": [
+    {
+      "id": "LT21",
+      "guarda": "no valor simples, todo # com espaço antes corta",
+      "arquivo": "bin/forge-mutante",
+      "de": "if chave and VALOR_SIMPLES.match(corpo, chave.end()):",
+      "para": "if False:",
+      "testes": [
+        "tests.test_mutante_leitura_de_teste.GuardaDoYaml.test_troca_so_no_comentario_do_if_nao_cobre"
+      ]
+    },
+    {
+      "id": "LT22",
+      "guarda": "guarda em fluxo não tem a chave no começo",
+      "arquivo": "bin/forge-mutante",
+      "de": "if chave and VALOR_SIMPLES.match(corpo, chave.end()):",
+      "para": "if VALOR_SIMPLES.match(corpo, chave.end()):",
+      "testes": [
+        "tests.test_mutante_leitura_de_teste.GuardaDoYaml.test_troca_so_no_comentario_do_if_nao_cobre"
+      ]
+    },
+    {
+      "id": "LT23",
+      "guarda": "entre aspas, o # é texto",
+      "arquivo": "bin/forge-mutante",
+      "de": "if chave and VALOR_SIMPLES.match(corpo, chave.end()):",
+      "para": "if chave:",
+      "testes": [
+        "tests.test_mutante_leitura_de_teste.GuardaDoYaml.test_troca_na_condicao_com_comentario_segue_cobrindo",
+        "tests.test_mutante_leitura_de_teste.GuardaDoYaml.test_bloco_do_run"
+      ]
+    },
+    {
+      "id": "LT24",
+      "guarda": "valor que começa por aspas não é simples",
+      "arquivo": "bin/forge-mutante",
+      "de": "[ ]+(?![ |>\"'!&*\\[{#])",
+      "para": "[ ]+(?![ |>!&*\\[{#])",
+      "testes": [
+        "tests.test_mutante_leitura_de_teste.GuardaDoYaml.test_troca_na_condicao_com_comentario_segue_cobrindo"
+      ]
+    },
+    {
+      "id": "LT25",
+      "guarda": "linha em branco não conta",
+      "arquivo": "bin/forge-mutante",
+      "de": "if x.strip()]))",
+      "para": "if x]))",
+      "testes": [
+        "tests.test_mutante_leitura_de_teste.GuardaDoYaml.test_bloco_do_run"
+      ]
+    },
+    {
+      "id": "LT26",
+      "guarda": "arquivo que não se lê: sem guardas",
+      "arquivo": "bin/forge-mutante",
+      "de": "    if blocos is None:\n        return None\n    guardas = []",
+      "para": "    if False:\n        return None\n    guardas = []",
+      "testes": [
+        "tests.test_mutante_leitura_de_teste.GuardaDoYaml.test_mutado_que_nao_se_le_segue_cobrindo"
+      ]
+    },
+    {
+      "id": "LT27",
+      "guarda": "mutado que não se lê: todas mudam",
+      "arquivo": "bin/forge-mutante",
+      "de": "if depois is None:",
+      "para": "if False:",
+      "testes": [
+        "tests.test_mutante_leitura_de_teste.GuardaDoYaml.test_mutado_que_nao_se_le_segue_cobrindo"
+      ]
+    },
+    {
+      "id": "LT28",
+      "guarda": "mesmo número de guardas: par a par",
+      "arquivo": "bin/forge-mutante",
+      "de": "if len(velhas) == len(novas):",
+      "para": "if False:",
+      "testes": [
+        "tests.test_mutante_leitura_de_teste.GuardaDoYaml.test_troca_nas_duas_pontas_nao_cobre_a_do_meio"
+      ]
+    },
+    {
+      "id": "LT29",
+      "guarda": "número diferente: começo e fim comuns",
+      "arquivo": "bin/forge-mutante",
+      "de": "if len(velhas) == len(novas):",
+      "para": "if True:",
+      "testes": [
+        "tests.test_mutante_leitura_de_teste.GuardaDoYaml.test_guarda_tirada_ou_posta_pelo_mutante"
+      ]
+    },
+    {
+      "id": "LT30",
+      "guarda": "só muda a guarda de conteúdo diferente",
+      "arquivo": "bin/forge-mutante",
+      "de": "if velha != nova]",
+      "para": "if True]",
+      "testes": [
+        "tests.test_mutante_leitura_de_teste.GuardaDoYaml.test_troca_so_no_comentario_do_if_nao_cobre"
+      ]
+    },
+    {
+      "id": "LT31",
+      "guarda": "de duas iguais, qualquer alinhamento",
+      "arquivo": "bin/forge-mutante",
+      "de": "antes[comum - sufixo:",
+      "para": "antes[prefixo:",
+      "testes": [
+        "tests.test_mutante_leitura_de_teste.GuardaDoYaml.test_de_duas_guardas_iguais_so_a_do_trecho_fica_coberta"
+      ]
+    },
+    {
+      "id": "LT32",
+      "guarda": "a guarda que o mutante muda fica coberta",
+      "arquivo": "bin/forge-mutante",
+      "de": "if guarda and novo[0] not in mudadas:",
+      "para": "if guarda:",
+      "testes": [
+        "tests.test_mutante_leitura_de_teste.GuardaDoYaml.test_troca_na_condicao_com_comentario_segue_cobrindo"
+      ]
+    },
+    {
+      "id": "LT33",
+      "guarda": "começo e fim comuns não se sobrepõem",
+      "arquivo": "bin/forge-mutante",
+      "de": "comum = min(prefixo + sufixo, len(velhas), len(novas))",
+      "para": "comum = prefixo + sufixo",
+      "testes": [
+        "tests.test_mutante_leitura_de_teste.GuardaDoYaml.test_de_duas_guardas_iguais_so_a_do_trecho_fica_coberta"
+      ]
+    },
+    {
+      "id": "LT34",
+      "guarda": "a guarda que o mutante não muda não fica coberta",
+      "arquivo": "bin/forge-mutante",
+      "de": "if guarda and novo[0] not in mudadas:",
+      "para": "if False:",
+      "testes": [
+        "tests.test_mutante_leitura_de_teste.GuardaDoYaml.test_troca_so_no_comentario_do_if_nao_cobre"
+      ]
+    },
+    {
+      "id": "LT35",
+      "guarda": "fora de guarda, o texto segue informado",
+      "arquivo": "bin/forge-mutante",
+      "de": "if guarda and novo[0] not in mudadas:",
+      "para": "if novo[0] not in mudadas:",
+      "testes": [
+        "tests.test_mutante_leitura_de_teste.GuardaDoYaml.test_de_duas_guardas_iguais_so_a_do_trecho_fica_coberta"
+      ]
+    },
+    {
+      "id": "LT36",
+      "guarda": "fora do YAML não há guarda a comparar",
+      "arquivo": "bin/forge-mutante",
+      "de": "() if guardas is None else",
+      "para": "() if False else",
+      "testes": [
+        "tests.test_mutante_leitura_de_teste.GuardaDoYaml.test_shell_segue_coberto_pela_linha"
+      ]
+    }
+  ]
+}
