@@ -37,8 +37,8 @@
       "id": "APR4",
       "guarda": "a release que toca o aceite não sai marcada sem guarda",
       "arquivo": "bin/forge-changelog",
-      "de": "\"tests/catraca.py\\n\",\n                      \"docs/security/aceites/\")",
-      "para": "\"tests/catraca.py\\n\")",
+      "de": ", \"docs/security/aceites/\",",
+      "para": ",",
       "testes": [
         "tests.test_changelog_guarda.AtaquesAosCaminhos.test_todo_caminho_que_a_catraca_protege_e_guarda"
       ]
