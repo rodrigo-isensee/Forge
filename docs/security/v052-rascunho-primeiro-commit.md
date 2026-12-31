@@ -3,44 +3,37 @@ tipo: revisao-seguranca
 contrato: 1
 pedido: v052
 branch: melhoria/v052-rascunho-primeiro-commit
-commit: 8c982feae25cd3fcf336aeffd376fa6a709dd5a5
-parecer: reprovado
+commit: 1196342f4439b3ff9a2cfc7cdb5626fa091cd052
+parecer: aprovado
 revisor: forge:security-engineer
 data: 2026-12-30
 ---
-# Review de segurança: v052 E900.1319, PR 2033 (rascunho no primeiro commit)
+# Review de segurança: v052 E900.1337, PR 2033 (rascunho no primeiro commit), volta 1
 
-Lido: o diff inteiro de `01d3db6d1c4901a9d2d702d1fcd9833e11b581e0` a `8c982feae25cd3fcf336aeffd376fa6a709dd5a5` (7 arquivos).
+Delta lido: `8c982feae25cd3fcf336aeffd376fa6a709dd5a5..ed4382eaf1feb51373dd3daaba3d1e9dd8d9a670` (`forge-check parecer delta`; no domínio, `agents/tech-lead.md` e `bin/forge-abrir-pr`). O head deste parecer só acrescenta o merge da develop `09edac6ee609e39d2ae9f36a74481c164a04fc41`: o diff contra a develop tem o mesmo patch-id antes e depois.
 
-CI do head: vermelho. Falharam as partes 2, 3 e 6 da suíte e, por elas, a `bateria`. As três falhas vêm deste diff e estão nos achados A1 a A3.
+- ci: 1196342f4439b3ff9a2cfc7cdb5626fa091cd052 verde
 
-Gatilhos: nenhum da lista; revisão pedida pelo brief, porque a ferramenta decide quando o PR é aberto e quando a revisão começa.
+Gatilhos: nenhum da lista; revisão pedida pelo brief.
 
-afrouxamento real: não. As conferências adiadas na abertura rodam todas no `--revisao`, e o que barra o envio e o merge não mudou.
+afrouxamento real: não. Toda conferência adiada na abertura segue obrigatória no `--revisao`, e a volta só acrescenta recusas.
 
-## Achados
-- A1 (bloqueante) agents/tech-lead.md:17 · a cláusula do modelo "no repositório do próprio Forge, em ..." foi encurtada e `tests/test_modelos_citados.py` reprova em 2 testes (CI, parte 2; reproduzido). Correção: devolver o texto da base nessa frase.
-- A2 (bloqueante) tests/test_abrir_pr_primeiro_commit.py:20 · o git do teste novo roda com ambiente que a leitura estática não aceita; `tests/test_ambiente_git.py:377` reprova (CI, parte 6; reproduzido). Correção: importar `sem_manutencao` e usar `env=sem_manutencao(self.env)`.
-- A3 (bloqueante) agents/tech-lead.md:26 · "Antes do push" virou "Antes do `--revisao`" e `tests/test_forge.py:7967` reprova (CI, parte 3; reproduzido). Correção: "Antes do push do `--revisao`, o autor roda", sem mexer no teste.
-- A4 (recomendado) bin/forge-abrir-pr:329 · o sha da marca é relido no fim: se o HEAD muda e é enviado durante a conferência, a marca cita um commit não conferido (reproduzido). Correção: guardar o HEAD antes das conferências, recusar se mudou e escrever o guardado.
+## Achados anteriores
+- A1, corrigido: a cláusula do modelo voltou igual à da base em `agents/tech-lead.md:17`.
+- A2, corrigido: o git do teste novo usa `sem_manutencao(self.env)`.
+- A3, corrigido: `agents/tech-lead.md:26` diz "Antes do push final, o autor roda"; a lista do que se roda é a da base.
+- A4, corrigido: o head é lido antes das conferências (`bin/forge-abrir-pr:450`), comparado no fim (`:339`) e é ele que vai na marca (`:341`).
 
-## Sondas
+## O que foi conferido
+Sondas e testes feitos no head lido, antes do merge da develop; a ferramenta é a mesma neste head.
 
-## Detalhe dos achados
-**A1, A2 e A3** são defeitos de suíte, sem caminho de ataque; bloqueiam porque o merge exige o CI verde. Esforço P, dono `tech-lead`. As três correções foram conferidas em memória contra as asserções que falham e as atendem; a cópia não foi mudada. Elas somam 52 caracteres a `agents/tech-lead.md`, que o diff deixou com 1 a menos que a base: confira o tamanho do arquivo ao corrigir.
+- **Head da marca.** Um commit reprovável, já enviado, foi posto antes de cada uma das 92 chamadas do git de um `--revisao`: as 92 rodadas recusaram, sem editar o PR. Posto durante a leitura do estado do PR, depois da última comparação, a marca cita o head conferido, e não o novo: a revisão não começa no commit não conferido.
+- **Head ilegível.** Sem sha, a marca sai como `ainda não` (leitura do código).
+- **PR editado.** Só com estado `OPEN` (`bin/forge-abrir-pr:325`). O `gh` 2.106.0, contra um servidor local de mentira, não acha o PR de fork pelo nome da branch, prefere o aberto ao mesclado e devolve `MERGED` ou `CLOSED` quando não há aberto; nesses casos a ferramenta recusa.
+- **Credencial.** O `GITHUB_TOKEN` sai do ambiente antes do desvio dos modos (`bin/forge-abrir-pr:479`), e nenhuma chamada do `gh` vem antes disso.
+- **Regras.** Os outros textos encurtados pelo diff seguem nas skills para onde apontam; nenhuma regra perdeu força.
 
-**A4**, severidade baixa. A marca só libera o começo da revisão; o merge segue preso aos pareceres e ao CI do head. Esforço P, dono `tech-lead`; pede um teste em que o HEAD muda no meio da conferência.
-
-O que foi conferido e está certo:
-
-- **Segredo e caminho pessoal no primeiro commit.** Seguem barrados antes do envio, como na base: a varredura é do `.githooks/pre-push:212` e `:374`, que o diff não toca. O `--primeiro-commit` ainda exige que o remoto já tenha o HEAD (`bin/forge-abrir-pr:321`), logo a abertura vem sempre depois do envio. As conferências adiadas não procuram segredo pessoal, e o texto do corpo não era varrido na base: nada mudou nisso.
-- **A marca não é prova.** Fora a própria ferramenta, que a escreve e troca, nenhum arquivo de `bin/`, `hooks/`, `scripts/` ou `.github/` a lê; a skill a usa só para começar a revisão. `bin/forge-check`, `bin/forge-fechar`, os hooks e o CI estão intocados: o merge exige o mesmo de antes.
-- **Título e corpo.** O título vai como argumento separado, sem interpretador de comandos, e o corpo vai pela entrada padrão. Sonda com metacaracteres no título: nada executou. A linha da ferramenta fica sempre no topo do corpo.
-- **Conferências adiadas.** Mutantes, catraca `regras` e catraca `pr-texto` rodam no `--revisao`, antes de o PR ser editado; o CI repete a catraca nos dois modos (`.github/workflows/catraca.yml`) e a mutação das specs do diff (`.github/workflows/ci.yml`). Brief, remoto e conflito valem nos dois tempos.
-- **Rascunho.** Nenhum dos dois tempos tira o PR do rascunho.
-- **Espera de PR.** O trecho cortado do agente segue na skill `esperar-estado`.
-
-Testes rodados nesta cópia: `tests/test_abrir_pr_primeiro_commit.py`, todos passaram; os quatro testes citados em A1 a A3, vermelhos como no CI.
+Testes nesta cópia: `tests.test_abrir_pr_primeiro_commit`, 10 verdes; `test_modelos_citados`, `test_ambiente_git.LeituraEstatica`, `test_forge.VerificadoresDoAutor` e `test_orcamento_instrucao`, 26 verdes.
 
 ## Riscos aceitos e ferramentas
-Nenhum risco aceito. Ferramentas: leitura do diff, `scripts/verificar-contribuicao.sh` sobre o diff (sem achado), sondas locais com o `gh` falso da suíte, `gh pr checks` e as anotações do CI.
+Nenhum risco aceito. Ferramentas: leitura do diff, sondas locais com `gh` falso e `gh pr checks`.
