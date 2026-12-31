@@ -1,0 +1,96 @@
+{
+  "pedido": "v052-ci-suite-314",
+  "executor": "unittest",
+  "mutantes": [
+    {
+      "id": "M1",
+      "guarda": "a suíte roda a cada PR mesclado na develop",
+      "arquivo": ".github/workflows/diario.yml",
+      "de": "    types: [closed]\n",
+      "para": "    types: [opened]\n",
+      "testes": [
+        "tests.test_ci_suite_314.SuiteNaJuncaoDaDevelop.test_dispara_no_fechamento_do_pr_e_nao_no_push_que_o_merge_espera"
+      ]
+    },
+    {
+      "id": "M2",
+      "guarda": "o gatilho não é o push, que o merge seguinte espera",
+      "arquivo": ".github/workflows/diario.yml",
+      "de": "  pull_request:\n    types: [closed]\n",
+      "para": "  push:\n  pull_request:\n    types: [closed]\n",
+      "testes": [
+        "tests.test_ci_suite_314.SuiteNaJuncaoDaDevelop.test_dispara_no_fechamento_do_pr_e_nao_no_push_que_o_merge_espera"
+      ]
+    },
+    {
+      "id": "M3",
+      "guarda": "PR fechado sem merge não roda a suíte",
+      "arquivo": ".github/workflows/diario.yml",
+      "de": "    if: github.event_name != 'pull_request' || github.event.pull_request.merged\n",
+      "para": "",
+      "testes": [
+        "tests.test_ci_suite_314.SuiteNaJuncaoDaDevelop.test_na_juncao_so_a_suite_roda_e_no_dia_roda_tudo"
+      ]
+    },
+    {
+      "id": "M4",
+      "guarda": "a instalação não roda na junção",
+      "arquivo": ".github/workflows/diario.yml",
+      "de": "    name: diário instalação (python 3.12)\n    if: github.event_name != 'pull_request'\n",
+      "para": "    name: diário instalação (python 3.12)\n",
+      "testes": [
+        "tests.test_ci_suite_314.SuiteNaJuncaoDaDevelop.test_na_juncao_so_a_suite_roda_e_no_dia_roda_tudo"
+      ]
+    },
+    {
+      "id": "M5",
+      "guarda": "os mutantes não rodam na junção",
+      "arquivo": ".github/workflows/diario.yml",
+      "de": "/4)\n    if: github.event_name != 'pull_request'\n",
+      "para": "/4)\n",
+      "testes": [
+        "tests.test_ci_suite_314.SuiteNaJuncaoDaDevelop.test_na_juncao_so_a_suite_roda_e_no_dia_roda_tudo"
+      ]
+    },
+    {
+      "id": "M6",
+      "guarda": "PR fechado sem merge não abre aviso",
+      "arquivo": ".github/workflows/diario.yml",
+      "de": "(github.event_name != 'pull_request' || github.event.pull_request.merged) && (needs",
+      "para": "(needs",
+      "testes": [
+        "tests.test_ci_suite_314.SuiteNaJuncaoDaDevelop.test_o_aviso_abre_so_quando_o_que_rodou_quebrou"
+      ]
+    },
+    {
+      "id": "M7",
+      "guarda": "o que a junção pula não conta como quebra",
+      "arquivo": ".github/workflows/diario.yml",
+      "de": "(github.event_name != 'pull_request' && (needs.instalacao-doze",
+      "para": "((needs.instalacao-doze",
+      "testes": [
+        "tests.test_ci_suite_314.SuiteNaJuncaoDaDevelop.test_o_aviso_abre_so_quando_o_que_rodou_quebrou"
+      ]
+    },
+    {
+      "id": "M8",
+      "guarda": "a suíte testa o commit da junção",
+      "arquivo": ".github/workflows/diario.yml",
+      "de": "ref: ${{ github.event.pull_request.merge_commit_sha || 'develop' }}",
+      "para": "ref: ${{ 'develop' }}",
+      "testes": [
+        "tests.test_ci_suite_314.SuiteNaJuncaoDaDevelop.test_testa_o_commit_da_juncao"
+      ]
+    },
+    {
+      "id": "M9",
+      "guarda": "PR fechado sem merge não troca a rodada da junção que espera",
+      "arquivo": ".github/workflows/diario.yml",
+      "de": "github.event.pull_request.merged && 'junta'",
+      "para": "github.event.pull_request.number && 'junta'",
+      "testes": [
+        "tests.test_ci_suite_314.SuiteNaJuncaoDaDevelop.test_pr_fechado_sem_merge_e_o_dia_nao_trocam_a_rodada_da_juncao"
+      ]
+    }
+  ]
+}

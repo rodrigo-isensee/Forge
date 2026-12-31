@@ -18,6 +18,7 @@ from pathlib import Path
 sys.path.insert(0, str(Path(__file__).resolve().parent))  # tests/ no caminho também no modo `tests.<módulo>`
 from ambiente_git import remoto_sem_manutencao, sem_manutencao  # noqa: E402
 from apoio_carregar import carregar  # noqa: E402
+from apoio_forge_check_rapido import comando_do_forge_check  # noqa: E402
 from trocar_texto import trocar  # noqa: E402
 
 # o `origin_do_forge` lê o repositório do manifesto; o de dev/ anda junto no mapa (test_testes_tocados exige o mesmo plano para os dois)
@@ -95,7 +96,7 @@ class Repositorio(unittest.TestCase):
         return arq
 
     def rodar(self, *args):
-        r = subprocess.run([sys.executable, "-I", str(FORGE_CHECK), "--raiz", str(self.proj), *map(str, args)], capture_output=True,
+        r = subprocess.run([*comando_do_forge_check(FORGE_CHECK, isolado=True), "--raiz", str(self.proj), *map(str, args)], capture_output=True,
                            text=True, env=self.env, timeout=300)
         return r.returncode, r.stdout + r.stderr
 
