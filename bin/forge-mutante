@@ -146,6 +146,9 @@ O SIGTERM e o SIGHUP (o segundo plano que o fim do turno encerra) param a rodada
 sinal com a linha `forge-mutante: sem veredito · a rodada parou pelo sinal ...` na saída, nunca muda; com --log, o log
 fecha com `rc=<n>` (E1.1282).
 Com a árvore suja, a spec do repositório que difere da do commit (ou que ele não tem) recusa antes de rodar (saída 2).
+Com FORGE_PROC, FORGE_CGROUP ou FORGE_NPROC no ambiente (não vazia), que trocam a medida de memória ou de carga, a rodada
+segue, e a saída e o log do --log trazem a linha `forge-mutante: medida trocada por variável de escape: <nomes>`, só com
+os nomes; a rodada recusada pelo teto também a mostra (E900.1505).
 Specs de pedidos diferentes numa chamada rodam uma rodada por pedido, na ordem da linha de comando, e dão o pior rc
 delas; com --log, todas vão ao mesmo log (`head=` na 1.ª linha, uma linha `forge-mutante: pedido=` por rodada e o `rc=`
 combinado). O id só não se repete dentro do pedido. A `<pedido>-<n>.json` com `"pedido": "<pedido>-<n>"` é a spec
@@ -2147,6 +2150,12 @@ def pedir_a_vez(raiz, pasta):
     return teto_sem_vez(raiz, f"o semáforo da máquina {vez.causa}")
 
 
+def escapes_da_medida():
+    """E900.1505 (MUTANTE-ESCAPE-SEM-REGISTRO): os nomes das variáveis do ambiente que trocam a medida real de memória ou de
+    carga. A vazia não troca nada; o valor não sai (caminho da máquina, ou quebra de linha que forjaria o log)."""
+    return [nome for nome in ("FORGE_PROC", "FORGE_CGROUP", "FORGE_NPROC") if os.environ.get(nome)]
+
+
 def folga_real_do_cgroup(padrao="/sys/fs/cgroup"):
     """E1.543 (MUTANTE-SEMAFORO-MEDIDA-NAO-CONFIAVEL): GB livres no limite do cgroup v2, memory.max menos anon + kernel de
     memory.stat, sem o cache de arquivo que o memory.current conta (a métrica do dono, DECISÃO DO DONO 16:29 de 05/12). A
@@ -2325,6 +2334,9 @@ def main(argv=None):
     if isinstance(log, str):  # E1.688: a recusa do log de prova, antes de pedir a vez
         print(f"forge-mutante: {log}. Nada foi executado.", file=sys.stderr)
         return 2
+    trocadas = escapes_da_medida()
+    if trocadas:  # antes da vez: a rodada recusada pelo teto também diz com que medida foi
+        print(f"forge-mutante: medida trocada por variável de escape: {', '.join(trocadas)}", file=saida, flush=True)
     recusa = pedir_a_vez(Path(__file__).resolve().parent.parent, Path.cwd())  # O7-SEMAFORO-PESADO (E14.1425)
     if recusa:  # E1.358: sem a vez e acima do teto, a rodada não começa
         print(f"forge-mutante: {recusa}.", file=sys.stderr)
