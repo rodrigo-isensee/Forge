@@ -16,7 +16,7 @@
       "id": "M2",
       "guarda": "apoio: o modelo é montado uma vez por chave",
       "arquivo": "tests/apoio_forge_fechar_rapido.py",
-      "de": "if chave not in _modelos:",
+      "de": "if marca not in _modelos:",
       "para": "if True:",
       "testes": [
         "tests.test_apoio_forge_fechar_rapido.CopiarModelo.test_monta_uma_vez_e_cada_copia_tem_o_seu_remoto"
@@ -121,6 +121,26 @@
       "para": "conteudos",
       "testes": [
         "tests.test_apoio_forge_fechar_rapido.CopiarModelo.test_metodo_git_trocado_monta_outro_modelo"
+      ]
+    },
+    {
+      "id": "M13",
+      "guarda": "apoio: variável ausente vira caminho que não se lê",
+      "arquivo": "tests/apoio_forge_fechar_rapido.py",
+      "de": "Path(a or \"\")",
+      "para": "Path(a)",
+      "testes": [
+        "tests.test_apoio_forge_fechar_rapido.CopiarModelo.test_monta_uma_vez_e_cada_copia_tem_o_seu_remoto"
+      ]
+    },
+    {
+      "id": "M14",
+      "guarda": "apoio: só o que é arquivo se lê",
+      "arquivo": "tests/apoio_forge_fechar_rapido.py",
+      "de": "if c.is_file() else",
+      "para": "if True else",
+      "testes": [
+        "tests.test_apoio_forge_fechar_rapido.CopiarModelo.test_monta_uma_vez_e_cada_copia_tem_o_seu_remoto"
       ]
     }
   ]
