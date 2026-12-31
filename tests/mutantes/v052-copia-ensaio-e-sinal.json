@@ -14,23 +14,23 @@
       "id": "ES41",
       "guarda": "o sinal que quem chamou ignora segue ignorado no ensaio",
       "arquivo": "bin/forge-copia",
-      "de": "if (tratador := signal.getsignal(s)) != signal.SIG_IGN}",
-      "para": "if [tratador := signal.getsignal(s)]}",
+      "de": "signal.getsignal(s) != signal.SIG_IGN",
+      "para": "signal.getsignal(s) != -1",
       "testes": ["tests.test_copia_ensaio_e_sinal.Ensaio.test_o_sinal_que_quem_chamou_ignora_segue_ignorado_no_ensaio"]
     },
     {
       "id": "ES42",
       "guarda": "o sinal apaga a pasta do ensaio antes de a ferramenta sair",
       "arquivo": "bin/forge-copia",
-      "de": "    def apagar_e_morrer(sinal, _):\n        shutil.rmtree(pasta, ignore_errors=True)",
-      "para": "    def apagar_e_morrer(sinal, _):\n        pass",
+      "de": "f\"PATH={pasta}\")\n    finally:\n        shutil.rmtree(pasta, ignore_errors=True)",
+      "para": "f\"PATH={pasta}\")\n    finally:\n        pass",
       "testes": ["tests.test_copia_ensaio_e_sinal.Ensaio.test_a_pasta_do_ensaio_some_no_sinal_e_a_saida_e_por_ele"]
     },
     {
       "id": "ES43",
       "guarda": "a ferramenta sai pelo sinal que recebeu no ensaio",
       "arquivo": "bin/forge-copia",
-      "de": "        signal.signal(sinal, signal.SIG_DFL)\n        os.kill(os.getpid(), sinal)",
+      "de": "        os.kill(os.getpid(), sinais[0])",
       "para": "        sys.exit(1)",
       "testes": ["tests.test_copia_ensaio_e_sinal.Ensaio.test_a_pasta_do_ensaio_some_no_sinal_e_a_saida_e_por_ele"]
     },

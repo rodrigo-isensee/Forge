@@ -6,8 +6,8 @@
       "id": "CD52",
       "guarda": "o hook da criação recebe o ref nulo como HEAD anterior",
       "arquivo": "bin/forge-copia",
-      "de": "real, \"0\" * len(sha), sha, \"1\"])",
-      "para": "real, sha, sha, \"1\"])",
+      "de": "real, \"0\" * len(sha), sha, \"1\"], True)",
+      "para": "real, sha, sha, \"1\"], True)",
       "testes": ["tests.test_copia_criacao_desfaz.HookDaCriacao.test_recebe_o_mesmo_que_o_git_worktree_add_da"]
     },
     {
@@ -30,8 +30,8 @@
       "id": "CD55",
       "guarda": "o hook que reprova desfaz a criação",
       "arquivo": "bin/forge-copia",
-      "de": "sha, \"1\"]) == 0:",
-      "para": "sha, \"1\"]) >= 0:",
+      "de": "sha, \"1\"], True) == 0:",
+      "para": "sha, \"1\"], True) >= 0:",
       "testes": ["tests.test_copia_criacao_desfaz.SoODesta.test_a_worktree_que_o_hook_reprova_sai_inteira"]
     },
     {

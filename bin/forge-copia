@@ -171,6 +171,9 @@ COPIA-UNE-DEPS (--instalar, v049 E1.4190): a instalação própria que deu certo
 com a da cópia irmã mais nova de mesmo lockfile (na pasta das cópias ou um nível abaixo), antes de ir à espera. O principal vem antes
 (v052 E900.583): o bloco dividido só entre irmãs volta a contar inteiro na última que sobra. Não dá confiança (U8):
 não põe a marca .forge-deps nem dispensa o comando de instalação ou o deps --selar. Sem irmã que sirva: um aviso, e só o principal vale.
+COPIA-SIGTERM-LS-REMOTE (v052 E900.1030): parada por SIGTERM, SIGHUP ou Ctrl-C, em qualquer modo, a ferramenta encerra antes o comando que
+ela abriu e o grupo dele, e só eles: pede (SIGTERM) e, em até 3 s, força (SIGKILL). Sai pelo mesmo sinal. Com terminal, o sinal só na
+ferramenta alcança o comando, não o que ele abriu, salvo no post-checkout. O SIGKILL na ferramenta não se trata: aí os processos ficam.
 COPIA-CRIACAO-INTEIRA (v052 E900.1029): o clone ou a worktree parado antes do fim (SIGTERM, SIGHUP ou Ctrl-C), também no --instalar, não
 fica: saem a pasta (a que já existia vazia se esvazia), o registro e a branch desta chamada. O que mudou de dono fica, com aviso.
 COPIA-GC-AUTO: o clone nasce com gc.auto 0 e maintenance.auto false (config local); a limpeza do git roda à parte: `git -C <cópia> gc`.
@@ -230,7 +233,9 @@ CHAVES_DA_FILA, NOME_DA_FILA = {"v", "quando", "nome", "head", "dev", "ino", "et
 VIVO = re.compile(r"[0-9a-f]{40}\trefs/heads/\S+")  # COPIA-APAGA-AO-ENVIAR (A5): a linha do ls-remote; outra forma, nada sai
 PROTOCOLOS, SHA40 = "https:ssh", re.compile(r"[0-9a-f]{40}")  # COPIA-APAGA-AO-ENVIAR (A5, A4): o file: só no teste, que o injeta
 TETO_BASE_S = 600  # COPIA-BASE-OBJETOS: o clone e o fetch da base, fora do sandbox; o atalho põe o teto dele por fora
-SINAIS = (signal.SIGTERM, signal.SIGHUP, signal.SIGINT)  # COPIA-CRIACAO-INTEIRA: os que param a criação
+SINAIS = (signal.SIGTERM, signal.SIGHUP, signal.SIGINT)  # COPIA-SIGTERM-LS-REMOTE: os que param a ferramenta
+PRAZO_PARAR_S, ABERTOS = 3, []  # COPIA-SIGTERM-LS-REMOTE: do pedido de saída à força; como encerrar o comando em curso
+ESPIAR = os.WEXITED | os.WNOHANG | os.WNOWAIT  # se o filho já saiu, sem recolhê-lo
 # O post-checkout como o `git worktree add` o chama: o hook de quem chamou, na cópia nova, com o ambiente do git e sem o GIT_DIR dele.
 POST_CHECKOUT = """h=$(git rev-parse --git-path hooks/post-checkout) || exit 1; case $h in /*) ;; *) h=$(pwd -P)/$h;; esac; [ -x "$h" ] || exit 0
 GIT_PREFIX=$(git rev-parse --show-prefix); GIT_EXEC_PATH=$(git --exec-path); PATH=$GIT_EXEC_PATH:$PATH; export GIT_PREFIX GIT_EXEC_PATH
@@ -341,7 +346,7 @@ def destino_dentro(destino, branch="", papel=""):
 
 
 class Parada(BaseException):
-    """O sinal que parou a criação: sobe até o `inteira`, que desfaz."""
+    """O sinal que parou a ferramenta: sobe até o `parada`, e no caminho o `inteira` desfaz a criação."""
 
 
 @contextlib.contextmanager
@@ -354,19 +359,68 @@ def sem_sinal():
         signal.pthread_sigmask(signal.SIG_SETMASK, antes)
 
 
-def filho(cmd, **mais):
-    """O rc do comando da criação. Na parada, o grupo dele morre antes de a exceção subir: vivo, recriaria a pasta apagada."""
-    # tty_nr: com terminal, fica na sessão da ferramenta, para o git pedir a senha; o Ctrl-C já chega a todos, e aqui só o filho direto morre
-    sessao = Path("/proc/self/stat").read_text(errors="replace").rpartition(")")[2].split()[4] == "0"
+@contextlib.contextmanager
+def encerravel(sessao=None):
+    """COPIA-SIGTERM-LS-REMOTE: as opções do comando que a parada encerra, e só ele, antes de a exceção subir: vivo, recriaria a pasta
+    apagada. Sai o grupo da sessão que ele abre; com terminal, só o filho direto, porque ele fica na sessão da ferramenta para o git
+    pedir a senha (o Ctrl-C já chega a todos). O `sessao=True` é de quem nunca pede senha."""
+    if sessao is None:  # o tty_nr
+        sessao = Path("/proc/self/stat").read_text(errors="replace").rpartition(")")[2].split()[4] == "0"
     le, escreve = os.pipe()
-    with os.fdopen(le) as numero, os.fdopen(escreve, "w") as aviso:  # o número chega aqui também se a parada vem no meio da abertura
+
+    def encerrar(espera=False):
+        """Pede (SIGTERM: o git apaga o temporário dele) e força (SIGKILL) quando o filho sai ou no fim do prazo, que é um só."""
+        os.set_blocking(le, espera)
+        fim, dar = time.monotonic() + PRAZO_PARAR_S, os.killpg if sessao else os.kill
+        with contextlib.suppress(OSError, ValueError):  # BlockingIOError e ValueError: nenhum filho abriu, ou já o encerrei
+            pid = int(os.read(le, 20))
+            os.waitid(os.P_PID, pid, ESPIAR)  # o filho já recolhido sobe ChildProcessError: o número pode ser de outro processo
+            dar(pid, signal.SIGTERM)
+            while not os.waitid(os.P_PID, pid, ESPIAR) and time.monotonic() < fim:
+                time.sleep(0.05)
+            dar(pid, signal.SIGKILL)  # sem recolher o filho, o número segue dele, mesmo morto
+    with os.fdopen(le), os.fdopen(escreve, "w") as aviso:
+        ABERTOS.append(encerrar)
         try:
-            return subprocess.run(cmd, start_new_session=sessao, preexec_fn=lambda: os.write(escreve, b"%d" % os.getpid()), **mais).returncode
-        except BaseException:
+            yield {"start_new_session": sessao, "preexec_fn": lambda: os.write(escreve, b"%d" % os.getpid())}
+        except Parada:  # veio no meio da abertura: o número ainda chega
             aviso.close()
-            with contextlib.suppress(ProcessLookupError, ValueError):  # ValueError: nenhum filho abriu
-                os.killpg(int(numero.read()), signal.SIGKILL)
+            encerrar(True)
             raise
+        finally:
+            ABERTOS.remove(encerrar)
+
+
+def filho(cmd, sessao=None, **mais):
+    """O rc do comando, que a parada encerra."""
+    with encerravel(sessao) as opcoes:
+        return subprocess.run(cmd, **opcoes, **mais).returncode
+
+
+@contextlib.contextmanager
+def parada():
+    """COPIA-SIGTERM-LS-REMOTE: no sinal, encerra o comando aberto, deixa cada `finally` limpar o seu e sai pelo mesmo sinal."""
+    sinais = []
+
+    def parar(sinal, _):
+        signal.pthread_sigmask(signal.SIG_BLOCK, SINAIS)  # o segundo não interrompe o desfazer
+        if not sinais:
+            sinais.append(sinal)
+            for encerrar in ABERTOS:
+                encerrar()
+            raise Parada
+    antes = {s: signal.signal(s, parar) for s in SINAIS if signal.getsignal(s) != signal.SIG_IGN}  # o nohup segue ignorado
+    try:
+        yield
+    except Parada:
+        with contextlib.suppress(OSError):  # o que já foi dito não se perde
+            sys.stdout.flush()
+        signal.signal(sinais[0], signal.SIG_DFL)
+        os.kill(os.getpid(), sinais[0])
+        signal.pthread_sigmask(signal.SIG_UNBLOCK, SINAIS)
+    finally:
+        for s, tratador in antes.items():
+            signal.signal(s, tratador)
 
 
 class Criacao:
@@ -375,12 +429,17 @@ class Criacao:
 
     def __init__(self, real):
         self.real, self.fd, self.trava, self.nova, self.branch, self.registro = real, None, None, False, None, ""
+        self.do_registro, self.de_cima = None, []  # o fd do registro: aberto, o número da pasta não se repete; as pastas de cima, criadas aqui
 
     def abrir(self):
         """Cria a pasta, ou abre a vazia que já existia. Devolve 2 se é de outro processo; o que não abre fica para o git dizer: None."""
         with sem_sinal(), contextlib.suppress(OSError):
+            for pasta in reversed(Path(self.real).parents):
+                with contextlib.suppress(FileExistsError):
+                    os.mkdir(pasta)
+                    self.de_cima.append((pasta, os.open(pasta, SEM_LINK)))
             with contextlib.suppress(FileExistsError):
-                os.makedirs(self.real)
+                os.mkdir(self.real)
                 self.nova = True
             self.trava = os.open(self.real, SEM_LINK)
             with contextlib.suppress(BlockingIOError):
@@ -410,8 +469,12 @@ class Criacao:
                     self.tirar_pasta(self.registro or not (git_falhou or self.branch))  # na worktree, só o registro prova que o conteúdo é desta chamada
                     if not git_falhou and os.listdir(self.fd):
                         raise OSError(f"{self.real} tem algo que não provo ser desta chamada, e não apaguei nada dela")
-                if self.registro:
+                if mesma(self.registro, ".", self.do_registro):  # sem registro, ou com o nome já de outra worktree, não
                     tirar_administracao(self.registro.rpartition("/worktrees/")[0], os.path.basename(self.registro))
+            with contextlib.suppress(OSError):  # com algo dentro, ficam
+                for pasta, fd in reversed(self.de_cima):
+                    if mesma(pasta, ".", fd):  # a que outro refez fica
+                        os.rmdir(pasta)
             if self.branch:
                 ref, sha = self.branch
                 rc, usos = ler(["git", "worktree", "list", "--porcelain"])
@@ -426,25 +489,14 @@ class Criacao:
 @contextlib.contextmanager
 def inteira(real):
     """COPIA-CRIACAO-INTEIRA: a criação parada por SIGTERM, SIGHUP ou Ctrl-C se desfaz, e a ferramenta sai pelo mesmo sinal."""
-    criada, sinais = Criacao(real), []
-
-    def parar(sinal, _):
-        signal.pthread_sigmask(signal.SIG_BLOCK, SINAIS)  # o segundo não interrompe o desfazer
-        if not sinais:
-            sinais.append(sinal)
-            raise Parada
-    antes = {s: signal.signal(s, parar) for s in SINAIS if signal.getsignal(s) != signal.SIG_IGN}  # o nohup segue ignorado
+    criada = Criacao(real)
     try:
         yield criada
     except Parada:
         with contextlib.suppress(OSError):  # o terminal que fechou não recebe o aviso; o desfazer vem antes dele
             print(f"forge-copia: parei no meio da criação: {criada.desfazer() or 'apaguei o que ela criou'}", file=sys.stderr)
-        signal.signal(sinais[0], signal.SIG_DFL)
-        os.kill(os.getpid(), sinais[0])
-        signal.pthread_sigmask(signal.SIG_UNBLOCK, SINAIS)
+        raise
     finally:
-        for s, tratador in antes.items():
-            signal.signal(s, tratador)
         if criada.trava is not None:
             os.close(criada.trava)
 
@@ -554,8 +606,10 @@ def worktree(real, branch, base, criada):
     with sem_sinal():  # sem os arquivos, o git acaba logo: a parada espera, e nunca vê o registro pela metade nem o git a apagá-lo
         if not criada.abrir() and git("worktree", "add", "--no-checkout", "--", real, branch) == 0:
             criada.registro = ler(["git", "rev-parse", "--resolve-git-dir", os.path.join(real, ".git")])[1].removesuffix("\n")
+            with contextlib.suppress(OSError):  # sem abrir, o registro não se prova desta chamada, e fica
+                criada.do_registro = os.open(criada.registro, SEM_LINK)
     if criada.registro and git("--git-dir", criada.registro, "--work-tree", real, "read-tree", "--reset", "-u", "--no-recurse-submodules",
-                               "HEAD", cwd=real) == 0 and filho(["sh", "-c", POST_CHECKOUT, real, "0" * len(sha), sha, "1"]) == 0:
+                               "HEAD", cwd=real) == 0 and filho(["sh", "-c", POST_CHECKOUT, real, "0" * len(sha), sha, "1"], True) == 0:
         return 0
     print(f"forge-copia: a worktree falhou; {criada.desfazer(True) or f'apaguei a branch {branch} que criei para ela'}", file=sys.stderr)
     return 1
@@ -678,7 +732,8 @@ def componentes(copia, pasta, lockfile, modelo, cmds):
     arvores = [ler(["git", "-C", copia, "rev-parse", "--verify", "--quiet", f"HEAD:{rel}"]) for rel in rels]
     if any(rc for rc, _ in arvores):
         return None, "dependência local fora do git da cópia"
-    r = subprocess.run(modelo["versao"], cwd=pasta, env=env_sem_credencial(), capture_output=True, text=True)  # sem ele: OSError
+    with encerravel() as opcoes:
+        r = subprocess.run(modelo["versao"], cwd=pasta, env=env_sem_credencial(), capture_output=True, text=True, **opcoes)  # sem ele: OSError
     maior = re.search(r"\d+", r.stdout)
     if r.returncode or not maior:
         return None, f"versão ilegível ({' '.join(modelo['versao'])})"
@@ -916,11 +971,13 @@ def para_espera(pasta, modelo, chave, dados, detecta):
                 os.rename("registro.json.novo", "registro.json", src_dir_fd=fe, dst_dir_fd=fe)
             finally:
                 os.close(fe)
-    except OSError as e:
+    except (OSError, Parada) as e:
         motivo = f"a espera falhou ({e})"
         if criada:
             with contextlib.suppress(OSError):
                 shutil.rmtree(nome, dir_fd=fd)
+        if isinstance(e, Parada):
+            raise
     finally:
         if fd is not None:
             os.close(fd)
@@ -1611,7 +1668,8 @@ def ler_com_aviso(cmd, cwd=None, teto=None):
     """(rc, saída, saída de erro) de um comando só de leitura; o comando ausente vira rc 127. O byte que não é UTF-8 (nome de arquivo no status -z,
     caminho de cópia) vira substituto, nunca UnicodeDecodeError (COPIA-LIMPAR-NOME-NAO-UTF8). Passou do `teto` (em segundos), rc 124."""
     try:
-        r = subprocess.run(cmd, cwd=cwd, timeout=teto, capture_output=True, text=True, errors="surrogateescape")
+        with encerravel() as opcoes:
+            r = subprocess.run(cmd, cwd=cwd, timeout=teto, capture_output=True, text=True, errors="surrogateescape", **opcoes)
     except subprocess.TimeoutExpired:
         return 124, "", ""
     except OSError:
@@ -1905,15 +1963,7 @@ def ensaio(g, real):
     No SIGTERM e no SIGHUP a ferramenta morre pelo mesmo sinal, como sem o ensaio; só apaga a pasta antes."""
     objetos = os.path.join(real, ler([*g, "rev-parse", "--git-path", "objects"])[1].removesuffix("\n"))
     pasta = os.path.join(tempfile.gettempdir(), f"forge-copia-seco-{secrets.token_hex(8)}")  # o nome vem antes da pasta: o sinal já a acha
-
-    def apagar_e_morrer(sinal, _):
-        shutil.rmtree(pasta, ignore_errors=True)
-        signal.signal(sinal, signal.SIG_DFL)
-        os.kill(os.getpid(), sinal)
-    antes = {s: tratador for s in (signal.SIGTERM, signal.SIGHUP) if (tratador := signal.getsignal(s)) != signal.SIG_IGN}  # o nohup segue
     try:
-        for s in antes:
-            signal.signal(s, apagar_e_morrer)
         os.mkdir(pasta, 0o700)
         os.mkdir(os.path.join(pasta, "info"))
         Path(pasta, "info", "alternates").write_bytes(os.fsencode(f"{objetos}\n"))
@@ -1924,8 +1974,6 @@ def ensaio(g, real):
         yield {"desvio": desvio}, ("/usr/bin/env", f"PATH={pasta}")
     finally:
         shutil.rmtree(pasta, ignore_errors=True)
-        for s, tratador in antes.items():
-            signal.signal(s, tratador)
 
 
 def avaliar(destino, base, env=None, comum=None, seco=False):
@@ -2162,14 +2210,15 @@ def ramos_vivos(topo):
     cmd = ["/usr/bin/env", "-i", "PATH=/usr/bin:/bin", f"HOME={os.path.expanduser('~')}", "LANG=C.UTF-8", "GIT_CONFIG_NOSYSTEM=1",
            "GIT_TERMINAL_PROMPT=0", f"GIT_ALLOW_PROTOCOL={PROTOCOLOS}", "GIT_SSH_COMMAND=ssh -o BatchMode=yes", "git", *BLINDADO,
            "-C", topo, "ls-remote", "--heads", "origin"]  # o HOME do dono: a credencial do global
-    p = subprocess.Popen(cmd, stdin=subprocess.DEVNULL, stdout=subprocess.PIPE, stderr=subprocess.DEVNULL, start_new_session=True)
-    try:
-        linhas = p.communicate(timeout=TETO_REDE_S)[0].decode("utf-8", "replace").splitlines()
-    except subprocess.TimeoutExpired:
-        os.killpg(p.pid, signal.SIGKILL)  # o grupo: o neto ssh que segura o pipe morre junto
-        with contextlib.suppress(subprocess.TimeoutExpired):
-            p.communicate(timeout=5)
-        return None
+    with encerravel(True) as opcoes:
+        p = subprocess.Popen(cmd, stdin=subprocess.DEVNULL, stdout=subprocess.PIPE, stderr=subprocess.DEVNULL, **opcoes)
+        try:
+            linhas = p.communicate(timeout=TETO_REDE_S)[0].decode("utf-8", "replace").splitlines()
+        except subprocess.TimeoutExpired:
+            os.killpg(p.pid, signal.SIGKILL)  # o grupo: o neto ssh que segura o pipe morre junto
+            with contextlib.suppress(subprocess.TimeoutExpired):
+                p.communicate(timeout=5)
+            return None
     if p.returncode or not all(VIVO.fullmatch(linha) for linha in linhas):  # a saída vazia sai [] e o varrer recusa
         return None
     return [linha.split("\t")[0] for linha in linhas]
@@ -2844,7 +2893,7 @@ def com_teto(cmd, teto):
     for s in nossos:
         signal.signal(s, matar)
     try:
-        with subprocess.Popen(cmd, start_new_session=True) as p:
+        with encerravel(True) as opcoes, subprocess.Popen(cmd, **opcoes) as p:
             grupo.append(p.pid)
             if sinais:
                 matar()
@@ -3232,4 +3281,5 @@ def criar(a, real, criada):
 
 if __name__ == "__main__":
     sys.stdout.reconfigure(errors="backslashreplace")  # caminho não UTF-8 sai escapado, nunca cru (COPIA-LIMPAR-NOME-NAO-UTF8)
-    sys.exit(main())
+    with parada():
+        sys.exit(main())

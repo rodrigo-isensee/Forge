@@ -76,8 +76,8 @@
       "id": "M16",
       "guarda": "INTEGRADOR-EM-LACO (E173.1): vermelho ou em conflito não vai ao merge",
       "arquivo": "bin/forge-fechar",
-      "de": "      fi\n      continue\n    fi\n    case \"$br\"",
-      "para": "      fi\n    fi\n    case \"$br\"",
+      "de": "echo \"check vermelho\")\"\n      continue\n    fi\n    case \"$br\"",
+      "para": "echo \"check vermelho\")\"\n    fi\n    case \"$br\"",
       "testes": [
         "tests.test_fechar_laco.Laco.test_parado_ha_mais_de_2_h_avisa_e_nao_entra"
       ]

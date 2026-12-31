@@ -22,8 +22,8 @@
       "id": "CD3",
       "guarda": "o grupo do comando morre antes do desfazer",
       "arquivo": "bin/forge-copia",
-      "de": "                os.killpg(int(numero.read()), signal.SIGKILL)",
-      "para": "                pass",
+      "de": "os.killpg if sessao else os.kill",
+      "para": "os.killpg if False else os.kill",
       "testes": ["tests.test_copia_criacao_desfaz.Desfaz.test_clone_parado_em_cada_ponto"]
     },
     {
@@ -64,7 +64,7 @@
       "arquivo": "bin/forge-copia",
       "de": "    with sem_sinal():  # sem os arquivos",
       "para": "    with contextlib.nullcontext():  # sem os arquivos",
-      "testes": ["tests.test_copia_criacao_desfaz.GitAindaCriando.test_com_o_registro_ainda_sem_head"]
+      "testes": ["tests.test_copia_criacao_desfaz.Desfaz.test_worktree_parada_em_cada_ponto"]
     },
     {
       "id": "CD47",
