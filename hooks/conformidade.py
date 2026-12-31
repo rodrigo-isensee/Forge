@@ -1945,6 +1945,12 @@ def texto_regular(alvo):
         return ""
 
 
+def cita_a_decisao(linha):
+    """v052 E900.1416: a linha do Bash traz a `FRASE_DO_DONO`, também partida por aspas (`$"…"` também), `\\` ou espaços a
+    mais; o `$'…'` já chega expandido (`formas_que_o_shell_le`)."""
+    return FRASE_DO_DONO in re.sub(r"\s+", " ", re.sub(r"\$(?=\")|[\"'\\]", "", linha))
+
+
 def pedidos_no_alvo(alvo, remocao=False):
     """HISTORICO-SEM-REMOVER-SELO: os pedidos e as partes que a escrita em `alvo` alcança: ele mesmo ou, se é a pasta
     `docs/pedidos` ou a `arquivo` dela, os de dentro; na `remocao` (`rm -r`, origem do `mv`, `find -delete`), também os da
@@ -2487,10 +2493,10 @@ class Guarda:
             self.barrar("R-CONFORMIDADE", f"FIFO ou nó (mkfifo, mknod) no .git ou sob ele, ou alvo opaco: {caminho}",
                         "não crie arquivo especial no .git: ele prende o git e os hooks", trava=TRAVA)
 
-    def checar_escrita(self, caminho, pasta, parecer_conta=True):
+    def checar_escrita(self, caminho, pasta, parecer_conta=True, pela_ferramenta=False):
         """Na dúvida, recusa: o que vem depois de uma substituição (`$(git rev-parse --show-toplevel)/docs/reviews/x`) é
         conferido também a partir da raiz do projeto. Pelo Bash, o parecer recusa depois da regra do caminho (0.45.3);
-        `parecer_conta=False` no `git` e na remoção."""
+        `parecer_conta=False` no `git` e na remoção; `pela_ferramenta`: quem grava no pedido é o `forge-check`."""
         if MARCA_DA_SUITE.fullmatch(Path(caminho).name):  # S8 (C-2): o nome literal, antes da expansão
             self.barrar(*PROVA_DA_SUITE)
         alvos = self.alvos_da_escrita(caminho, pasta)
@@ -2505,7 +2511,7 @@ class Guarda:
             if achado := autoria_a_mao(alvo) or self.elo_do_registro(alvo):  # M9.2 (C1 do G2): depois da política
                 self.barrar(*achado, alvo=alvo)
             if self.texto_da_linha is not None and "pedidos" in alvo.parts:  # só o Bash: o Write e o Edit, em `arquivo`
-                self.historico_pelo_bash(alvo)
+                self.historico_pelo_bash(alvo, pela_ferramenta=pela_ferramenta)
         self.destino_opaco(caminho, pasta)  # A9: depois das regras do caminho, que falam primeiro
         for alvo in alvos:  # o Bash recusa no fim da linha (`parecer_pelo_bash`), depois das regras específicas dela
             if parecer_conta and e_parecer(alvo):
@@ -2922,14 +2928,18 @@ class Guarda:
                 self.barrar("R-CONFORMIDADE", "linha `DECISÃO DO DONO` escrita à mão no pedido", CORRIGIR_DECISAO,
                             trava=TRAVA, alvo=caminho)
 
-    def historico_pelo_bash(self, alvo, remocao=False):
+    def historico_pelo_bash(self, alvo, remocao=False, pela_ferramenta=False):
         """HISTORICO-SEM-REMOVER-SELO: o Bash que escreve num pedido com linha de `LINHA_PROTEGIDA` (ou apaga a pasta que
-        o contém) recusa: o hook não sabe o que o `sed`, a redireção ou o interpretador deixam no arquivo. Trava: vale
-        também na sessão do Forge, onde o pedido da pasta de controle é do jarvis."""
+        o contém) recusa: o hook não sabe o que o `sed`, a redireção ou o interpretador deixam no arquivo. A linha com
+        a frase da decisão do dono (`cita_a_decisao`, v052 E900.1416) recusa em qualquer pedido, mesmo novo ou sem linha
+        protegida, salvo `pela_ferramenta`. Trava: vale também na sessão do Forge, onde o pedido da pasta de controle é do jarvis."""
         for pedido in pedidos_no_alvo(alvo, remocao):
             if linhas_protegidas(texto_do_pedido(pedido)):
                 self.barrar("R-CONFORMIDADE", f"escrita pelo Bash em {pedido.name}, que tem {LINHA_QUE_NAO_SAI}",
                             HISTORICO_SO_CRESCE, trava=TRAVA, alvo=pedido)
+            if not pela_ferramenta and E_PEDIDO.search(str(pedido)) and cita_a_decisao(self.linha):
+                self.barrar("R-CONFORMIDADE", f"escrita pelo Bash em {pedido.name} com `{FRASE_DO_DONO}` na linha",
+                            CORRIGIR_DECISAO, trava=TRAVA, alvo=pedido)
 
     # Bash ----------------------------------------------------------------------------------------
     def bash(self, comando, pasta, nivel=0, so_substituicoes=False, corpo_de_heredoc=False):
@@ -3535,7 +3545,7 @@ class Guarda:
         else:
             destinos = livres[3:4] if sub == "transcricao" and livres[1:2] == ["anonimizar"] else []
         for destino in destinos:
-            self.checar_escrita(destino, pasta)
+            self.checar_escrita(destino, pasta, pela_ferramenta=sub != "transcricao")  # a saída dela é caminho livre
 
     def checar_so_leitura(self, palavras, atribuicoes):
         """Papel só de leitura (`so_leitura`): lista branca de comandos, depois da gramática (`gramatica_de_leitura`, que já
