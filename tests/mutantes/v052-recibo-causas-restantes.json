@@ -126,8 +126,8 @@
       "id": "M16",
       "guarda": "a forma que passa só sai quando faltou o recibo",
       "arquivo": "hooks/recibo.py",
-      "de": "    if faltou:",
-      "para": "    if True:",
+      "de": "    if faltou and dica:",
+      "para": "    if dica:",
       "testes": ["tests.test_recibo_le_a_fala_certa.RodadaMaiorQueALeitura.test_contador_da_rodada_antes_da_leitura_cala"]
     }
   ]

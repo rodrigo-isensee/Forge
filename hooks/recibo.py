@@ -133,8 +133,9 @@ def linha_antes_da_janela(transcrito, registros):
     return None
 
 
-def falhas(hook, raiz):
-    """Os motivos da volta, na ordem do docstring; [] se a fala segue as ordens."""
+def falhas(hook, raiz, dica=False):
+    """Os motivos da volta, na ordem do docstring; [] se a fala segue as ordens. Com `dica`, o recibo que faltou ganha no
+    fim a forma que passa e até qual ferramenta do turno ele faltou."""
     final = mensagem_ao_dono(hook)
     if not isinstance(final, str) or not final.strip():
         return []
@@ -167,7 +168,7 @@ def falhas(hook, raiz):
     dono = idioma_do_dono(raiz)
     if dono and any(idioma_da_mensagem(fora_de_codigo_e_citacao(t)) not in (None, dono) for t in textos):
         motivos.append(f"escreva em {IDIOMAS.get(dono, dono)}")
-    if faltou:  # por último: é o que o teto da mensagem corta primeiro
+    if faltou and dica:  # por último: é o que o teto da mensagem corta primeiro
         motivos.append(f"recibo em texto antes da 1ª ferramenta (faltou até a {faltou}ª)")
     return motivos
 
@@ -178,7 +179,7 @@ def principal(hook):
     raiz = hook.projeto(hook.cwd(), clone_do_forge=True)
     if raiz is None or not sessao_do_jarvis(hook):
         return
-    motivos = falhas(hook, raiz)
+    motivos = falhas(hook, raiz, dica=True)
     if motivos:
         bloquear("R-CONFORMIDADE", "fala ao dono fora das ordens: " + "; ".join(motivos) + "; refaça a fala")
 

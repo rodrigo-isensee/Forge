@@ -17,6 +17,14 @@
       "de": "if blocos(registro, \"tool_use\") else None",
       "para": "if False else None",
       "testes": ["tests.test_recibo_le_a_fala_certa.RodadaMaiorQueALeitura.test_contador_da_rodada_antes_da_leitura_cala"]
+    },
+    {
+      "id": "M19",
+      "guarda": "a dica não entra na lista de motivos de quem não a pede",
+      "arquivo": "hooks/recibo.py",
+      "de": "    if faltou and dica:",
+      "para": "    if faltou:",
+      "testes": ["tests.test_corpus_tipos_reais.CorpusDoCliente.test_cada_tipo_em_toda_fresta_da_rodada_nao_muda_a_volta"]
     }
   ]
 }
