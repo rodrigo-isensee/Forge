@@ -35,7 +35,7 @@ def recusas_do_selo(raiz, texto, pedido_txt, ctx):
     citadas = branches_no_entregar(texto, fc)
     alheios = [(nome, outra) for nome, outra in pareceres_de_outra_branch(raiz, head, texto, branch, fc)
                if branch not in citadas or outra in citadas]
-    if conferida_cobre(raiz, head, base_sha, fc.ref_da_base(raiz, base), pedido_txt, fc):
+    if not alheios or conferida_cobre(raiz, head, base_sha, fc.ref_da_base(raiz, base), pedido_txt, fc):
         return []
     esta = fc.caminho_impresso(branch)
     return [(f"parecer: {fc.caminho_impresso(nome)} é parecer da branch {fc.caminho_impresso(outra)}, e a entrega da {esta} o recusa se "

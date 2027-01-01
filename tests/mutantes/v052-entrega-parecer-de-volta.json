@@ -106,7 +106,7 @@
       "id": "M11",
       "guarda": "parecer de volta: a conferida que cobre o head dispensa",
       "arquivo": "bin/forge_parecer_de_volta.py",
-      "de": "if conferida_cobre(raiz, head, base_sha, fc.ref_da_base(raiz, base), pedido_txt, fc):",
+      "de": "if not alheios or conferida_cobre(raiz, head, base_sha, fc.ref_da_base(raiz, base), pedido_txt, fc):",
       "para": "if False:",
       "testes": [
         "tests.test_parecer_de_volta.Selo.test_t3_conferida_com_parecer_em_cima_ou_no_head_sela"

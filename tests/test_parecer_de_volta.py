@@ -9,6 +9,7 @@ import json
 import sys
 import unittest
 from pathlib import Path
+from unittest import mock
 
 sys.path.insert(0, str(Path(__file__).resolve().parent))  # tests/ no caminho também no modo `tests.<módulo>`
 import test_selo_e_entrega as base  # noqa: E402
@@ -86,6 +87,14 @@ class Selo(ComParecerDaVersao):
         self.assertEqual(self.recusas(conferidas=[self.x]), [])
         self.gravar_e_commitar(**{"docs/reviews/x.md": parecer("melhoria/x", self.x, "review")})
         self.assertEqual(self.recusas(conferidas=[self.x]), [])
+
+    def test_so_procura_a_conferida_com_parecer_de_outra_branch(self):
+        """Review do PR 2069, A2: a busca da entrega conferida custa de 9 a 12 processos do git, e sem parecer alheio não decide nada."""
+        with mock.patch.object(volta, "conferida_cobre", return_value=False) as busca:
+            self.assertEqual(self.recusas("docs/qa/x.md"), [])
+            busca.assert_not_called()
+            self.assert_recusa(self.recusas())
+            busca.assert_called_once()
 
     def test_t4_conferida_com_codigo_em_cima_recusa(self):
         self.gravar_e_commitar(**{"bin/app": "x\ny\nz\n"})
