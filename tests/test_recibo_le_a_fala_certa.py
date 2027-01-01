@@ -96,7 +96,9 @@ class RodadaMaiorQueALeitura(unittest.TestCase):
     assertCala = base.HookRecibo.assertCala
 
     def test_contador_da_rodada_antes_da_leitura_cala(self):
-        self.assertCala(self.rodar(FINAL, [dono(), *contador(SAIDA_DO_CONTADOR), ENCHE, texto(FINAL)]))
+        rodada = [dono(), *contador(SAIDA_DO_CONTADOR), ENCHE, texto(FINAL)]
+        self.assertCala(self.rodar(FINAL, rodada))
+        self.assertEqual(self.conferir(self.gravar(*rodada))[0], [])  # o erro interno também calaria o hook
 
     def test_linha_errada_com_o_contador_antes_da_leitura_volta_com_a_certa(self):
         r = self.rodar(CORPO, [dono(), *contador(SAIDA_DO_CONTADOR), ENCHE, texto(CORPO)])
@@ -238,6 +240,7 @@ class RodadaMaiorQueALeitura(unittest.TestCase):
             with self.subTest(nome):
                 transcrito = self.gravar(dono(), *contador(SAIDA_DO_CONTADOR), torta, texto(FINAL))
                 self.assertCala(self.rodar(FINAL, transcript_path=transcrito))
+                self.assertEqual(self.conferir(transcrito)[0], [])  # o erro interno também calaria o hook
 
     def test_fala_do_dono_com_meio_par_substituto_so_encerra_a_rodada(self):
         fala, novo = dono("e \ud83d agora?"), contador(SAIDA_DO_CONTADOR)
