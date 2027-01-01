@@ -4862,7 +4862,8 @@ def linhas_de_entrega(raiz, pedido, branch, base, base_sha, etapa, desde, briefs
             isencao, avisos = isencao_do_dono(raiz, pedido_id, texto, do_dono.get(nome), nome, base_sha, head, base_ref)
             linhas += avisos
             linhas.append(isencao or escopo_resolvido(declarado, nome, mostrado) or (f"escopo: confira {mostrado} +{acrescidas} -{removidas}", False))
-        linhas += volta.causa_da_recusa(linhas[-1], raiz, head, nome, branch, da_volta)  # E900.1607: a última linha é a deste arquivo
+        linhas += volta.causa_do_parecer_recusado(linhas[-1], raiz, (base_sha, head), nome,  # E900.1607: a última linha é a deste arquivo
+                                                  (branch, slug, reconhecidos() if de_portao else []), da_volta)
     if provas is not None:  # META85-ENTREGA-COM-MUTANTES: só a forma antiga (o PQ do autor); a conferência roda os PQ do brief
         linhas += provas_da_entrega(head, etapa, arquivos, provas, specs_da_branch(raiz, head, base_sha, base))
     if briefs:

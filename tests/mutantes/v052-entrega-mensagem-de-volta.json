@@ -36,8 +36,8 @@
       "id": "M4",
       "guarda": "causa da entrega: o arquivo sem frontmatter não quebra a conferência",
       "arquivo": "bin/forge_parecer_de_volta.py",
-      "de": "campos = fc.frontmatter_do_parecer(raiz, head, nome) or {}",
-      "para": "campos = fc.frontmatter_do_parecer(raiz, head, nome)",
+      "de": "campos = fc.frontmatter_do_parecer(raiz, intervalo[1], nome) or {}",
+      "para": "campos = fc.frontmatter_do_parecer(raiz, intervalo[1], nome) or None",
       "testes": [
         "tests.test_entrega_mensagem_de_volta.SemCausa.test_frontmatter_que_nao_diz_a_causa"
       ]
@@ -94,40 +94,40 @@
     },
     {
       "id": "M10",
-      "guarda": "causa da entrega: o commit que não é sha não vai ao git",
+      "guarda": "causa da entrega: o commit que não é sha não é procurado nos selos",
       "arquivo": "bin/forge_parecer_de_volta.py",
-      "de": "elif fc.COMMIT.match(revisado) and (motivo := fc.fora_de_parecer(raiz, revisado, head)):",
-      "para": "elif (motivo := fc.fora_de_parecer(raiz, revisado, head)):",
+      "de": "if not fc.COMMIT.match(revisado):",
+      "para": "if False:",
       "testes": [
         "tests.test_entrega_mensagem_de_volta.SemCausa.test_frontmatter_que_nao_diz_a_causa"
       ]
     },
     {
       "id": "M11",
-      "guarda": "causa da entrega: o parecer sobre o código de agora não é de outra rodada",
+      "guarda": "causa da entrega: só quando o selo é o que falta",
       "arquivo": "bin/forge_parecer_de_volta.py",
-      "de": "elif fc.COMMIT.match(revisado) and (motivo := fc.fora_de_parecer(raiz, revisado, head)):",
-      "para": "elif fc.COMMIT.match(revisado) and ((motivo := fc.fora_de_parecer(raiz, revisado, head)) or True):",
+      "de": "if not so_o_selo:",
+      "para": "if False:",
       "testes": [
-        "tests.test_entrega_mensagem_de_volta.SemCausa.test_recusa_de_outro_motivo"
+        "tests.test_entrega_mensagem_de_volta.SemCausa.test_veredito_invalido_ou_outro_pedido"
       ]
     },
     {
       "id": "M12",
-      "guarda": "causa da entrega: o nome da outra branch sai sem controle",
+      "guarda": "causa da entrega: a branch sem forma de nome não é impressa",
       "arquivo": "bin/forge_parecer_de_volta.py",
-      "de": "(`branch: {fc.caminho_impresso(outra)}`)",
-      "para": "(`branch: {outra}`)",
+      "de": "if not FORMA_DE_BRANCH.fullmatch(nome):",
+      "para": "if False:",
       "testes": [
-        "tests.test_entrega_mensagem_de_volta.Causa.test_o_texto_do_parecer_nao_forja_linha"
+        "tests.test_entrega_mensagem_de_volta.Causa.test_branch_sem_forma_de_nome_nao_e_impressa"
       ]
     },
     {
       "id": "M13",
       "guarda": "causa da entrega: a conferência chama a regra",
       "arquivo": "bin/forge-check",
-      "de": "linhas += volta.causa_da_recusa(",
-      "para": "volta.causa_da_recusa(",
+      "de": "linhas += volta.causa_do_parecer_recusado(",
+      "para": "volta.causa_do_parecer_recusado(",
       "testes": [
         "tests.test_entrega_mensagem_de_volta.Causa.test_outra_branch"
       ]

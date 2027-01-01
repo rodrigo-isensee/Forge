@@ -56,10 +56,100 @@
       "id": "M23",
       "guarda": "causa da entrega: a causa vem do frontmatter do parecer no head",
       "arquivo": "bin/forge_parecer_de_volta.py",
-      "de": "fc.frontmatter_do_parecer(raiz, head, nome) or {}",
+      "de": "fc.frontmatter_do_parecer(raiz, intervalo[1], nome) or {}",
       "para": "None or {}",
       "testes": [
         "tests.test_entrega_mensagem_de_volta.Causa.test_outra_branch"
+      ]
+    },
+    {
+      "id": "M24",
+      "guarda": "causa da entrega: o devops com o tipo do review conserta o tipo",
+      "arquivo": "bin/forge_parecer_de_volta.py",
+      "de": "(tipo, outro_tipo) == (\"revisao-devops\", \"review\")",
+      "para": "False",
+      "testes": [
+        "tests.test_entrega_mensagem_de_volta.Causa.test_devops_com_tipo_review_conserta_o_tipo"
+      ]
+    },
+    {
+      "id": "M25",
+      "guarda": "causa da entrega: a recusa do superado não indica o selo",
+      "arquivo": "bin/forge_parecer_de_volta.py",
+      "de": "elif ultima[0].startswith(FORA_DO_DECLARADO):",
+      "para": "elif True:",
+      "testes": [
+        "tests.test_entrega_mensagem_de_volta.SemCausa.test_parecer_superado_sem_selo"
+      ]
+    },
+    {
+      "id": "M26",
+      "guarda": "causa da entrega: sem causa, sem linha",
+      "arquivo": "bin/forge_parecer_de_volta.py",
+      "de": "{causa}\", False)] if causa else []",
+      "para": "{causa}\", False)] if True else []",
+      "testes": [
+        "tests.test_entrega_mensagem_de_volta.SemCausa.test_veredito_invalido_ou_outro_pedido"
+      ]
+    },
+    {
+      "id": "M27",
+      "guarda": "causa da entrega: a branch longa sai cortada",
+      "arquivo": "bin/forge_parecer_de_volta.py",
+      "de": "if len(nome) > TETO_DO_NOME else",
+      "para": "if len(nome) >= TETO_DO_NOME else",
+      "testes": [
+        "tests.test_entrega_mensagem_de_volta.Causa.test_branch_longa_sai_cortada"
+      ]
+    },
+    {
+      "id": "M28",
+      "guarda": "causa da entrega: o commit desconhecido não é de rodada anterior",
+      "arquivo": "bin/forge_parecer_de_volta.py",
+      "de": "if commit and any(novo != commit and fc.e_ancestral(raiz, commit, novo) for novo in selados):",
+      "para": "if any(novo != commit and fc.e_ancestral(raiz, commit, novo) for novo in selados):",
+      "testes": [
+        "tests.test_entrega_mensagem_de_volta.Causa.test_commit_que_nao_e_de_rodada_anterior"
+      ]
+    },
+    {
+      "id": "M29",
+      "guarda": "causa da entrega: o próprio commit selado não é código mais novo",
+      "arquivo": "bin/forge_parecer_de_volta.py",
+      "de": "if commit and any(novo != commit and fc.e_ancestral(raiz, commit, novo) for novo in selados):",
+      "para": "if commit and any(fc.e_ancestral(raiz, commit, novo) for novo in selados):",
+      "testes": [
+        "tests.test_entrega_mensagem_de_volta.Causa.test_commit_que_nao_e_de_rodada_anterior"
+      ]
+    },
+    {
+      "id": "M30",
+      "guarda": "causa da entrega: só o selado depois do commit é código mais novo",
+      "arquivo": "bin/forge_parecer_de_volta.py",
+      "de": "if commit and any(novo != commit and fc.e_ancestral(raiz, commit, novo) for novo in selados):",
+      "para": "if commit and any(novo != commit for novo in selados):",
+      "testes": [
+        "tests.test_entrega_mensagem_de_volta.Causa.test_commit_que_nao_e_de_rodada_anterior"
+      ]
+    },
+    {
+      "id": "M31",
+      "guarda": "causa da entrega: fora das etapas de código não procura o selo",
+      "arquivo": "bin/forge-check",
+      "de": "(branch, slug, reconhecidos() if de_portao else [])",
+      "para": "(branch, slug, reconhecidos() if True else [])",
+      "testes": [
+        "tests.test_entrega_mensagem_de_volta.SemCausa.test_etapa_que_nao_procura_o_selo"
+      ]
+    },
+    {
+      "id": "M32",
+      "guarda": "causa da entrega: a regra da própria entrega diz se só o selo falta",
+      "arquivo": "bin/forge_parecer_de_volta.py",
+      "de": "fc.parecer_de_portao_da_branch(raiz, *intervalo, nome, tipo, branch, p[0], slug, lambda _: {revisado})",
+      "para": "True",
+      "testes": [
+        "tests.test_entrega_mensagem_de_volta.SemCausa.test_veredito_trocado"
       ]
     }
   ]

@@ -4,7 +4,7 @@ ENTREGA-RECUSA-PARECER-DE-VOLTA (v052 E900.890 e E900.1607). Só biblioteca padr
 A conferência da entrega só aceita como anexo do portão o parecer com `branch:` igual ao da branch conferida: o de outra branch,
 commitado antes da conferência, sai `fora do declarado` e trava a entrega. Aqui a recusa vem antes, na escrita do brief; a
 conferência não muda e segue sendo a barreira do que esta regra não vê (pasta inteira ou glob no `arquivos:`, o parecer editado
-sem o brief mandar, a branch ou o parecer que o git não lê). Na entrega, `causa_da_recusa` só explica a recusa já decidida.
+sem o brief mandar, a branch ou o parecer que o git não lê). Na entrega, `causa_do_parecer_recusado` só explica a já decidida.
 
 `ctx` traz do `forge-check` os nomes de `NOMES`: uma fonte só para o selo e para a entrega.
 """
@@ -15,10 +15,13 @@ from forge_pareceres import e_parecer
 
 NOMES = ("CABECALHO_BRIEF", "CABECALHO_DE_BRIEF_CAMPOS", "COMMIT", "ETAPA_DO_CABECALHO", "PASTAS_DE_PARECER", "PASTA_E_REGRA",
          "arquivos_do_brief", "cabecalho_do_brief", "caminho_impresso", "com_controle", "e_ancestral", "entregas_conferidas",
-         "fora_de_parecer", "frontmatter_do_parecer", "grupo", "na_raiz", "ref_da_base", "secoes_por", "sha_do_commit",
-         "tipo_da_pasta", "trabalho_da_branch")
+         "fora_de_parecer", "frontmatter_do_parecer", "grupo", "na_raiz", "parecer_de_portao_da_branch", "ref_da_base",
+         "revisados_selados", "secoes_por", "sha_do_commit", "tipo_da_pasta", "trabalho_da_branch")
 ETAPAS_DE_PORTAO = ("review", "qa", "seguranca")
 BRANCH_NO_ENTREGAR = re.compile(r"\bbranch:\s*[`\"']?([^\s`\"']+)")  # o nome inteiro: `melhoria/x-outra` não é `melhoria/x`
+FORMA_DE_BRANCH = re.compile(r"[A-Za-z0-9][\w./#@+-]*", re.ASCII)
+TETO_DO_NOME = 100  # o `branch:` é texto do parecer: a causa o imprime cortado
+FORA_DO_DECLARADO = "escopo: fora do declarado no brief "  # a recusa que o selo resolve; a do parecer superado pede outra conferência
 
 
 def recusas_do_selo(raiz, texto, pedido_txt, ctx):
@@ -48,29 +51,56 @@ def recusas_do_selo(raiz, texto, pedido_txt, ctx):
     return recusas
 
 
-def causa_da_recusa(ultima, raiz, head, nome, branch, ctx):
+def causa_do_parecer_recusado(ultima, raiz, intervalo, nome, entrega, ctx):
     """[(linha `causa:`, False)] quando a `ultima` linha da entrega, a do arquivo `nome`, o recusa e ele é parecer de outra branch, de
-    outro portão ou de outra rodada (o `commit:` que revisou não é o código de agora); senão []. Só explica: nunca muda o veredito."""
+    outro portão, sem brief selado ou de outra rodada; senão []. `intervalo` é (Base-sha, head); `entrega`, (branch, slug, pedidos), com
+    os `pedidos` [(id, caminho, texto)] em que ela procura o selo ([]: não procura). Só explica: nunca muda o veredito."""
     fc = SimpleNamespace(**ctx)
-    pasta = nome.rpartition("/")[0]
+    branch, pasta = entrega[0], nome.rpartition("/")[0]
     tipo = fc.tipo_da_pasta(pasta)
     if not (ultima[1] and tipo and e_parecer(nome)):
         return []
-    campos = fc.frontmatter_do_parecer(raiz, head, nome) or {}
+    campos = fc.frontmatter_do_parecer(raiz, intervalo[1], nome) or {}
     outra, outro_tipo, revisado = (campos.get(c, "") for c in ("branch", "tipo", "commit"))
-    esta = fc.caminho_impresso(branch)
+    esta, causa = fc.caminho_impresso(branch), None
     if outra and outra != branch:
-        causa = (f"é parecer de outra branch (`branch: {fc.caminho_impresso(outra)}`), e esta entrega é da {esta}; Corrigir: tire o "
-                 f"arquivo da entrega (volte à versão da base) ou peça ao portão o parecer desta branch, com `branch: {esta}`")
+        causa = (f"é parecer de outra branch ({branch_impressa(outra)}), e esta entrega é da {esta}; Corrigir: tire o arquivo da "
+                 f"entrega (volte à versão da base) ou peça ao portão o parecer desta branch, com `branch: {esta}`")
+    elif (tipo, outro_tipo) == ("revisao-devops", "review"):  # o brief do devops também é `Etapa: review`: o engano é o `tipo:`
+        causa = f"está com `tipo: review`, e em {pasta}/ o tipo é outro; Corrigir: peça ao portão que grave `tipo: {tipo}`"
     elif outro_tipo != tipo and outro_tipo in fc.PASTA_E_REGRA:
         causa = (f"é parecer de outro portão (`tipo: {outro_tipo}`); Corrigir: o lugar dele é {fc.PASTA_E_REGRA[outro_tipo][0]}/; em "
                  f"{pasta}/, só o de `tipo: {tipo}`")
-    elif fc.COMMIT.match(revisado) and (motivo := fc.fora_de_parecer(raiz, revisado, head)):
-        causa = (f"é parecer de outra rodada (`commit: {revisado[:12]}`): {motivo}; Corrigir: peça ao portão que revalide o código de "
-                 "agora e grave o `commit:` dele")
-    else:
-        return []
-    return [(f"causa: {fc.caminho_impresso(nome)} {causa}", False)]
+    elif ultima[0].startswith(FORA_DO_DECLARADO):
+        causa = causa_do_selo(raiz, intervalo, nome, tipo, entrega, revisado, fc)
+    return [(f"causa: {fc.caminho_impresso(nome)} {causa}", False)] if causa else []
+
+
+def branch_impressa(nome):
+    """O `branch:` do parecer na saída: só com forma de nome de branch, e cortado."""
+    if not FORMA_DE_BRANCH.fullmatch(nome):
+        return "`branch:` inválida"
+    return f"`branch: {nome[:TETO_DO_NOME]}{'...' if len(nome) > TETO_DO_NOME else ''}`"
+
+
+def causa_do_selo(raiz, intervalo, nome, tipo, entrega, revisado, fc):
+    """A causa quando só o selo falta: a entrega aceitaria o parecer (`parecer_de_portao_da_branch`, a regra dela) se o `commit:`
+    `revisado` fosse o `Revisar-sha:` de um brief selado do portão. Havendo o selo de um código mais novo, é de outra rodada. Se falta
+    outra condição (veredito, `pedido:`), None."""
+    branch, slug, pedidos = entrega
+    if not fc.COMMIT.match(revisado):
+        return None
+    so_o_selo = [p for p in pedidos
+                 if fc.parecer_de_portao_da_branch(raiz, *intervalo, nome, tipo, branch, p[0], slug, lambda _: {revisado})]
+    if not so_o_selo:
+        return None
+    selados = set().union(*(fc.revisados_selados(raiz, caminho, texto, branch, pedido, tipo) for pedido, caminho, texto in so_o_selo))
+    commit = fc.sha_do_commit(raiz, revisado)
+    if commit and any(novo != commit and fc.e_ancestral(raiz, commit, novo) for novo in selados):
+        return (f"é parecer de outra rodada (`commit: {revisado[:12]}`): há brief selado do portão para um código mais novo desta branch; "
+                "Corrigir: peça ao portão o parecer desse código, com o `commit:` igual ao `Revisar-sha:` do último brief selado")
+    return (f"não tem brief selado do portão: nenhum desta branch e deste pedido traz o `commit: {revisado[:12]}` no `Revisar-sha:`; "
+            "Corrigir: peça à sessão principal o brief selado do portão; o `commit:` do parecer tem de ser o `Revisar-sha:` dele")
 
 
 def branches_no_entregar(texto, fc):
