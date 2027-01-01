@@ -30,7 +30,8 @@
 # ~/.forge-contrib/run/fechar-trava (sem HOME, no git-common-dir), vista por todos os clones da máquina, criada por `ln` atômico. Trava
 # `rodando` de processo vivo (pid com o mesmo início, campo 22 do /proc, no mesmo espaço de pids; de outro, até 6 h) para com 4; pid que não existe
 # ou foi reciclado (outro início) é trava morta, liberada. Depois do merge a trava vira `mesclado`: outra rodada normal em até 24 h
-# para com 4 e aponta o --limpar, que a apaga. O recomeço do 2b (--trazida) herda a do pai. Entre máquinas, a releitura do PR antes do merge.
+# para com 4 e aponta o --limpar, que a apaga. O recomeço do 2b (--trazida) herda a do pai. Logo antes do merge ela é
+# relida: trocada ou apagada, para com 1, sem mesclar (I2312-0211). Entre máquinas, a releitura do PR antes do merge.
 # FECHAR-TRAVA-ORFA-NO-FATAL (v049 E1.780): toda saída solta a própria trava, também por erro fatal ou por TERM, INT e HUP mandado só ao
 # pid do script com o passo 1 ou o recomeço do 2b em curso (em_fundo); só o KILL a deixa, e a rodada seguinte a libera pelo pid morto.
 # --limpar: roda só o passo 7, sem forge-check nem merge, e só com prova de PR MERGED na develop para a branch; cada parte é "se existe" (repete sem
@@ -345,7 +346,9 @@ raiz_pedidos="" raiz_check=()  # FECHAR-RAIZ-PEDIDOS: nascem vazias (nada herdad
 esperar_pareceres=0  # VEL-MERGE-AUTOMATICO
 automatico=0  # AUTOMATICO-ELEGIVEL: nasce 0, só a linha de comando o liga
 repetida=0 trava_de=""  # FECHAR-REPETE-2B: quantos recomeços pela base que andou na junção, e o pid da rodada que tem a trava
+trava_lida=""  # I2312-0211: a linha da trava que vale para esta rodada, a própria ou a da 1.ª rodada da cadeia
 trava="" trava_minha=""  # FECHAR-TRAVA-POR-PR: nascem vazias antes do trap; o fim() nunca apaga a trava pelo ambiente
+saida_em_fundo="" erro_em_fundo=""  # I2312-2228: só a chamada do em_fundo as define; do ambiente, mandariam a saída do filho a outro arquivo
 while [ $# -gt 0 ]; do
   case "$1" in
     -h|--help) sed -n '2,/^set -euo pipefail$/{/^set -euo pipefail$/d;s/^# \{0,1\}//;p;}' "${BASH_SOURCE[0]}"; exit 0 ;;
@@ -1640,6 +1643,9 @@ guarda_chuva() {
   titulo="${titulo##*|}"
   [[ "${titulo,,}" == guarda-chuva* ]]
 }
+# coluna_impressa <coluna> (FECHAR-DRY-RUN-COLUNA-CRUA): a coluna lida do quadro, para imprimir: escapada pelo %q (o caractere de controle não
+# chega ao terminal, e o `$(...)` não roda se a linha for colada), com o espaço como está.
+coluna_impressa() { local q; q="$(printf '%q' "$1")"; printf '%s' "${q//\\ / }"; }
 # cartao_parado <id> <coluna atual>: 0, com o motivo impresso, se o cartão não anda (já no destino ou em Pronto, ou guarda-chuva com destino
 # Pronto); 1 se anda. Decisão única de mover_cartoes e do --dry-run (ensaiar_cartoes). Só leitura; o aviso não copia a linha do quadro.
 cartao_parado() {
@@ -1655,7 +1661,7 @@ ensaiar_cartoes() {
   local id de
   for id in "${cartoes[@]}"; do
     de="$(coluna_do_cartao "$id")"
-    cartao_parado "$id" "$de" || echo "cartão $id: ${1}forge-check movimento $id --de $de --para $para_q --raiz $quadro"
+    cartao_parado "$id" "$de" || echo "cartão $id: ${1}forge-check movimento $id --de $(coluna_impressa "$de") --para $para_q --raiz $quadro"
   done
 }
 # mover_cartoes: só depois do merge provado; cada --cartao vai ao destino (--cartao-para, padrão Pronto) pelo `forge-check movimento` (a hora real, o custo e a forma do
@@ -1694,7 +1700,7 @@ mover_cartoes() {
     de="$(coluna_do_cartao "$id")"
     if cartao_parado "$id" "$de"; then continue; fi
     if "$check" movimento "$id" --de "$de" --para "$para_cartao" --motivo "$motivo_cartao" --raiz "$quadro" >/dev/null; then
-      echo "cartão $id: $de -> $para_cartao ($motivo_cartao)"
+      echo "cartão $id: $(coluna_impressa "$de") -> $para_cartao ($motivo_cartao)"
     else
       echo "aviso: não movi o cartão $id para $para_cartao; rode: forge-check movimento $(printf '%q' "$id") --de $(printf '%q' "$de") --para $para_q --motivo $(printf '%q' "$motivo_cartao") --raiz $(printf '%q' "$quadro")" >&2
       cartao_pend=1
@@ -2958,6 +2964,7 @@ travar_pr() {
   trava="$pasta/$(python3 -I -c 'import hashlib, sys; print(hashlib.sha256(sys.argv[1].encode()).hexdigest())' "$(url_normal "$(git remote get-url origin)") $ref")"
   agora="$(date +%s)"
   trava_minha="rodando $$ $(inicio_do_pid $$) $(ns_pid) $agora $ref"
+  trava_lida="$trava_minha"
   printf '%s\n' "$trava_minha" > "$trava.$$"
   for _ in 1 2; do
     if ln "$trava.$$" "$trava" 2>/dev/null; then rm -f "$trava.$$"; return 0; fi
@@ -2969,7 +2976,7 @@ travar_pr() {
     case "$est" in
       rodando)
         if [ "$trazida$repetida" != 00 ] && [ "$pid" = "${FORGE_FECHAR_TRAVA_DE:-$PPID}" ] && [ "${FORGE_FECHAR_LOTE_PAI:-}" = "$PPID" ]; then
-          rm -f "$trava.$$"; trava_minha="" trava_de="$pid"; return 0  # o recomeço: a trava é da 1.ª rodada da cadeia, que a solta
+          rm -f "$trava.$$"; trava_minha="" trava_de="$pid" trava_lida="$linha"; return 0  # o recomeço: a trava é da 1.ª rodada da cadeia, que a solta
         fi
         if [ "$ns" = "$(ns_pid)" ]; then
           [ "$(inicio_do_pid "$pid")" != "$ini" ] || parar_trava "outra sessão (pid $pid, há ${idade}s) fecha $ref agora; espere o fim dela e confira o PR"
@@ -2996,6 +3003,12 @@ travar_pr() {
     echo "trava: liberei a trava morta de $ref: $motivo."
   done
   parar_trava "outra sessão tomou a trava de $ref enquanto eu liberava a morta"
+}
+# conferir_trava (I2312-0211): logo antes da junção, a trava ainda tem de ser a desta cadeia; com três sessões, a liberação da morta pode dar a
+# trava a outra. Trocada, apagada ou ilegível, para; a de outra sessão fica (o fim() só apaga a própria).
+conferir_trava() {
+  [ "$(cat "$trava" 2>/dev/null)" = "$trava_lida" ] \
+    || die "parou no passo 6: a trava de $ref não é mais a desta rodada (outra sessão a tomou, ou ela foi apagada): $trava; nada foi mesclado; confira o PR #$pr_n e, sem outra sessão fechando $ref, rode de novo"
 }
 # marcar_mesclado: depois do merge provado, a trava vira `mesclado` (a releitura do fim() não a apaga; vence em 24 h ou no --limpar).
 marcar_mesclado() {
@@ -3115,18 +3128,21 @@ so_parecer_ausente() {
 conferir_arvore_da_branch
 
 # tirar_as_corrigidas (I2312-2215): tira de `falta` (de quem chama) o sha40 que outra linha do Histórico corrige (`no lugar do blob <h>`), pela
-# leitura do forge-check ao lado (`conferidos_do_historico`), que confere o vínculo. Leitura que falha não tira nada.
+# leitura do forge-check ao lado (`conferidos_do_historico`), que confere o vínculo. Leitura que falha não tira nada. A pasta de --raiz-pedidos
+# entra na frente das raízes, como o próprio forge-check faz com a opção.
 tirar_as_corrigidas() {
   local corrigidas leitor="${eu%/*}/forge-check"
   [ "${#falta[@]}" != 0 ] || return 0
   corrigidas="$(python3 -I -c "$CARREGAR_CONFERIDO"'
 import pathlib
-caminho, esperado, pedido, ref = sys.argv[1:5]
+caminho, esperado, pedido, ref, raiz_pedidos = sys.argv[1:6]
 fc, raiz = carregar(caminho, esperado, "forge_check"), pathlib.Path.cwd()
+if raiz_pedidos:
+    fc.RAIZES_DE_BRIEF = (pathlib.Path(raiz_pedidos).resolve(), *fc.RAIZES_DE_BRIEF)
 texto = fc.pedido_da_conferencia(raiz, pedido, ref)[1] or ""
 citados = {m[1] for linha in fc.secoes_por(texto, fc.CABECALHO_PEDIDO).get("Histórico", []) if (m := fc.PARECER_CONFERIDO.match(linha))}
 print(*citados - {p for p, _, _ in fc.conferidos_do_historico(raiz, texto)}, sep="\n")' \
-    "$leitor" "$(blob_conferido "bin/${leitor##*/}")" "$pedido" "$ref" 2>/dev/null)" || return 0
+    "$leitor" "$(blob_conferido "bin/${leitor##*/}")" "$pedido" "$ref" "$raiz_pedidos" 2>/dev/null)" || return 0
   mapfile -t falta < <(printf '%s\n' "${falta[@]}" | grep -vxF -e "$corrigidas")
 }
 
@@ -3179,10 +3195,12 @@ fi
 # parecer ausente espera até --espera; sem ele, ou com outra violação, uma conferência só, como sempre.
 # avisos_do_recomeco <arquivo> (I-090): no recomeço --trazida, repassa o stderr do forge-check pr sem o aviso `suíte:` (o da 1ª rodada,
 # do head antigo, já saiu) e, se ele veio, diz numa linha que o head agora é o novo. As violações (stdout) e o código não mudam.
-readonly AVISO_SUITE_P1=": suíte: o parecer aprovado só conta com o CI verde no head"
+# I2312-2228: só a linha que começa por `aviso:` é o aviso; o -a e o LC_ALL=C leem como texto a saída com NUL ou byte inválido, que o grep
+# trocaria por "binary file matches", sem a explicação da recusa.
+readonly AVISO_SUITE_P1="^aviso: .*: suíte: o parecer aprovado só conta com o CI verde no head"
 avisos_do_recomeco() {
-  grep -v -F -e "$AVISO_SUITE_P1" -- "$1" >&2 || true
-  if grep -q -F -e "$AVISO_SUITE_P1" -- "$1"; then
+  LC_ALL=C grep -a -v -e "$AVISO_SUITE_P1" -- "$1" >&2 || true
+  if LC_ALL=C grep -a -q -e "$AVISO_SUITE_P1" -- "$1"; then
     echo "aviso: suíte: o head agora é o novo, ${sha_conferido:0:12} (merge da base no 2b); o aviso da suíte do head antigo não se repete, e o CI deste head fica para os passos 4 e 6" >&2
   fi
 }
@@ -3636,6 +3654,7 @@ print(next(n.value.value for n in arvore.body if isinstance(n, ast.Assign) and i
       conferir_base_no_merge
     fi
     if [ -z "$mesclado_por" ] && [ "$automatico" = 1 ]; then reler_no_merge; fi
+    [ -n "$mesclado_por" ] || conferir_trava
     # O merge muda o PR: não se repete sozinho. Se falhou, só se lê o estado: um 502 após o merge feito já deixou o PR MERGED.
     # FECHAR-SEM-AUTO-MERGE: merge direto, preso ao head, só depois de checks_do_head_verdes (nunca --admin; o hook o recusa).
     if [ -n "$mesclado_por" ]; then :
