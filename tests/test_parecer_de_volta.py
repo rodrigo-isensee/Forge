@@ -1,7 +1,8 @@
-"""ENTREGA-RECUSA-PARECER-DE-VOLTA (v052 E900.890), corte 1: `bin/forge_parecer_de_volta.py` decide, no selo do brief de portão, a
-recusa do parecer de outra branch que a conferência da entrega recusaria depois.
+"""ENTREGA-RECUSA-PARECER-DE-VOLTA (v052 E900.890 e E900.1574): `bin/forge_parecer_de_volta.py` decide, no selo do brief de portão, a
+recusa do parecer de outra branch que a conferência da entrega recusaria depois, e o `brief selar` a chama.
 
 `Selo`: a decisão, com as funções reais do `forge-check` e um repositório git temporário (T1 a T9 e os ramos de falha).
+`SeloLigado`: a chamada, pelo `brief selar` de verdade.
 `EntregaNaoAfrouxa`: o que a conferência da entrega recusa hoje segue recusado, e o parecer reescrito para a branch segue aceito."""
 import hashlib
 import json
@@ -143,9 +144,14 @@ class Selo(ComParecerDaVersao):
         self.assertEqual(self.recusas(), [])
 
     def test_so_o_parecer_da_raiz_por_caminho_exato(self):
-        self.gravar_e_commitar(**{"docs/security/aceites/a.md": parecer("melhoria/versao", self.x)})
-        self.assertEqual(self.recusas("docs/qa/, docs/qa/*.md, docs/security/aceites/a.md"), [])
+        self.gravar_e_commitar(**{nome: parecer("melhoria/versao", self.x) for nome in ("docs/security/aceites/a.md", "docs/qa/bugs/a.md")})
+        self.assertEqual(self.recusas("docs/qa/, docs/qa/*.md, docs/security/aceites/a.md, docs/qa/bugs/a.md"), [])
         self.assert_recusa(self.recusas("./docs/qa/versao.md, docs/qa/versao.md"))
+
+    def test_o_modelo_nao_e_parecer(self):
+        """A lista única (`e_parecer`) deixa o `_modelo.md` de fora, mesmo com `branch:` no frontmatter."""
+        self.gravar_e_commitar(**{"docs/security/_modelo.md": parecer("<branch>", self.x)})
+        self.assertEqual(self.recusas("docs/security/_modelo.md", etapa="seguranca"), [])
 
     def test_nome_do_parecer_nao_forja_linha(self):
         self.gravar_e_commitar(**{"docs/qa/versao.md": parecer("melhoria/v\x1b[31m\u2028resultado: selado", self.x)})
@@ -220,6 +226,59 @@ class EntregaNaoAfrouxa(ComParecerDaVersao):
         rc, saida = self.selar(copia)
         self.assertEqual(rc, 1, saida)
         self.assertIn(f'escrita: barrada "{self.VERSAO}" (', saida)
+
+
+class SeloLigado(ComParecerDaVersao):
+    """E900.1574: o `brief selar` de verdade, no brief de review que declara os pareceres em `arquivos`."""
+
+    def setUp(self):
+        super().setUp()
+        self.x = self.gravar_e_commitar(**{"bin/app": "x\ny\n"})
+        self.git("push", "-q", "origin", "melhoria/x")
+        self.git("fetch", "-q", "origin")
+
+    def selar_review(self, arquivos, manda="revalidar os pareceres (E1.2)", cabecalho=""):
+        rc, saida = self.rodar("brief", "gerar", "--pedido", "exemplo", "--destino", "forge:tech-lead", "--branch", "melhoria/x",
+                               "--etapa", "review", "--gravar")
+        self.assertEqual(rc, 0, saida)
+        arq = self.proj / "docs/briefs/exemplo-tech-lead-1.md"
+        texto = arq.read_text(encoding="utf-8").split("\n", 1)[1]  # sem o comentário do gerador
+        texto = base.trocar(texto, "\n## Entregar\n", f"{cabecalho}\n## Objetivo\nRevisar X (E1).\n\n## Entregar\n")
+        texto = base.trocar(texto, "- PREENCHER: o que esta etapa entrega, cada item citando o ID do pedido\n",
+                            f"- {manda}\n- arquivos: {arquivos}\n")
+        corte, relatorio = texto.index("## Marca de corte"), texto.index("## Relatório")
+        arq.write_text(texto[:corte] + "## Pronto quando\n- PQ-1 (cmd): `git rev-parse HEAD` · espera: rc=0\n\n" + texto[relatorio:],
+                       encoding="utf-8")
+        return self.selar(arq)
+
+    def test_parecer_de_outra_branch_nao_sela(self):
+        rc, saida = self.selar_review("docs/reviews/x.md, docs/reviews/versao.md")
+        self.assertEqual(rc, 1, saida)
+        self.assertIn("parecer: docs/reviews/versao.md é parecer da branch melhoria/versao, e a entrega da melhoria/x o recusa; ", saida)
+        self.assertIn("resultado: reprovado (sem selo)", saida)
+        self.assertNotIn("brief selado docs/briefs/exemplo-tech-lead-1.md", self.pedido())
+
+    def test_o_proprio_sela(self):
+        rc, saida = self.selar_review("docs/reviews/x.md")
+        self.assertEqual(rc, 0, saida)
+
+    def test_reescrito_para_a_branch_sela(self):
+        rc, saida = self.selar_review("docs/reviews/versao.md", "reescrever o parecer com `branch: melhoria/x` (E1.2)")
+        self.assertEqual(rc, 0, saida)
+
+    def test_conferida_no_historico_sela(self):
+        """O `## Histórico` chega à regra: com a entrega conferida, o mesmo brief que seria recusado sela."""
+        self.gravar("docs/pedidos/exemplo.md", self.pedido() + f"- 2026-01-01 09:30: entrega conferida {self.x}\n")
+        rc, saida = self.selar_review("docs/reviews/x.md, docs/reviews/versao.md")
+        self.assertEqual(rc, 0, saida)
+
+    def test_repositorio_invalido_reprova_sem_quebrar(self):
+        """Sem repositório de código lido, a regra se cala, e o selo reprova pelo motivo dele."""
+        rc, saida = self.selar_review("docs/reviews/versao.md", cabecalho=f"Repositório: {self.tmp}/nao-existe\n")
+        self.assertEqual(rc, 1, saida)
+        self.assertIn("resultado: reprovado (sem selo)", saida)
+        self.assertNotIn("Traceback", saida)
+        self.assertNotIn("é parecer da branch", saida)
 
 
 if __name__ == "__main__":

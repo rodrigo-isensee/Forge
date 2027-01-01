@@ -11,6 +11,8 @@ sem o brief mandar, a branch ou o parecer que o git não lê).
 import re
 from types import SimpleNamespace
 
+from forge_pareceres import e_parecer
+
 NOMES = ("CABECALHO_BRIEF", "CABECALHO_DE_BRIEF_CAMPOS", "ETAPA_DO_CABECALHO", "PASTAS_DE_PARECER", "arquivos_do_brief",
          "cabecalho_do_brief", "caminho_impresso", "entregas_conferidas", "fora_de_parecer", "frontmatter_do_parecer", "grupo",
          "na_raiz", "ref_da_base", "secoes_por", "sha_do_commit", "trabalho_da_branch")
@@ -48,10 +50,10 @@ def branches_no_entregar(texto, fc):
 
 def pareceres_de_outra_branch(raiz, head, texto, branch, fc):
     """[(arquivo, branch dele)] dos caminhos exatos do `arquivos:` que, no `head`, são parecer da raiz de uma pasta de parecer com
-    `branch:` de outra. O que não existe no head, a pasta, o glob e o arquivo sem `branch:` ficam de fora."""
+    `branch:` de outra. O que não existe no head, a pasta, o glob, o modelo (`_*`) e o arquivo sem `branch:` ficam de fora."""
     achados = []
     for nome in dict.fromkeys(fc.arquivos_do_brief(texto)):
-        if not any(fc.na_raiz(nome, pasta) for pasta in fc.PASTAS_DE_PARECER):
+        if not (e_parecer(nome) and any(fc.na_raiz(nome, pasta) for pasta in fc.PASTAS_DE_PARECER)):
             continue
         outra = (fc.frontmatter_do_parecer(raiz, head, nome) or {}).get("branch")
         if outra and outra != branch:

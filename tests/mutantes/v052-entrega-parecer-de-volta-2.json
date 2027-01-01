@@ -16,10 +16,30 @@
       "id": "M18",
       "guarda": "parecer de volta: só o parecer da raiz da pasta",
       "arquivo": "bin/forge_parecer_de_volta.py",
-      "de": "if not any(fc.na_raiz(nome, pasta) for pasta in fc.PASTAS_DE_PARECER):",
-      "para": "if False:",
+      "de": "if not (e_parecer(nome) and any(fc.na_raiz(nome, pasta) for pasta in fc.PASTAS_DE_PARECER)):",
+      "para": "if not e_parecer(nome):",
       "testes": [
         "tests.test_parecer_de_volta.Selo.test_so_o_parecer_da_raiz_por_caminho_exato"
+      ]
+    },
+    {
+      "id": "M29",
+      "guarda": "parecer de volta: o modelo não é parecer",
+      "arquivo": "bin/forge_parecer_de_volta.py",
+      "de": "if not (e_parecer(nome) and any(fc.na_raiz(nome, pasta) for pasta in fc.PASTAS_DE_PARECER)):",
+      "para": "if not any(fc.na_raiz(nome, pasta) for pasta in fc.PASTAS_DE_PARECER):",
+      "testes": [
+        "tests.test_parecer_de_volta.Selo.test_o_modelo_nao_e_parecer"
+      ]
+    },
+    {
+      "id": "M30",
+      "guarda": "parecer de volta: o selo chama a regra",
+      "arquivo": "bin/forge-check",
+      "de": "linhas += volta.recusas_do_selo(",
+      "para": "volta.recusas_do_selo(",
+      "testes": [
+        "tests.test_parecer_de_volta.SeloLigado.test_parecer_de_outra_branch_nao_sela"
       ]
     },
     {

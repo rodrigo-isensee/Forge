@@ -63,7 +63,8 @@ class AgenteNoPlugin(unittest.TestCase):
         (plugin / "agents" / "c.md").symlink_to("a.md")  # link dentro do plugin
         (plugin / "stacks" / "t" / "agents").symlink_to(tmp / "fora")  # pasta que resolve fora do plugin
         copiar_forge_check(plugin / "bin")
-        for nome in ("forge_erros.py",):  # v049 E1.3650: o teto do pedido vem do forge_erros
+        # v049 E1.3650: o teto do pedido vem do forge_erros; v052 E900.1574: o `brief` carrega o forge_parecer_de_volta, que lê o forge_pareceres
+        for nome in ("forge_erros.py", "forge_pareceres.py", "forge_parecer_de_volta.py"):
             shutil.copy(RAIZ / "bin" / nome, plugin / "bin" / nome)
         esperado = {"a": str(plugin / "agents" / "a.md"), "b": str(plugin / "stacks" / "s" / "agents" / "b.md")}
         for nome in ("a", "b", "c", "d", "dup", "ausente", "../x", ""):  # "": sem --destino nem `Agente destino:`
