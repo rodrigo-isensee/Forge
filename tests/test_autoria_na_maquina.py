@@ -13,6 +13,7 @@ import os
 import shutil
 import signal
 import sys
+import threading
 import types
 import unittest
 from pathlib import Path
@@ -226,6 +227,62 @@ class AutoriaNaMaquina(AutoriaDeClone):
         self.assertEqual(len(_autoria.ler(self.controle.parent.parent)), 2)
         self.volta_do_aprovado(self.repo, aprovado)
 
+    def test_aprovado_com_byte_invalido_nao_publica(self):
+        """O texto que não é UTF-8 não casa com registro nenhum: não publica, como antes da v052 E900.1694."""
+        arq = self.gravar(self.repo)
+        arq.write_bytes(arq.read_bytes() + b"\xff\n")
+        self.hook(arq, cwd=self.repo)
+        self.recusa(self.repo, arq)
+
+    @contextlib.contextmanager
+    def presas(self, *travas):
+        """As travas presas por outro; soltas em 8 s, para a espera sem prazo reprovar o teste em vez de o prender."""
+        with contextlib.ExitStack() as abertas:
+            arquivos = [abertas.enter_context(open(t, "a", encoding="utf-8")) for t in travas]
+            for f in arquivos:
+                fcntl.flock(f, fcntl.LOCK_EX)
+            solta = threading.Timer(8, lambda: [fcntl.flock(f, fcntl.LOCK_UN) for f in arquivos])
+            solta.start()
+            try:
+                yield
+            finally:
+                solta.cancel()
+                solta.join()
+
+    def test_trava_antiga_presa_nao_perde_o_registro_da_maquina(self):
+        """O prazo do hook vence na trava do arquivo antigo: o registro da máquina já foi gravado."""
+        proj = self.projeto()
+        autoria, arq = self.em_processo(proj), self.gravar(proj)
+        with self.presas(proj / ".forge" / "run" / ".trava"):
+            with self.assertRaises(sys.modules["_comum"].PrazoVencido), self.vigia():
+                autoria(arq)
+        self.assertEqual(len(_autoria.ler(proj) or []), 1)
+
+    def test_as_duas_travas_presas_recusam_sem_esperar(self):
+        """O prazo do hook já venceu na trava da máquina: a do arquivo antigo, também presa, não cala a recusa."""
+        proj, erros = self.projeto(), io.StringIO()
+        autoria, run = self.em_processo(proj), proj / ".forge" / "run"
+        autoria(self.gravar(proj))
+        with self.presas(self.maquina / "autoria" / ".trava", run / ".trava"):
+            with self.assertRaises(SystemExit) as saida, contextlib.redirect_stderr(erros), self.vigia():
+                autoria(self.gravar(proj, parecer(self.sha, "reprovado")))
+        self.assertEqual(saida.exception.code, 2)
+        self.assertIn("a autoria não foi gravada em ~/.forge/maquina", erros.getvalue())
+        self.assertEqual((len(_autoria.ler(proj)), len(self.registros(run))), (1, 1), "nenhuma das duas esperou a trava soltar")
+
+    def test_dois_pareceres_com_a_trava_presa_nao_esperam_de_novo(self):
+        """Depois da 1ª falha, o 2º parecer não espera a máquina, e os dois ficam no arquivo antigo."""
+        proj, erros = self.projeto(), io.StringIO()
+        autoria, arq = self.em_processo(proj), self.gravar(proj)
+        autoria(arq)
+        outro = arq.with_name("qa.md")
+        outro.write_text(parecer(self.sha, tipo="qa"), encoding="utf-8")
+        with self.presas(self.maquina / "autoria" / ".trava"):
+            with self.assertRaises(SystemExit), contextlib.redirect_stderr(erros), self.vigia():
+                autoria(arq, outro)
+        self.assertIn("2 parecer(es) sem valor", erros.getvalue())
+        self.assertEqual((len(_autoria.ler(proj)), len(self.registros(proj / ".forge" / "run"))), (1, 3))
+
     def conformidade(self):
         """O módulo do hook no processo do teste, para as falhas que o sistema de arquivos não dá a quem roda como root."""
         sys.path.insert(0, str(RAIZ / "hooks"))
@@ -251,12 +308,12 @@ class AutoriaNaMaquina(AutoriaDeClone):
                 self.assertEqual(len(_autoria.ler(proj)), n)
 
     def em_processo(self, proj):
-        """A `autoria` do hook na sessão do projeto `proj`, no processo do teste: recebe o parecer gravado."""
+        """A `autoria` do hook na sessão do projeto `proj`, no processo do teste: recebe os pareceres gravados."""
         conf = self.conformidade()
         hook = sys.modules["_comum"].Hook("conformidade")
         hook.raiz, hook.entrada = proj, {"cwd": str(proj), "agent_type": "forge:tech-lead"}
         guarda = types.SimpleNamespace(resolver=lambda alvo, _: Path(os.path.realpath(alvo)), so_clone=False, papel="tech-lead")
-        return lambda arq: conf.autoria(hook, guarda, [str(arq)])
+        return lambda *arqs: conf.autoria(hook, guarda, [str(arq) for arq in arqs])
 
     def test_parecer_que_nao_se_le_supera_o_anterior(self):
         """O parecer existe e a leitura falha: o registro vai sem texto, e o aprovado de antes deixa de ser o último."""

@@ -45,7 +45,7 @@ from _comum import (CONTORNO_DA_GRAMATICA, CONTORNO_DO_LANCADOR, CONTORNO_DO_TET
                     expandir_heredoc, fora_da_gramatica_de_leitura, FORMA_DO_HEREDOC, heredocs, motivo_da_reavaliacao,
                     forge_check, git, leituras, mensagem, nome_da_branch, nome_do_caminho, raiz_declarada, raiz_do_projeto, reavaliacao,
                     ANTES_DO_PROGRAMA, palavras_do_texto, sem_atribuicoes, separar_lancadores, SHELLS, subcomando_do_git, TETO_FORA_DA_TABELA, tem_manifesto_do_forge, tirar_heredocs,
-                    PrazoVencido)
+                    PRAZO_DA_SESSAO_S, vigia_de_prazo)
 # Orçamento de `Guarda.bash` por linha; acima de qualquer um, a linha é recusada (fecha na dúvida, como PROFUNDIDADE). O
 # custo de uma conferência cresce com o tamanho do texto, então o número delas não basta (A1 do review): conta também os
 # caracteres somados e o tempo, com folga para o timeout do hooks.json (10 s), que o Claude Code trata como liberado.
@@ -5281,15 +5281,16 @@ def autoria(hook, guarda, alvos):
     hora) em autoria.jsonl; o `forge-check pr` e o `parecer publicar` conferem (ADR 0009, 6.4; M9.2 do G2). Vale também
     para parecer gravado em outra worktree do repositório: o caminho é relativo a ela e o registro vai para o `.forge/run/`
     comum. v052 E900.1694: o registro da máquina vem primeiro, e a falha dele recusa com a causa depois de gravar o antigo, que o
-    `parecer publicar` também confere; a falha do antigo não desfaz o novo e fica no erros.log."""
-    registros, sem_maquina, falhas = [], [], []
+    `parecer publicar` também confere; a falha do antigo não desfaz o novo e fica no erros.log. Com a falha da máquina, o antigo tem
+    vigia próprio: a trava dele, presa, não cala a recusa."""
+    registros, sem_maquina = [], []
     for alvo in alvos:
         p = guarda.resolver(alvo, hook.cwd())
         if p.suffix != ".md" or not any(par in PASTAS_DE_AUTORIA for par in zip(p.parts, p.parts[1:])) or not p.is_file():
             continue  # só caminho de parecer dispara leitura
-        try:  # antes de qualquer outra leitura; `replace`, como o publicar lê
-            sha = hashlib.sha256(p.read_text(encoding="utf-8", errors="replace").strip().encode()).hexdigest()
-        except OSError:
+        try:  # antes de qualquer outra leitura
+            sha = hashlib.sha256(p.read_text(encoding="utf-8").strip().encode()).hexdigest()
+        except (OSError, UnicodeDecodeError):
             sha = ""  # o texto que não se lê também supera o anterior, e não casa com nenhum
         raiz, clone = raiz_do_parecer(hook, p)
         if guarda.so_clone and not clone:
@@ -5301,9 +5302,25 @@ def autoria(hook, guarda, alvos):
                         "quando": time.strftime("%Y-%m-%dT%H:%M:%S")}
             if clone:
                 registro["raiz"] = str(raiz)
-            if not gravar_na_maquina(base_do_clone(raiz) if clone else hook.copia_principal(), registro):
+            # depois da 1ª falha não tenta de novo: o prazo do hook pode já ter vencido, e a espera não teria fim
+            if sem_maquina or not gravar_na_maquina(base_do_clone(raiz) if clone else hook.copia_principal(), registro):
                 sem_maquina.append(f"{p.parent.name}/{p.name}")
             registros.append((raiz if clone else None, registro))
+    try:
+        with vigia_de_prazo(sem_maquina and PRAZO_DA_SESSAO_S, getattr(signal, "setitimer", None)):
+            falhas = gravar_no_antigo(hook, registros)
+    except PrazoVencido as erro:
+        falhas = [erro]
+    if sem_maquina:
+        bloquear("R-REVIEW", f"{sem_maquina[0]}: a autoria não foi gravada em ~/.forge/maquina; {len(sem_maquina)} parecer(es) sem valor. "
+                             "Corrigir: pasta 0700, com espaço, sem trava presa; regrave pelo Write")
+    if falhas:
+        raise falhas[0]  # o `executar` a anota no erros.log e libera
+
+
+def gravar_no_antigo(hook, registros):
+    """Acrescenta cada (clone ou None, registro) ao `autoria.jsonl` da pasta de controle; devolve as falhas, sem parar na 1ª."""
+    falhas = []
     for clone, registro in registros:
         try:
             if clone:
@@ -5312,11 +5329,7 @@ def autoria(hook, guarda, alvos):
                 gravar_na_principal(hook, registro)
         except OSError as erro:
             falhas.append(erro)
-    if sem_maquina:
-        bloquear("R-REVIEW", f"{sem_maquina[0]}: a autoria não foi gravada em ~/.forge/maquina; o parecer não vale. Corrigir: "
-                             "pasta só do usuário (0700), com espaço e sem trava presa; regrave pelo Write")
-    if falhas:
-        raise falhas[0]  # o `executar` a anota no erros.log e libera
+    return falhas
 
 
 def gravar_na_maquina(base, registro):

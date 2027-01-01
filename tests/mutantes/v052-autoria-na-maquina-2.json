@@ -6,18 +6,18 @@
       "id": "ANM-M7",
       "guarda": "E900.1694: o registro da máquina vem antes do antigo, que pode falhar",
       "arquivo": "hooks/conformidade.py",
-      "de": "            if not gravar_na_maquina(base_do_clone(raiz) if clone else hook.copia_principal(), registro):\n                sem_maquina.append(f\"{p.parent.name}/{p.name}\")\n            registros.append((raiz if clone else None, registro))\n    for clone, registro in registros:\n        try:\n            if clone:\n                gravar_no_controle(clone, registro)\n            else:\n                gravar_na_principal(hook, registro)\n",
-      "para": "            registros.append((raiz if clone else None, registro))\n    for clone, registro in registros:\n        try:\n            if clone:\n                gravar_no_controle(clone, registro)\n            else:\n                gravar_na_principal(hook, registro)\n            if not gravar_na_maquina(base_do_clone(clone) if clone else hook.copia_principal(), registro):\n                sem_maquina.append(registro[\"caminho\"])\n",
+      "de": "            if sem_maquina or not gravar_na_maquina(",
+      "para": "            gravar_no_antigo(hook, [(raiz if clone else None, registro)])\n            if sem_maquina or not gravar_na_maquina(",
       "testes": [
-        "tests.test_autoria_na_maquina.AutoriaNaMaquina.test_fifo_sem_leitor_nao_espera"
+        "tests.test_autoria_na_maquina.AutoriaNaMaquina.test_trava_antiga_presa_nao_perde_o_registro_da_maquina"
       ]
     },
     {
       "id": "ANM-M8",
       "guarda": "E900.1694: a gravação que a máquina não aceitou conta como falha",
       "arquivo": "hooks/conformidade.py",
-      "de": "            if not gravar_na_maquina(base_do_clone(raiz) if clone else hook.copia_principal(), registro):",
-      "para": "            if gravar_na_maquina(base_do_clone(raiz) if clone else hook.copia_principal(), registro) is None:",
+      "de": "            if sem_maquina or not gravar_na_maquina(base_do_clone(raiz) if clone else hook.copia_principal(), registro):",
+      "para": "            if sem_maquina or gravar_na_maquina(base_do_clone(raiz) if clone else hook.copia_principal(), registro) is None:",
       "testes": [
         "tests.test_autoria_na_maquina.AutoriaNaMaquina.test_falha_na_maquina_nao_traz_de_volta_o_aprovado"
       ]
@@ -66,8 +66,8 @@
       "id": "ANM-M13",
       "guarda": "E900.1694: o byte inválido não impede o registro",
       "arquivo": "hooks/conformidade.py",
-      "de": "p.read_text(encoding=\"utf-8\", errors=\"replace\").strip()",
-      "para": "p.read_text(encoding=\"utf-8\").strip()",
+      "de": "        except (OSError, UnicodeDecodeError):\n            sha = \"\"",
+      "para": "        except OSError:\n            sha = \"\"",
       "testes": [
         "tests.test_autoria_na_maquina.AutoriaNaMaquina.test_reprovado_com_byte_invalido_supera_o_aprovado"
       ]

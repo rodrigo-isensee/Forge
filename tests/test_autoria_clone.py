@@ -517,16 +517,17 @@ class AutoriaNaSessaoDoForge(AutoriaDeClone):
                 self.hook(self.gravar(clone), cwd=clone)
                 self.assertEqual(len(self.registros()), 1, "nada novo no registro")
 
-    def test_autoria_clone_parecer_nao_utf8_nao_grava(self):
-        """T7 (A6; AR-2): o PostToolUse do Write no clone legítimo com `review.md` em bytes que não são UTF-8 sai com 0 e não grava
-        nada; o mesmo clone com o texto válido registra (controle: sem ele, um hook que nunca grava passaria). Quebra se a leitura
-        do parecer derrubar o hook (rc diferente de 0) ou se o texto ilegível entrar no registro."""
+    def test_autoria_clone_parecer_nao_utf8_registra_sem_texto(self):
+        """T7 (A6; AR-2): o PostToolUse do Write no clone legítimo com `review.md` em bytes que não são UTF-8 sai com 0 e registra um
+        `sha256` vazio, que não casa com texto nenhum e supera o aprovado anterior (v052 E900.1694; antes, não gravava nada); o texto
+        válido registra o dele (controle). Quebra se a leitura do parecer derrubar o hook (rc diferente de 0) ou se o texto ilegível
+        ganhar um `sha256`."""
         arq = self.gravar(self.repo)
         arq.write_bytes(b"---\n\xff\xfe\x00 nao e utf-8 \xc3\x28\n")
         self.hook(arq, cwd=self.repo)  # confere o rc 0
-        self.assertEqual(self.gravados_em_algum_lugar(), [])
         self.hook(self.gravar(self.repo), cwd=self.repo)
-        self.assertEqual([r.get("raiz") for r in self.registros()], [str(self.repo.resolve())], "controle: o texto válido registra")
+        self.assertEqual([(bool(r["sha256"]), r.get("raiz")) for r in self.registros()],
+                         [(False, str(self.repo.resolve())), (True, str(self.repo.resolve()))])
 
 
 class PublicarDeVariasRaizes(AutoriaDeClone):
