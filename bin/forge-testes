@@ -66,7 +66,7 @@ Os módulos do plano dirigido rodam em paralelo por `scripts/suite-partes.py` (o
                 casa em módulo nenhum também, e a saída diz qual. A prova restrita não vale como a inteira.
 
 Convenção (O2, 0.44.1): sem regra no mapa, bin/forge-x leva a tests/test_forge_x.py, hooks/x.py e scripts/x.py a
-tests/test_x.py (se o arquivo existe); o mapa fica para as exceções. Sem as duas (E14.1): bin/forge-x leva a tests/test_x.py,
+tests/test_x.py (se o arquivo existe) e a quem cita o caminho fora de comentário; o mapa fica para as exceções. Sem as duas (E14.1): bin/forge-x leva a tests/test_x.py,
 test_forge e quem cita forge-x; bin/forge_x.py, a quem cita forge_x e test_forge; tests/mutantes/<spec>.json, aos módulos
 do campo `testes` da spec e ao test_forge_mutante. O hook leva também a quem o importa, direto ou por outro hook, apoio
 ou módulo de teste (E1.253).
@@ -499,6 +499,8 @@ def planejar(caminhos, raiz=Path("."), sem_mapa=None):
             if re.fullmatch(padrao, caminho):
                 casou = destino
                 break
+        if casou is None and modulos_da_convencao(caminho, raiz):
+            modulos |= quem_cita(caminho, raiz)
         casou = casou or modulos_da_convencao(caminho, raiz) or modulos_do_novo(caminho, raiz)
         casou = casou or modulos_do_teste(caminho, raiz)  # AFETADOS-LOCAIS: o módulo de teste do diff
         casou = casou or modulos_do_workflow(caminho, raiz)  # E14.789: o workflow do CI, pelos testes que o leem
@@ -714,8 +716,9 @@ def cita_o_nome(modulo, texto):
 
 
 @functools.lru_cache(maxsize=None)  # o plano lê cada texto uma vez por módulo do diff
-def so_codigo(texto):
-    """O texto com comentários e docstrings trocados por espaço (E14.506); o que o tokenize não lê volta inteiro."""
+def so_codigo(texto, com_docstring=False):
+    """O texto com comentários e docstrings (estas ficam com `com_docstring`) trocados por espaço (E14.506); o que o
+    tokenize não lê volta inteiro."""
     linhas = io.StringIO(texto).readlines()  # como o tokenize as conta, só no \n
     inicio = [0]
     for linha in linhas:
@@ -729,6 +732,7 @@ def so_codigo(texto):
     for i, ficha in enumerate(fichas):
         antes, depois = tipos[i], tipos[i + 2]
         docstring = ficha.type == tokenize.STRING and antes in SEPARAM_INSTRUCAO and depois in SEPARAM_INSTRUCAO
+        docstring = docstring and not com_docstring
         if ficha.type == tokenize.COMMENT or docstring:
             trechos.append((inicio[ficha.start[0] - 1] + ficha.start[1], inicio[ficha.end[0] - 1] + ficha.end[1]))
     for de, ate in reversed(trechos):
@@ -772,10 +776,25 @@ def fecho_de_importacao(nomes, raiz=Path("."), textos=None):
     return vistos & set(textos)
 
 
+def palavra_inteira(nome):
+    """A regex de `nome` como palavra inteira (forge-x não casa com forge-xy nem com o_forge-x)."""
+    return re.compile(rf"(?<![\w-]){re.escape(nome)}(?![\w-])")
+
+
 def leitores(nome, raiz=Path(".")):
-    """Módulos de teste que citam `nome` como palavra inteira (forge-x não casa com forge-xy nem com o_forge-x)."""
-    palavra = re.compile(rf"(?<![\w-]){re.escape(nome)}(?![\w-])")
+    """Módulos de teste que citam `nome` como palavra inteira."""
+    palavra = palavra_inteira(nome)
     return {m for m, texto in textos_dos_testes(raiz).items() if palavra.search(texto)}
+
+
+def quem_cita(caminho, raiz=Path(".")):
+    """I2312-0776: os módulos de teste que citam o caminho no código ou na docstring, que diz o que o módulo testa (só no
+    comentário não conta); o bin/forge_x.py, pelo nome do import. O teste da convenção não os tira do plano. Quem monta o
+    caminho em partes não o cita: é caso do MAPA, que a MapaCobreOQueOsTestesLeem cobra."""
+    do_bin = MODULO_DO_BIN.fullmatch(caminho)
+    nome = do_bin.group(1) if do_bin else caminho
+    textos = textos_dos_testes(raiz)
+    return {m for m in leitores(nome, raiz) if palavra_inteira(nome).search(so_codigo(textos[m], com_docstring=True))}
 
 
 def leem_o_caminho(caminho, raiz=Path(".")):
@@ -1017,7 +1036,7 @@ def planejar_afetados(caminhos, raiz=Path("."), cobre=None):
         modulos |= achados
     ausentes = sorted(m for m in modulos if m not in textos)
     if ausentes:
-        notas.append(f"módulo do mapa sem arquivo (fica para o CI): {', '.join(ausentes)}")
+        notas.append(f"{SEM_ARQUIVO} (fica para o CI): {', '.join(ausentes)}")
     modulos -= set(ausentes)
     modulos |= varreduras(caminhos, modulos, raiz)
     if modulos:
@@ -1025,12 +1044,21 @@ def planejar_afetados(caminhos, raiz=Path("."), cobre=None):
     return sorted(modulos), notas
 
 
-def motivo_sem_teste(caminhos, base):
-    """Por que o `--afetados` não rodou teste nenhum (E1.563, PREPUSH-AFETADOS-NO-OP-SEM-AVISO): diff vazio (HEAD na base)
-    ou arquivos mudados que nenhum teste lê. Sem o motivo, o "nada a rodar" passava por verde de quem esperava teste."""
+SEM_ARQUIVO = "módulo do mapa sem arquivo"  # o começo da nota do planejar_afetados, que o motivo_sem_teste reconhece
+
+
+def motivo_sem_teste(caminhos, base, notas=(), cortados=()):
+    """Por que o `--afetados` não rodou teste nenhum (E1.563, PREPUSH-AFETADOS-NO-OP-SEM-AVISO): diff vazio (HEAD na base),
+    plano cortado inteiro pelo limite, módulo do mapa sem arquivo ou arquivos mudados que nenhum teste lê. Sem o motivo, o "nada a rodar" passava por verde de quem esperava teste."""
     if not caminhos:
         return f"nenhum arquivo mudou desde o ancestral comum com {base} (HEAD na base ou envio sem diff)"
-    return f"{len(caminhos)} arquivo(s) mudado(s) e nenhum teste os lê (notas acima)"
+    mudados = f"{len(caminhos)} arquivo(s) mudado(s)"
+    if cortados:
+        return f"{mudados} e o corte do limite local deixou todo o plano para o CI ({len(cortados)} módulos, aviso acima)"
+    if any(nota.startswith(SEM_ARQUIVO) for nota in notas):
+        resto = "; os outros, nenhum teste lê" if len(notas) > 1 else ""
+        return f"{mudados} e o módulo de teste que o mapa pede não tem arquivo{resto} (notas acima)"
+    return f"{mudados} e nenhum teste os lê (notas acima)"
 
 
 # E9.1 (v048, AFETADOS-CATRACA-E-CUSTO): o diff que toca hooks/, bin/, scripts/ ou um arquivo protegido da catraca
@@ -1321,6 +1349,7 @@ def anotar(modo, modulos, segundos, codigo, filtros=()):
 # Cada cópia é um clone local em $TMPDIR com `.git` próprio (os testes do Forge rodam `git ls-files` na raiz), feito do
 # commit e nunca da árvore de trabalho. O executor por teste é `executar`, chamado pelo caminho absoluto deste script.
 PROVA = ("prova (asserção)", "prova (API ausente)", "prova (exceção)")
+ONDE = {"H": "no HEAD", "B": "na base"}  # as duas cópias do `--vermelho`, na mensagem
 ENTREGA = "falha da entrega (regressão ou sem veredito)"
 HERDADA = "não prova (herdada da base)"  # teste que já existia: a falha de carga ou de setup da base não é dele
 ERROS_DE_API = {"ImportError", "AttributeError", "NameError"}
@@ -1411,17 +1440,34 @@ def filtrar(suite, filtros):
     return sorted(sem_par)
 
 
+def classe_pedida(modulo):
+    """`Classe` de `test_x.Classe` ou de `test_x.Classe.teste`; None para o módulo inteiro."""
+    achado = CLASSE_NO_FIM.search(modulo)
+    return achado.group().split(".")[1] if achado else None
+
+
 def arquivo_sem_par(registro):
     """Onde o executor deixa os filtros sem par, ao lado do registro dos testes."""
     return Path(f"{registro}.sem-par")
 
 
+def arquivo_da_causa(registro):
+    """Onde o executor deixa o erro que impediu a carga do módulo, ao lado do registro dos testes."""
+    return Path(f"{registro}.causa")
+
+
 def executar(modulo, registro, filtros=()):
     """Roda `tests.<modulo>` no diretório atual e grava um registro por teste em `registro` (JSON, uma linha por teste).
-    Com `filtros`, só os testes que casam (`filtrar`)."""
+    Com `filtros`, só os testes que casam (`filtrar`). O módulo que não carrega fica sem registro e deixa a causa."""
     sys.path.insert(0, os.getcwd())
     resultado = Registro()
-    suite = unittest.defaultTestLoader.loadTestsFromName(f"tests.{modulo}")
+    try:
+        suite = unittest.defaultTestLoader.loadTestsFromName(f"tests.{modulo}")
+    except Exception as erro:
+        arquivo = getattr(erro, "filename", None)
+        arquivo = os.path.relpath(os.path.realpath(arquivo)) if isinstance(arquivo, str) else None
+        arquivo_da_causa(registro).write_text(json.dumps([type(erro).__name__, arquivo]), encoding="utf-8")
+        raise
     if filtros:
         arquivo_sem_par(registro).write_text(json.dumps(filtrar(suite, filtros)), encoding="utf-8")
     suite.run(resultado)
@@ -1453,6 +1499,23 @@ def rodar_modulo(copia, modulo, registro, prazo, filtros=()):
 
 def ler_registro(caminho):
     return {e["id"]: e for e in map(json.loads, Path(caminho).read_text(encoding="utf-8").splitlines())}
+
+
+def por_que_sem_registro(registros, novos):
+    """I2312-2206: a causa de cada cópia sem registro, `registros` = {lado: arquivo}. Só a mensagem: segue sem veredito.
+    `novos`: os arquivos de produção que o diff cria, que a cópia da base não tem."""
+    causas, mudos = [], []
+    for lado, registro in registros.items():
+        try:
+            tipo, arquivo = json.loads(arquivo_da_causa(registro).read_text(encoding="utf-8"))
+        except (OSError, ValueError):
+            mudos.append(lado)
+            continue
+        causa = f"o módulo não carrega {ONDE[lado]}: {tipo}" + (f" em {arquivo}" if arquivo else "")
+        causas.append(causa + (", arquivo novo do diff, que a base não tem" if lado == "B" and arquivo in novos else ""))
+    if mudos:
+        causas.append(f"prazo, sinal ou executor sem registro em {','.join(mudos)}")
+    return "; ".join(causas)
 
 
 def classificar(h, b, mudou, removidos):
@@ -1574,7 +1637,8 @@ def vermelho(base_pedida, modulos_pedidos, prazo, filtros=()):
     producao = [(s, c) for s, c in itens if not TESTE_DO_DIFF.fullmatch(c)]
     mantidos = [c for c in caminhos if TESTE_DO_DIFF.fullmatch(c)]
     modificados = {nome_do_modulo(c) for c in caminhos if nome_do_modulo(c)}
-    removidos = {Path(c).stem for s, c in producao if s == "A"}
+    novos = {c for s, c in producao if s == "A"}
+    removidos = {Path(c).stem for c in novos}
     todos = sorted(n for n in map(nome_do_modulo, (p.relative_to(raiz).as_posix() for p in (raiz / "tests").rglob("test_*.py"))) if n)
     if modulos_pedidos is not None:
         modulos, restrito = modulos_pedidos, " (restrito por --modulos)"
@@ -1626,14 +1690,21 @@ def vermelho(base_pedida, modulos_pedidos, prazo, filtros=()):
             progresso(f"[{numero}/{len(modulos)}] {modulo} H {segundos['H']:.1f} s, B {segundos['B']:.1f} s; "
                       f"{time.monotonic() - inicio:.0f} s no total")
             if lados["H"] is None or lados["B"] is None:
-                quem = ",".join(l for l in lados if lados[l] is None)
-                linhas.append(f"{modulo} · sem veredito (prazo, sinal ou executor sem registro em {quem})")
+                mudos = {l: trabalho / f"{l}-{modulo}.jsonl" for l in lados if lados[l] is None}
+                linhas.append(f"{modulo} · sem veredito ({por_que_sem_registro(mudos, novos)})")
                 contagem["sem veredito"] = contagem.get("sem veredito", 0) + 1
                 sem_veredito = True
                 continue
             vazios = [l for l in lados if not lados[l]]
             if filtros and vazios:
                 linhas.append(f"{modulo} · sem veredito (o filtro {filtros_visiveis(filtros)} não casa com teste nenhum em {','.join(vazios)})")
+                contagem["sem veredito"] = contagem.get("sem veredito", 0) + 1
+                sem_veredito = True
+                continue
+            classe = classe_pedida(modulo)
+            sem_classe = [ONDE[l] for l in lados if classe in lados[l]]  # o carregador põe o nome dela no lugar do teste
+            if sem_classe:
+                linhas.append(f"{modulo} · sem veredito (a classe {classe} não existe {' nem '.join(sem_classe)})")
                 contagem["sem veredito"] = contagem.get("sem veredito", 0) + 1
                 sem_veredito = True
                 continue
@@ -2067,7 +2138,7 @@ def main(argv=None):
     if modo == "dirigido" and sem_mapa:  # FORGE-TESTES-SEM-MAPA: avisa e roda só o que os outros caminhos pedidos acham
         print(f"forge-testes: sem teste no mapa: {', '.join(sem_mapa)}; roda só o que os outros caminhos pedidos acham."
               " O CI do PR roda a suíte inteira.", file=sys.stderr)
-    catraca, extra = False, ()
+    catraca, extra, cortados = False, (), []
     if modo == "dirigido":  # E9.1: a catraca e o teste de custo entram antes do "nada a rodar"
         extra, catraca = custo_e_catraca(caminhos)
         detalhe = sorted({*detalhe, *extra})
@@ -2087,7 +2158,7 @@ def main(argv=None):
               f" {', '.join(cortados)}. Quem declara o caminho em COBRE entra depois da regra do mapa, só enquanto cabe no"
               " limite.", file=sys.stderr)
     if modo == "dirigido" and not detalhe and not catraca:
-        print(f"forge-testes: nada a rodar (nenhum teste afetado): nenhum teste rodou; {motivo_sem_teste(caminhos, args.base)}."
+        print(f"forge-testes: nada a rodar (nenhum teste afetado): nenhum teste rodou; {motivo_sem_teste(caminhos, args.base, notas, cortados)}."
               " O CI do PR roda a suíte inteira." if args.afetados
               else "forge-testes: nada a rodar (nenhum teste para os caminhos pedidos)." if pedidos
               else "forge-testes: nada alterado; nada a rodar.")
