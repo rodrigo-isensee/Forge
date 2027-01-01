@@ -346,6 +346,7 @@ esperar_pareceres=0  # VEL-MERGE-AUTOMATICO
 automatico=0  # AUTOMATICO-ELEGIVEL: nasce 0, só a linha de comando o liga
 repetida=0 trava_de=""  # FECHAR-REPETE-2B: quantos recomeços pela base que andou na junção, e o pid da rodada que tem a trava
 trava="" trava_minha=""  # FECHAR-TRAVA-POR-PR: nascem vazias antes do trap; o fim() nunca apaga a trava pelo ambiente
+saida_em_fundo="" erro_em_fundo=""  # I2312-2228: só a chamada do em_fundo as define; do ambiente, mandariam a saída do filho a outro arquivo
 while [ $# -gt 0 ]; do
   case "$1" in
     -h|--help) sed -n '2,/^set -euo pipefail$/{/^set -euo pipefail$/d;s/^# \{0,1\}//;p;}' "${BASH_SOURCE[0]}"; exit 0 ;;
@@ -3179,10 +3180,12 @@ fi
 # parecer ausente espera até --espera; sem ele, ou com outra violação, uma conferência só, como sempre.
 # avisos_do_recomeco <arquivo> (I-090): no recomeço --trazida, repassa o stderr do forge-check pr sem o aviso `suíte:` (o da 1ª rodada,
 # do head antigo, já saiu) e, se ele veio, diz numa linha que o head agora é o novo. As violações (stdout) e o código não mudam.
-readonly AVISO_SUITE_P1=": suíte: o parecer aprovado só conta com o CI verde no head"
+# I2312-2228: só a linha que começa por `aviso:` é o aviso; o -a e o LC_ALL=C leem como texto a saída com NUL ou byte inválido, que o grep
+# trocaria por "binary file matches", sem a explicação da recusa.
+readonly AVISO_SUITE_P1="^aviso: .*: suíte: o parecer aprovado só conta com o CI verde no head"
 avisos_do_recomeco() {
-  grep -v -F -e "$AVISO_SUITE_P1" -- "$1" >&2 || true
-  if grep -q -F -e "$AVISO_SUITE_P1" -- "$1"; then
+  LC_ALL=C grep -a -v -e "$AVISO_SUITE_P1" -- "$1" >&2 || true
+  if LC_ALL=C grep -a -q -e "$AVISO_SUITE_P1" -- "$1"; then
     echo "aviso: suíte: o head agora é o novo, ${sha_conferido:0:12} (merge da base no 2b); o aviso da suíte do head antigo não se repete, e o CI deste head fica para os passos 4 e 6" >&2
   fi
 }
