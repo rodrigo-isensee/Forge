@@ -1641,6 +1641,9 @@ guarda_chuva() {
   titulo="${titulo##*|}"
   [[ "${titulo,,}" == guarda-chuva* ]]
 }
+# coluna_impressa <coluna> (FECHAR-DRY-RUN-COLUNA-CRUA): a coluna lida do quadro, para imprimir: escapada pelo %q (o caractere de controle não
+# chega ao terminal, e o `$(...)` não roda se a linha for colada), com o espaço como está.
+coluna_impressa() { local q; q="$(printf '%q' "$1")"; printf '%s' "${q//\\ / }"; }
 # cartao_parado <id> <coluna atual>: 0, com o motivo impresso, se o cartão não anda (já no destino ou em Pronto, ou guarda-chuva com destino
 # Pronto); 1 se anda. Decisão única de mover_cartoes e do --dry-run (ensaiar_cartoes). Só leitura; o aviso não copia a linha do quadro.
 cartao_parado() {
@@ -1656,7 +1659,7 @@ ensaiar_cartoes() {
   local id de
   for id in "${cartoes[@]}"; do
     de="$(coluna_do_cartao "$id")"
-    cartao_parado "$id" "$de" || echo "cartão $id: ${1}forge-check movimento $id --de $de --para $para_q --raiz $quadro"
+    cartao_parado "$id" "$de" || echo "cartão $id: ${1}forge-check movimento $id --de $(coluna_impressa "$de") --para $para_q --raiz $quadro"
   done
 }
 # mover_cartoes: só depois do merge provado; cada --cartao vai ao destino (--cartao-para, padrão Pronto) pelo `forge-check movimento` (a hora real, o custo e a forma do
@@ -1695,7 +1698,7 @@ mover_cartoes() {
     de="$(coluna_do_cartao "$id")"
     if cartao_parado "$id" "$de"; then continue; fi
     if "$check" movimento "$id" --de "$de" --para "$para_cartao" --motivo "$motivo_cartao" --raiz "$quadro" >/dev/null; then
-      echo "cartão $id: $de -> $para_cartao ($motivo_cartao)"
+      echo "cartão $id: $(coluna_impressa "$de") -> $para_cartao ($motivo_cartao)"
     else
       echo "aviso: não movi o cartão $id para $para_cartao; rode: forge-check movimento $(printf '%q' "$id") --de $(printf '%q' "$de") --para $para_q --motivo $(printf '%q' "$motivo_cartao") --raiz $(printf '%q' "$quadro")" >&2
       cartao_pend=1

@@ -13,6 +13,7 @@ from unittest import mock
 
 sys.path.insert(0, str(Path(__file__).resolve().parent))  # tests/ no caminho também no modo `tests.<módulo>`
 import test_fechar as base  # noqa: E402  (os módulos, não as classes: a classe seria coletada de novo aqui)
+import test_fechar_move_cartao as cartao  # noqa: E402
 import test_fechar_recomeco_aviso as recomeco  # noqa: E402
 from test_pre_envio_brief import fc  # noqa: E402  (o bin/forge-check carregado como módulo)
 
@@ -78,6 +79,45 @@ class RecusaNoRecomeco(base.AmbienteFechar, unittest.TestCase):
                 rc, erro = self.no_recomeco(b"", 0, **{nome: str(alheio)})
                 self.assertEqual(rc, 0, erro)
                 self.assertFalse(alheio.exists(), "o filho escreveu no arquivo que veio do ambiente")
+
+
+class ColunaImpressa(unittest.TestCase):
+    """F9: a coluna lida do quadro sai escapada, no ensaio e depois do movimento; a coluna comum sai como sempre."""
+    M = cartao.Teste
+    setUp, tearDown, git, fechar, chamadas, movimentos = M.setUp, M.tearDown, M.git, M.fechar, M.chamadas, M.movimentos
+    CRUA = "Em \x1b[31m\x07\x9b2J curso $(touch INJETADO)"
+
+    def com_coluna(self, coluna, *args):
+        texto = cartao.KANBAN.replace("## Em andamento (WIP 1 por agente)", f"## {coluna}")
+        self.assertNotEqual(texto, cartao.KANBAN)
+        (self.quadro / "KANBAN.md").write_text(texto, encoding="utf-8")
+        r = self.fechar("p1", "--ref", "melhoria/x", "--cartao", "K-1", *args)
+        self.assertEqual(r.returncode, 0, r.stderr + r.stdout)
+        return r.stdout, next(ln for ln in r.stdout.splitlines() if ln.startswith("cartão K-1: "))
+
+    def assert_escapada(self, saida, linha):
+        for c in "\x1b\x07\x9b":
+            self.assertNotIn(c, saida)
+        self.assertIn("$'Em \\E[31m\\a", linha)
+
+    def test_ensaio_escapa_a_coluna(self):
+        saida, linha = self.com_coluna(self.CRUA, "--dry-run")
+        self.assert_escapada(saida, linha)
+        self.assertIn("forge-check movimento K-1 --de $'", linha)
+        self.assertEqual(self.movimentos(), [])
+
+    def test_ensaio_nao_deixa_comando_solto_na_linha(self):
+        _, linha = self.com_coluna("Em $(touch INJETADO)", "--dry-run")
+        self.assertIn("--de Em \\$\\(touch INJETADO\\) --para Pronto", linha)
+
+    def test_movimento_feito_escapa_a_coluna_e_passa_a_crua_ao_forge_check(self):
+        saida, linha = self.com_coluna(self.CRUA)
+        self.assert_escapada(saida, linha)
+        self.assertIn(f"--de {self.CRUA} --para Pronto", self.movimentos()[0])
+
+    def test_coluna_comum_sai_como_sempre(self):
+        _, linha = self.com_coluna("Em andamento", "--dry-run")
+        self.assertIn("--de Em andamento --para Pronto", linha)
 
 
 if __name__ == "__main__":
