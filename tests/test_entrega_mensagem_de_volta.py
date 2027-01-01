@@ -228,6 +228,15 @@ class SemCausa(Entrega):
             with self.subTest(texto=texto):
                 self.assertEqual(self.fora_com(REVIEW, texto), [])
 
+    def test_parecer_de_outra_branch_aceito_pelo_declarado(self):
+        """Review S6: o brief do autor declara `docs/`, e a entrega aceita o parecer de outra branch: o aceito não ganha causa."""
+        self.selar_copia("exemplo-node-backend-2.md", {"bin/app, docs/notas/": "bin/app, docs/"})
+        self.commitar_parecer("reviews", "review", branch="melhoria/y")
+        rc, saida = self.conferir()
+        self.assertEqual(rc, 0, saida)
+        self.assertIn(f'escopo: ok (declarado no brief: docs/) "{REVIEW}"', saida)
+        self.assertNotIn("causa:", saida)
+
     def test_parecer_aceito_de_outra_rodada(self):
         """O parecer ancorado continua anexo do portão depois da volta do autor: aceito, não ganha causa."""
         self.commitar_parecer("reviews", "review")

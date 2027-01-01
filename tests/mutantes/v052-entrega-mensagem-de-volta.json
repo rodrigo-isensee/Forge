@@ -9,7 +9,7 @@
       "de": "if not (ultima[1] and tipo and e_parecer(nome)):",
       "para": "if not (tipo and e_parecer(nome)):",
       "testes": [
-        "tests.test_entrega_mensagem_de_volta.SemCausa.test_parecer_aceito_de_outra_rodada"
+        "tests.test_entrega_mensagem_de_volta.SemCausa.test_parecer_de_outra_branch_aceito_pelo_declarado"
       ]
     },
     {
@@ -161,6 +161,13 @@
       "testes": [
         "tests.test_parecer_de_volta.Selo.test_t2_so_o_proprio_ja_commitado_sela"
       ]
+    }
+  ],
+  "isentas": [
+    {
+      "arquivo": "bin/forge_parecer_de_volta.py",
+      "trecho": "not (e_parecer(nome) and any(fc.na_raiz(nome, pasta) for pasta in fc.PASTAS_DE_PARECER))",
+      "motivo": "movida, não removida: a mesma condição filtra em `pareceres_do_brief`, sem o `not`, coberta por M18 (raiz da pasta) e M29 (modelo) de v052-entrega-parecer-de-volta-2.json"
     }
   ]
 }
