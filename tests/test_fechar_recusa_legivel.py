@@ -13,6 +13,7 @@ from unittest import mock
 
 sys.path.insert(0, str(Path(__file__).resolve().parent))  # tests/ no caminho também no modo `tests.<módulo>`
 import test_fechar as base  # noqa: E402  (os módulos, não as classes: a classe seria coletada de novo aqui)
+import test_fechar_diz_o_que_houve as houve  # noqa: E402
 import test_fechar_move_cartao as cartao  # noqa: E402
 import test_fechar_recomeco_aviso as recomeco  # noqa: E402
 from test_pre_envio_brief import fc  # noqa: E402  (o bin/forge-check carregado como módulo)
@@ -118,6 +119,39 @@ class ColunaImpressa(unittest.TestCase):
     def test_coluna_comum_sai_como_sempre(self):
         _, linha = self.com_coluna("Em andamento", "--dry-run")
         self.assertIn("--de Em andamento --para Pronto", linha)
+
+
+class CorrecaoNaRaizPedida(base.AmbienteFechar, unittest.TestCase):
+    """I2312-2215 com --raiz-pedidos: a linha corrigida no pedido da pasta pedida não é avisada como parecer sem commit."""
+    pedido, roda, AVISO = houve.ParecerCorrigido.pedido, houve.ParecerCorrigido.roda, houve.ParecerCorrigido.AVISO
+
+    def setUp(self):
+        super().setUp()
+        # C: o commit do parecer, já nesta cópia; X: o blob que ele grava, anotado por engano no lugar do commit
+        outra = self.tmp / "outra"
+        self.git("worktree", "add", "-q", "--detach", str(outra), "develop")
+        (outra / "parecer.md").write_text("parecer\n")
+        self.git("add", "parecer.md", cwd=outra)
+        self.git("commit", "-q", "-m", "docs(review): c", cwd=outra)
+        self.c, self.x = self.git("rev-parse", "HEAD", cwd=outra), self.git("rev-parse", "HEAD:parecer.md", cwd=outra)
+        self.git("branch", "parecer/c", self.c)
+
+    def pedido_na_raiz(self, corrigida):
+        """O pedido na pasta pedida; o da pasta de controle fica com a situação oposta."""
+        raiz, controle = self.tmp / "pasta dos pedidos", self.tmp / ".forge-contrib"
+        self.pedido(corrigida)
+        raiz.mkdir()
+        (controle / "docs").rename(raiz / "docs")
+        self.pedido(not corrigida)
+        return raiz
+
+    def test_correcao_na_pasta_pedida_cala_o_aviso(self):
+        r = self.roda("--raiz-pedidos", str(self.pedido_na_raiz(True)))
+        self.assertNotIn(self.AVISO, r.stderr)
+
+    def test_correcao_so_na_pasta_de_controle_nao_vale_para_a_pedida(self):
+        r = self.roda("--raiz-pedidos", str(self.pedido_na_raiz(False)))
+        self.assertIn(f"{self.AVISO} aqui nem em origin: {self.x}", r.stderr)
 
 
 if __name__ == "__main__":

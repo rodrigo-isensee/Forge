@@ -3119,18 +3119,21 @@ so_parecer_ausente() {
 conferir_arvore_da_branch
 
 # tirar_as_corrigidas (I2312-2215): tira de `falta` (de quem chama) o sha40 que outra linha do Histórico corrige (`no lugar do blob <h>`), pela
-# leitura do forge-check ao lado (`conferidos_do_historico`), que confere o vínculo. Leitura que falha não tira nada.
+# leitura do forge-check ao lado (`conferidos_do_historico`), que confere o vínculo. Leitura que falha não tira nada. A pasta de --raiz-pedidos
+# entra na frente das raízes, como o próprio forge-check faz com a opção.
 tirar_as_corrigidas() {
   local corrigidas leitor="${eu%/*}/forge-check"
   [ "${#falta[@]}" != 0 ] || return 0
   corrigidas="$(python3 -I -c "$CARREGAR_CONFERIDO"'
 import pathlib
-caminho, esperado, pedido, ref = sys.argv[1:5]
+caminho, esperado, pedido, ref, raiz_pedidos = sys.argv[1:6]
 fc, raiz = carregar(caminho, esperado, "forge_check"), pathlib.Path.cwd()
+if raiz_pedidos:
+    fc.RAIZES_DE_BRIEF = (pathlib.Path(raiz_pedidos).resolve(), *fc.RAIZES_DE_BRIEF)
 texto = fc.pedido_da_conferencia(raiz, pedido, ref)[1] or ""
 citados = {m[1] for linha in fc.secoes_por(texto, fc.CABECALHO_PEDIDO).get("Histórico", []) if (m := fc.PARECER_CONFERIDO.match(linha))}
 print(*citados - {p for p, _, _ in fc.conferidos_do_historico(raiz, texto)}, sep="\n")' \
-    "$leitor" "$(blob_conferido "bin/${leitor##*/}")" "$pedido" "$ref" 2>/dev/null)" || return 0
+    "$leitor" "$(blob_conferido "bin/${leitor##*/}")" "$pedido" "$ref" "$raiz_pedidos" 2>/dev/null)" || return 0
   mapfile -t falta < <(printf '%s\n' "${falta[@]}" | grep -vxF -e "$corrigidas")
 }
 
