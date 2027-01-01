@@ -1,0 +1,24 @@
+{
+  "pedido": "v052-catraca-furos-triados-3",
+  "executor": "unittest",
+  "mutantes": [
+    {"id": "CFT33", "guarda": "_execvpe conta como uso que cria processo", "arquivo": "tests/catraca.py",
+     "de": "\"_execvpe\", \"_spawnvef\",", "para": "\"_spawnvef\",",
+     "testes": ["tests.test_catraca_mensagens.UsoQueCriaProcesso.test_todo_nome_que_cria_processo_conta_tambem_o_interno"]},
+    {"id": "CFT34", "guarda": "_spawnvef conta como uso que cria processo", "arquivo": "tests/catraca.py",
+     "de": "\"_execvpe\", \"_spawnvef\",", "para": "\"_execvpe\",",
+     "testes": ["tests.test_catraca_mensagens.UsoQueCriaProcesso.test_todo_nome_que_cria_processo_conta_tambem_o_interno"]},
+    {"id": "CFT35", "guarda": "_fork_exec conta como uso que cria processo", "arquivo": "tests/catraca.py",
+     "de": "\"_fork_exec\", \"fork_exec\"}", "para": "\"fork_exec\"}",
+     "testes": ["tests.test_catraca_mensagens.UsoQueCriaProcesso.test_todo_nome_que_cria_processo_conta_tambem_o_interno"]},
+    {"id": "CFT36", "guarda": "fork_exec conta como uso que cria processo", "arquivo": "tests/catraca.py",
+     "de": "\"_fork_exec\", \"fork_exec\"}", "para": "\"_fork_exec\"}",
+     "testes": ["tests.test_catraca_mensagens.UsoQueCriaProcesso.test_todo_nome_que_cria_processo_conta_tambem_o_interno"]},
+    {"id": "CFT37", "guarda": "o título entre aspas simples não leva a linha de texto", "arquivo": "tests/catraca.py",
+     "de": "|'[^'\\n]*')", "para": "|'[^']*')",
+     "testes": ["tests.test_catraca_corpo_do_pr.Declaracao.test_a_linha_perto_de_um_link_aberto_conta"]},
+    {"id": "CFT38", "guarda": "o parêntese do endereço não leva a linha de texto", "arquivo": "tests/catraca.py",
+     "de": "par = r\"\\([^()\\n]*\\)\"", "para": "par = r\"\\([^()]*\\)\"",
+     "testes": ["tests.test_catraca_corpo_do_pr.Declaracao.test_a_linha_perto_de_um_link_aberto_conta"]}
+  ]
+}

@@ -6,6 +6,7 @@ import ast
 import importlib.util
 import json
 import os
+import re
 import subprocess
 import sys
 import tempfile
@@ -174,6 +175,16 @@ class UsoQueCriaProcesso(unittest.TestCase):
         for nome in familia:
             with self.subTest(nome):
                 self.assertEqual(catraca._usos(ast.parse(f"os.{nome}(a)")), {nome: 1})
+
+    def test_todo_nome_que_cria_processo_conta_tambem_o_interno(self):
+        """v052 E900.1664: percorre os módulos, com os nomes que começam por sublinhado, para o próximo nome não ficar de fora."""
+        cria = re.compile(r"_*(exec|spawn|posix_spawn|fork|system$|[Pp]open$|run$|call$|check_(call|output)$|get\w*output$)")
+        familia = {n for m in (os, subprocess) for n in dir(m) if cria.match(n) and callable(getattr(m, n))}
+        familia |= {"_execvpe", "_spawnvef", "_fork_exec", "fork_exec"}  # nem toda versão do Python e nem todo sistema tem os quatro
+        self.assertGreaterEqual(len(familia), 30)
+        for nome in sorted(familia):
+            with self.subTest(nome):
+                self.assertEqual(catraca._usos(ast.parse(f"m.{nome}(a)")), {nome: 1})
 
 
 if __name__ == "__main__":

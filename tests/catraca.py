@@ -1639,7 +1639,8 @@ DINAMICOS = frozenset({"exec", "eval", "compile", "__import__", "__builtins__", 
                       | {"open", "read_text", "read_bytes", "read", "loads", "load"}  # leem arquivo (A9: a guarda em docs/, tests/)
                       | {"Popen", "run", "call", "check_call", "check_output", "getoutput", "getstatusoutput", "system", "popen",
                          "execv", "execve", "execl", "execle", "execlp", "execlpe", "execvp", "execvpe", "spawnv", "spawnve", "spawnl",
-                         "spawnle", "spawnlp", "spawnlpe", "spawnvp", "spawnvpe"}  # criam processo (A9: a guarda rodada de fora)
+                         "spawnle", "spawnlp", "spawnlpe", "spawnvp", "spawnvpe", "_execvpe", "_spawnvef",
+                         "_fork_exec", "fork_exec"}  # criam processo (A9: a guarda rodada de fora)
                       | {"getattr", "globals", "vars", "locals", "__dict__", "__getattribute__"}  # reflexão: chegam a exec sem o nome
                       | {"posix_spawn", "posix_spawnp", "fork", "forkpty", "startfile", "create_subprocess_exec",
                          "create_subprocess_shell", "exec_module", "load_module", "__globals__", "__subclasses__", "f_globals",
@@ -2661,14 +2662,21 @@ def rotulos_do_evento():
 
 
 def sem_marcacao(tela):
-    """O texto de `tela` (`corpo_na_tela`) sem o que a página não mostra como letra: a caixa de tarefa, os colchetes do link (também
-    por referência), a ênfase no meio da palavra e todo caractere que o Unicode manda ignorar; o que aparece em branco vira espaço
-    (I2312-0535 e I2312-0542, v052 E900.1633)."""
+    """O texto de `tela` (`corpo_na_tela`) sem o que a página não mostra como letra: a caixa de tarefa, o link (também por
+    referência, com parêntese ou quebra de linha no endereço e colchete no texto), a ênfase no meio da palavra e todo caractere que
+    o Unicode manda ignorar; o que aparece em branco vira espaço (I2312-0535 e I2312-0542, v052 E900.1633 e E900.1664). O alvo do
+    link fica numa linha só (`par`) ou quebrado e sem espaço no endereço (`quebrado`): nenhuma linha de texto sai junto com ele."""
     import html  # como em `violacoes_do_rotulo_declarado`
-    texto = re.sub(r"\[[ xX]\]", "", tela)
-    texto = re.sub(r"!?\[([^\[\]\n]*)\](?:\([^()\n]*\)|\[[^\[\]\n]*\])?", r"\1", texto)
-    texto = re.sub(r"\\([!-/:-@\[-`{-~])", r"\1", texto)
-    texto = re.sub(r"[*~]", "", html.unescape(texto))
+    sinais, marcas = "[]()", "\ue000\ue001\ue002\ue003"  # o sinal escapado não abre nem fecha link: vira marca e volta no fim
+    texto = re.sub(r"\[[ xX]\]", "", re.sub(f"[{marcas}]", "\ufffd", tela))
+    texto = re.sub(r"\\([!-/:-@\[-`{-~])", lambda m: m[1].translate(str.maketrans(sinais, marcas)), texto)
+    par = r"\([^()\n]*\)"
+    for _ in range(3):
+        par = rf"\((?:[^()\n]|{par})*\)"
+    quebrado = rf"""\(\s*(?:[^()\s]|{par})+(?:\s+(?:"[^"\n]*"|'[^'\n]*'))?\s*\)"""
+    for _ in range(4):  # de dentro para fora: colchete ou imagem no texto do link
+        texto = re.sub(rf"!?\[([^\[\]]*)\](?:{quebrado}|{par}|\[[^\[\]\n]*\])?", r"\1", texto)
+    texto = re.sub(r"[*~]", "", html.unescape(texto.translate(str.maketrans(marcas, sinais))))
     texto = re.sub("[\u115f\u2800\u3164\uffa0]", " ", texto)
     ignorados = "[\u034f\u1160\u17b4\u17b5\u180b-\u180f\u2065\ufe00-\ufe0f\ufff0-\ufff8\U000e0000-\U000e0fff]"
     texto = "".join(c for c in re.sub(ignorados, "", texto) if unicodedata.category(c) != "Cf")

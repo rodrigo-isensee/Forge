@@ -169,6 +169,47 @@ class Declaracao(unittest.TestCase):
             "branco do braile entre as palavras": "Rótulo: sem\u2800afrouxamento\n",
         }, True)
 
+    def test_link_de_qualquer_forma_nao_esconde(self):
+        """v052 E900.1664: o nome da linha como texto de um link, com o alvo e o texto nas formas que o Markdown aceita."""
+        alvos = {
+            "parêntese no endereço": "(https://exemplo.test/a(b))",
+            "parêntese no começo do caminho": "(https://exemplo.test/(a))",
+            "parênteses um dentro do outro": "(https://exemplo.test/a(b(c(d))))",
+            "parêntese de abrir escapado": "(https://exemplo.test/a\\()",
+            "parêntese de fechar escapado": "(https://exemplo.test/a\\))",
+            "parêntese no título": '(https://exemplo.test "a (b)")',
+            "parêntese aberto no título": '(https://exemplo.test "a (b")',
+            "parêntese fechado no título de aspas simples": "(https://exemplo.test 'a ) b')",
+            "endereço na linha de baixo": "(\nhttps://exemplo.test)",
+            "endereço com parêntese na linha de baixo": "(\nhttps://exemplo.test/a(b))",
+            "título na linha de baixo": '(https://exemplo.test\n"t")',
+            "fecho na linha de baixo": "(https://exemplo.test\n)",
+            "referência com colchete de fechar escapado": "[a\\]b]",
+            "referência com colchete de abrir escapado": "[a\\[b]",
+        }
+        self.confere({nome: f"[Rótulo]{alvo}: sem afrouxamento\n" for nome, alvo in alvos.items()}, True)
+        self.confere({
+            "colchete no texto": "[R[ó]tulo](https://exemplo.test): sem afrouxamento\n",
+            "imagem no texto": "[![](https://exemplo.test/a.png)Rótulo](https://exemplo.test): sem afrouxamento\n",
+            "texto em duas linhas": "[texto\nRótulo](https://exemplo.test): sem afrouxamento\n",
+        }, True)
+
+    def test_a_linha_perto_de_um_link_aberto_conta(self):
+        """v052 E900.1664: o alvo do link não leva junto uma linha que a página mostra, nem o sinal escapado vira outro."""
+        linha = "R**ó**tulo: sem afrouxamento"
+        self.confere({
+            "na linha de baixo": f"[a](\n{linha})\n",
+            "depois do endereço": f"[a](x\n{linha}\n)\n",
+            "depois de linha em branco": f"[a](\n\n{linha}\n\n)\n",
+            "entre aspas": f"[a](x \"\n{linha}\n\")\n",
+            "entre aspas simples": f"[a](x '\n{linha}\n')\n",
+            "entre colchetes": f"[a][\n{linha}\n]\n",
+            "entre parênteses": f"[a](x(\n{linha}\n))\n",
+            "caractere de uso privado no lugar do parêntese": f"{linha} real \ue002catraca\ue003\n",
+            "caractere de uso privado antes do qualificador": f"{linha} real\ue002 (catraca)\n",
+            "colchete escapado": f"{linha} real \\[(catraca)\n",
+        }, True)
+
     def test_o_que_a_leitura_da_pagina_barra_nao_depende_da_sem_marcacao(self):
         """Só aperta: nesta forma a leitura sem marcação vê a linha do modelo, e quem barra é a leitura da página."""
         self.confere({
@@ -232,13 +273,16 @@ class Declaracao(unittest.TestCase):
             "modelo em código": "Rótulo: `sem afrouxamento real (catraca)`\n",
             "modelo com entidade no nome": "R&oacute;tulo: sem afrouxamento real &#40;catraca&#41;\n",
             "modelo na caixa de tarefa": "- [x] Rótulo: sem afrouxamento real (catraca)\n",
+            "modelo com ênfase e parêntese escapado": "R**ó**tulo: sem afrouxamento real \\(catraca\\)\n",
+            "modelo dentro de link": "Rótulo: [sem afrouxamento real (catraca)](https://exemplo.test/a(b))\n",
             "prosa": "A linha `Rótulo: sem afrouxamento` barra.\n",
         }, False)
 
 
 class CorpoGrande(unittest.TestCase):
     def test_o_maior_corpo_responde_no_prazo(self):
-        for peca in ("\n", " \n", "<!--", " x<!--", "x <!-- a --> ", "<style>", "<b>", "<a b=\"", "`a\n", "```\n", "&#x0;", "> ", "[a](", "[a][", "[ ] "):
+        for peca in ("\n", " \n", "<!--", " x<!--", "x <!-- a --> ", "<style>", "<b>", "<a b=\"", "`a\n", "```\n", "&#x0;", "> ", "[a](", "[a][", "[ ] ",
+                     "\\[", "[a]((", "[a](()()", "[a](b(c)", "[a](\n", "[a](b ", "[a](b \"c\" "):
             corpo = (peca * MAIOR_CORPO)[:MAIOR_CORPO]
             for nome, le in (("declaração", declara), ("lista", falta_o_item), ("seções", catraca.violacoes_do_texto)):
                 with self.subTest(peca=peca, conferencia=nome):
