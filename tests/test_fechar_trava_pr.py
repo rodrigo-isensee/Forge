@@ -10,6 +10,7 @@ import shutil
 import signal
 import subprocess
 import sys
+import tempfile
 import time
 import unittest
 from pathlib import Path
@@ -339,23 +340,28 @@ class LocaleExigido(unittest.TestCase):
     AUSENTE = "xx_YY.UTF-8"
 
     def test_ausente_no_ci_reprova(self):
-        with mock.patch.dict(os.environ, {"CI": "true"}), self.assertRaisesRegex(self.failureException, self.AUSENTE):
+        with mock.patch.dict(os.environ, {"CI": "true"}), self.assertRaisesRegex(self.failureException, self.AUSENTE + ".*O que fazer"):
             exigir_locale(self, self.AUSENTE)
 
     def test_ausente_fora_do_ci_avisa_e_segue(self):
-        with mock.patch.dict(os.environ, {"CI": ""}), self.assertWarnsRegex(UserWarning, self.AUSENTE):
-            exigir_locale(self, self.AUSENTE)
+        """Também o locale que existe e não casa o dígito (o C) e o que o LOCPATH esconde, que o script sob teste herda."""
+        with tempfile.TemporaryDirectory() as vazia:
+            for nome, extra in ((self.AUSENTE, {}), ("C", {}), ("en_US.UTF-8", {"LOCPATH": vazia})):
+                with self.subTest(locale=nome), mock.patch.dict(os.environ, {"CI": "", **extra}), \
+                        self.assertWarnsRegex(UserWarning, f"locale {nome} .*O que fazer"):
+                    exigir_locale(self, nome)
 
     def test_presente_na_maquina_nao_e_dado_como_ausente(self):
-        """O veredito segue o `locale -a`: com `==` no lugar do `=~` da guarda, o locale presente saía como ausente."""
-        lista = subprocess.run(["locale", "-a"], capture_output=True, text=True, check=True).stdout.lower().replace("-", "").split()
+        """O veredito segue o `=~` do bash desta máquina: com `==` na conferência, o locale presente saía como ausente."""
+        casa = subprocess.run(["bash", "-c", "[[ $1 =~ [0-9] ]]", "bash", "\u0663"], env={**os.environ, "LC_ALL": "en_US.UTF-8"},
+                              stderr=subprocess.DEVNULL).returncode == 0
         with mock.patch.dict(os.environ, {"CI": "true"}):
             try:
                 exigir_locale(self, "en_US.UTF-8")
                 aceito = True
             except self.failureException:
                 aceito = False
-        self.assertEqual(aceito, "en_us.utf8" in lista)
+        self.assertEqual(aceito, casa)
 
 
 if __name__ == "__main__":
