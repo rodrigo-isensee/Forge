@@ -1877,13 +1877,16 @@ def checks_ruins(raiz, pr, fora=(), mais=()):
     """(checks lidos, os fora de pass ou skipping mais os exigidos do destino ausentes ou fora de pass) do PR `pr` (o dict do
     `gh pr view`); (None, None) se o `gh pr checks` não os lê. Uma fonte do `checks_do_head`, do `ci_verde_no_head` e da
     `prova_do_ci`, que passa em `fora` os nomes de check que não contam (lidos ou exigidos) e em `mais` os pares exigidos além dos
-    do destino (os `JOBS_DO_AGREGADOR`)."""
+    do destino (os `JOBS_DO_AGREGADOR`). Dos lidos, o nome em `fora` só sai da conta no par `workflow/nome` da fábrica
+    (`PARES_FORA_DA_ENTREGA`): o homônimo de outro workflow, ou de workflow não lido, conta (R1076, v052 E900.1680)."""
     lidos, erro = gh_json(raiz, "pr", "checks", str(pr.get("number")), "--json", "name,bucket,workflow")
     if lidos is None and "no checks reported" in erro:
         lidos = []
     if not isinstance(lidos, list) or not all(isinstance(c, dict) for c in lidos):
         return None, None
+    homonimos = [c for c in lidos if c.get("name") in fora and f"{c.get('workflow')}/{c.get('name')}" not in PARES_FORA_DA_ENTREGA]
     lidos = [c for c in lidos if c.get("name") not in fora]
+    lidos += homonimos
     ruins = [f"{c.get('workflow')}/{c.get('name')} ({c.get('bucket')})" for c in lidos if c.get("bucket") not in ("pass", "skipping")]
     pares, falha = checks_exigidos(raiz, str(pr.get("baseRefName") or ""))
     if falha:  # VERDE-CONTA-OBRIGATORIO-AUSENTE: regras não lidas nunca contam como sem exigido
@@ -13619,6 +13622,9 @@ JOBS_DO_AGREGADOR = ("CI/bateria (passos)", "CI/bateria (verificações longas)"
 # exigindo todos os checks do head (`checks_do_head`). E14.875: o `catraca (espera rótulo)` também, que só fecha com o rótulo do dono,
 # depois das revisões.
 FORA_DA_ENTREGA = (*CHECKS_FORA_DA_LINHA_DO_CI, "bateria (espera parecer)", "catraca (espera rótulo)")
+# R1076 (v052 E900.1680): de onde vem cada nome da `FORA_DA_ENTREGA`, no par `workflow/nome`; os dois status de commit do espera.yml
+# saem do `gh pr checks` com o workflow vazio. Nome novo naquela lista sem o par aqui segue contando (falha fechada).
+PARES_FORA_DA_ENTREGA = ("CI/bateria (pareceres)", "CI/bateria", "Catraca/catraca", "/bateria (espera parecer)", "/catraca (espera rótulo)")
 
 
 def prova_do_ci(raiz, branch, head):

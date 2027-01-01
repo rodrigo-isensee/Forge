@@ -107,6 +107,7 @@ O corpus de `tests/hooks/<hook>/<caso>.json` roda em `tests/test_hooks.py` (ADR 
 - `home-*`
 - `hook-*`
 - `i-*`
+- `i227-*`
 - `idx-*`
 - `j-*`
 - `k-*`

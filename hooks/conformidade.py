@@ -1866,6 +1866,33 @@ def grava_no_pedido(livres, args):
     return not (any(abreviacao_de(a, ("--sem-gravar",)) and "=" not in a for a in args) or so_leitura_no_entrega(args))
 
 
+# I-227: a linha que é um comando só, sem expansão, encadeamento nem redireção: fora das aspas, só estes caracteres
+COMANDO_SOZINHO = r"""(?:[\w ./:=@%+,-]|'[^']*'|"[^"$`\\]*")+"""
+PEDIDO_DE_EXEMPLO = "pedido"  # o nome que o `forge_check_grava` usa no lugar do pedido
+
+
+def outro_pedido_citado(linha):
+    """I-227 (v052 E900.1681): o id do `--pedido` da `linha`, se ela é só um `forge-check anotar` ou `entrega`, com um id nu que
+    não é o do exemplo (também em maiúscula). A 1.ª palavra tem de ser o próprio `forge-check`, pelo nome ou pelo caminho, e a
+    2.ª, o subcomando: noutro programa, o `--pedido` da linha não diz onde se grava. Qualquer outra forma (variável ou lançador
+    antes, caminho no id, `--raiz`, opção repetida) dá None: o destino não está provado."""
+    if not re.fullmatch(COMANDO_SOZINHO, linha):
+        return None
+    programa, *args = shlex.split(linha)
+    if nome_do_caminho(programa) != "forge-check":
+        return None
+    citas = [i for i, a in enumerate(args) if prefixo_de(a.split("=", 1)[0], "--pedido")]
+    if args[:1] not in (["anotar"], ["entrega"]) or len(citas) != 1:
+        return None
+    if any(a.startswith("--r") for a in args):  # `--raiz` e `--raiz-pedidos`: a raiz trocada
+        return None
+    _, igual, valor = args[citas[0]].partition("=")
+    valor = valor if igual else "".join(args[citas[0] + 1:][:1])
+    if not re.fullmatch(r"[A-Za-z0-9_-]+", valor) or valor.lower() == PEDIDO_DE_EXEMPLO:
+        return None
+    return valor
+
+
 def prefixo_de(opcao, longa):
     """A opção é a `longa` ou uma abreviação dela que o argparse aceita (`--p` de `--para`)."""
     return len(opcao) >= 3 and longa.startswith(opcao)
@@ -2645,11 +2672,12 @@ class Guarda:
                     dentro = origem / NOME_DO_BOTAO
                     self.checar_botao(a, [origem, dentro] if os.path.lexists(dentro) else [origem])
 
-    def checar_escrita(self, caminho, pasta, parecer_conta=True, pela_ferramenta=False, apaga=False):
+    def checar_escrita(self, caminho, pasta, parecer_conta=True, pela_ferramenta=False, apaga=False, outro_pedido=False):
         """Na dúvida, recusa: o que vem depois de uma substituição (`$(git rev-parse --show-toplevel)/docs/reviews/x`) é
         conferido também a partir da raiz do projeto. Pelo Bash, o parecer recusa depois da regra do caminho (0.45.3);
         `parecer_conta=False` no `git` e na remoção; `pela_ferramenta`: quem grava no pedido é o `forge-check`; `apaga`:
-        a escrita só remove o arquivo, e desligar o botão do dono segue livre."""
+        a escrita só remove o arquivo, e desligar o botão do dono segue livre; `outro_pedido` (I-227): o `caminho` é o de
+        exemplo e a ferramenta grava em outro, então as linhas do exemplo não contam."""
         if MARCA_DA_SUITE.fullmatch(Path(caminho).name):  # S8 (C-2): o nome literal, antes da expansão
             self.barrar(*PROVA_DA_SUITE)
         alvos = self.alvos_da_escrita(caminho, pasta)
@@ -2666,7 +2694,8 @@ class Guarda:
             if achado := autoria_a_mao(alvo) or self.elo_do_registro(alvo):  # M9.2 (C1 do G2): depois da política
                 self.barrar(*achado, alvo=alvo)
             if self.texto_da_linha is not None and "pedidos" in alvo.parts:  # só o Bash: o Write e o Edit, em `arquivo`
-                self.historico_pelo_bash(alvo, pela_ferramenta=pela_ferramenta)
+                if not outro_pedido:
+                    self.historico_pelo_bash(alvo, pela_ferramenta=pela_ferramenta)
         self.destino_opaco(caminho, pasta)  # A9: depois das regras do caminho, que falam primeiro
         for alvo in alvos:  # o Bash recusa no fim da linha (`parecer_pelo_bash`), depois das regras específicas dela
             if parecer_conta and e_parecer(alvo):
@@ -3740,7 +3769,8 @@ class Guarda:
         """A4: o que o `forge-check` grava passa pela política de caminhos do papel, como o Write no mesmo destino (o `anotar`
         em `docs/pedidos/`, o `brief --gravar` em `docs/briefs/`, a saída do `transcricao anonimizar`), a partir da pasta da
         sessão e de `~/.forge-contrib`, as duas raízes que o `forge-check` aceita. `--raiz` e `--raiz-pedidos`, antes ou depois
-        do subcomando, só saem do caminho para achar o subcomando: a política não depende do nome do pedido nem da raiz."""
+        do subcomando, só saem do caminho para achar o subcomando: a política não depende do nome do pedido nem da raiz. Só as
+        linhas protegidas do exemplo dependem: não contam quando o destino é outro pedido (`grava_em_outro_pedido`)."""
         livres = livres_do_forge_check(args)
         sub = next(iter(livres), "")
         if grava_no_pedido(livres, args):  # o selo e a `entrega conferida` são do jarvis (docs/pedidos/)
@@ -3756,8 +3786,28 @@ class Guarda:
             destinos = ["./.forge/recados/recado.md"]
         else:
             destinos = livres[3:4] if sub == "transcricao" and livres[1:2] == ["anonimizar"] else []
-        for destino in destinos:
-            self.checar_escrita(destino, pasta, pela_ferramenta=sub != "transcricao")  # a saída dela é caminho livre
+        outro = self.grava_em_outro_pedido(pasta)
+        for destino in destinos:  # a saída do `transcricao` é caminho livre
+            self.checar_escrita(destino, pasta, pela_ferramenta=sub != "transcricao", outro_pedido=outro)
+
+    def grava_em_outro_pedido(self, pasta):
+        """I-227: a linha grava num pedido que existe e não é o de exemplo. O arquivo é procurado nas raízes do `forge-check` (a
+        pasta, a cópia principal dela e `~/.forge-contrib`); em cada uma onde existe, tem de ser regular, de um nome só e não
+        ser o arquivo a que o exemplo leva por link. Na dúvida, False, e o exemplo conta como antes."""
+        pedido = outro_pedido_citado(self.linha)
+        if pedido is None:
+            return False
+        raizes = [Path(pasta), contrib()]
+        if topo := self.raiz_git(pasta):
+            git_comum = diretorio_comum(topo)
+            if git_comum is None:  # `.git` que o hook não lê: a cópia principal é desconhecida
+                return False
+            raizes.append(git_comum.parent)
+        pastas = [raiz / "docs" / "pedidos" for raiz in raizes]
+        exemplos = {os.path.realpath(p / f"{PEDIDO_DE_EXEMPLO}.md") for p in pastas}
+        arquivos = [p / f"{pedido}.md" for p in pastas if os.path.lexists(p / f"{pedido}.md")]
+        return bool(arquivos) and all(stat.S_ISREG(os.lstat(a).st_mode) and os.lstat(a).st_nlink == 1
+                                      and os.path.realpath(a) not in exemplos for a in arquivos)
 
     def checar_so_leitura(self, palavras, atribuicoes):
         """Papel só de leitura (`so_leitura`): lista branca de comandos, depois da gramática (`gramatica_de_leitura`, que já
