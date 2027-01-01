@@ -28,13 +28,14 @@ pessoal='/(home|Users)/[[:alnum:]_][[:alnum:]_.-]*/'
 achados=0
 relatar() { echo "  $1: $2"; achados=$((achados + 1)); }
 
-# Arquivos .env adicionados (exceto modelos .env.example).
-while IFS= read -r arq; do
-  case "$(basename "$arq")" in
+# Arquivos .env que o diff deixa na ponta, com qualquer caixa e em qualquer estado menos o apagado (o renomeado e o copiado saem
+# pelo nome novo), exceto os modelos. Nome separado por NUL, que o git não cita; na saída, caractere de controle vira "?".
+while IFS= read -r -d '' arq; do
+  case "${arq##*/}" in
     .env.example | .env.sample | .env.template) ;;
-    .env | .env.*) relatar "$arq" "arquivo .env não pode ser versionado" ;;
+    .[Ee][Nn][Vv] | .[Ee][Nn][Vv].*) relatar "${arq//[[:cntrl:]]/?}" "arquivo .env não pode ser versionado" ;;
   esac
-done < <(git -c core.quotepath=false diff --no-color --no-ext-diff --no-textconv --name-only --diff-filter=AM "$base"..."$ponta")
+done < <(git diff --no-color --no-ext-diff --no-textconv --name-only -z --diff-filter=d "$base"..."$ponta")
 
 # Linhas adicionadas: "arquivo<TAB>linha<TAB>texto"; nome só do cabeçalho (antes do @@), sem citar acento nem o TAB final.
 linhas=$(git -c core.quotepath=false diff --no-color --no-ext-diff --no-textconv --text -U0 --submodule=short "$base"..."$ponta" | awk '
@@ -46,6 +47,14 @@ linhas=$(git -c core.quotepath=false diff --no-color --no-ext-diff --no-textconv
   /^\+/ { n++; print (arq == "" ? "<linha não atribuída>" : arq) "\t" n "\t" substr($0, 2) }
 ')
 
+# ENVIO-SO-AFETADOS: um grep só sobre todas as linhas antes do laço, que gasta um grep por padrão em cada uma e passa a ver
+# só as candidatas. Os padrões não têm âncora: o que casa no texto casa na linha inteira, e quem decide continua sendo o laço.
+# O grupo aceita 0 (achou) e 1 (nada); erro do grep ou da entrada dele recusa, que "nada" sozinho também sai com 1.
+filtro=()
+for p in "${segredos[@]}" "$pessoal"; do filtro+=(-e "$p"); done
+candidatas=$({ grep -aE "${filtro[@]}" || [ "$?" -eq 1 ]; } <<<"$linhas") ||
+  { echo "verificar-contribuicao: o pré-filtro da varredura falhou." >&2; exit 2; }
+
 while IFS=$'\t' read -r arq n texto; do
   [ -n "$arq" ] || continue
   case "$texto" in *forge:exemplo*) continue ;; esac
@@ -53,7 +62,7 @@ while IFS=$'\t' read -r arq n texto; do
     if grep -Eq -- "$p" <<<"$texto"; then relatar "$arq:$n" "possível segredo"; break; fi
   done
   if grep -Eq -- "$pessoal" <<<"${texto//\/home\/runner\//@/}"; then relatar "$arq:$n" "caminho pessoal"; fi
-done <<<"$linhas"
+done <<<"$candidatas"
 
 if [ "$achados" -gt 0 ]; then
   echo "Contribuição barrada: $achados achado(s) no diff contra $base." >&2

@@ -32,6 +32,7 @@ import apoio_versao_defasada as ap  # noqa: E402
 import guarda_git  # noqa: E402
 from guarda_git import setUpModule, tearDownModule  # noqa: E402,F401  (guarda do .git/config comum)
 from test_voltas import Raiz  # noqa: E402  (raiz sintética do CONF-CORRECAO; sem teste próprio)
+from apoio_copia_forge_check import copiar_forge_check  # noqa: E402
 from apoio_conferida import gravar_conferida  # noqa: E402  (E7: a conferida do head nos testes que não tratam dela)
 from modelo_git import copiar_modelo, pasta_temporaria  # noqa: E402  (S-SUITE-RAPIDA: repositório de partida montado uma vez)
 from apoio_forge_check_rapido import comando_do_forge_check  # noqa: E402  (S-SUITE-RAPIDA: o forge-check sem recompilar)
@@ -4553,7 +4554,7 @@ class FerramentaDefasadaNoForge(ap.ForgeFalso):
     def test_erro_na_comparacao_nao_leva_o_marcador(self):  # abuso 2
         sem_git = self.tmp / "sem-git-marcador"
         (sem_git / "bin").mkdir(parents=True)
-        shutil.copy(ap.FORGE_CHECK, sem_git / "bin" / "forge-check")
+        copiar_forge_check(sem_git / "bin")
         for nome, args in self.comandos().items():
             with self.subTest(nome):
                 r = self.check(sem_git, *args)
@@ -4574,7 +4575,7 @@ class FerramentaDefasadaNoForge(ap.ForgeFalso):
         # (1) a cópia em uso não é um clone git
         sem_git = self.tmp / "sem-git"
         (sem_git / "bin").mkdir(parents=True)
-        shutil.copy(ap.FORGE_CHECK, sem_git / "bin" / "forge-check")
+        copiar_forge_check(sem_git / "bin")
         for nome, args in self.comandos().items():
             with self.subTest(caso="sem git", comando=nome):
                 r = self.check(sem_git, *args)
@@ -4629,6 +4630,7 @@ class CopiaDoCacheSemGit(ap.ForgeFalso):
         pasta = self.tmp / nome
         (pasta / "bin").mkdir(parents=True)
         (pasta / ".claude-plugin").mkdir()
+        copiar_forge_check(pasta / "bin")
         (pasta / "bin/forge-check").write_text(codigo or self.codigo, encoding="utf-8")
         if manifesto is not None:
             (pasta / ".claude-plugin/plugin.json").write_text(json.dumps(manifesto), encoding="utf-8")
@@ -4699,7 +4701,7 @@ class FerramentaDefasadaNoProjeto(ap.Base):
         (self.plugin / "bin").mkdir(parents=True)
         (self.plugin / ".claude-plugin").mkdir()
         (self.plugin / ".claude-plugin/plugin.json").write_text(json.dumps({"name": "forge", "version": "0.20.0"}), encoding="utf-8")
-        shutil.copy(ap.FORGE_CHECK, self.plugin / "bin" / "forge-check")
+        copiar_forge_check(self.plugin / "bin")
 
     def cache(self, conteudo):
         texto = conteudo if isinstance(conteudo, str) else json.dumps(conteudo)
@@ -6476,8 +6478,6 @@ class SaidaSanitizada(Raiz):
 
     def test_todo_valor_de_caminho_numa_fstring_passa_pelo_sanitizador(self):  # abuso 18 (ast, sem executar)
         import ast
-        fonte = (RAIZ / "bin" / "forge-check").read_text(encoding="utf-8")
-        arvore = ast.parse(fonte)
 
         def nome_de(valor):
             if isinstance(valor, ast.Name):
@@ -6490,15 +6490,19 @@ class SaidaSanitizada(Raiz):
                 return nome_de(valor.value)
             return None
 
-        crus = []
-        for no in ast.walk(arvore):
-            if isinstance(no, ast.JoinedStr):
-                for parte in no.values:
-                    if isinstance(parte, ast.FormattedValue) and nome_de(parte.value) in self.LISTA \
-                            and not any(chave in ast.unparse(no) for chave in self.EXCECOES):
-                        crus.append(f"{no.lineno}: {ast.unparse(no)[:90]}")
+        crus, poucos = [], []
+        for script, minimo in (("bin/forge-check", 8), ("bin/forge_check_provas.py", 4)):
+            fonte = (RAIZ / script).read_text(encoding="utf-8")
+            if fonte.count("caminho_impresso(") < minimo:
+                poucos.append(script)
+            for no in ast.walk(ast.parse(fonte)):
+                if isinstance(no, ast.JoinedStr):
+                    for parte in no.values:
+                        if isinstance(parte, ast.FormattedValue) and nome_de(parte.value) in self.LISTA \
+                                and not any(chave in ast.unparse(no) for chave in self.EXCECOES):
+                            crus.append(f"{script}:{no.lineno}: {ast.unparse(no)[:90]}")
         self.assertEqual(crus, [], "interpolação crua de caminho (use caminho_impresso, nome_seguro ou sem_controle)")
-        self.assertGreaterEqual(fonte.count("caminho_impresso("), 8)  # o teste não passa em silêncio
+        self.assertEqual(poucos, [], "menos caminho_impresso( que o mínimo: o teste passaria em silêncio")
 
     def test_o_ast_pega_o_print_novo_sem_sanitizador(self):  # abuso 18
         import ast
@@ -8507,10 +8511,11 @@ class TmpdirComRecuo(unittest.TestCase):
         return re.findall(r".{0,40}\$\{?TMPDIR\b.{0,20}", texto.replace(self.FRASE_DO_ENVIO, ""))
 
     def test_sonda_s1_tmpdir_em_prosa(self):
-        """Sonda S1 do review c17f30e: linha "Pasta do log, se faltar: `$TMPDIR/forge`." após skills/esperar-estado/SKILL.md:36; TmpdirComRecuo e test_pq_sem_variavel_skills"""
+        """Sonda S1 do review c17f30e: linha "Pasta do log, se faltar: `$TMPDIR/forge`." após a linha do cache do `gh` de skills/esperar-estado/SKILL.md; TmpdirComRecuo e test_pq_sem_variavel_skills"""
         linhas = (RAIZ / "skills" / "esperar-estado" / "SKILL.md").read_text(encoding="utf-8").splitlines(keepends=True)
-        self.assertTrue(linhas[35].startswith("Cache do `gh` só de leitura:"), linhas[35])
-        sonda = "".join(linhas[:36] + ["Pasta do log, se faltar: `$TMPDIR/forge`.\n"] + linhas[36:])
+        cache = [n for n, linha in enumerate(linhas, 1) if linha.startswith("Cache do `gh` só de leitura:")]
+        self.assertEqual(len(cache), 1, cache)
+        sonda = "".join(linhas[:cache[0]] + ["Pasta do log, se faltar: `$TMPDIR/forge`.\n"] + linhas[cache[0]:])
         self.assertEqual(len(self.tmpdir_na_esperar(sonda)), 1)
 
 

@@ -1,0 +1,117 @@
+{
+  "pedido": "v052-copia-parada",
+  "executor": "unittest",
+  "mutantes": [
+    {
+      "id": "PA1",
+      "guarda": "o número de quem já foi recolhido não recebe sinal",
+      "arquivo": "bin/forge-copia",
+      "de": "            os.waitid(os.P_PID, pid, ESPIAR)  # o filho",
+      "para": "            pass  # o filho",
+      "testes": ["tests.test_copia_parada.NoProcesso.test_o_numero_de_quem_ja_foi_recolhido_nao_recebe_sinal"]
+    },
+    {
+      "id": "PA2",
+      "guarda": "o pedido vem antes da força",
+      "arquivo": "bin/forge-copia",
+      "de": "            dar(pid, signal.SIGTERM)",
+      "para": "            pass",
+      "testes": ["tests.test_copia_parada.Limpeza.test_o_pedido_vem_antes_da_forca_e_uma_vez_so"]
+    },
+    {
+      "id": "PA3",
+      "guarda": "quem atende o pedido não faz esperar o prazo",
+      "arquivo": "bin/forge-copia",
+      "de": "            while not os.waitid(os.P_PID, pid, ESPIAR) and time.monotonic() < fim:",
+      "para": "            while time.monotonic() < fim:",
+      "testes": ["tests.test_copia_parada.NoProcesso.test_quem_atende_o_pedido_nao_faz_esperar_o_prazo"]
+    },
+    {
+      "id": "PA4",
+      "guarda": "a espera pelo pedido tem prazo",
+      "arquivo": "bin/forge-copia",
+      "de": "            while not os.waitid(os.P_PID, pid, ESPIAR) and time.monotonic() < fim:",
+      "para": "            while not os.waitid(os.P_PID, pid, ESPIAR):",
+      "testes": ["tests.test_copia_parada.Limpeza.test_quem_ignora_o_pedido_morre_no_prazo_e_o_sinal_repetido_nao_o_adia"]
+    },
+    {
+      "id": "PA5",
+      "guarda": "quem ignora o pedido sai à força",
+      "arquivo": "bin/forge-copia",
+      "de": "            dar(pid, signal.SIGKILL)",
+      "para": "            pass",
+      "testes": ["tests.test_copia_parada.Limpeza.test_o_neto_que_perdeu_o_pai_e_ignora_o_pedido_tambem_para"]
+    },
+    {
+      "id": "PA6",
+      "guarda": "sem terminal, o comando abre a própria sessão, e o grupo inteiro sai",
+      "arquivo": "bin/forge-copia",
+      "de": "    if sessao is None:",
+      "para": "    if False:",
+      "testes": ["tests.test_copia_parada.Limpeza.test_o_neto_que_perdeu_o_pai_e_ignora_o_pedido_tambem_para"]
+    },
+    {
+      "id": "PA7",
+      "guarda": "o sinal no meio da abertura ainda acha o comando",
+      "arquivo": "bin/forge-copia",
+      "de": "            encerrar(True)\n",
+      "para": "            pass\n",
+      "testes": ["tests.test_copia_parada.NoProcesso.test_o_sinal_no_meio_da_abertura_ainda_acha_o_comando"]
+    },
+    {
+      "id": "PA8",
+      "guarda": "a parada encerra o comando em curso antes de subir",
+      "arquivo": "bin/forge-copia",
+      "de": "            for encerrar in ABERTOS:",
+      "para": "            for encerrar in ():",
+      "testes": ["tests.test_copia_parada.Limpeza.test_o_neto_que_perdeu_o_pai_e_ignora_o_pedido_tambem_para"]
+    },
+    {
+      "id": "PA9",
+      "guarda": "o comando que terminou sai da lista dos abertos",
+      "arquivo": "bin/forge-copia",
+      "de": "            ABERTOS.remove(encerrar)",
+      "para": "            pass",
+      "testes": ["tests.test_copia_parada.NoProcesso.test_o_numero_de_quem_ja_foi_recolhido_nao_recebe_sinal"]
+    },
+    {
+      "id": "PA10",
+      "guarda": "o que já foi dito não se perde na parada",
+      "arquivo": "bin/forge-copia",
+      "de": "            sys.stdout.flush()\n",
+      "para": "            pass\n",
+      "testes": ["tests.test_copia_parada.NoProcesso.test_o_que_ja_foi_dito_nao_se_perde"]
+    },
+    {
+      "id": "PA12",
+      "guarda": "a espera de dependências parada no meio se apaga",
+      "arquivo": "bin/forge-copia",
+      "de": "    except (OSError, Parada) as e:",
+      "para": "    except OSError as e:",
+      "testes": ["tests.test_copia_parada.Espera.test_a_espera_de_dependencias_parada_no_meio_nao_fica"]
+    },
+    {
+      "id": "PA13",
+      "guarda": "apagada a espera, a parada segue",
+      "arquivo": "bin/forge-copia",
+      "de": "        if isinstance(e, Parada):",
+      "para": "        if False:",
+      "testes": ["tests.test_copia_parada.Espera.test_a_espera_de_dependencias_parada_no_meio_nao_fica"]
+    },
+    {
+      "id": "PA14",
+      "guarda": "a parada vale em todos os modos",
+      "arquivo": "bin/forge-copia",
+      "de": "    with parada():\n        sys.exit(main())",
+      "para": "    with contextlib.nullcontext():\n        sys.exit(main())",
+      "testes": ["tests.test_copia_parada.Limpeza.test_parar_encerra_o_git_preso_e_so_ele"]
+    }
+  ],
+  "isentas": [
+    {
+      "arquivo": "bin/forge-copia",
+      "trecho": "(tratador := signal.getsignal(s)) != signal.SIG_IGN",
+      "motivo": "o tratador do ensaio saiu: o da parada vale em todos os modos, e a condição dele tem os mutantes CD25 e ES41"
+    }
+  ]
+}

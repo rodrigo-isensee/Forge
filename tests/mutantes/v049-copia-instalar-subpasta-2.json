@@ -16,8 +16,8 @@
       "id": "M10",
       "guarda": "o comando roda na pasta do lockfile",
       "arquivo": "bin/forge-copia",
-      "de": "rc = subprocess.run(cmd, cwd=pasta, env=",
-      "para": "rc = subprocess.run(cmd, cwd=copia, env=",
+      "de": "rc = filho(cmd, cwd=pasta, env=",
+      "para": "rc = filho(cmd, cwd=copia, env=",
       "testes": [
         "tests.test_forge_copia.Subpasta.test_lockfile_em_subpasta_instala_nela"
       ]

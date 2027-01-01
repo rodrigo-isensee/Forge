@@ -42,7 +42,7 @@ CAMINHOS_DA_FABRICA = ("agents", "skills", "templates", "bin", "scripts", "docs"
 CAMINHOS_DE_GUARDA = ("bin/", "hooks/", "tests/config.json", "docs/regras/", ".github/workflows/", "templates/projeto/.claude/",
                       "tests/neutralidade.py\n", ".claude/settings.json\n", ".github/dependabot.yml\n", ".github/CODEOWNERS\n",
                       ".github/rulesets/", ".github/pareceres-lista-fechada.json/", "templates/projeto/.github/workflows/",
-                      "templates/projeto/.forge/config.json\n", "templates/projeto/.devcontainer/",
+                      "templates/projeto/.forge/config.json\n", "templates/projeto/.devcontainer/", "docs/security/aceites/",
                       "scripts/", ".githooks/", "migrations/", "stacks/", "templates/projeto/.githooks/", "tests/catraca.py\n")
 LINHA_SEM_GUARDA = "Guarda: não"
 MARCA_DE_GUARDA = re.compile(r"guarda\s*:", re.I)  # casada depois de normalizar_marca (QA A1: GUARDA, guarda, `：`)

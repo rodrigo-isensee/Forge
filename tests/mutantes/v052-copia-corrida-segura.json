@@ -1,0 +1,78 @@
+{
+  "pedido": "v052-copia-corrida-segura",
+  "executor": "unittest",
+  "mutantes": [
+    {
+      "id": "CS1",
+      "guarda": "a pasta que não está mais no caminho pedido não tem nada apagado",
+      "arquivo": "bin/forge-copia",
+      "de": "        if os.readlink(f\"/proc/self/fd/{fd}\") != pasta:",
+      "para": "        if False:",
+      "testes": [
+        "tests.test_forge_copia_sobra.Funcao.test_link_no_meio_do_caminho"
+      ]
+    },
+    {
+      "id": "CS2",
+      "guarda": "a remoção vai pelo fd conferido, não pelo caminho",
+      "arquivo": "bin/forge-copia",
+      "de": "        yield f\"/proc/self/fd/{fd}/{nome}\"",
+      "para": "        yield novo",
+      "testes": [
+        "tests.test_forge_copia_sobra.Funcao.test_pasta_trocada_por_link_depois_da_conferencia_do_lugar"
+      ]
+    },
+    {
+      "id": "CS3",
+      "guarda": "a sobra do início sai pela remoção conferida",
+      "arquivo": "bin/forge-copia",
+      "de": "preso_no_lugar(novo) as preso:\n            shutil.rmtree(preso)",
+      "para": "contextlib.nullcontext(novo) as preso:\n            shutil.rmtree(preso)",
+      "testes": [
+        "tests.test_forge_copia_sobra.Funcao.test_pasta_trocada_por_link_antes_da_conferencia",
+        "tests.test_forge_copia_sobra.Funcao.test_pasta_trocada_por_link_depois_da_conferencia_do_git",
+        "tests.test_forge_copia_sobra.PontaAPonta.test_instalar_com_a_pasta_trocada_no_meio_nao_apaga_fora"
+      ]
+    },
+    {
+      "id": "CS4",
+      "guarda": "o clone que falha limpa pela remoção conferida",
+      "arquivo": "bin/forge-copia",
+      "de": "preso_no_lugar(novo) as novo:",
+      "para": "contextlib.nullcontext(novo) as novo:",
+      "testes": [
+        "tests.test_forge_copia_sobra.Funcao.test_clone_que_falha_com_a_pasta_trocada_nao_apaga_fora"
+      ]
+    },
+    {
+      "id": "CS5",
+      "guarda": "a pasta que não se abre sem link não derruba a instalação",
+      "arquivo": "bin/forge-copia",
+      "de": "with contextlib.suppress(OSError), preso_no_lugar(novo) as preso:",
+      "para": "with contextlib.suppress(), preso_no_lugar(novo) as preso:",
+      "testes": [
+        "tests.test_forge_copia_sobra.Funcao.test_pasta_trocada_por_link_antes_da_conferencia"
+      ]
+    },
+    {
+      "id": "CS6",
+      "guarda": "a sobra versionada fica",
+      "arquivo": "bin/forge-copia",
+      "de": "\"ls-files\", \"--\", novo]) == (0, \"\"):  # sem o .novo",
+      "para": "\"ls-files\", \"--\", novo])[0] == 0:  # sem o .novo",
+      "testes": [
+        "tests.test_forge_copia_sobra.Funcao.test_sobra_legitima_sai_com_qualquer_nome_e_a_versionada_fica"
+      ]
+    },
+    {
+      "id": "CS7",
+      "guarda": "a sobra que é pasta de verdade sai inteira quando o clone falha",
+      "arquivo": "bin/forge-copia",
+      "de": "shutil.rmtree(novo)\n    return motivo",
+      "para": "None\n    return motivo",
+      "testes": [
+        "tests.test_forge_copia_deps.Modelo.test_interrupcao_no_meio_do_clone_nao_deixa_metade"
+      ]
+    }
+  ]
+}

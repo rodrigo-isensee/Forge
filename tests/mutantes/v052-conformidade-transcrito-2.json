@@ -1,0 +1,146 @@
+{
+  "pedido": "v052-conformidade-transcrito-2",
+  "executor": "unittest",
+  "mutantes": [
+    {
+      "id": "TR14",
+      "guarda": "com a pasta, a remoção a procura",
+      "arquivo": "hooks/conformidade.py",
+      "de": "        if self.config:\n            self.remocao_na_config",
+      "para": "        if False:\n            self.remocao_na_config",
+      "testes": [
+        "tests.test_conformidade_transcrito.PastaDaConfiguracao.test_apagar_ou_mover_a_pasta_recusa"
+      ]
+    },
+    {
+      "id": "TR15",
+      "guarda": "o destino do mv não some",
+      "arquivo": "hooks/conformidade.py",
+      "de": "ato, sai and ato == \"apagar\")",
+      "para": "ato, ato == \"apagar\")",
+      "testes": [
+        "tests.test_conformidade_transcrito.PastaDaConfiguracao.test_comando_comum_fora_da_pasta_segue_livre"
+      ]
+    },
+    {
+      "id": "TR16",
+      "guarda": "extrair e trocar o modo não somem com o alvo",
+      "arquivo": "hooks/conformidade.py",
+      "de": "ato, sai and ato == \"apagar\")",
+      "para": "ato, sai and True)",
+      "testes": [
+        "tests.test_conformidade_transcrito.PastaDaConfiguracao.test_comando_comum_fora_da_pasta_segue_livre"
+      ]
+    },
+    {
+      "id": "TR17",
+      "guarda": "o home e a raiz ficam de fora",
+      "arquivo": "hooks/conformidade.py",
+      "de": "if alvo in isentas or not (some or",
+      "para": "if not (some or",
+      "testes": [
+        "tests.test_conformidade_transcrito.PastaDaConfiguracao.test_comando_comum_fora_da_pasta_segue_livre"
+      ]
+    },
+    {
+      "id": "TR18",
+      "guarda": "apagar a pasta que a contém recusa",
+      "arquivo": "hooks/conformidade.py",
+      "de": "not (some or config in (alvo, *alvo.parents))",
+      "para": "not (config in (alvo, *alvo.parents))",
+      "testes": [
+        "tests.test_conformidade_transcrito.PastaDaConfiguracao.test_apagar_ou_mover_a_pasta_recusa"
+      ]
+    },
+    {
+      "id": "TR19",
+      "guarda": "o ato na própria pasta recusa",
+      "arquivo": "hooks/conformidade.py",
+      "de": "not (some or config in (alvo, *alvo.parents))",
+      "para": "not some",
+      "testes": [
+        "tests.test_conformidade_transcrito.PastaDaConfiguracao.test_apagar_ou_mover_a_pasta_recusa"
+      ]
+    },
+    {
+      "id": "TR20",
+      "guarda": "só a pasta que contém o protegido recusa",
+      "arquivo": "hooks/conformidade.py",
+      "de": "if alvo in Path(os.path.realpath(protegido)).parents:",
+      "para": "if True:",
+      "testes": [
+        "tests.test_conformidade_transcrito.PastaDaConfiguracao.test_apagar_ou_mover_a_pasta_recusa"
+      ]
+    },
+    {
+      "id": "TR21",
+      "guarda": "o link dentro da pasta é seguido",
+      "arquivo": "hooks/conformidade.py",
+      "de": "if alvo in Path(os.path.realpath(protegido)).parents:",
+      "para": "if alvo in Path(protegido).parents:",
+      "testes": [
+        "tests.test_conformidade_transcrito.PastaDaConfiguracao.test_apagar_ou_mover_a_pasta_recusa"
+      ]
+    },
+    {
+      "id": "TR22",
+      "guarda": "o texto do programa conhece a pasta",
+      "arquivo": "hooks/conformidade.py",
+      "de": "        if self.config:  # TRANSCRITO: os mesmos caminhos, na pasta apontada\n",
+      "para": "        if False:  # TRANSCRITO: os mesmos caminhos, na pasta apontada\n",
+      "testes": [
+        "tests.test_conformidade_transcrito.PastaDaConfiguracao.test_programa_com_o_caminho_em_literal_recusa"
+      ]
+    },
+    {
+      "id": "TR23",
+      "guarda": "o marcador do erro interno conhece a pasta",
+      "arquivo": "hooks/conformidade.py",
+      "de": "        if apontadas:\n",
+      "para": "        if False:\n",
+      "testes": [
+        "tests.test_conformidade_transcrito.PastaDaConfiguracao.test_marcador_do_erro_interno_conhece_a_pasta_apontada"
+      ]
+    },
+    {
+      "id": "TR27",
+      "guarda": "sem a pasta, os termos não a procuram",
+      "arquivo": "hooks/conformidade.py",
+      "de": "        if apontadas:\n",
+      "para": "        if True:\n",
+      "testes": [
+        "tests.test_conformidade_transcrito.PastaDaConfiguracao.test_sem_a_variavel_a_pasta_apontada_nao_soma_passo_por_regra"
+      ]
+    },
+    {
+      "id": "TR28",
+      "guarda": "a pasta apontada é lida uma vez, fora do laço",
+      "arquivo": "hooks/conformidade.py",
+      "de": "            variantes += na_config(caminho, apontadas)\n",
+      "para": "            variantes += na_config(caminho, pastas_da_config())\n",
+      "testes": [
+        "tests.test_conformidade_transcrito.PastaDaConfiguracao.test_sem_a_variavel_a_pasta_apontada_nao_soma_passo_por_regra"
+      ]
+    },
+    {
+      "id": "TR29",
+      "guarda": "sem a pasta, o texto do programa não a procura",
+      "arquivo": "hooks/conformidade.py",
+      "de": "        if self.config:  # TRANSCRITO: os mesmos caminhos, na pasta apontada\n",
+      "para": "        if True:  # TRANSCRITO: os mesmos caminhos, na pasta apontada\n",
+      "testes": [
+        "tests.test_conformidade_transcrito.PastaDaConfiguracao.test_sem_a_variavel_a_pasta_apontada_nao_soma_passo_por_regra"
+      ]
+    },
+    {
+      "id": "TR30",
+      "guarda": "o ~/.claude.json vai à pasta apontada",
+      "arquivo": "hooks/conformidade.py",
+      "de": "    if caminho == CONFIG_DO_HOME:\n",
+      "para": "    if False:\n",
+      "testes": [
+        "tests.test_conformidade_transcrito.PastaDaConfiguracao.test_o_arquivo_de_configuracao_de_dentro_da_pasta_apontada_recusa"
+      ]
+    }
+  ]
+}

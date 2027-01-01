@@ -23,9 +23,11 @@ um aviso que diz o motivo e a posição na fila; a sessão que acabou só sai da
 FILA-DE-VERDADE (E14.1511, ordem do dono 03/12: um por vez, os outros em fila): para o mutante e a suíte dirigida
 (PELOS_ARGUMENTOS) o teto vencido recusa (exit 2, posição na fila, "tente de novo"), não libera; a espera continua pela vez.
 E1.12 (v049): o prazo da espera se mede pelo relógio (`time.monotonic`), com MARGEM_S abaixo do timeout do hooks.json: a
-recusa sai pelo hook, nunca pelo runtime que o mata e deixa o comando rodar sem a vez. Limite: os flocks bloqueantes
-(`hook.trava`, `_maquina.trava`) não têm prazo; preso neles além do timeout, o runtime mata o hook e o comando roda.
+recusa sai pelo hook, nunca pelo runtime que o mata e deixa o comando rodar sem a vez.
+E900.1364 (v052, decisão do dono): as travas internas (as de `hook.trava` e `_maquina.trava`) se pegam aqui com prazo
+(`as_travas`), o mesmo da fila; presas além dele por outro processo, a tarefa pesada é recusada, a comum também.
 """
+import contextlib
 import fcntl
 import importlib.util
 import io
@@ -39,7 +41,7 @@ import time
 from pathlib import Path
 
 import _maquina
-from _comum import (bloquear, e_clone_do_forge, executar, git, gravar_json, ler_json, ler_trava, leituras, mensagem, registrar_sob_vigia,
+from _comum import (bloquear, controle, e_clone_do_forge, executar, git, gravar_json, ler_json, ler_trava, leituras, mensagem, registrar_sob_vigia,
                     sem_atribuicoes, separar_lancadores)
 
 CASCAS = {"sh", "bash", "dash", "zsh"}
@@ -73,6 +75,9 @@ MARGEM_S = 30  # o que sobra para a última volta e a saída do processo antes d
 NUCLEOS_POR_VAGA = 6  # só o `forge-status` mostra as vagas; a admissão é por `livre`
 INTERVALO_S = 15  # O7: a admissão seguinte espera a carga assentar depois da anterior
 PASSO_S = 0.5
+FOLGA_DA_TRAVA_S = 5  # além do prazo da fila: a trava ocupada só por um instante na última volta não vira recusa
+PRAZO_DO_POST_S = 7  # soltar a vez: abaixo do `timeout` de 10 s do Post e do PermissionDenied em hooks.json (há teste)
+PASSO_DA_TRAVA_S = 0.05
 SEM_VERSAO = 999999
 VERSAO_DA_BRANCH = re.compile(r"(?:^|/)v(\d)(\d{2})(\d{1,2})?(?:\b|-)")
 
@@ -88,6 +93,52 @@ def espera_s():
 def prazo_s():
     """O prazo da espera pelo relógio: `espera_s()`, nunca acima de TIMEOUT_DO_HOOK_S - MARGEM_S."""
     return min(espera_s(), TIMEOUT_DO_HOOK_S - MARGEM_S)
+
+
+def fim_da_espera(hook):
+    """O fim do prazo pelo relógio, contado uma vez por hook: as travas e a fila dividem o mesmo, não somam."""
+    if not hasattr(hook, "fim_da_espera"):
+        hook.fim_da_espera = time.monotonic() + prazo_s()
+    return hook.fim_da_espera
+
+
+def prender(f, fim):
+    """Pega o flock de `f` até `fim` (relógio), com uma última tentativa nele; False se outro processo o segura."""
+    while True:
+        try:
+            fcntl.flock(f, fcntl.LOCK_EX | fcntl.LOCK_NB)
+            return True
+        except BlockingIOError:
+            if time.monotonic() >= fim:
+                return False
+        time.sleep(PASSO_DA_TRAVA_S)
+
+
+@contextlib.contextmanager
+def as_travas(hook, soltar=False):
+    """E900.1364: os arquivos de `hook.trava` e `_maquina.trava`, nessa ordem, com prazo; presos além dele, `sem_a_trava`."""
+    fim = time.monotonic() + PRAZO_DO_POST_S if soltar else fim_da_espera(hook) + FOLGA_DA_TRAVA_S
+    with open(hook.run() / ".trava", "a", encoding="utf-8") as projeto, \
+            open(_maquina.pasta() / ".trava", "a", encoding="utf-8") as maquina:
+        for f in (projeto, maquina):
+            if not prender(f, fim):
+                sem_a_trava(hook, f.name, soltar)
+        yield
+
+
+def sem_a_trava(hook, caminho, soltar):
+    """A trava não saiu no prazo: recusa (exit 2; no `--rodada`, SAIDA_SEM_VEZ). Ao soltar a vez o comando já rodou e não há
+    o que recusar: avisa, registra e sai 0; a vez cai com o fim da sessão ou em TRAVA_S."""
+    causa, onde = "trava interna da fila presa por outro processo", f" ({''.join(c for c in caminho if not controle(c))})"
+    if soltar:
+        registrar_sob_vigia(hook, TimeoutError(causa + onde), signal.setitimer)
+        aviso = mensagem("R-TETO", f"aviso: a vez não foi solta e cai com o fim da sessão ou em {TRAVA_S // 60} min: {causa}", onde)
+        print(json.dumps({"systemMessage": aviso}, ensure_ascii=False))
+        sys.exit(0)
+    if RODADA:
+        print(mensagem("R-TETO", f"sem a vez: {causa}. Saída {CONTRATO.SAIDA_SEM_VEZ}: a rodada decide.", onde), file=sys.stderr)
+        sys.exit(CONTRATO.SAIDA_SEM_VEZ)
+    bloquear("R-TETO", f"sem a vez, a tarefa pesada não roda: {causa}; tente de novo.", onde)
 
 
 def branch_de(pasta):
@@ -478,7 +529,7 @@ def principal(hook):
     if not raiz or not (RODADA or pesado(comando, pesados_da_raiz(hook, raiz))):
         return
     uso = hook.campo("tool_use_id")
-    with hook.trava(), _maquina.trava():
+    with as_travas(hook, soltar=evento != "PreToolUse"):
         arquivo = hook.run() / "pesado.json"
         trava = ler_trava(arquivo)
         if RODADA and isinstance(trava, dict) and e_ancestral(trava.get("pid")) and vez_viva(trava, time.time()):
@@ -519,18 +570,18 @@ def descricao(trava, agora):
 def esperar_na_fila(hook, arquivo, comando, uso):
     """Orkastery 5: ocupado, espera na fila até o prazo (relógio, `prazo_s`); vencido, o mutante e a suíte dirigida recusam
     (FILA-DE-VERDADE), o `--rodada` sai SAIDA_SEM_VEZ (E1.3299) e o resto segue sem a vez e avisa (REMOVER-TRAVA-PESADO,
-    opção 1b)."""
+    opção 1b). Trava interna presa: `as_travas` recusa."""
     branch = branch_de(hook.cwd())
     pasta = pasta_da_fila()
     senha, preso = entrar_na_fila(pasta, prioridade(branch), str(hook.run()))
     dono = pid_da_sessao()
     inicio = inicio_de(dono)  # lidos uma vez: a vez grava o dono já checado, não um pid relido depois da checagem
     try:
-        fim = time.monotonic() + prazo_s()  # E1.12: o relógio, não a conta de voltas (o flock e a carga alongam cada uma)
+        fim = fim_da_espera(hook)  # E1.12: o relógio, não a conta de voltas (o flock e a carga alongam cada uma)
         while True:
             if pid_da_sessao() != dono:  # PROCESSO-ORFAO (v046): a sessão acabou; a senha sai da fila e a vez não é pega
                 return
-            with hook.trava(), _maquina.trava():
+            with as_travas(hook):
                 trava, agora = ler_trava(arquivo), time.time()
                 vivas = fila_viva(pasta)
                 if not ocupada(hook, trava, uso, agora) and tem_folga(hook, uso, agora) \

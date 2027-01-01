@@ -1,0 +1,116 @@
+{
+  "pedido": "v052-rascunho-primeiro-commit",
+  "executor": "unittest",
+  "mutantes": [
+    {
+      "id": "M1",
+      "guarda": "sem o head, a linha diz que a revisao ainda nao comeca",
+      "arquivo": "bin/forge-abrir-pr",
+      "de": "{head}\" if head else \"Revisão",
+      "para": "{head}\" if True else \"Revisão",
+      "testes": [
+        "tests.test_abrir_pr_primeiro_commit.PrimeiroCommit.test_abre_o_rascunho_sem_esperar_mutantes_nem_catraca"
+      ]
+    },
+    {
+      "id": "M2",
+      "guarda": "o --revisao muda o PR aberto e nao cria outro",
+      "arquivo": "bin/forge-abrir-pr",
+      "de": "    if a.revisao:",
+      "para": "    if False:",
+      "testes": [
+        "tests.test_abrir_pr_primeiro_commit.PrimeiroCommit.test_revisao_verde_troca_o_corpo_do_pr_e_diz_o_head"
+      ]
+    },
+    {
+      "id": "M3",
+      "guarda": "a saida diz pronto para revisao so no --revisao",
+      "arquivo": "bin/forge-abrir-pr",
+      "de": "'PR pronto para revisão em' if a.revisao else",
+      "para": "'PR pronto para revisão em' if False else",
+      "testes": [
+        "tests.test_abrir_pr_primeiro_commit.PrimeiroCommit.test_revisao_verde_troca_o_corpo_do_pr_e_diz_o_head"
+      ]
+    },
+    {
+      "id": "M4",
+      "guarda": "o primeiro commit diz o que ainda falta conferir",
+      "arquivo": "bin/forge-abrir-pr",
+      "de": "    if a.primeiro_commit:\n        print(",
+      "para": "    if False:\n        print(",
+      "testes": [
+        "tests.test_abrir_pr_primeiro_commit.PrimeiroCommit.test_abre_o_rascunho_sem_esperar_mutantes_nem_catraca"
+      ]
+    },
+    {
+      "id": "M5",
+      "guarda": "o primeiro commit abre sem esperar os mutantes e a catraca",
+      "arquivo": "bin/forge-abrir-pr",
+      "de": "    if a.primeiro_commit:\n        return publicar(",
+      "para": "    if False:\n        return publicar(",
+      "testes": [
+        "tests.test_abrir_pr_primeiro_commit.PrimeiroCommit.test_abre_o_rascunho_sem_esperar_mutantes_nem_catraca"
+      ]
+    },
+    {
+      "id": "M6",
+      "guarda": "o --revisao nao pula os mutantes nem a catraca",
+      "arquivo": "bin/forge-abrir-pr",
+      "de": "    if a.primeiro_commit:\n        return publicar(",
+      "para": "    if a.primeiro_commit or a.revisao:\n        return publicar(",
+      "testes": [
+        "tests.test_abrir_pr_primeiro_commit.PrimeiroCommit.test_revisao_exige_mutantes_catraca_e_texto_do_pr"
+      ]
+    },
+    {
+      "id": "M7",
+      "guarda": "o --revisao recusa o head que mudou durante a conferencia",
+      "arquivo": "bin/forge-abrir-pr",
+      "de": "return [] if atual == head else",
+      "para": "return [] if True else",
+      "testes": [
+        "tests.test_abrir_pr_primeiro_commit.PrimeiroCommit.test_revisao_recusa_o_head_que_mudou_durante_a_conferencia"
+      ]
+    },
+    {
+      "id": "M8",
+      "guarda": "o --revisao so edita PR aberto",
+      "arquivo": "bin/forge-abrir-pr",
+      "de": "return [] if r.stdout.strip() == \"OPEN\" else",
+      "para": "return [] if True else",
+      "testes": [
+        "tests.test_abrir_pr_primeiro_commit.PrimeiroCommit.test_revisao_so_edita_pr_aberto"
+      ]
+    },
+    {
+      "id": "M9",
+      "guarda": "com falta, o --revisao nao chama o gh",
+      "arquivo": "bin/forge-abrir-pr",
+      "de": "faltas = faltas or sem_pr_aberto(raiz, ramo)",
+      "para": "faltas = [] or sem_pr_aberto(raiz, ramo)",
+      "testes": [
+        "tests.test_abrir_pr_primeiro_commit.PrimeiroCommit.test_revisao_exige_mutantes_catraca_e_texto_do_pr"
+      ]
+    },
+    {
+      "id": "M10",
+      "guarda": "o --revisao confere se o PR esta aberto",
+      "arquivo": "bin/forge-abrir-pr",
+      "de": "faltas = faltas or sem_pr_aberto(raiz, ramo)",
+      "para": "faltas = faltas or []",
+      "testes": [
+        "tests.test_abrir_pr_primeiro_commit.PrimeiroCommit.test_revisao_so_edita_pr_aberto"
+      ]
+    },
+    {
+      "id": "M11",
+      "guarda": "o gh do --primeiro-commit nao recebe o GITHUB_TOKEN",
+      "arquivo": "bin/forge-abrir-pr",
+      "de": "    os.environ.pop(\"GITHUB_TOKEN\", None)\n    if a.primeiro_commit:",
+      "para": "    if a.primeiro_commit:",
+      "testes": [
+        "tests.test_abrir_pr_primeiro_commit.PrimeiroCommit.test_o_gh_nao_recebe_o_github_token"
+      ]
+    }
+  ]
+}

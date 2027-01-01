@@ -6,8 +6,8 @@
       "id": "M1",
       "guarda": "H4: só melhoria/* recebe o merge da base; fora dela segue sem trazer (E8)",
       "arquivo": "bin/forge-fechar",
-      "de": "  case \"$ref\" in\n    melhoria/*)\n      if [ \"$trazida\" = 0 ]",
-      "para": "  case \"$ref\" in\n    *)\n      if [ \"$trazida\" = 0 ]",
+      "de": "  case \"$ref\" in\n    melhoria/*)\n      if [ \"$trazida$automatico\" = 00 ]",
+      "para": "  case \"$ref\" in\n    *)\n      if [ \"$trazida$automatico\" = 00 ]",
       "testes": [
         "tests.test_fechar_base_andou.Teste.test_e8_fora_de_melhoria_e_o_mesmo_nenhuma_branch_recebe_o_merge"
       ]
@@ -16,8 +16,8 @@
       "id": "M2",
       "guarda": "H4: um merge da base por cadeia (a cadeia recomeçada, com --trazida, não traz de novo)",
       "arquivo": "bin/forge-fechar",
-      "de": "      if [ \"$trazida\" = 0 ]; then",
-      "para": "      if true; then",
+      "de": "      if [ \"$trazida$automatico\" = 00 ]; then",
+      "para": "      if [ \"$automatico\" = 0 ]; then",
       "testes": [
         "tests.test_fechar_base_andou.Teste.test_h4_com_trazida_nao_traz_a_base_de_novo"
       ]
@@ -26,8 +26,8 @@
       "id": "M3",
       "guarda": "H4: saída do merge-tree que não é árvore para",
       "arquivo": "bin/forge-fechar",
-      "de": "  [[ \"$arvore_mt\" =~ ^([0-9a-f]{40}|[0-9a-f]{64})$ ]] || die",
-      "para": "  [[ \"$arvore_mt\" =~ ^([0-9a-f]{40}|[0-9a-f]{64})$ ]] || true",
+      "de": "  [[ \"$3\" =~ ^([0-9a-f]{40}|[0-9a-f]{64})$ ]] || die",
+      "para": "  [[ \"$3\" =~ ^([0-9a-f]{40}|[0-9a-f]{64})$ ]] || true",
       "testes": [
         "tests.test_fechar_base_andou.Teste.test_h4_falha_de_cada_passo_do_merge_para_sem_pr"
       ]

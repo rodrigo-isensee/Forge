@@ -9,8 +9,7 @@
       "de": "    return any(len(sem_controle(motivo)) >= MOTIVO_MINIMO for motivo in EXCECAO_DE_BRANCH.findall(texto))",
       "para": "    return any(not (len(sem_controle(motivo)) >= MOTIVO_MINIMO) for motivo in EXCECAO_DE_BRANCH.findall(texto))",
       "testes": [
-        "tests.test_agentes_hash_brief",
-        "tests.test_selo_e_entrega"
+        "tests.test_agentes_hash_brief.RecusaPorBranch.test_excecao_no_brief_com_motivo_de_dez_passa_e_de_nove_bloqueia"
       ]
     },
     {
@@ -20,8 +19,7 @@
       "de": "    return not (etapa and etapa.group(1) in ETAPAS_DE_PARECER)",
       "para": "    return not (not (etapa and etapa.group(1) in ETAPAS_DE_PARECER))",
       "testes": [
-        "tests.test_agentes_hash_brief",
-        "tests.test_selo_e_entrega"
+        "tests.test_agentes_hash_brief.RecusaPorBranch.test_parecer_nao_ocupa_nem_e_barrado"
       ]
     },
     {
@@ -31,8 +29,7 @@
       "de": "            if escrita is not None and de_escrita(fc, cabecalho):",
       "para": "            if not (escrita is not None and de_escrita(fc, cabecalho)):",
       "testes": [
-        "tests.test_agentes_hash_brief",
-        "tests.test_selo_e_entrega"
+        "tests.test_agentes_hash_brief.RecusaPorBranch.test_registro_antigo_sem_escrita_ocupa_as_branches"
       ]
     },
     {
@@ -42,8 +39,7 @@
       "de": "                if a_conferir is not None and not tem_excecao(texto):",
       "para": "                if not (a_conferir is not None and not tem_excecao(texto)):",
       "testes": [
-        "tests.test_agentes_hash_brief",
-        "tests.test_selo_e_entrega"
+        "tests.test_agentes_hash_brief.RecusaPorBranch.test_registro_antigo_sem_escrita_ocupa_as_branches"
       ]
     },
     {
@@ -53,8 +49,7 @@
       "de": "    return lista if isinstance(lista, list) else []",
       "para": "    return lista if not (isinstance(lista, list)) else []",
       "testes": [
-        "tests.test_agentes_hash_brief",
-        "tests.test_selo_e_entrega"
+        "tests.test_agentes_hash_brief.RecusaPorBranch.test_registro_antigo_sem_escrita_ocupa_as_branches"
       ]
     },
     {
@@ -64,8 +59,7 @@
       "de": "            if branch in ocupadas:",
       "para": "            if not (branch in ocupadas):",
       "testes": [
-        "tests.test_agentes_hash_brief",
-        "tests.test_selo_e_entrega"
+        "tests.test_agentes_hash_brief.RecusaPorBranch.test_registro_antigo_sem_escrita_ocupa_as_branches"
       ]
     },
     {
@@ -85,8 +79,7 @@
       "de": "hash_do_brief_diverge(hook, entrada.get(\"prompt\")) if tipo == CONFERENTE else None",
       "para": "hash_do_brief_diverge(hook, entrada.get(\"prompt\")) if not (tipo == CONFERENTE) else None",
       "testes": [
-        "tests.test_agentes_hash_brief",
-        "tests.test_selo_e_entrega"
+        "tests.test_agentes_hash_brief.HashDoBrief.test_hash_diferente_do_arquivo_bloqueia"
       ]
     },
     {
@@ -96,8 +89,7 @@
       "de": "    if tipo is None or tipo in EXECUTORES_GENERICOS:",
       "para": "    if not (tipo is None or tipo in EXECUTORES_GENERICOS):",
       "testes": [
-        "tests.test_agentes_hash_brief",
-        "tests.test_selo_e_entrega"
+        "tests.test_selo_e_entrega.Hook.test_executor_generico_com_brief_pede_selo"
       ]
     },
     {
@@ -107,8 +99,7 @@
       "de": "if destino != tipo.lower().removeprefix(\"forge:\"):",
       "para": "if not (destino != tipo.lower().removeprefix(\"forge:\")):",
       "testes": [
-        "tests.test_agentes_hash_brief",
-        "tests.test_selo_e_entrega"
+        "tests.test_selo_e_entrega.Hook.test_brief_de_um_papel_nao_dispara_outro"
       ]
     },
     {
@@ -118,8 +109,7 @@
       "de": "        motivo = fc.selo_do_brief(os.path.realpath(hook.cwd() / real), dados) or destino_diferente(fc, tipo, dados)",
       "para": "        motivo = not (fc.selo_do_brief(os.path.realpath(hook.cwd() / real), dados) or destino_diferente(fc, tipo, dados))",
       "testes": [
-        "tests.test_agentes_hash_brief",
-        "tests.test_selo_e_entrega"
+        "tests.test_selo_e_entrega.Hook.test_brief_de_um_papel_nao_dispara_outro"
       ]
     },
     {
@@ -129,18 +119,17 @@
       "de": "if not exige_selo(tipo):\n            return lidos, None",
       "para": "if exige_selo(tipo):\n            return lidos, None",
       "testes": [
-        "tests.test_agentes_hash_brief",
-        "tests.test_selo_e_entrega"
+        "tests.test_agentes_hash_brief.HashDoBrief.test_outro_agente_nao_e_conferido"
       ]
     },
     {
       "id": "I63",
-      "guarda": "hooks/conformidade.py:503 not re.search('(^|/)docs/pedidos/[^/]+\\\\.md$', alvo) (negada)",
+      "guarda": "hooks/conformidade.py not E_PEDIDO.search(alvo) (negada)",
       "arquivo": "hooks/conformidade.py",
-      "de": "    if not re.search(r\"(^|/)docs/pedidos/[^/]+\\.md$\", alvo):",
-      "para": "    if not (not re.search(r\"(^|/)docs/pedidos/[^/]+\\.md$\", alvo)):",
+      "de": "    if not E_PEDIDO.search(alvo):",
+      "para": "    if not (not E_PEDIDO.search(alvo)):",
       "testes": [
-        "tests.test_hooks"
+        "tests.test_portao_pelo_resultado.PortaoPeloResultado.test_a_linha_que_so_aparece_no_resultado_recusa"
       ]
     },
     {
@@ -150,7 +139,7 @@
       "de": "    if \"content\" in entrada:",
       "para": "    if not (\"content\" in entrada):",
       "testes": [
-        "tests.test_hooks"
+        "tests.test_portao_pelo_resultado.PortaoPeloResultado.test_a_linha_que_so_aparece_no_resultado_recusa"
       ]
     }
   ]

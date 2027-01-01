@@ -1,0 +1,97 @@
+{
+  "pedido": "v052-catraca-renomear-teste",
+  "executor": "unittest",
+  "mutantes": [
+    {
+      "id": "CRT1",
+      "guarda": "o corpo e a classe têm de ser iguais",
+      "arquivo": "tests/catraca.py",
+      "de": " and _sem_o_nome(antes) == _sem_o_nome(depois)",
+      "para": "",
+      "testes": [
+        "tests.test_catraca_renomear_teste.RenomearTeste.test_apagado_com_outro_sem_relacao_criado_barra",
+        "tests.test_catraca_renomear_teste.RenomearTeste.test_renomeado_e_esvaziado_barra"
+      ]
+    },
+    {
+      "id": "CRT2",
+      "guarda": "a perda (classe pulada) recusa mesmo com o corpo igual",
+      "arquivo": "tests/catraca.py",
+      "de": "not afrouxamentos(antes, depois) and _sem_o_nome(antes) == _sem_o_nome(depois)",
+      "para": "_sem_o_nome(antes) == _sem_o_nome(depois)",
+      "testes": [
+        "tests.test_catraca_renomear_teste.RenomearTeste.test_renomeado_e_pulado_barra"
+      ]
+    },
+    {
+      "id": "CRT3",
+      "guarda": "fundo demais para comparar segue apagado",
+      "arquivo": "tests/catraca.py",
+      "de": "    except RecursionError:  # fundo demais para comparar: segue apagado (falha fechada)\n        return False",
+      "para": "    except RecursionError:  # fundo demais para comparar: segue apagado (falha fechada)\n        return True",
+      "testes": [
+        "tests.test_catraca_renomear_teste.RenomearTeste.test_corpo_fundo_demais_para_comparar_barra"
+      ]
+    },
+    {
+      "id": "CRT4",
+      "guarda": "a classe entra na comparação",
+      "arquivo": "tests/catraca.py",
+      "de": "    return prefixo, ast.dump(type(fn)",
+      "para": "    return \"\", ast.dump(type(fn)",
+      "testes": [
+        "tests.test_catraca_renomear_teste.RenomearTeste.test_renomeado_e_movido_de_classe_ou_de_modulo_barra"
+      ]
+    },
+    {
+      "id": "CRT5",
+      "guarda": "só o nome sai da comparação",
+      "arquivo": "tests/catraca.py",
+      "de": "\"name\": \"\"}",
+      "para": "\"name\": fn.name}",
+      "testes": [
+        "tests.test_catraca_renomear_teste.RenomearTeste.test_so_renomeado_com_o_corpo_igual_passa"
+      ]
+    },
+    {
+      "id": "CRT6",
+      "guarda": "o par por asserções vem antes do par pelo corpo",
+      "arquivo": "tests/catraca.py",
+      "de": "                if gemeo is None:\n",
+      "para": "                if True:\n",
+      "testes": [
+        "tests.test_catraca.TestesAfrouxados.test_teste_renomeado_com_as_mesmas_assercoes_passa"
+      ]
+    },
+    {
+      "id": "CRT7",
+      "guarda": "sem par por asserções, procura o corpo igual",
+      "arquivo": "tests/catraca.py",
+      "de": "                if gemeo is None:\n",
+      "para": "                if False:\n",
+      "testes": [
+        "tests.test_catraca_renomear_teste.RenomearTeste.test_so_renomeado_com_o_corpo_igual_passa"
+      ]
+    },
+    {
+      "id": "CRT8",
+      "guarda": "o par pelo corpo é do mesmo módulo",
+      "arquivo": "tests/catraca.py",
+      "de": "if any(n is t for t in daqui) and so_renomeado(antes, n)",
+      "para": "if so_renomeado(antes, n)",
+      "testes": [
+        "tests.test_catraca_renomear_teste.RenomearTeste.test_renomeado_e_movido_de_classe_ou_de_modulo_barra"
+      ]
+    },
+    {
+      "id": "CRT9",
+      "guarda": "o par do mesmo módulo ainda precisa do corpo igual",
+      "arquivo": "tests/catraca.py",
+      "de": "if any(n is t for t in daqui) and so_renomeado(antes, n)",
+      "para": "if any(n is t for t in daqui)",
+      "testes": [
+        "tests.test_catraca_renomear_teste.RenomearTeste.test_apagado_com_outro_sem_relacao_criado_barra"
+      ]
+    }
+  ]
+}

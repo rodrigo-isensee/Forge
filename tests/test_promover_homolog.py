@@ -35,6 +35,11 @@ esac
 exit 64
 '''
 
+REPOSITORIO = "https://github.com/rodrigo-isensee/Forge"  # o `repository` do plugin.json: a promoção não tem exceção de teste
+ORIGEM = "git@github.com:rodrigo-isensee/Forge"
+# o último argumento é `<programa> '<caminho>'`; `caso` troca o `$remoto` conforme o endereço pedido
+SSH_FALSO = '#!/bin/sh\nremoto="{remoto}"\n{caso}\nfor ultimo; do :; done\nexec ${{ultimo%% *}} "$remoto"\n'
+
 PARECER = "---\ntipo: review\ncontrato: 1\npedido: {p}\nbranch: melhoria/{p}\ncommit: abc\nparecer: {v}\nrevisor: x\ndata: 2026-10-22\n---\n# R\n"
 QA = ("---\ntipo: qa\ncontrato: 1\npedido: {p}\nbranch: melhoria/{p}\ncommit: {c}\nparecer: aprovado\nescopo: completo\n"
       "bugs_criticos: 0\nbugs_altos: 0\nbugs_medios: 0\nbugs_baixos: 0\ndata: 2026-10-22\n---\n# Q\n")
@@ -83,7 +88,12 @@ class Promover(unittest.TestCase):
         self.registro.write_text("")
         (self.tmp / "gh").write_text(GH_FALSO, encoding="utf-8")
         (self.tmp / "gh").chmod(0o755)
-        (self.tmp / "gitconfig").write_text("[user]\n\tname = T\n\temail = t@exemplo.test\n", encoding="utf-8")
+        self.ssh = self.tmp / "ssh"  # o do usuário: serve o remoto local em qualquer endereço ssh
+        self.ssh.write_text(SSH_FALSO.format(caso="", remoto=self.tmp / "remoto.git"), encoding="utf-8")
+        self.ssh.chmod(0o755)
+        (self.tmp / "gitconfig").write_text(f"[user]\n\tname = T\n\temail = t@exemplo.test\n[core]\n\tsshCommand = {self.ssh}\n",
+                                            encoding="utf-8")
+        (self.tmp / ".gitconfig").symlink_to("gitconfig")  # o git() do forge-check não herda a GIT_CONFIG_GLOBAL
         env = {k: v for k, v in os.environ.items() if not k.startswith("GIT_") and k != "CLAUDE_PROJECT_DIR"}
         env.update(HOME=str(self.tmp), GIT_CONFIG_NOSYSTEM="1", GIT_CONFIG_GLOBAL=str(self.tmp / "gitconfig"),
                    FORGE_GH=str(self.tmp / "gh"), FORGE_PROMOVER_TESTE="1", REGISTRO=str(self.registro),
@@ -93,6 +103,7 @@ class Promover(unittest.TestCase):
         self.git("init", "-q", "--bare", str(self.remoto), cwd=self.tmp)
         remoto_sem_manutencao(self.remoto)
         self.git("clone", "-q", str(self.remoto), str(self.proj), cwd=self.tmp)
+        self.git("remote", "set-url", "origin", ORIGEM)
         self.escrever(".claude-plugin/plugin.json", json.dumps({"name": "forge", "version": "0.1.0"}))
         self.escrever("CHANGELOG.md", CHANGELOG.format(np="", v="0.1.0"))
         self.git("add", ".")
@@ -387,6 +398,33 @@ class Pareceres(Promover):
         self.pronta(docs__reviews___modelo_md=PARECER.format(p="m", v="reprovado"))
         r = self.roda("--dry-run")
         self.assertEqual(r.returncode, 0, r.stdout + r.stderr)
+
+    def test_aprovado_com_cabecalho_malformado_para(self):
+        """v052 E900.913: o `aprovado` só conta com o cabeçalho sem erro pelo critério do forge-check."""
+        bom = PARECER.format(p="x", v="aprovado")
+        casos = {
+            "separador no campo": trocar(bom, "parecer: aprovado", "parecer: reprovado\rparecer: aprovado"),
+            "separador na primeira linha": "---\rparecer: aprovado\n---\n# R\n",
+            "repetida": trocar(bom, "parecer: aprovado", "parecer: reprovado\nparecer: aprovado"),
+            "indentada": trocar(bom, "parecer: aprovado", " parecer: aprovado"),
+        }
+        self.pronta()
+        for nome, texto in casos.items():
+            with self.subTest(nome):
+                self.avancar(docs__reviews__x_md=texto)
+                r = self.roda("--dry-run")
+                self.assertEqual(r.returncode, 1, r.stdout + r.stderr)
+                self.assertIn("docs/reviews/x.md: cabeçalho malformado", r.stderr)
+
+    def test_aprovado_com_crlf_ou_linha_em_branco_no_cabecalho_passa(self):
+        """v052 E900.913: as formas que o forge-check aceita seguem aprovadas."""
+        bom = PARECER.format(p="x", v="aprovado")
+        self.pronta()
+        for nome, texto in {"crlf": trocar(bom, "\n", "\r\n"), "branco": trocar(bom, "parecer:", "\nparecer:")}.items():
+            with self.subTest(nome):
+                self.avancar(docs__reviews__x_md=texto)
+                r = self.roda("--dry-run")
+                self.assertEqual(r.returncode, 0, r.stdout + r.stderr)
 
     def test_parecer_reprovado_regravado_como_aprovado_vale_o_da_ref(self):
         self.pronta()
@@ -993,21 +1031,13 @@ class RefsPeloNomeInteiro(Promover):
 
     def test_git_do_script_sem_o_aviso_de_descontinuado_no_stderr(self):
         self.pronta()
-        spec = importlib.util.spec_from_file_location("promover_homolog", SCRIPT)
-        modulo = importlib.util.module_from_spec(spec)
-        spec.loader.exec_module(modulo)
-        antes = os.getcwd()
-        self.addCleanup(os.chdir, antes)
-        os.chdir(self.proj)
-        with mock.patch.dict(os.environ, self.env, clear=True):
-            r = modulo.git("rev-list", "--count", "HEAD")
-        os.chdir(antes)
-        self.assertEqual(r.stderr, "")
+        r = self.roda("--dry-run")  # o stderr do processo: o do git não chega a quem roda
+        self.assertEqual((r.returncode, r.stderr), (0, ""))
 
     def test_fetch_segue_com_a_configuracao_do_ambiente(self):
         self.pronta()
         self.git("remote", "set-url", "origin", "apelido:forge")
-        r = self.roda(env={"GIT_CONFIG_COUNT": "1", "GIT_CONFIG_KEY_0": f"url.{self.remoto}.insteadOf",
+        r = self.roda(env={"GIT_CONFIG_COUNT": "1", "GIT_CONFIG_KEY_0": f"url.{ORIGEM}.insteadOf",
                            "GIT_CONFIG_VALUE_0": "apelido:forge"})
         self.assertIn("[1] refs conferidas", r.stdout, r.stderr)
 
@@ -1134,6 +1164,7 @@ class LeitoresConcordam(unittest.TestCase):
             "repetida": trocar(ANTIGO, "contrato: 0", "contrato: 1\ncontrato: 0"), "digito": trocar(ANTIGO, "pedido", "1pedido"),
             "lista sem ]": trocar(ANTIGO, "pedido: velho", "pedido: [a, b"), "lista sem [": trocar(ANTIGO, "pedido: velho", "pedido: a]"),
             "sem fechamento": "---\ntipo: review\ncontrato: 0\n# corpo\n",
+            "separador na primeira linha": "---\rcontrato: 0\n---\n", "sem abertura": "contrato: 0\n---\n",
         }
         for nome, texto in casos.items():
             with self.subTest(nome):

@@ -1,0 +1,134 @@
+{
+  "pedido": "v052-fechar-ensaio-mostra-2",
+  "executor": "unittest",
+  "mutantes": [
+    {
+      "id": "EM-M17",
+      "guarda": "a worktree que o forge-copia --seco solta sai como sairia",
+      "arquivo": "bin/forge-fechar",
+      "de": "      if [ \"$seco$copia_rc\" = 10 ] && [ -d \"$arvore\" ]; then",
+      "para": "      if false; then",
+      "testes": ["tests.test_fechar_ensaio_mostra.LimparMostra.test_worktree_limpa_do_item_sairia"]
+    },
+    {
+      "id": "EM-M18",
+      "guarda": "o registro sem pasta fica pendente no ensaio como na rodada real",
+      "arquivo": "bin/forge-fechar",
+      "de": "[ \"$seco$copia_rc\" = 10 ] && [ -d \"$arvore\" ]; then",
+      "para": "[ \"$seco$copia_rc\" = 10 ]; then",
+      "testes": ["tests.test_fechar_ensaio_mostra.LimparMostra.test_worktree_com_a_pasta_ja_apagada_fica_como_na_rodada_real"]
+    },
+    {
+      "id": "EM-M19",
+      "guarda": "o ensaio não diz que os metadados da worktree sobraram",
+      "arquivo": "bin/forge-fechar",
+      "de": "if [ \"$arv_st\" = ok ] && [ \"$seco\" = 0 ] && [ -n",
+      "para": "if [ \"$arv_st\" = ok ] && [ -n",
+      "testes": ["tests.test_fechar_ensaio_mostra.LimparMostra.test_worktree_limpa_do_item_sairia"]
+    },
+    {
+      "id": "EM-M20",
+      "guarda": "a worktree do item que fica sai com o motivo dela",
+      "arquivo": "bin/forge-fechar",
+      "de": "      diz fica \"$arvore\" \"worktree de $ref; o motivo está no aviso\"\n",
+      "para": "",
+      "testes": ["tests.test_fechar_ensaio_mostra.LimparMostra.test_worktree_suja_do_item_fica"]
+    },
+    {
+      "id": "EM-M21",
+      "guarda": "o ensaio não apaga a branch local",
+      "arquivo": "bin/forge-fechar",
+      "de": "    elif [ \"$seco\" = 1 ]; then echo \"sairia: a branch local $ref\"",
+      "para": "    elif false; then echo \"sairia: a branch local $ref\"",
+      "testes": ["tests.test_fechar_ensaio_mostra.LimparMostra.test_faxina_que_nao_alcanca_outra_branch_diz"]
+    },
+    {
+      "id": "EM-M22",
+      "guarda": "o ensaio não apaga a branch remota",
+      "arquivo": "bin/forge-fechar",
+      "de": "    elif [ \"$seco\" = 1 ]; then echo \"sairia: a branch remota $ref\"",
+      "para": "    elif false; then echo \"sairia: a branch remota $ref\"",
+      "testes": ["tests.test_fechar_ensaio_mostra.LimparMostra.test_faxina_que_nao_alcanca_outra_branch_diz"]
+    },
+    {
+      "id": "EM-M23",
+      "guarda": "o resumo da limpeza diz que é ensaio",
+      "arquivo": "bin/forge-fechar",
+      "de": "  echo \"${no_ensaio}limpeza: remota=",
+      "para": "  echo \"limpeza: remota=",
+      "testes": ["tests.test_fechar_ensaio_mostra.LimparMostra.test_lista_as_copias_e_avisa_da_faxina_em_outras_branches"]
+    },
+    {
+      "id": "EM-M24",
+      "guarda": "sem merge, o ensaio também passa --seco ao forge-copia",
+      "arquivo": "bin/forge-fechar",
+      "de": "limpar \"$d\" --base \"$base\" \"${so_ver[@]}\"; then",
+      "para": "limpar \"$d\" --base \"$base\"; then",
+      "testes": ["tests.test_fechar_ensaio_mostra.LimparMostra.test_pr_fechado_sem_merge_lista_pelo_forge_copia"]
+    },
+    {
+      "id": "EM-M25",
+      "guarda": "sem merge, a cópia que sairia sai na lista",
+      "arquivo": "bin/forge-fechar",
+      "de": "apagadas=$((apagadas + 1)); diz sairia \"$d\" \"cópia de $ref, sem merge\"; continue",
+      "para": "apagadas=$((apagadas + 1)); continue",
+      "testes": ["tests.test_fechar_ensaio_mostra.LimparMostra.test_pr_fechado_sem_merge_lista_pelo_forge_copia"]
+    },
+    {
+      "id": "EM-M26",
+      "guarda": "sem merge, a cópia que fica sai na lista",
+      "arquivo": "bin/forge-fechar",
+      "de": "    diz fica \"$d\" \"o motivo do forge-copia está acima\"\n",
+      "para": "",
+      "testes": ["tests.test_fechar_ensaio_mostra.LimparMostra.test_pr_fechado_sem_merge_lista_pelo_forge_copia"]
+    },
+    {
+      "id": "EM-M27",
+      "guarda": "sem merge, o resumo diz que é ensaio",
+      "arquivo": "bin/forge-fechar",
+      "de": "  echo \"${no_ensaio}limpeza: sem merge",
+      "para": "  echo \"limpeza: sem merge",
+      "testes": ["tests.test_fechar_ensaio_mostra.LimparMostra.test_pr_fechado_sem_merge_lista_pelo_forge_copia"]
+    },
+    {
+      "id": "EM-M28",
+      "guarda": "o ensaio com pendência sai com 0, e a rodada real com 3",
+      "arquivo": "bin/forge-fechar",
+      "de": "\"$pend\"; [ \"$seco\" = 1 ] || exit 3; }",
+      "para": "\"$pend\"; exit 3; }",
+      "testes": ["tests.test_fechar_ensaio_mostra.LimparMostra.test_pr_fechado_sem_merge_lista_pelo_forge_copia"]
+    },
+    {
+      "id": "EM-M29",
+      "guarda": "a rodada real com pendência segue saindo com 3",
+      "arquivo": "bin/forge-fechar",
+      "de": "\"$pend\"; [ \"$seco\" = 1 ] || exit 3; }",
+      "para": "\"$pend\"; }",
+      "testes": ["tests.test_fechar_ensaio_mostra.LimparMostra.test_pr_fechado_sem_merge_lista_pelo_forge_copia"]
+    },
+    {
+      "id": "EM-M30",
+      "guarda": "a lista de PRs que não se lê para o --limpar",
+      "arquivo": "bin/forge-fechar",
+      "de": "  lista=\"$(ler_prs)\" || die \"parou no --limpar",
+      "para": "  lista=\"$(ler_prs)\" || true \"parou no --limpar",
+      "testes": ["tests.test_fechar_ensaio_mostra.LimparMostra.test_sem_prova_do_merge_o_ensaio_para_como_a_rodada_real"]
+    },
+    {
+      "id": "EM-M31",
+      "guarda": "com PR aberto e sem merge, o --limpar para",
+      "arquivo": "bin/forge-fechar",
+      "de": "END {exit f}' || die \"parou no --limpar",
+      "para": "END {exit f}' || true \"parou no --limpar",
+      "testes": ["tests.test_fechar_ensaio_mostra.LimparMostra.test_sem_prova_do_merge_o_ensaio_para_como_a_rodada_real"]
+    },
+    {
+      "id": "EM-M32",
+      "guarda": "sem PR e sem prova de fim, o --limpar para",
+      "arquivo": "bin/forge-fechar",
+      "de": "    fim_sem_merge || die \"parou no --limpar",
+      "para": "    fim_sem_merge || true \"parou no --limpar",
+      "testes": ["tests.test_fechar_ensaio_mostra.LimparMostra.test_sem_prova_do_merge_o_ensaio_para_como_a_rodada_real"]
+    }
+  ]
+}

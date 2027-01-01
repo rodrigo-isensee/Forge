@@ -535,9 +535,9 @@ class Clone(Base):
         self.assertClonaSemBase("se cruzam", origem=URL)
 
     def escreve_o_estado(self, pode):
-        """O os.access da pasta de estado, de objetos/ e da base como o sandbox o dá (bind somente leitura: falso); o resto, real."""
-        real, casa = os.access, {str(self.estado / "forge"), str(self.base.parent), str(self.base)}
-        return mock.patch.object(MOD.os, "access", lambda p, modo, *a, **kw: pode if str(p) in casa else real(p, modo, *a, **kw))
+        """O os.access da pasta de estado e de tudo abaixo dela como o sandbox o dá (bind somente leitura: falso); o resto, real."""
+        real, casa = os.access, self.estado / "forge"
+        return mock.patch.object(MOD.os, "access", lambda p, modo, *a, **kw: pode if Path(p).is_relative_to(casa) else real(p, modo, *a, **kw))
 
     def test_dentro_do_sandbox_a_base_que_ele_escreve_nao_vale_de_fora_do_repositorio_nem_de_outra_copia(self):
         """S3 e S4 da segurança (PR 1488, A3): o allowWrite do settings.local.json do principal cobre a pasta de estado, e o clone

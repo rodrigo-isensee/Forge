@@ -1,0 +1,36 @@
+{
+  "pedido": "v052-autor-nao-espera-ci",
+  "executor": "unittest",
+  "mutantes": [
+    {
+      "id": "NE-M1",
+      "guarda": "ESPERAR-ESTADO-ESPERA corte 1 (E900.1222): a prova dos checks aceita a pendência do CI em curso",
+      "arquivo": "bin/forge-check",
+      "de": "os outros ficam com o CI do PR{PENDENTE_DO_CI}\")",
+      "para": "os outros ficam com o CI do PR\")",
+      "testes": [
+        "tests.test_brief_prova_possivel.AutorNaoEsperaOCi"
+      ]
+    },
+    {
+      "id": "NE-M2",
+      "guarda": "ESPERAR-ESTADO-ESPERA corte 1 (E900.1222): a prova da entrega aceita a pendência do CI em curso",
+      "arquivo": "bin/forge-check",
+      "de": "            f\"{PENDENTE_DO_CI}\")",
+      "para": "            \"\")",
+      "testes": [
+        "tests.test_brief_prova_possivel.AutorNaoEsperaOCi"
+      ]
+    },
+    {
+      "id": "NE-M3",
+      "guarda": "ESPERAR-ESTADO-ESPERA corte 1 (E900.1222): o texto diz que a conferência e o merge seguem exigindo o CI verde",
+      "arquivo": "bin/forge-check",
+      "de": "o vermelho volta a você; conferência e merge exigem o CI verde\")",
+      "para": "o vermelho volta a você\")",
+      "testes": [
+        "tests.test_brief_prova_possivel.AutorNaoEsperaOCi"
+      ]
+    }
+  ]
+}

@@ -1,0 +1,86 @@
+{
+  "pedido": "v052-origin-com-e-sem-git",
+  "executor": "unittest",
+  "mutantes": [
+    {
+      "id": "M1",
+      "guarda": "o .git do fim nao conta",
+      "arquivo": "hooks/conformidade.py",
+      "de": "(origin_do_disco(c) or \"\").removesuffix(\".git\") for c in",
+      "para": "(origin_do_disco(c) or \"\") for c in",
+      "testes": [
+        "tests.test_origin_com_e_sem_git.OriginComESemGit.test_com_e_sem_git_registram_nas_duas_ordens"
+      ]
+    },
+    {
+      "id": "M2",
+      "guarda": "so um .git, e com o ponto",
+      "arquivo": "hooks/conformidade.py",
+      "de": "(origin_do_disco(c) or \"\").removesuffix(\".git\") for c in",
+      "para": "(origin_do_disco(c) or \"\").rstrip(\".git\") for c in",
+      "testes": [
+        "tests.test_origin_com_e_sem_git.OriginComESemGit.test_qualquer_outra_diferenca_segue_recusada"
+      ]
+    },
+    {
+      "id": "M3",
+      "guarda": "a barra do fim conta",
+      "arquivo": "hooks/conformidade.py",
+      "de": "(origin_do_disco(c) or \"\").removesuffix(\".git\") for c in",
+      "para": "(origin_do_disco(c) or \"\").removesuffix(\"/\").removesuffix(\".git\") for c in",
+      "testes": [
+        "tests.test_origin_com_e_sem_git.OriginComESemGit.test_qualquer_outra_diferenca_segue_recusada"
+      ]
+    },
+    {
+      "id": "M4",
+      "guarda": "a caixa conta",
+      "arquivo": "hooks/conformidade.py",
+      "de": "(origin_do_disco(c) or \"\").removesuffix(\".git\") for c in",
+      "para": "(origin_do_disco(c) or \"\").lower().removesuffix(\".git\") for c in",
+      "testes": [
+        "tests.test_origin_com_e_sem_git.OriginComESemGit.test_qualquer_outra_diferenca_segue_recusada"
+      ]
+    },
+    {
+      "id": "M5",
+      "guarda": "a comparacao dos enderecos",
+      "arquivo": "hooks/conformidade.py",
+      "de": "    return bool(meu) and meu == da_sessao",
+      "para": "    return bool(meu)",
+      "testes": [
+        "tests.test_origin_com_e_sem_git.OriginComESemGit.test_qualquer_outra_diferenca_segue_recusada"
+      ]
+    },
+    {
+      "id": "M6",
+      "guarda": "endereco vazio, ou vazio sem o .git, nao casa",
+      "arquivo": "hooks/conformidade.py",
+      "de": "    return bool(meu) and meu == da_sessao",
+      "para": "    return meu == da_sessao",
+      "testes": [
+        "tests.test_origin_com_e_sem_git.OriginComESemGit.test_endereco_vazio_dos_dois_lados_nao_grava"
+      ]
+    },
+    {
+      "id": "M7",
+      "guarda": "o endereco lido do disco decide",
+      "arquivo": "hooks/conformidade.py",
+      "de": "(origin_do_disco(c) or \"\").removesuffix(\".git\") for c in",
+      "para": "(None or \"\").removesuffix(\".git\") for c in",
+      "testes": [
+        "tests.test_origin_com_e_sem_git.OriginComESemGit.test_com_e_sem_git_registram_nas_duas_ordens"
+      ]
+    },
+    {
+      "id": "M8",
+      "guarda": "sem origin, recusa sem erro interno",
+      "arquivo": "hooks/conformidade.py",
+      "de": "(origin_do_disco(c) or \"\").removesuffix(\".git\") for c in",
+      "para": "(origin_do_disco(c) or None).removesuffix(\".git\") for c in",
+      "testes": [
+        "tests.test_origin_com_e_sem_git.OriginComESemGit.test_sem_origin_recusa_sem_erro_interno"
+      ]
+    }
+  ]
+}

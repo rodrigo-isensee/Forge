@@ -1,11 +1,8 @@
 """BRIEF-PQ-SEM-VARIAVEL-NEM-RC (v052 E900.853): as provas do `brief gerar`, no Forge e fora dele, trazem o comando como o agente o roda:
-nenhum `$` (variável, `$?`, `$(...)`) nem crase dentro dele, as refs dos afetados por extenso, e a conformidade aceita cada um. A
+nenhum `$` (variável, `$?`, `$(...)`) nem crase dentro dele, e a conformidade aceita cada um. A
 descrição do PR é provada pelo `pronto --so-corpo`, que lê o corpo do arquivo. Sem rede."""
 import concurrent.futures
-import os
 import re
-import shlex
-import subprocess
 import sys
 import unittest
 from pathlib import Path
@@ -16,7 +13,6 @@ import test_forge_pronto as fp  # noqa: E402  (os módulos, não as classes: os 
 import test_pq_entrega_do_head as pq  # noqa: E402
 import test_pq_sem_variavel_skills as hook  # noqa: E402
 import test_pre_envio_brief as base  # noqa: E402
-from ambiente_git import sem_manutencao  # noqa: E402
 from guarda_git import setUpModule, tearDownModule  # noqa: E402,F401
 
 COBRE = ("bin/forge-check",)
@@ -49,11 +45,6 @@ def literal(comando):
 class ProvasLiterais(unittest.TestCase):
     setUp, gerar = base.Gerar.setUp, base.Gerar.gerar
 
-    def git(self, *args):
-        env = sem_manutencao({"PATH": os.environ["PATH"], "HOME": str(self.tmp), "GIT_CONFIG_NOSYSTEM": "1"})
-        return subprocess.run(["git", "-c", "user.name=t", "-c", "user.email=t@example.invalid", *args], cwd=self.tmp, check=True,
-                              capture_output=True, text=True, env=env, timeout=60).stdout
-
     def test_nenhuma_prova_traz_variavel_nem_crase_e_o_hook_aceita(self):
         achados = {}
         for forge in (True, False):
@@ -72,23 +63,11 @@ class ProvasLiterais(unittest.TestCase):
         codigo, erro = hook.decidir("brief", hook.AMBIENTES["projeto"], "{ .githooks/pre-push; } > /tmp/forge-tmp/p.log 2>&1")
         self.assertEqual(codigo, 2, erro)
 
-    def test_os_afetados_trazem_a_linha_pronta(self):
-        linha = next(li for li in provas(self.gerar("codigo", "E1.1")) if "afetados" in li)
-        comando = CRASE.search(linha).group(1)
-        refs, prova = comando.split(" | ")
-        self.assertEqual(prova, "FORGE_PREPUSH_SUITE=afetados .githooks/pre-push")
-        programa, *args = shlex.split(refs)
-        self.assertEqual(programa, "git")
-        self.git("init", "-q", "-b", "melhoria/x")
-        self.git("commit", "-q", "--allow-empty", "-m", "c")
-        self.git("branch", "melhoria/x-2")  # a vizinha de mesmo prefixo não entra
-        head = self.git("rev-parse", "HEAD").strip()
-        self.assertEqual(self.git(*args), f"refs/heads/melhoria/x {head} refs/heads/melhoria/x {'0' * 40}\n")  # a linha que o git passa
-
     def test_branch_fora_da_forma_fica_com_o_marcador(self):
         with mock.patch.object(fc, "e_o_forge", return_value=True):
             linhas = fc.pqs_de_pre_envio(self.tmp, "codigo", "bin/forge-x", "x;rm -rf ~")
-        self.assertIn("' refs/heads/<branch> | ", linhas[2])
+        self.assertEqual(len(linhas), 1)
+        self.assertIn("--corpo <corpo do PR>`", linhas[0])
         self.assertNotIn("rm -rf", "".join(linhas))
 
     def test_todo_brief_diz_como_gravar_o_codigo_de_saida(self):

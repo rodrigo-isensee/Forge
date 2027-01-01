@@ -57,8 +57,8 @@
       "id": "CF14",
       "guarda": "E1.140: sem módulo nem nome no commit, o teste está fora",
       "arquivo": "bin/forge-mutante",
-      "de": "            return True\n    return False\n\n\ndef provar(",
-      "para": "            return True\n    return True\n\n\ndef provar(",
+      "de": "            return True\n    return False\n\n\ndef recusa_do_controle(",
+      "para": "            return True\n    return True\n\n\ndef recusa_do_controle(",
       "testes": [
         "tests.test_forge_mutante.Execucao.test_controle_vermelho_por_teste_fora_do_commit_diz_qual_teste_falta_commitar"
       ]

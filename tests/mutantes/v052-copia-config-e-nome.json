@@ -1,0 +1,117 @@
+{
+  "pedido": "v052-copia-config-e-nome",
+  "executor": "unittest",
+  "mutantes": [
+    {
+      "id": "CN1",
+      "guarda": "a config do principal que não se lê não é confiável",
+      "arquivo": "bin/forge-copia",
+      "de": "return rc == 0 and not any(c.startswith((\"include.\"",
+      "para": "return not any(c.startswith((\"include.\"",
+      "testes": [
+        "tests.test_forge_copia_varrer.Apagar.test_worktreeconfig_vale_como_o_git_le"
+      ]
+    },
+    {
+      "id": "CN2",
+      "guarda": "o valor que o git não entende não é confiável",
+      "arquivo": "bin/forge-copia",
+      "de": "    if rc_wt not in (0, 1) or \"true\" in vale:",
+      "para": "    if \"true\" in vale:",
+      "testes": [
+        "tests.test_forge_copia_varrer.Apagar.test_worktreeconfig_vale_como_o_git_le"
+      ]
+    },
+    {
+      "id": "CN3",
+      "guarda": "o worktreeConfig verdadeiro para o git tira a confiança",
+      "arquivo": "bin/forge-copia",
+      "de": "    if rc_wt not in (0, 1) or \"true\" in vale:",
+      "para": "    if rc_wt not in (0, 1):",
+      "testes": [
+        "tests.test_forge_copia_varrer.Apagar.test_worktreeconfig_vale_como_o_git_le",
+        "tests.test_forge_copia_varrer.Apagar.test_principal_com_worktreeconfig_yes_nao_remove_worktree"
+      ]
+    },
+    {
+      "id": "CN4",
+      "guarda": "o include e o includeIf tiram a confiança",
+      "arquivo": "bin/forge-copia",
+      "de": "return rc == 0 and not any(c.startswith((\"include.\", \"includeif.\")) for c in saida.lower().splitlines())",
+      "para": "return rc == 0",
+      "testes": [
+        "tests.test_forge_copia_varrer.Apagar.test_worktreeconfig_vale_como_o_git_le"
+      ]
+    },
+    {
+      "id": "CN5",
+      "guarda": "quem diz se o valor é verdadeiro é o git",
+      "arquivo": "bin/forge-copia",
+      "de": "\"--type=bool\", \"--get-all\"",
+      "para": "\"--get-all\"",
+      "testes": [
+        "tests.test_forge_copia_varrer.Apagar.test_worktreeconfig_vale_como_o_git_le"
+      ]
+    },
+    {
+      "id": "CN6",
+      "guarda": "a recusa sai numa linha só",
+      "arquivo": "bin/forge-copia",
+      "de": "{motivo.translate(CONTROLES)}{lista}",
+      "para": "{motivo}{lista}",
+      "testes": [
+        "tests.test_forge_copia_varrer.Apagar.test_nome_da_pasta_nao_forja_linha_na_recusa"
+      ]
+    },
+    {
+      "id": "CN7",
+      "guarda": "a falha ao apagar sai numa linha só",
+      "arquivo": "bin/forge-copia",
+      "de": "{real}: {e}\".translate(CONTROLES)",
+      "para": "{real}: {e}\"",
+      "testes": [
+        "tests.test_forge_copia_varrer.Apagar.test_nome_da_pasta_nao_forja_linha_no_limpar"
+      ]
+    },
+    {
+      "id": "CN8",
+      "guarda": "o motivo de a cópia ficar no limpar sai numa linha só",
+      "arquivo": "bin/forge-copia",
+      "de": "fica: {fica}\".translate(CONTROLES)",
+      "para": "fica: {fica}\"",
+      "testes": [
+        "tests.test_forge_copia_varrer.Apagar.test_nome_da_pasta_nao_forja_linha_no_limpar"
+      ]
+    },
+    {
+      "id": "CN9",
+      "guarda": "o aviso de cópia apagada sai numa linha só",
+      "arquivo": "bin/forge-copia",
+      "de": "{de}; limpa e com tudo na origem)\".translate(CONTROLES)",
+      "para": "{de}; limpa e com tudo na origem)\"",
+      "testes": [
+        "tests.test_forge_copia_varrer.Apagar.test_nome_da_pasta_nao_forja_linha_no_limpar"
+      ]
+    },
+    {
+      "id": "CN10",
+      "guarda": "cada entrada do varrer sai numa linha só",
+      "arquivo": "bin/forge-copia",
+      "de": "{nome!r}: {motivo}\".translate(CONTROLES)",
+      "para": "{nome!r}: {motivo}\"",
+      "testes": [
+        "tests.test_forge_copia_varrer.Apagar.test_nome_da_pasta_nao_forja_linha_na_recusa"
+      ]
+    },
+    {
+      "id": "CN11",
+      "guarda": "separador de linha e troca de direção também são escapados",
+      "arquivo": "bin/forge-copia",
+      "de": "*range(127, 160), *range(0x2028, 0x202F), *range(0x2066, 0x206A))}",
+      "para": "*range(127, 160))}",
+      "testes": [
+        "tests.test_forge_copia_varrer.Apagar.test_nome_da_pasta_nao_forja_linha_na_recusa"
+      ]
+    }
+  ]
+}
