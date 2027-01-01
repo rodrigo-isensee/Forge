@@ -1873,11 +1873,14 @@ PEDIDO_DE_EXEMPLO = "pedido"  # o nome que o `forge_check_grava` usa no lugar do
 
 def outro_pedido_citado(linha):
     """I-227 (v052 E900.1681): o id do `--pedido` da `linha`, se ela é só um `forge-check anotar` ou `entrega`, com um id nu que
-    não é o do exemplo (também em maiúscula). Qualquer outra forma (lançador, caminho, `--raiz`, opção repetida) dá None: o
-    destino não está provado."""
+    não é o do exemplo (também em maiúscula). A 1.ª palavra tem de ser o próprio `forge-check`, pelo nome ou pelo caminho, e a
+    2.ª, o subcomando: noutro programa, o `--pedido` da linha não diz onde se grava. Qualquer outra forma (variável ou lançador
+    antes, caminho no id, `--raiz`, opção repetida) dá None: o destino não está provado."""
     if not re.fullmatch(COMANDO_SOZINHO, linha):
         return None
-    args = shlex.split(linha)[1:]  # com o subcomando logo depois do programa, não há lançador nem variável antes dele
+    programa, *args = shlex.split(linha)
+    if nome_do_caminho(programa) != "forge-check":
+        return None
     citas = [i for i, a in enumerate(args) if prefixo_de(a.split("=", 1)[0], "--pedido")]
     if args[:1] not in (["anotar"], ["entrega"]) or len(citas) != 1:
         return None

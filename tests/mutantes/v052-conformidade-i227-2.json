@@ -21,6 +21,16 @@
       "testes": [
         "tests.test_conformidade_i227.OutroPedido.test_exemplo_que_e_link_para_o_outro_pedido_recusa"
       ]
+    },
+    {
+      "id": "IP19",
+      "guarda": "só o forge-check prova o destino",
+      "arquivo": "hooks/conformidade.py",
+      "de": "    if nome_do_caminho(programa) != \"forge-check\":",
+      "para": "    if False:",
+      "testes": [
+        "tests.test_conformidade_i227.OutroPedido.test_so_o_forge_check_prova_o_destino"
+      ]
     }
   ]
 }

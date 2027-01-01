@@ -13,7 +13,8 @@ import unittest
 from pathlib import Path
 
 RAIZ = Path(__file__).resolve().parent.parent
-sys.path[:0] = [str(RAIZ / "tests")]
+sys.path[:0] = [str(RAIZ / "hooks"), str(RAIZ / "tests")]
+import conformidade  # noqa: E402
 from ambiente_git import sem_manutencao  # noqa: E402
 
 COBRE = ("hooks/conformidade.py", "hooks/conformidade.json")
@@ -158,6 +159,19 @@ class OutroPedido(unittest.TestCase):
                      f"ls\n{certo}", f"{certo} $X", f'{certo} "$X"', f"{certo} {{--pedido,pedido}}", f"{certo} --pedid*",
                      f"{certo} > nota.txt", f"{certo} | cat", f"env {certo}", f"HOME=/x {certo}", f'bash -c "{certo}"',
                      f"echo pedido | xargs {certo} --pedido")
+
+    def test_so_o_forge_check_prova_o_destino(self):
+        """A mesma linha, só com o programa trocado: o destino fica provado no `forge-check` e em nenhum outro."""
+        restos = (f"anotar --pedido v1 {NOTA}", f"entrega --pedido v1 {ENTREGA}",
+                  "anotar --pedido v1 --literal 'texto interno --raiz x --pedido pedido'")
+        casos = [(programa, resto, "v1") for resto in restos
+                 for programa in ("forge-check", "bin/forge-check", "'forge-check'", '"/opt/forge/bin/forge-check"')]
+        casos += [(programa, resto, None) for resto in restos
+                  for programa in ("outro", "'outro'", '"outro"', "/usr/bin/outro", "'./bin/outro'", "forge-check-2", "forge",
+                                   "forge-check/outro", "X=1 forge-check", "env forge-check", "python3 bin/forge-check", "''")]
+        for programa, resto, esperado in casos:
+            with self.subTest(programa=programa, resto=resto):
+                self.assertEqual(conformidade.outro_pedido_citado(f"{programa} {resto}"), esperado)
 
     def test_os_outros_subcomandos_que_gravam_no_pedido_recusam(self):
         self.recusam("forge-check brief selar docs/briefs/v1-dev-1.md", "forge-check brief selar x.md --pedido v1",

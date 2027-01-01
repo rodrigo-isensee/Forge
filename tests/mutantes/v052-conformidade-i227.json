@@ -24,12 +24,12 @@
     },
     {
       "id": "IP3",
-      "guarda": "só o anotar e o entrega, sem lançador antes",
+      "guarda": "só o anotar e o entrega, logo depois do programa",
       "arquivo": "hooks/conformidade.py",
       "de": "    if args[:1] not in ([\"anotar\"], [\"entrega\"]) or len(citas) != 1:",
       "para": "    if len(citas) != 1:",
       "testes": [
-        "tests.test_conformidade_i227.OutroPedido.test_linha_que_nao_e_um_comando_sozinho_recusa"
+        "tests.test_conformidade_i227.OutroPedido.test_os_outros_subcomandos_que_gravam_no_pedido_recusam"
       ]
     },
     {
