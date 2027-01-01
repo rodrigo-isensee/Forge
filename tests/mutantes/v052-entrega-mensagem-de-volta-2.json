@@ -51,6 +51,16 @@
       "testes": [
         "tests.test_parecer_de_volta.Selo.test_local_atrasada_vale_o_parecer_do_servidor"
       ]
+    },
+    {
+      "id": "M23",
+      "guarda": "causa da entrega: a causa vem do frontmatter do parecer no head",
+      "arquivo": "bin/forge_parecer_de_volta.py",
+      "de": "fc.frontmatter_do_parecer(raiz, head, nome) or {}",
+      "para": "None or {}",
+      "testes": [
+        "tests.test_entrega_mensagem_de_volta.Causa.test_outra_branch"
+      ]
     }
   ]
 }
