@@ -96,9 +96,10 @@ class RodadaMaiorQueALeitura(unittest.TestCase):
         self.assertVolta(r, f"abra com a linha do contador: {LINHA}")
 
     def test_contador_de_antes_da_fala_do_dono_volta(self):
+        antigo = contador(SAIDA_DO_CONTADOR + "\nforge-contador: aviso")  # a saída real também cita o comando
         for nome, registros in {"dono antes da leitura": [dono(), ENCHE], "dono na leitura": [ENCHE, dono()]}.items():
             with self.subTest(nome):
-                self.assertVolta(self.rodar(FINAL, [*contador(SAIDA_DO_CONTADOR), *registros, texto(FINAL)]), RODE)
+                self.assertVolta(self.rodar(FINAL, [*antigo, *registros, texto(FINAL)]), RODE)
 
     def test_rodada_longa_sem_contador_volta(self):
         self.assertVolta(self.rodar(FINAL, [dono(), ENCHE, texto(FINAL)]), RODE)
