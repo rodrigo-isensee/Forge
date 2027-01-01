@@ -1,0 +1,61 @@
+"""FECHAR-DEFEITOS-TRIADOS, F5 a F7 (v052 E900.1573): o `bin/forge-fechar` para dizendo o passo certo, lê a configuração do git como o git
+a lê e busca os pareceres do pedido na pasta de `--raiz-pedidos`.
+
+Reaproveita os ambientes de `test_fechar` e vizinhos (repositório temporário, `gh`, `git` e `forge-check` falsos).
+"""
+import sys
+import unittest
+from pathlib import Path
+
+sys.path.insert(0, str(Path(__file__).resolve().parent))  # tests/ no caminho também no modo `tests.<módulo>`
+import test_fechar as base  # noqa: E402  (os módulos, não as classes: a classe seria coletada de novo aqui)
+
+COBRE = ("bin/forge-fechar",)
+
+
+class RecusaDoP2(base.AmbienteFechar, unittest.TestCase):
+    """F5: o P2 do --promover e o 1c do item usam a mesma conferência; cada recusa diz o seu passo e o que fazer nele."""
+    fechar = base.Fechar.fechar
+
+    def assert_parou_no_p2(self, r, trecho):
+        self.assertEqual(r.returncode, 1, r.stderr + r.stdout)
+        self.assertIn(f"parou no passo P2: {trecho}", r.stderr)
+        self.assertNotIn("passo 1c", r.stderr)
+        self.assertNotIn("antes de mesclar outra branch", r.stderr)
+        self.assertNotIn("[P3]", r.stdout)
+
+    def real(self, *extra, **env):
+        (self.proj / ".claude-plugin" / "plugin.json").write_text('{\n  "name": "forge",\n  "version": "0.9.0"\n}\n')
+        self.git("commit", "-q", "--allow-empty", "-am", "chore(release): 0.9.0")
+        self.git("push", "-q", "origin", "develop")
+        return self.fechar("release-0.9.0", "--promover", self.git("rev-parse", "HEAD"), *(extra or ("--espera", "0")), **env)
+
+    def promover(self, **env):
+        return self.real("--dry-run", **env)
+
+    def test_recusa_diz_p2_e_o_que_fazer_na_promocao(self):
+        for modo, rodar in (("real", self.real), ("ensaio", self.promover)):
+            with self.subTest(modo=modo):
+                r = rodar(PROMOVER_RC="1", PROMOVER_SAIDA="falta a retro da 0.9.0")
+                self.assert_parou_no_p2(r, "a árvore que entra na homolog não é promovível (rc 1")
+                self.assertIn("falta a retro da 0.9.0\n", r.stderr)
+                self.assertIn("\ncorrija na develop, por PR,", r.stderr)
+                self.assertEqual("--dry-run: conferido contra" in r.stderr, modo == "ensaio")
+
+    def test_script_ausente_diz_p2(self):
+        for modo, rodar in (("real", self.real), ("ensaio", self.promover)):
+            with self.subTest(modo=modo):
+                self.assert_parou_no_p2(rodar(FORGE_PROMOVER=str(self.tmp / "nao-existe.py")), "não achei")
+
+    def test_recusa_do_item_segue_no_1c_com_o_texto_dele(self):
+        for extra in ((), ("--dry-run",)):
+            with self.subTest(extra=extra):
+                r = self.fechar("p1", "--ref", "melhoria/x", *extra, PROMOVER_RC="1")
+                self.assertEqual(r.returncode, 1, r.stderr + r.stdout)
+                self.assertIn("parou no passo 1c: a árvore ", r.stderr)
+                self.assertIn("promova-a (scripts/promover-homolog.py) antes de mesclar outra branch (R-FLUXO)", r.stderr)
+                self.assertNotIn("P2", r.stderr)
+
+
+if __name__ == "__main__":
+    unittest.main()

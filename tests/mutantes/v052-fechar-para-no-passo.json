@@ -1,0 +1,38 @@
+{
+  "pedido": "v052-fechar-para-no-passo",
+  "executor": "unittest",
+  "mutantes": [
+    {
+      "id": "PP-M1",
+      "guarda": "F5: a recusa do promover-homolog diz o passo de quem conferiu",
+      "arquivo": "bin/forge-fechar",
+      "de": "[ \"$rc_1c\" = 0 ] || die \"parou no passo $3:",
+      "para": "[ \"$rc_1c\" = 0 ] || die \"parou no passo 1c:",
+      "testes": ["tests.test_fechar_para_no_passo.RecusaDoP2.test_recusa_diz_p2_e_o_que_fazer_na_promocao"]
+    },
+    {
+      "id": "PP-M2",
+      "guarda": "F5: o script ausente para no passo de quem conferiu",
+      "arquivo": "bin/forge-fechar",
+      "de": "[ -f \"$promover\" ] || die \"parou no passo $3:",
+      "para": "[ -f \"$promover\" ] || die \"parou no passo 1c:",
+      "testes": ["tests.test_fechar_para_no_passo.RecusaDoP2.test_script_ausente_diz_p2"]
+    },
+    {
+      "id": "PP-M3",
+      "guarda": "F5: o P2 real sai com o contexto da promoção",
+      "arquivo": "bin/forge-fechar",
+      "de": "promovivel \"$sha\" P2 \"$contexto_p2\"",
+      "para": "promovivel \"$sha\" P2 \"$contexto_1c\"",
+      "testes": ["tests.test_fechar_para_no_passo.RecusaDoP2.test_recusa_diz_p2_e_o_que_fazer_na_promocao"]
+    },
+    {
+      "id": "PP-M4",
+      "guarda": "F5: o 1c do item segue com o passo dele",
+      "arquivo": "bin/forge-fechar",
+      "de": "promovivel \"$sha_1c\" 1c \"$contexto_1c\"",
+      "para": "promovivel \"$sha_1c\" P2 \"$contexto_p2\"",
+      "testes": ["tests.test_fechar_para_no_passo.RecusaDoP2.test_recusa_do_item_segue_no_1c_com_o_texto_dele"]
+    }
+  ]
+}

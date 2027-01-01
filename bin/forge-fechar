@@ -2104,7 +2104,7 @@ conferir_base_no_merge() {
   echo "a $alvo andou durante os checks sem conflito com $ref; não trago a base (E8); sigo para o merge."
 }
 
-# promovivel <sha> (passo 1c, FF-1, SP4): a árvore do sha conferido passa no promover-homolog --conferir-ref (só leitura). Script ausente,
+# promovivel <sha> <passo> <contexto> (1c e P2, FF-1, SP4): a árvore do sha conferido passa no promover-homolog --conferir-ref (só leitura). Script ausente,
 # rc diferente de 0 e o 124 do prazo param (C-1); o recomeço do 2b roda o script de novo, e o 1c com ele, sobre o head novo (C-3).
 # FECHAR-SEM-HOMOLOG-LOCAL e FECHAR-HOMOLOG-FRESCA (v0478): o --conferir-ref lê a origin/homolog local, sem fetch; o 1c busca só essa ref
 # antes, sempre (a local velha recusava por versão antiga: 0.47.6 contra a 0.47.7 do servidor). Busca que falha só avisa: sem a ref, o
@@ -2118,17 +2118,20 @@ promovivel() {
       echo "aviso: sem origin/homolog neste clone e a busca falhou (git fetch origin homolog); o promover-homolog decide." >&2
     fi
   fi
-  conferir_1c "$1"
+  conferir_1c "$1" "" "$2" "$3"
 }
-# conferir_1c <sha> [nota] (FECHAR-DRY-RUN-1C, v0478): o promover-homolog --conferir-ref de verdade (só leitura, contra a origin/homolog
-# local, sem busca); script ausente, rc diferente de 0 e o 124 do prazo param, com a nota no fim da mensagem. O 1c real o chama depois da
-# busca (promovivel); o --dry-run, sem ela.
+# o que fazer na recusa (v052 E900.1573): no fechamento de um item (1c) e na promoção da marca (P2)
+contexto_1c="com release na develop ainda não promovida, promova-a (scripts/promover-homolog.py) antes de mesclar outra branch (R-FLUXO)"
+contexto_p2="corrija na develop, por PR, o que a saída acima aponta e promova o commit da marca já corrigido (R-FLUXO)"
+# conferir_1c <sha> <nota> <passo> <contexto> (FECHAR-DRY-RUN-1C, v0478): o promover-homolog --conferir-ref de verdade (só leitura, contra a
+# origin/homolog local, sem busca); script ausente, rc diferente de 0 e o 124 do prazo param no <passo>, com o <contexto> e a nota no fim da
+# mensagem. O 1c e o P2 reais o chamam depois da busca (promovivel); o --dry-run, sem ela.
 conferir_1c() {
   local saida_1c rc_1c=0
-  [ -f "$promover" ] || die "parou no passo 1c: não achei $promover (nada foi aberto nem mesclado)"
+  [ -f "$promover" ] || die "parou no passo $3: não achei $promover (nada foi aberto nem mesclado)"
   saida_1c="$(timeout 300 python3 -I -c "$RODAR_CONFERIDO" "$promover" "$blob_promover" --conferir-ref "$1" 2>&1)" || rc_1c=$?
-  [ "$rc_1c" = 0 ] || die "parou no passo 1c: ${arvore_1c:-a árvore que entra na $alvo} não é promovível (rc $rc_1c; nada foi aberto nem mesclado): $saida_1c
-com release na develop ainda não promovida, promova-a (scripts/promover-homolog.py) antes de mesclar outra branch (R-FLUXO)${2:-}"
+  [ "$rc_1c" = 0 ] || die "parou no passo $3: ${arvore_1c:-a árvore que entra na $alvo} não é promovível (rc $rc_1c; nada foi aberto nem mesclado): $saida_1c
+$4$2"
 }
 # merge_para_o_1c <sha> (FECHAR-1C-ANTES-DO-2B, v0478): define sha_1c, o sha que o 1c do fechamento confere, e arvore_1c, o texto dele. Com a
 # base fora do head e o merge-tree limpo, um commit solto (sem ref; pais: o head e a base local) com a árvore do merge, a que o 2b traria; assim
@@ -2422,7 +2425,7 @@ promover_marca() {
   buscar_pelos_prs "${falta[@]}"
   mapfile -t falta < <(printf '%s\n' "${falta[@]}" | sed '/^$/d' | faltam)
   buscar_de origin "${falta[@]}"
-  promovivel "$sha"
+  promovivel "$sha" P2 "$contexto_p2"
   passo P3 "CI do push na develop no commit da marca (a prova da develop, reaproveitada)"
   esperar_ci develop "$sha" "$espera_ci" "$dev"
   case "$ci_st" in
@@ -2807,7 +2810,7 @@ if [ "$seco" = 1 ] && [ -n "$promover_sha" ]; then
     || die "parou no passo P2 do --dry-run: sem a origin/homolog neste clone, o P2 não roda (o --dry-run não busca no servidor); rode $(comando_de_busca homolog) e repita (nada foi aberto nem mesclado)"
   alvo=homolog  # como no promover_marca: a mensagem da recusa fala da homolog
   conferir_1c "$promover_sha" "
---dry-run: conferido contra a origin/homolog local (${homolog_dry:0:12}), sem busca; se ela estiver velha, rode $(comando_de_busca homolog) e repita"
+--dry-run: conferido contra a origin/homolog local (${homolog_dry:0:12}), sem busca; se ela estiver velha, rode $(comando_de_busca homolog) e repita" P2 "$contexto_p2"
   echo "P2: promovível (contra a origin/homolog local ${homolog_dry:0:12}, sem busca)."
   # I-175 e I-281: o aviso do --dry-run da branch, sobre a leva que a catraca do PR de promoção mede (desde o merge-base com a homolog).
   avisar_controle "$homolog_dry" "$promover_sha" "a leva develop→homolog (${promover_sha:0:12})" \
@@ -2901,7 +2904,7 @@ if [ "$seco" = 1 ]; then
   merge_para_o_1c "$sha_dry"  # I-216: a mesma árvore do passo real (o merge com a base, se ela não está no head), não só o head
   echo "1c: confiro $arvore_1c."
   conferir_1c "$sha_1c" "
---dry-run: conferido contra a origin/homolog local (${homolog_dry:0:12}), sem busca; se ela estiver velha, rode $(comando_de_busca homolog) e repita"
+--dry-run: conferido contra a origin/homolog local (${homolog_dry:0:12}), sem busca; se ela estiver velha, rode $(comando_de_busca homolog) e repita" 1c "$contexto_1c"
   echo "1c: promovível (contra a origin/homolog local ${homolog_dry:0:12}, sem busca)."
   passo 2 "git ls-remote origin refs/heads/$ref (igual ao head local de $ref; ausente com o head já em $alvo, PR MERGED ou na base, segue sem pedir push)"
   ensaio_2b "$sha_dry" || exit 1  # FECHAR-DRYRUN-DIVERGE-DO-REAL: onde o 2b real para pelo rótulo, o ensaio para com a mesma frase
@@ -3213,7 +3216,7 @@ local_sha="$(head_atual || true)"
 passo "1c" "promovível: $promover --conferir-ref $sha_conferido (ou o merge dele com $base, se ela não está no head)"
 merge_para_o_1c "$sha_conferido"
 echo "1c: confiro $arvore_1c."
-promovivel "$sha_1c"
+promovivel "$sha_1c" 1c "$contexto_1c"
 
 passo 2 "head no servidor"
 local_sha="$(head_atual)" || die "parou no passo 2: a branch $ref não existe ou não foi lida (local ou, no modo só remota, no origin)"
