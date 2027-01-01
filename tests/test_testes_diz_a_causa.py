@@ -83,7 +83,7 @@ class ConvencaoNaoTiraQuemCita(ComPasta):  # T4, I2312-0776
                        "tests/test_comenta.py": "x = 1  # como o scripts/coisa-nova.py\n",
                        "tests/test_diz.py": "\"\"\"Testa o scripts/coisa-nova.py.\"\"\"\n"})
         self.assertEqual(self.plano("scripts/coisa-nova.py"),
-                         ("dirigido", ["test_cita", "test_coisa_nova", "test_diz", "test_forge", "test_monta", "test_testes_tocados"]))
+                         ("dirigido", ["test_cita", "test_coisa_nova", "test_diz", "test_forge", "test_testes_tocados"]))
 
     def test_modulo_do_bin_leva_quem_o_importa_pelo_nome(self):
         self.escrever({"tests/test_forge_novo.py": "x = 1\n", "tests/test_importa.py": "import forge_novo\n"})
