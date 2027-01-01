@@ -41,6 +41,16 @@
       "testes": [
         "tests.test_autoria_na_maquina.AutoriaNaMaquina.test_aprovado_com_byte_invalido_nao_publica"
       ]
+    },
+    {
+      "id": "ANM-M34",
+      "guarda": "E900.1694: o vigia da gravação antiga tem prazo",
+      "arquivo": "hooks/conformidade.py",
+      "de": "vigia_de_prazo(sem_maquina and PRAZO_DA_SESSAO_S,",
+      "para": "vigia_de_prazo(sem_maquina and None,",
+      "testes": [
+        "tests.test_autoria_na_maquina.AutoriaNaMaquina.test_as_duas_travas_presas_recusam_sem_esperar"
+      ]
     }
   ]
 }
