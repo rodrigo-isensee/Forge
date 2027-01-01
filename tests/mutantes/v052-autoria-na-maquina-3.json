@@ -76,10 +76,60 @@
       "id": "ANM-M23",
       "guarda": "E900.1694: o último registro do arquivo antigo com outro texto derruba o da máquina",
       "arquivo": "bin/forge-check",
-      "de": "    return [r for r in registros if antigos.get(str(r.get(\"caminho\")), novos[str(r.get(\"caminho\"))]) == novos[str(r.get(\"caminho\"))]]",
-      "para": "    return registros",
+      "de": "if antigos.get(str(r.get(\"caminho\")), novos[str(r.get(\"caminho\"))]) == novos[str(r.get(\"caminho\"))]]",
+      "para": "if True]",
       "testes": [
         "tests.test_autoria_na_maquina.AutoriaNaMaquina.test_falha_na_maquina_nao_traz_de_volta_o_aprovado"
+      ]
+    },
+    {
+      "id": "ANM-M25",
+      "guarda": "E900.1694: sem o arquivo antigo, o publicar não quebra",
+      "arquivo": "bin/forge-check",
+      "de": "(registros, do_antigo or []))",
+      "para": "(registros, do_antigo or None))",
+      "testes": [
+        "tests.test_autoria_na_maquina.AutoriaNaMaquina.test_arquivo_antigo_que_nao_se_le_recusa"
+      ]
+    },
+    {
+      "id": "ANM-M28",
+      "guarda": "E900.1694: os registros do arquivo antigo entram na conferência",
+      "arquivo": "bin/forge-check",
+      "de": "(registros, do_antigo or []))",
+      "para": "(registros, False or []))",
+      "testes": [
+        "tests.test_autoria_na_maquina.AutoriaNaMaquina.test_falha_na_maquina_nao_traz_de_volta_o_aprovado"
+      ]
+    },
+    {
+      "id": "ANM-M29",
+      "guarda": "E900.1694: o registro antigo do clone vai à pasta de controle dele",
+      "arquivo": "hooks/conformidade.py",
+      "de": "            if clone:\n                gravar_no_controle(",
+      "para": "            if False:\n                gravar_no_controle(",
+      "testes": [
+        "tests.test_autoria_na_maquina.AutoriaNaMaquina.test_o_hook_grava_nos_dois_registros_a_mesma_linha"
+      ]
+    },
+    {
+      "id": "ANM-M26",
+      "guarda": "E900.1694: o clone grava na base dele, não na da sessão",
+      "arquivo": "hooks/conformidade.py",
+      "de": "base_do_clone(raiz) if clone else hook.copia_principal()",
+      "para": "base_do_clone(raiz) if False else hook.copia_principal()",
+      "testes": [
+        "tests.test_autoria_na_maquina.AutoriaNaMaquina.test_cada_papel_publica_o_parecer_que_gravou"
+      ]
+    },
+    {
+      "id": "ANM-M27",
+      "guarda": "E900.1694: o registro antigo da cópia principal não vai pelo caminho do clone",
+      "arquivo": "hooks/conformidade.py",
+      "de": "registros.append((raiz if clone else None, registro))",
+      "para": "registros.append((raiz if True else None, registro))",
+      "testes": [
+        "tests.test_autoria_na_maquina.AutoriaNaMaquina.test_falha_do_antigo_na_copia_principal_fica_no_erros_log"
       ]
     },
     {
