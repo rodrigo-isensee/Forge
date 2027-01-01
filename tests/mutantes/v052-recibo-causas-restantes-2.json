@@ -86,8 +86,8 @@
       "id": "M25",
       "guarda": "linha ilegível antes das linhas do fim encerra a leitura",
       "arquivo": "hooks/recibo.py",
-      "de": "None if linha.strip() else False",
-      "para": "False",
+      "de": "None if linha.strip() else",
+      "para": "None if False else",
       "testes": [
         "tests.test_recibo_le_a_fala_certa.RodadaMaiorQueALeitura.test_linha_ilegivel_antes_da_leitura_volta"
       ]
@@ -106,8 +106,8 @@
       "id": "M27",
       "guarda": "linha em branco não é ilegível",
       "arquivo": "hooks/recibo.py",
-      "de": "None if linha.strip() else False",
-      "para": "None",
+      "de": "None if linha.strip() else",
+      "para": "None if True else",
       "testes": [
         "tests.test_recibo_le_a_fala_certa.RodadaMaiorQueALeitura.test_registro_torto_e_dono_em_branco_antes_da_leitura_sao_pulados"
       ]
@@ -140,6 +140,16 @@
       "para": "or linha",
       "testes": [
         "tests.test_recibo_le_a_fala_certa.RodadaMaiorQueALeitura.test_contador_depois_das_mensagens_do_meio_do_turno_se_procura_uma_vez_so"
+      ]
+    },
+    {
+      "id": "M47",
+      "guarda": "a entrada sem mensagem é dúvida, não erro",
+      "arquivo": "hooks/recibo.py",
+      "de": "if resultados and resultados ==",
+      "para": "if True and resultados ==",
+      "testes": [
+        "tests.test_recibo_le_a_fala_certa.RodadaMaiorQueALeitura.test_fala_nao_lida_nao_deixa_passar_o_contador_de_antes_dela"
       ]
     }
   ]

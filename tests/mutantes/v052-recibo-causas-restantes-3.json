@@ -162,12 +162,5 @@
         "tests.test_recibo_le_a_fala_certa.RodadaMaiorQueALeitura.test_mensagem_do_meio_do_turno_nao_apaga_o_recibo_nem_a_cobranca_dele"
       ]
     }
-  ],
-  "isentas": [
-    {
-      "arquivo": "hooks/recibo.py",
-      "trecho": "(texto_do_dono(registro) or \"\").strip()",
-      "motivo": "a condição foi para abre_rodada, que lê o mesmo texto e o mesmo strip: cobrem-na o M29 (fala em branco) e o M2 da v048-recibo-contador-hook (a rodada para na fala do dono)"
-    }
   ]
 }
