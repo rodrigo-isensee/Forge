@@ -5136,7 +5136,7 @@ class FiltrosSobreFixtures(unittest.TestCase):
                 return fc.prova_do_ci(Path("."), "melhoria/x", self.HEAD), fc.checks_ruins(Path("."), {"number": 9})[1]
 
         linhas, ruins = prova(dados["mesmo_nome_em_outro_workflow"])
-        self.assertFalse(linhas[0][1], linhas)
+        self.assertTrue(linhas[0][1], linhas)  # invertida no v052 E900.1680: o filtro olha o workflow
         self.assertIn("Outro/bateria (espera parecer) (fail)", ruins)
         linhas, _ = prova(dados["outro_nome_no_mesmo_workflow"])
         self.assertTrue(linhas[0][1], linhas)
