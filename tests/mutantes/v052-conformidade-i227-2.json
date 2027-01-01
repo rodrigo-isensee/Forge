@@ -1,0 +1,26 @@
+{
+  "pedido": "v052-conformidade-i227-2",
+  "executor": "unittest",
+  "mutantes": [
+    {
+      "id": "IP17",
+      "guarda": "o link duro recusa",
+      "arquivo": "hooks/conformidade.py",
+      "de": "stat.S_ISREG(os.lstat(a).st_mode) and os.lstat(a).st_nlink == 1",
+      "para": "stat.S_ISREG(os.lstat(a).st_mode)",
+      "testes": [
+        "tests.test_conformidade_i227.OutroPedido.test_link_para_o_proprio_pedido_recusa"
+      ]
+    },
+    {
+      "id": "IP18",
+      "guarda": "o arquivo a que o exemplo leva recusa",
+      "arquivo": "hooks/conformidade.py",
+      "de": "                                      and os.path.realpath(a) not in exemplos for",
+      "para": "                                      for",
+      "testes": [
+        "tests.test_conformidade_i227.OutroPedido.test_exemplo_que_e_link_para_o_outro_pedido_recusa"
+      ]
+    }
+  ]
+}

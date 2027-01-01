@@ -79,7 +79,8 @@ class OutroPedido(unittest.TestCase):
     def test_anotar_e_entrega_de_outro_pedido_seguem_livres(self):
         self.liberam(f"forge-check anotar --pedido v1 {NOTA}", f"forge-check anotar {NOTA} --pedido=v1",
                      f"forge-check entrega --pedido v1 {ENTREGA}", f"bin/forge-check anotar --pedido 'v1' {NOTA}",
-                     "forge-check anotar --pedido v1 --tipo decisao --confere seguro --literal \"sim, pode\" --propagar")
+                     "forge-check anotar --pedido v1 --tipo decisao --confere seguro --literal \"sim, pode\" --propagar",
+                     f"forge-check anotar --ped v1 {NOTA}")
 
     def test_outro_pedido_com_linha_protegida_segue_livre_como_sem_o_exemplo(self):
         self.pedido("v1", PROTEGIDO)
@@ -94,6 +95,7 @@ class OutroPedido(unittest.TestCase):
         self.pedido("v2", LIVRE, self.controle)
         self.liberam(f"forge-check anotar --pedido v2 {NOTA}", f"forge-check anotar --pedido v1 {NOTA}")
         self.recusam(f"forge-check anotar --pedido pedido {NOTA}")
+        self.liberam(f"forge-check anotar --pedido v2 {NOTA}", pasta=self.controle)  # a pasta sem git
 
     def test_o_proprio_pedido_recusa_em_cada_forma(self):
         self.pedido("PEDIDO", LIVRE)  # onde maiúscula e minúscula são o mesmo arquivo, este é o protegido
@@ -110,9 +112,9 @@ class OutroPedido(unittest.TestCase):
                      f"forge-check entrega --pedido v1 {ENTREGA} --raiz-pedidos {self.tmp}",
                      f"forge-check entrega --pedido v1 {ENTREGA} --raiz-p={self.tmp}")
 
-    def test_pedido_repetido_ou_abreviado_recusa(self):
+    def test_pedido_repetido_recusa(self):
         self.recusam(f"forge-check anotar --pedido v1 --pedido pedido {NOTA}", f"forge-check anotar --pedido=v1 --ped=pedido {NOTA}",
-                     f"forge-check anotar --ped v1 {NOTA}", f"forge-check entrega --p v1 {ENTREGA}")
+                     f"forge-check entrega --pedido v1 {ENTREGA} --pedi pedido")
 
     def test_link_para_o_proprio_pedido_recusa(self):
         pasta = self.proj / "docs" / "pedidos"

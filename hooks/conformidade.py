@@ -1873,20 +1873,21 @@ PEDIDO_DE_EXEMPLO = "pedido"  # o nome que o `forge_check_grava` usa no lugar do
 
 def outro_pedido_citado(linha):
     """I-227 (v052 E900.1681): o id do `--pedido` da `linha`, se ela é só um `forge-check anotar` ou `entrega`, com um id nu que
-    não é o do exemplo (também em maiúscula). Qualquer outra forma (lançador, caminho, `--raiz`, opção abreviada ou repetida)
-    dá None: o destino não está provado."""
+    não é o do exemplo (também em maiúscula). Qualquer outra forma (lançador, caminho, `--raiz`, opção repetida) dá None: o
+    destino não está provado."""
     if not re.fullmatch(COMANDO_SOZINHO, linha):
         return None
     args = shlex.split(linha)[1:]  # com o subcomando logo depois do programa, não há lançador nem variável antes dele
-    citas = [i for i, a in enumerate(args) if a.startswith("--p") and "--pedido".startswith(a.split("=", 1)[0])]
+    citas = [i for i, a in enumerate(args) if prefixo_de(a.split("=", 1)[0], "--pedido")]
     if args[:1] not in (["anotar"], ["entrega"]) or len(citas) != 1:
         return None
     if any(a.startswith("--r") for a in args):  # `--raiz` e `--raiz-pedidos`: a raiz trocada
         return None
-    nome, igual, valor = args[citas[0]].partition("=")
+    _, igual, valor = args[citas[0]].partition("=")
     valor = valor if igual else "".join(args[citas[0] + 1:][:1])
-    proprio = nome != "--pedido" or not re.fullmatch(r"[A-Za-z0-9_-]+", valor) or valor.lower() == PEDIDO_DE_EXEMPLO
-    return None if proprio else valor
+    if not re.fullmatch(r"[A-Za-z0-9_-]+", valor) or valor.lower() == PEDIDO_DE_EXEMPLO:
+        return None
+    return valor
 
 
 def prefixo_de(opcao, longa):
@@ -2689,8 +2690,9 @@ class Guarda:
                 self.barrar(*achado, alvo=alvo)
             if achado := autoria_a_mao(alvo) or self.elo_do_registro(alvo):  # M9.2 (C1 do G2): depois da política
                 self.barrar(*achado, alvo=alvo)
-            if self.texto_da_linha is not None and "pedidos" in alvo.parts and not outro_pedido:  # só o Bash: o Write e o Edit, em `arquivo`
-                self.historico_pelo_bash(alvo, pela_ferramenta=pela_ferramenta)
+            if self.texto_da_linha is not None and "pedidos" in alvo.parts:  # só o Bash: o Write e o Edit, em `arquivo`
+                if not outro_pedido:
+                    self.historico_pelo_bash(alvo, pela_ferramenta=pela_ferramenta)
         self.destino_opaco(caminho, pasta)  # A9: depois das regras do caminho, que falam primeiro
         for alvo in alvos:  # o Bash recusa no fim da linha (`parecer_pelo_bash`), depois das regras específicas dela
             if parecer_conta and e_parecer(alvo):
@@ -3781,7 +3783,7 @@ class Guarda:
             destinos = ["./.forge/recados/recado.md"]
         else:
             destinos = livres[3:4] if sub == "transcricao" and livres[1:2] == ["anonimizar"] else []
-        outro = bool(destinos) and self.grava_em_outro_pedido(pasta)
+        outro = self.grava_em_outro_pedido(pasta)
         for destino in destinos:  # a saída do `transcricao` é caminho livre
             self.checar_escrita(destino, pasta, pela_ferramenta=sub != "transcricao", outro_pedido=outro)
 
@@ -3792,11 +3794,13 @@ class Guarda:
         pedido = outro_pedido_citado(self.linha)
         if pedido is None:
             return False
-        topo = self.raiz_git(pasta)
-        comum = topo and diretorio_comum(topo)
-        if topo and not comum:  # `.git` que o hook não lê: a cópia principal é desconhecida
-            return False
-        pastas = [raiz / "docs" / "pedidos" for raiz in (Path(pasta), contrib(), *([comum.parent] if comum else []))]
+        raizes = [Path(pasta), contrib()]
+        if topo := self.raiz_git(pasta):
+            git_comum = diretorio_comum(topo)
+            if git_comum is None:  # `.git` que o hook não lê: a cópia principal é desconhecida
+                return False
+            raizes.append(git_comum.parent)
+        pastas = [raiz / "docs" / "pedidos" for raiz in raizes]
         exemplos = {os.path.realpath(p / f"{PEDIDO_DE_EXEMPLO}.md") for p in pastas}
         arquivos = [p / f"{pedido}.md" for p in pastas if os.path.lexists(p / f"{pedido}.md")]
         return bool(arquivos) and all(stat.S_ISREG(os.lstat(a).st_mode) and os.lstat(a).st_nlink == 1
