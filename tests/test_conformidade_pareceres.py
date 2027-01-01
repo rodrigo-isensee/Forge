@@ -99,6 +99,18 @@ class AutoriaDoPublicar(GhFalso):
         self.assertIn("use .forge/pareceres/", saida)
         self.assertEqual(self.chamadas(), [], "recusado antes de chamar o gh")
 
+    def test_s1_caminho_de_fora_da_raiz_vale_pelo_arquivo_real(self):
+        """S1: o caminho dado fica fora da raiz e o arquivo real é o de docs/reviews/: a forma se confere no real, relativo à raiz."""
+        revisto = self.grava(parecer(self.sha), f"docs/reviews/{PEDIDO}.md")
+        self.hook(revisto)
+        fora = self.tmp / "fora" / ".forge" / "pareceres" / PEDIDO / "review.md"
+        fora.parent.mkdir(parents=True)
+        fora.symlink_to(revisto)
+        rc, saida = self.publicar(fora)
+        self.assertEqual(rc, 1, saida)
+        self.assertIn(f"use .forge/pareceres/{PEDIDO}/review.md", saida)
+        self.assertEqual(self.chamadas(), [], "recusado antes de chamar o gh")
+
     def test_s1_texto_de_docs_reviews_copiado_para_o_parecer_a_publicar(self):
         """S1 dentro do projeto: o registro de docs/reviews/ com o mesmo sha256 e papel não vale para .forge/pareceres/."""
         texto = parecer(self.sha)
