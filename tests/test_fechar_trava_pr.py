@@ -17,6 +17,7 @@ from pathlib import Path
 sys.path.insert(0, str(Path(__file__).resolve().parent))  # tests/ no caminho também no modo `tests.<módulo>`
 import test_fechar as base  # noqa: E402  (o módulo, não a classe: a classe seria coletada de novo aqui)
 import test_fechar_base_andou as andou  # noqa: E402  (idem)
+from apoio_locale import exigir_locale  # noqa: E402
 SCRIPT = base.SCRIPT
 
 # forge-check falso que, no `pr`, segura só a primeira sessão (a que cria $ESTADO/segura) até o arquivo $ESTADO/solta existir; a
@@ -114,6 +115,7 @@ class TravaPorPr(unittest.TestCase):
                 p.kill()
                 p.communicate()
         self.assertEqual(sum(c.startswith("gh pr merge") for c in self.chamadas()), 1)
+        self.assertTrue(self.trava().exists(), "a trava sumiu depois do merge")
         self.assertTrue(self.trava().read_text().startswith("mesclado "), self.trava().read_text())
         self.registro.write_text("")
         r = self.fechar("p1", "--ref", "melhoria/x")
@@ -261,8 +263,16 @@ class TravaPorPr(unittest.TestCase):
                 self.gravar_trava(linha)
                 self.assert_parou_sem_passo(self.fechar("p1", "--ref", "melhoria/x"), "a trava está ilegível")
 
+    def test_trava_de_estado_desconhecido_para_e_fica(self):
+        """I2312-0195 (A3): pid e hora na forma, mas o estado não é `rodando` nem `mesclado`: para e não apaga a trava."""
+        linha = f"suspenso 1 x {self.ns()} {int(time.time())} melhoria/x"
+        self.gravar_trava(linha)
+        self.assert_parou_sem_passo(self.fechar("p1", "--ref", "melhoria/x"), f"a trava está ilegível ({linha})")
+        self.assertEqual(self.trava().read_text(), linha + "\n")
+
     def test_trava_com_digito_de_outra_escrita_para_em_qualquer_locale(self):
         """E1.646: o pid e a hora da trava são conferidos com os dígitos 0 a 9, sem o `[0-9]` do locale (en_US.UTF-8 casa o U+0663)."""
+        exigir_locale(self, "en_US.UTF-8")
         for loc in ("en_US.UTF-8", "C"):
             with self.subTest(locale=loc):
                 self.registro.write_text("")  # cada locale lê só as chamadas dele
@@ -307,6 +317,7 @@ class TravaPorPr(unittest.TestCase):
         self.mv_falso("troca")
         self.gravar_trava(f"rodando 1 x pid:[1] {int(time.time()) - 21601} melhoria/x")
         self.assert_parou_sem_passo(self.fechar("p1", "--ref", "melhoria/x"), "outra sessão acabou de tomar a trava")
+        self.assertTrue(self.trava().exists(), "a trava da outra sessão não voltou ao lugar")
         self.assertTrue(self.trava().read_text().startswith("rodando 1 nova "))
 
     def test_liberacao_que_falha_duas_vezes_para(self):
