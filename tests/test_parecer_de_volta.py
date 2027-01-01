@@ -66,7 +66,7 @@ class Selo(ComParecerDaVersao):
         self.assertEqual(len(recusas), 1, recusas)
         linha, reprova = recusas[0]
         self.assertIs(reprova, True)
-        self.assertIn(f"parecer: {arquivo} é parecer da branch {outra}, ", linha)
+        self.assertIn(f"parecer: {arquivo} é parecer da branch {outra}, e a entrega da melhoria/x o recusa se ele seguir com essa `branch:`; ", linha)
         self.assertIn("Corrigir: revalide só depois da entrega conferida", linha)
         self.assertIn("escreva `branch: melhoria/x` no Entregar", linha)
 
@@ -254,7 +254,8 @@ class SeloLigado(ComParecerDaVersao):
     def test_parecer_de_outra_branch_nao_sela(self):
         rc, saida = self.selar_review("docs/reviews/x.md, docs/reviews/versao.md")
         self.assertEqual(rc, 1, saida)
-        self.assertIn("parecer: docs/reviews/versao.md é parecer da branch melhoria/versao, e a entrega da melhoria/x o recusa; ", saida)
+        self.assertIn("parecer: docs/reviews/versao.md é parecer da branch melhoria/versao, e a entrega da melhoria/x o recusa se ele seguir "
+                      "com essa `branch:`; ", saida)
         self.assertIn("resultado: reprovado (sem selo)", saida)
         self.assertNotIn("brief selado docs/briefs/exemplo-tech-lead-1.md", self.pedido())
 

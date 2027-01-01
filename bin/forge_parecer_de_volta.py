@@ -38,9 +38,9 @@ def recusas_do_selo(raiz, texto, pedido_txt, ctx):
     if conferida_cobre(raiz, head, base_sha, fc.ref_da_base(raiz, base), pedido_txt, fc):
         return []
     esta = fc.caminho_impresso(branch)
-    return [(f"parecer: {fc.caminho_impresso(nome)} é parecer da branch {fc.caminho_impresso(outra)}, e a entrega da {esta} o recusa; "
-             f"Corrigir: revalide só depois da entrega conferida ou, se ele passa a ser desta branch, escreva `branch: {esta}` no "
-             "Entregar", True) for nome, outra in alheios]
+    return [(f"parecer: {fc.caminho_impresso(nome)} é parecer da branch {fc.caminho_impresso(outra)}, e a entrega da {esta} o recusa se "
+             f"ele seguir com essa `branch:`; Corrigir: revalide só depois da entrega conferida ou, se ele passa a ser desta branch, "
+             f"escreva `branch: {esta}` no Entregar", True) for nome, outra in alheios]
 
 
 def causa_da_recusa(ultima, raiz, head, nome, branch, ctx):

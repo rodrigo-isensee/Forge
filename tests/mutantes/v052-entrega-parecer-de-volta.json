@@ -126,8 +126,8 @@
       "id": "M13",
       "guarda": "parecer de volta: a recusa reprova, não é aviso",
       "arquivo": "bin/forge_parecer_de_volta.py",
-      "de": "\"Entregar\", True) for nome",
-      "para": "\"Entregar\", False) for nome",
+      "de": "no Entregar\", True) for nome",
+      "para": "no Entregar\", False) for nome",
       "testes": [
         "tests.test_parecer_de_volta.Selo.test_t1_o_proprio_e_o_alheio_recusa_nas_tres_etapas"
       ]
