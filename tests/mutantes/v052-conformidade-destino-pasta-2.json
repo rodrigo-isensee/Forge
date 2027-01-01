@@ -1,0 +1,46 @@
+{
+  "pedido": "v052-conformidade-destino-pasta-2",
+  "executor": "unittest",
+  "mutantes": [
+    {
+      "id": "DP17",
+      "guarda": "a pasta colada à opção curta é o destino",
+      "arquivo": "hooks/conformidade.py",
+      "de": "            destino = opcao[1] or opcao[2] or next(fila, \"\")",
+      "para": "            destino = opcao[2] or next(fila, \"\")",
+      "testes": [
+        "tests.test_conformidade_destino_pasta.DestinoQueEPasta.test_o_destino_na_opcao_recusa"
+      ]
+    },
+    {
+      "id": "DP18",
+      "guarda": "a pasta depois do = é o destino",
+      "arquivo": "hooks/conformidade.py",
+      "de": "            destino = opcao[1] or opcao[2] or next(fila, \"\")",
+      "para": "            destino = opcao[1] or next(fila, \"\")",
+      "testes": [
+        "tests.test_conformidade_destino_pasta.DestinoQueEPasta.test_o_destino_na_opcao_recusa"
+      ]
+    },
+    {
+      "id": "DP19",
+      "guarda": "a palavra seguinte à opção é o destino",
+      "arquivo": "hooks/conformidade.py",
+      "de": "            destino = opcao[1] or opcao[2] or next(fila, \"\")",
+      "para": "            destino = opcao[1] or opcao[2]",
+      "testes": [
+        "tests.test_conformidade_destino_pasta.DestinoQueEPasta.test_o_destino_na_opcao_recusa"
+      ]
+    },
+    {
+      "id": "DP20",
+      "guarda": "a linha sem palavra não derruba o hook",
+      "arquivo": "hooks/conformidade.py",
+      "de": "else soltas.pop() if soltas else \"\"",
+      "para": "else soltas.pop() if True else \"\"",
+      "testes": [
+        "tests.test_conformidade_destino_pasta.DestinoQueEPasta.test_linha_sem_destino_nao_derruba_o_hook"
+      ]
+    }
+  ]
+}
