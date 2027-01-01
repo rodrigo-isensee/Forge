@@ -41,7 +41,7 @@ class DispensaIgual(unittest.TestCase):
         self.gh.pr["headRefOid"] = self.head()
 
     def test_pasta_recusada_depois_do_parecer_pede_o_rotulo(self):
-        pastas = catraca.forge_check().PASTAS_RECUSADAS_DE_PARECER
+        pastas = catraca.forge_pareceres().PASTAS_SEM_PARECER
         self.assertGreaterEqual(len(pastas), 2)
         for arquivo in (*(p + "v1.md" for p in pastas), "docs/security/Aceites/v1.md", "docs/security/ameacas-b/v1.md",
                         "docs/reviews/_modelo.md"):
@@ -50,11 +50,11 @@ class DispensaIgual(unittest.TestCase):
                 self.pede()
 
     def test_a_lista_e_a_do_forge_check(self):
-        """Pasta nova na lista do forge-check passa a valer aqui sem mudar a catraca."""
+        """Pasta nova na lista que o forge-check lê (a do forge_pareceres, v052 E900.1551) passa a valer aqui sem mudar a catraca."""
         fc = catraca.forge_check()
-        self.depois_do_parecer("docs/qa/nova/v1.md")
+        self.depois_do_parecer("docs/security/nova/v1.md")
         self.dispensado()
-        with mock.patch.object(fc, "PASTAS_RECUSADAS_DE_PARECER", ("docs/qa/nova/",)), \
+        with mock.patch.object(fc.modulo_do_bin("forge_pareceres"), "SUBPASTAS_RECUSADAS", ("nova",)), \
                 mock.patch.object(catraca, "forge_check", return_value=fc):
             self.pede()
 

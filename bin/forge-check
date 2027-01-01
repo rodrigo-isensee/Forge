@@ -212,6 +212,7 @@ COMMIT = re.compile(r"^[0-9a-f]{7,40}$")
 INTEIRO = re.compile(r"^\d+$")
 PARECER = {"aprovado", "reprovado"}
 # Caminhos que um commit posterior pode tocar sem invalidar o parecer (ADR 0004, item 3).
+# Não é a lista do que é parecer (`PASTAS_DE_PARECER` do forge_pareceres): soma o quadro e a UX de propósito.
 LIVRES = ("docs/reviews/", "docs/qa/", "docs/devops/", "docs/security/", "KANBAN.md", "docs/kanban/", "docs/ux/")
 # E2.252 (v047): anexo que o portão grava junto com o parecer (PA-7); no `pr` e no `parecer delta`, livre como os pareceres.
 ANEXOS_DO_PORTAO = ("docs/engineering/achados-recorrentes.md",)
@@ -2732,6 +2733,7 @@ def leu_o_ci(campos, texto):
 # PARECER-LE-O-CI, G3.7 (v0481 E8.10): o envio de um parecer cancela o run do `Revisar-sha` (cancel-in-progress) e o portão seguinte não
 # acha run completo nele; vale então `- ci: <sha40 do commit:> verde via <sha40 do descendente>`, o run verde de um descendente cujo
 # diff desde o `commit:` só toca as pastas dos pareceres. O merge segue exigindo todos os checks do head.
+# Sem docs/devops/ de propósito: o `via` foi aceito só para estas três, e somar pasta alarga o CI que vale.
 PROVA_DO_CI_VIA = re.compile(r"^- ci: ([0-9a-f]{40}) verde via ([0-9a-f]{40})[ \t]*$", re.M)
 PASTAS_DOS_PARECERES = ("docs/reviews/", "docs/qa/", "docs/security/")
 
@@ -2847,6 +2849,7 @@ ACEITES_DO_USUARIO = ("docs/security/aceites/",)
 CONFERIDA = re.compile(r"^\s*-\s.*\bconferida ([0-9a-f]{40})\b")  # registro do Jarvis, só dentro de `## Histórico` (A4)
 PARECER_CONFERIDO = re.compile(r"^\s*-\s.*\bparecer conferido ([0-9a-f]{40})\b")  # VOLTAS-REVISOR-WT (M5): não casa `conferida`
 BASE_DO_DONO = re.compile(r"^-\s+\d{4}-\d{2}-\d{2}(?: \d{2}:\d{2})?: base do delta fixada pelo dono ([0-9a-f]{40})\b")  # forma exata, abre a linha do `## Histórico` (CONF-BASE-DONO)
+# Do mapa por tipo, que é outra pergunta (de que portão é a pasta); um teste a confere com a do forge_pareceres, que os hooks não carregam
 PASTAS_DE_PARECER = tuple(pasta for pasta, _ in PASTA_E_REGRA.values())
 # CONFERENCIA-PATCH-DO-DONO (v047; ameaças P1-P12 em docs/security/v047-e1-ameacas.md): forma exata, abre a linha do `## Histórico`
 PATCH_DO_DONO = re.compile(r"^-\s+\d{4}-\d{2}-\d{2}(?: \d{2}:\d{2})?: patch do dono aplicado `?([^\s`]+)`? commit ([0-9a-f]{40})(?![0-9A-Za-z])")
@@ -4659,10 +4662,15 @@ LINHA_DE_PARECER = "(^|[[:cntrl:]])[[:space:]]*parecer[[:space:]]*:"  # do `git 
 
 
 def modelo_de_ameacas_declarado(raiz, head, nome, declarado, ultimos):
-    """ENTREGA-MODELO-DE-AMEACAS-COMO-PARECER (E900.891): o `nome` é documento da pasta que nunca guarda parecer, não um parecer a
-    conferir: prefixo exato (sem normalizar caixa nem caminho), declarado no brief selado, fora dos pareceres conferidos (`ultimos`),
-    arquivo comum no head (100644; nem link, nem executável, nem apagado) e sem linha `parecer:` (o `git grep` só sai com 1 se leu e não achou). O git que falha não vale."""
-    if not nome.startswith(PASTAS_RECUSADAS_DE_PARECER) or nome in ultimos or not (declarado and declarado(nome)):
+    """ENTREGA-MODELO-DE-AMEACAS-COMO-PARECER (E900.891): o `modelo_de_ameacas` que o brief selado declara."""
+    return bool(declarado and modelo_de_ameacas(raiz, head, nome, ultimos) and declarado(nome))
+
+
+def modelo_de_ameacas(raiz, head, nome, ultimos):
+    """ENTREGA-MODELO-DE-AMEACAS-COMO-PARECER: o `nome` é documento da pasta que nunca guarda parecer, não um parecer a conferir:
+    prefixo exato (`PASTAS_SEM_PARECER`, sem normalizar caixa nem caminho), fora dos pareceres conferidos (`ultimos`), arquivo comum no
+    head (100644; nem link, nem executável, nem apagado) e sem linha `parecer:` (o `git grep` só sai com 1 se leu e não achou). O git que falha não vale."""
+    if not nome.startswith(modulo_do_bin("forge_pareceres").PASTAS_SEM_PARECER) or nome in ultimos:
         return False
     modo = git(raiz, "--literal-pathspecs", "ls-tree", "--full-tree", head, "--", nome)[1].partition(" blob ")[0]
     busca = git(raiz, "grep", "-q", "-a", "-i", "-E", "-e", LINHA_DE_PARECER, f"{head}:{nome}", "--", ambiente={"LC_ALL": "C"})[0]
@@ -4818,16 +4826,16 @@ def linhas_de_entrega(raiz, pedido, branch, base, base_sha, etapa, desde, briefs
         isento = (ancorado or sem_peso) and autoria_do_parecer(raiz, registros, head, nome, tipo) or sobre_o_codigo
         if shas and tipo not in (None, "qa") and not isento and (nome not in ultimos or blob_de(raiz, head, nome) != blob_de(raiz, ultimos[nome], nome)):  # M2
             linhas.append((f"escopo: fora (parecer não conferido ou superado) {mostrado}", True))
-        elif tipo and not com_controle(nome) and autoria_do_parecer(raiz, registros, head, nome, tipo):
-            if p := parecer_trazido(raiz, ultimos, head, nome):  # S4: a remoção já foi lida na conferência do P
-                linhas.append((f"escopo: ok (parecer trazido {p[:7]} de {PAPEL_DO_PARECER[tipo]}) {mostrado}", False))
-            elif removidas != "0" and not reescrito_por_portao(raiz, pedido_id, branch, head, nome, tipo):  # A6; G6: o portão do -REV reescreve
-                papel = PAPEL_DO_PARECER[tipo]
-                linhas.append(escopo_resolvido(declarado, nome, mostrado) or
-                              (f"escopo: confira {mostrado} +{acrescidas} -{removidas} (anexo com remoção do parecer de {papel}: "
-                               f"reprova se fora do \"Entregar\" da entrega do {papel})", False))
-            else:
-                linhas.append((f"escopo: ok (parecer de {PAPEL_DO_PARECER[tipo]}) {mostrado}", False))
+        elif (registrado := tipo and not com_controle(nome) and autoria_do_parecer(raiz, registros, head, nome, tipo)) \
+                and (p := parecer_trazido(raiz, ultimos, head, nome)):  # S4: a remoção já foi lida na conferência do P
+            linhas.append((f"escopo: ok (parecer trazido {p[:7]} de {PAPEL_DO_PARECER[tipo]}) {mostrado}", False))
+        elif registrado and removidas != "0" and not reescrito_por_portao(raiz, pedido_id, branch, head, nome, tipo):  # A6; G6: o portão do -REV reescreve
+            papel = PAPEL_DO_PARECER[tipo]  # E900.1561: vale também para o que não é parecer, antes do ramo da merge-integracao
+            linhas.append(escopo_resolvido(declarado, nome, mostrado) or
+                          (f"escopo: confira {mostrado} +{acrescidas} -{removidas} (anexo com remoção do parecer de {papel}: "
+                           f"reprova se fora do \"Entregar\" da entrega do {papel})", False))
+        elif registrado and modulo_do_bin("forge_pareceres").e_parecer(nome):  # E900.1551: o registro não faz parecer do que não é; o escopo decide
+            linhas.append((f"escopo: ok (parecer de {PAPEL_DO_PARECER[tipo]}) {mostrado}", False))
         elif revisados and not violacoes and not nome.startswith(ACEITES_DO_USUARIO) and nome != "tests/config.json":  # E1: a branch inteira, com os pareceres aprovados no head; A1: o aceite e o config nunca são anexo
             linhas.append((f"escopo: ok (merge-integracao: branch com os pareceres aprovados no head) {mostrado}", False))
         elif rotulo := anexo_implicito(raiz, de, head, slug, nome, tipo, removidas, registros):
@@ -9918,16 +9926,15 @@ def remoto_da_branch(raiz, branch):
     return sha_do_commit(raiz, f"refs/remotes/origin/{branch}"), False
 
 
-# E2 BRIEF-HEAD-LOCAL: as pastas de parecer do `so_parecer` do `.githooks/pre-push` (não a `LIVRES`: sem kanban, ux, modelos nem aceites).
-PASTAS_DO_SO_PARECER = ("docs/reviews/", "docs/security/", "docs/qa/", "docs/devops/")
-PASTAS_RECUSADAS_DE_PARECER = ("docs/security/ameacas/", "docs/security/aceites/")
 ETAPAS_COM_PARECER_A_FRENTE = ("review", "seguranca", "qa")
 MODOS_DE_ARQUIVO = ("100644", "100755")
 
 
 def so_pareceres_a_frente(raiz, remota, head):
     """(None, n) se `remota` é ancestral de `head` e a árvore `remota..head` só acrescenta ou altera (A, M, arquivo comum) arquivos das
-    pastas de parecer; senão (motivo ou primeiro arquivo fora, 0). Falha do git e nome com controle reprovam."""
+    pastas de parecer; senão (motivo ou primeiro arquivo fora, 0). Falha do git e nome com controle reprovam. E2 BRIEF-HEAD-LOCAL: é
+    parecer o que o `e_parecer` diz, fora toda pasta `_*`; nunca aceita o que o `so_parecer` do `.githooks/pre-push` recusa."""
+    e_parecer = modulo_do_bin("forge_pareceres").e_parecer
     if not e_ancestral(raiz, remota, head):
         return "não descende de origin", 0
     cod, saida = git(raiz, "diff", "--raw", "-z", "--no-renames", "--no-ext-diff", "--no-textconv", remota, head, "--", bruto=True)
@@ -9939,8 +9946,7 @@ def so_pareceres_a_frente(raiz, remota, head):
     for meta, nome in zip(campos[::2], campos[1::2]):
         antigo, novo, _, _, status = meta.lstrip(":").split()
         aceito = (status in ("A", "M") and novo in MODOS_DE_ARQUIVO and (status == "A" or antigo in MODOS_DE_ARQUIVO)
-                  and not com_controle(nome) and "/_" not in nome and nome.startswith(PASTAS_DO_SO_PARECER)
-                  and not nome.startswith(PASTAS_RECUSADAS_DE_PARECER))
+                  and not com_controle(nome) and "/_" not in nome and e_parecer(nome))
         if not aceito:
             return nome, 0
     return None, len(campos) // 2

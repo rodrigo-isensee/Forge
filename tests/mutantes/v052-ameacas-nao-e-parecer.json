@@ -16,8 +16,8 @@
       "id": "MA-M2",
       "guarda": "ENTREGA-MODELO-DE-AMEACAS-COMO-PARECER (E900.891): só o prefixo exato da pasta sai da cobrança",
       "arquivo": "bin/forge-check",
-      "de": "    if not nome.startswith(PASTAS_RECUSADAS_DE_PARECER) or nome in ultimos or not (declarado and declarado(nome)):\n",
-      "para": "    if nome in ultimos or not (declarado and declarado(nome)):\n",
+      "de": "    if not nome.startswith(modulo_do_bin(\"forge_pareceres\").PASTAS_SEM_PARECER) or nome in ultimos:\n",
+      "para": "    if nome in ultimos:\n",
       "testes": [
         "tests.test_conferencia_dois_pedidos.ModeloDeAmeacasNaoEParecer.test_nome_parecido_segue_cobrado"
       ]
@@ -26,8 +26,8 @@
       "id": "MA-M3",
       "guarda": "ENTREGA-MODELO-DE-AMEACAS-COMO-PARECER (E900.891): o arquivo de um parecer conferido e reescrito segue superado",
       "arquivo": "bin/forge-check",
-      "de": "PASTAS_RECUSADAS_DE_PARECER) or nome in ultimos or not (declarado and declarado(nome)):\n",
-      "para": "PASTAS_RECUSADAS_DE_PARECER) or not (declarado and declarado(nome)):\n",
+      "de": ".PASTAS_SEM_PARECER) or nome in ultimos:\n",
+      "para": ".PASTAS_SEM_PARECER):\n",
       "testes": [
         "tests.test_conferencia_dois_pedidos.ModeloDeAmeacasNaoEParecer.test_modelo_conferido_e_reescrito_segue_superado"
       ]
@@ -36,8 +36,8 @@
       "id": "MA-M4",
       "guarda": "ENTREGA-MODELO-DE-AMEACAS-COMO-PARECER (E900.891): o modelo fora do brief segue recusado pelo M2",
       "arquivo": "bin/forge-check",
-      "de": "nome in ultimos or not (declarado and declarado(nome)):\n",
-      "para": "nome in ultimos or not declarado:\n",
+      "de": "bool(declarado and modelo_de_ameacas(raiz, head, nome, ultimos) and declarado(nome))",
+      "para": "bool(declarado and modelo_de_ameacas(raiz, head, nome, ultimos))",
       "testes": [
         "tests.test_conferencia_dois_pedidos.ModeloDeAmeacasNaoEParecer.test_modelo_fora_do_brief_segue_recusado"
       ]
@@ -46,8 +46,8 @@
       "id": "MA-M5",
       "guarda": "ENTREGA-MODELO-DE-AMEACAS-COMO-PARECER (E900.891): sem brief que declare, a recusa fica",
       "arquivo": "bin/forge-check",
-      "de": "nome in ultimos or not (declarado and declarado(nome)):\n",
-      "para": "nome in ultimos or (declarado and not declarado(nome)):\n",
+      "de": "bool(declarado and modelo_de_ameacas(raiz, head, nome, ultimos) and declarado(nome))",
+      "para": "bool(modelo_de_ameacas(raiz, head, nome, ultimos) and declarado(nome))",
       "testes": [
         "tests.test_conferencia_dois_pedidos.ModeloDeAmeacasNaoEParecer.test_leitura_sem_escopo_declarado_segue_recusada"
       ]

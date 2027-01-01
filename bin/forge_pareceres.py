@@ -65,8 +65,11 @@ HTTP_PADRAO = {b"sslverify": b"true", b"followredirects": b"initial", b"emptyaut
 HTTP_SO_RESTRINGE = {b"sslverify": (b"true", b"yes", b"on", b"1"), b"followredirects": (b"false", b"no", b"off", b"0")}
 
 
+# A lista única do que é parecer (v052 E900.1551): o `forge-check` lê daqui; a cópia do hook `conformidade` é conferida por teste.
 PASTAS_DE_PARECER = ("docs/reviews/", "docs/qa/", "docs/security/", "docs/devops/")
 SUBPASTAS_RECUSADAS = ("ameacas", "aceites")  # de docs/security/, pelo começo do nome e sem caixa (A2, A3 do E1.1807)
+# O nome exato delas, para quem isenta: o nome parecido, que o `e_parecer` também recusa, segue cobrado como parecer
+PASTAS_SEM_PARECER = tuple(f"docs/security/{subpasta}/" for subpasta in SUBPASTAS_RECUSADAS)
 
 
 class Recusa(Exception):
