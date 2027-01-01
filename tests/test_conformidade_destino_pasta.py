@@ -131,6 +131,25 @@ class DestinoQueEPasta(unittest.TestCase):
         self.assertEqual([destino for destino, _ in pares], ["d"])
         self.assertEqual(pares[0][1].count("a"), 40)
 
+    def test_opcao_que_muda_com_a_versao_do_programa_conta_das_duas_formas(self):
+        for prog, linha, *esperados in (
+                ("install", "a d --context v", ("v", ["a", "d"]), ("d", ["a"])), ("cp", "--no-preserve a d", ("d", ["a"]), ("d", [])),
+                ("cp", "--no-p a d", ("d", ["a"]), ("d", []))):
+            with self.subTest(prog=prog, linha=linha):
+                self.assertEqual(conformidade.destinos_e_origens(prog, linha.split()), esperados)
+        self.recusam(["install settings.json ~/.claude/ --context v", "cp --no-preserve settings.json ~/.claude/"])
+        self.liberam(["cp --no-preserve mode ~/.claude/settings.json .", "cp notas.md ~/.claude/ --no-preserve mode",
+                      "install --context ~/.claude/settings.json backup/", "mv --context a.md b/"])
+
+    def test_letra_que_so_leva_valor_no_install(self):
+        for prog, linha, *esperados in (
+                *((prog, "-g a d", ("d", ["a"])) for prog in ("cp", "mv", "ln")), ("cp", "-gt d a", ("d", ["a"])),
+                ("install", "-g r a d", ("d", ["a"])), ("install", "-gt a d", ("d", ["a"])), ("cp", "-gS s a d", ("d", ["a"]))):
+            with self.subTest(prog=prog, linha=linha):
+                self.assertEqual(conformidade.destinos_e_origens(prog, linha.split()), esperados)
+        self.recusam(["cp -g settings.json ~/.claude/", "cp -gt ~/.claude settings.json", "install -g r settings.json ~/.claude/"])
+        self.liberam(["cp -g notas.md ~/.claude/", "cp -g ~/.claude/settings.json .", "install -g r notas.md ~/.claude/"])
+
     def test_nome_lido_depois_de_variavel_recusa(self):
         self.recusam([f'cp "$ORIGEM/settings.json" {self.config}/'], self.config)
 
@@ -152,7 +171,7 @@ class DestinoQueEPasta(unittest.TestCase):
                 ("cp", "-t d a --nova v", ("d", ["a", "v"])), ("cp", "--target=d a", ("d", ["a"])), ("rsync", "-t a d", ("d", ["a"])),
                 ("cp", "b --nova x a", ("a", ["b", "x"])), ("cp", "--nova -S x w a", ("a", ["x", "w"])),
                 ("cp", "a d --nova", ("d", ["a"])), ("cp", "a b -v d", ("d", ["a", "b"])),
-                ("cp", "a --sparse w d", ("d", ["a"])), ("cp", "a --no-preserve mode d", ("d", ["a"])),
+                ("cp", "a --sparse w d", ("d", ["a"])), ("cp", "a --no-preserve mode d", ("d", ["a", "mode"])),
                 ("install", "a --strip-program s d", ("d", ["a"])),
                 ("cp", "a b -t", ("", ["a", "b"])), ("ln", "--nova v a", ("a", ["v"]), ("a", []), (".", ["a"]))):
             with self.subTest(prog=prog, linha=linha):

@@ -146,7 +146,7 @@
       "id": "DP15",
       "guarda": "o destino vem na opção",
       "arquivo": "hooks/conformidade.py",
-      "de": "(opcao := re.fullmatch(OPCAO_DO_DESTINO, a))",
+      "de": "(opcao := re.fullmatch(do_destino, a))",
       "para": "(opcao := None)",
       "testes": [
         "tests.test_conformidade_destino_pasta.DestinoQueEPasta.test_destinos_e_origens_de_cada_forma"

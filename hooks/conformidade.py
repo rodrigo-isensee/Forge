@@ -581,16 +581,17 @@ OPCAO_DO_DESTINO = r"-[^-Sgmo]*?t(.*)|--t[a-z-]*(?:=(.*))?"
 # A opção que leva a palavra seguinte como valor (`destinos_e_origens`), do `cp`, `mv`, `install` e `ln`, e do `rsync`: na
 # curta, a primeira letra que leva valor encerra o grupo. `LONGA_SEM_VALOR`: a longa que não leva a palavra seguinte, tirada do
 # `--help` dos cinco e lida depois das que levam. A longa fora das listas é dúvida: a palavra seguinte conta das duas formas.
-LEVA_VALOR = r"-[^-Sgmot]*[Sgmo]|--(?:su|sp|strip-p|mod|ow|gr|no-p)[a-z-]*"
+# Fica fora das duas também a que leva ou não a palavra seguinte conforme a versão do programa: `--context` e `--no-preserve`.
+LEVA_VALOR = r"-[^-Sgmot]*[Sgmo]|--(?:su|sp|strip-p|mod|ow|gr)[a-z-]*"
 LEVA_VALOR_NO_RSYNC = (r"-[^-efTBM@]*[efTBM@]|--(?:exclude|include|filter|rsh|chmod|chown|suffix|info|debug|port|timeout|"
                        r"bwlimit|(?!no-|whole-)[a-z-]+-(?:from|dir|dest|file|path|format|size|level|option))")
 LONGA_SEM_VALOR = (r"--(?:acls|append|append-verify|archive|atimes|attributes-only|backup|blocking-io|checksum|compare|compress|"
-                   r"context|copy-(?:contents|devices|dirlinks|links|unsafe-links)|crtimes|cvs-exclude|debug|del|delay-updates|"
+                   r"copy-(?:contents|devices|dirlinks|links|unsafe-links)|crtimes|cvs-exclude|debug|del|delay-updates|"
                    r"delete[a-z-]*|dereference|devices|directory|dirs|dry-run|exchange|executability|existing|fake-super|force|"
                    r"from0|fsync|fuzzy|group|hard-links|human-readable|ignore-(?:errors|existing|missing-args|times)|inplace|"
                    r"interactive|ipv[46]|itemize-changes|keep-(?:directory-symlink|dirlinks)|links?|list-only|logical|mkpath|"
-                   r"munge-links|no-[a-z-]+|numeric-ids|old-(?:args|dirs)|omit-(?:dir|link)-times|one-file-system|open-noatime|"
-                   r"owner|parents|partial|perms|physical|preallocate|preserve|preserve-(?:context|timestamps)|progress|"
+                   r"munge-links|no-(?!pr?$|pre)[a-z-]+|numeric-ids|old-(?:args|dirs)|omit-(?:dir|link)-times|one-file-system|"
+                   r"open-noatime|owner|parents|partial|perms|physical|preallocate|preserve|preserve-(?:context|timestamps)|progress|"
                    r"prune-empty-dirs|quiet|recursive|reflink|relative|remove-(?:destination|source-files)|safe-links|"
                    r"secluded-args|size-only|sparse|specials|stats|strip|strip-trailing-slashes|super|symbolic|symbolic-link|"
                    r"times|trust-sender|unprivileged|update|verbose|whole-file|write-devices|xattrs)")
@@ -1493,7 +1494,9 @@ def destinos_e_origens(prog, args):
     na pasta corrente. Só a opção longa desconhecida abre duas leituras: a palavra seguinte é valor dela ou segue na linha como
     qualquer outra. As `leituras` que dali em diante não se distinguem viram uma, com as palavras das duas (um bit por palavra):
     o número delas cresce com a linha, e não dobra a cada opção."""
-    leva_valor = LEVA_VALOR_NO_RSYNC if prog == "rsync" else LEVA_VALOR
+    leva_valor, do_destino = LEVA_VALOR_NO_RSYNC if prog == "rsync" else LEVA_VALOR, OPCAO_DO_DESTINO
+    if prog in ("cp", "mv", "ln"):  # `-g`, `-m` e `-o` só levam valor no `install`
+        leva_valor, do_destino = leva_valor.replace("gmo", ""), do_destino.replace("gmo", "")
     leituras = {("opção", None, None): 0}  # (o que se espera, o destino da opção, a última palavra): as palavras vistas
     for i, a in enumerate(args):
         antes, leituras = leituras, {}
@@ -1507,7 +1510,7 @@ def destinos_e_origens(prog, args):
                 vistas |= 1 << i
             elif a == "--":
                 seguem = [("palavra", destino)]
-            elif prog != "rsync" and (opcao := re.fullmatch(OPCAO_DO_DESTINO, a)):
+            elif prog != "rsync" and (opcao := re.fullmatch(do_destino, a)):
                 colada = opcao[1] or opcao[2]
                 seguem = [("opção", colada) if colada else ("destino", "")]
             elif re.fullmatch(leva_valor, a):

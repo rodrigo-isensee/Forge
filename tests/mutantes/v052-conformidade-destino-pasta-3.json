@@ -24,12 +24,82 @@
     },
     {
       "id": "DP34",
-      "guarda": "o valor do no-preserve não é palavra",
+      "guarda": "o no-preserve não engole a palavra seguinte como certa",
       "arquivo": "hooks/conformidade.py",
-      "de": "|gr|no-p)",
-      "para": "|gr)",
+      "de": "|mod|ow|gr)",
+      "para": "|mod|ow|gr|no-p)",
       "testes": [
-        "tests.test_conformidade_destino_pasta.DestinoQueEPasta.test_destinos_e_origens_de_cada_forma"
+        "tests.test_conformidade_destino_pasta.DestinoQueEPasta.test_opcao_que_muda_com_a_versao_do_programa_conta_das_duas_formas"
+      ]
+    },
+    {
+      "id": "DP40",
+      "guarda": "o no-preserve por inteiro é dúvida",
+      "arquivo": "hooks/conformidade.py",
+      "de": "no-(?!pr?$|pre)[a-z-]+",
+      "para": "no-(?!pr?$)[a-z-]+",
+      "testes": [
+        "tests.test_conformidade_destino_pasta.DestinoQueEPasta.test_opcao_que_muda_com_a_versao_do_programa_conta_das_duas_formas"
+      ]
+    },
+    {
+      "id": "DP41",
+      "guarda": "o no-preserve abreviado é dúvida",
+      "arquivo": "hooks/conformidade.py",
+      "de": "no-(?!pr?$|pre)[a-z-]+",
+      "para": "no-(?!pre)[a-z-]+",
+      "testes": [
+        "tests.test_conformidade_destino_pasta.DestinoQueEPasta.test_opcao_que_muda_com_a_versao_do_programa_conta_das_duas_formas"
+      ]
+    },
+    {
+      "id": "DP42",
+      "guarda": "o context é dúvida",
+      "arquivo": "hooks/conformidade.py",
+      "de": "r\"copy-(?:contents|",
+      "para": "r\"context|copy-(?:contents|",
+      "testes": [
+        "tests.test_conformidade_destino_pasta.DestinoQueEPasta.test_opcao_que_muda_com_a_versao_do_programa_conta_das_duas_formas"
+      ]
+    },
+    {
+      "id": "DP43",
+      "guarda": "cp, mv e ln não usam as letras do install",
+      "arquivo": "hooks/conformidade.py",
+      "de": "if prog in (\"cp\", \"mv\", \"ln\"):",
+      "para": "if False:",
+      "testes": [
+        "tests.test_conformidade_destino_pasta.DestinoQueEPasta.test_letra_que_so_leva_valor_no_install"
+      ]
+    },
+    {
+      "id": "DP44",
+      "guarda": "o install segue com as letras dele",
+      "arquivo": "hooks/conformidade.py",
+      "de": "if prog in (\"cp\", \"mv\", \"ln\"):",
+      "para": "if True:",
+      "testes": [
+        "tests.test_conformidade_destino_pasta.DestinoQueEPasta.test_letra_que_so_leva_valor_no_install"
+      ]
+    },
+    {
+      "id": "DP45",
+      "guarda": "a letra sem valor não engole a origem",
+      "arquivo": "hooks/conformidade.py",
+      "de": "leva_valor.replace(\"gmo\", \"\")",
+      "para": "leva_valor",
+      "testes": [
+        "tests.test_conformidade_destino_pasta.DestinoQueEPasta.test_letra_que_so_leva_valor_no_install"
+      ]
+    },
+    {
+      "id": "DP46",
+      "guarda": "a letra sem valor não esconde a opção do destino",
+      "arquivo": "hooks/conformidade.py",
+      "de": "do_destino.replace(\"gmo\", \"\")",
+      "para": "do_destino",
+      "testes": [
+        "tests.test_conformidade_destino_pasta.DestinoQueEPasta.test_letra_que_so_leva_valor_no_install"
       ]
     },
     {
