@@ -66,8 +66,8 @@
       "id": "M15",
       "guarda": "leitura do ruleset que falha nao acrescenta (E3.45)",
       "arquivo": "bin/forge-fechar",
-      "de": ".parameters.required_status_checks[].context' 2>/dev/null)\"; then",
-      "para": ".parameters.required_status_checks[].context' 2>/dev/null)\"; true; then",
+      "de": "        return 0 ;;\n    esac\n    n=$((n + 1))",
+      "para": "        lidos+=\"$resp\"; return 0 ;;\n    esac\n    n=$((n + 1))",
       "testes": [
         "tests.test_forge_fechar.FecharExigidosDoDestino.test_ruleset_ilegivel_nao_acrescenta_e_a_protecao_vale"
       ]
@@ -76,10 +76,10 @@
       "id": "M16",
       "guarda": "leitura da protecao que falha nao acrescenta (E3.45)",
       "arquivo": "bin/forge-fechar",
-      "de": "--jq '.contexts[]' 2>/dev/null)\"; then",
-      "para": "--jq '.contexts[]' 2>/dev/null)\"; true; then",
+      "de": "*\"Branch not protected (HTTP 404)\"*) return 0 ;;",
+      "para": "*\"Branch not protected (HTTP 404)\"*) lidos+=\"$resp\"; return 0 ;;",
       "testes": [
-        "tests.test_forge_fechar.FecharExigidosDoDestino.test_exigido_do_ruleset_de_qualquer_workflow_em_pass_mescla"
+        "tests.test_fechar_exigidos_ilegiveis.ExigidosIlegiveis.test_branch_sem_protecao_segue_sem_aviso"
       ]
     }
   ]
