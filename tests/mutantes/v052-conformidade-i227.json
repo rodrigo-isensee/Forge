@@ -67,7 +67,7 @@
       "guarda": "o --pedido= traz o valor colado",
       "arquivo": "hooks/conformidade.py",
       "de": "valor = valor if igual else ",
-      "para": "valor = ",
+      "para": "valor = valor if True else ",
       "testes": [
         "tests.test_conformidade_i227.OutroPedido.test_anotar_e_entrega_de_outro_pedido_seguem_livres"
       ]
@@ -147,7 +147,7 @@
       "guarda": "só conta a raiz que tem o pedido",
       "arquivo": "hooks/conformidade.py",
       "de": "for p in pastas if os.path.lexists(p / f\"{pedido}.md\")]",
-      "para": "for p in pastas]",
+      "para": "for p in pastas if True]",
       "testes": [
         "tests.test_conformidade_i227.OutroPedido.test_anotar_e_entrega_de_outro_pedido_seguem_livres"
       ]
