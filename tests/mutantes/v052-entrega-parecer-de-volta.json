@@ -1,0 +1,166 @@
+{
+  "pedido": "v052-entrega-parecer-de-volta",
+  "executor": "unittest",
+  "mutantes": [
+    {
+      "id": "M1",
+      "guarda": "parecer de volta: a etapa review é de portão",
+      "arquivo": "bin/forge_parecer_de_volta.py",
+      "de": "(\"review\", \"qa\", \"seguranca\")",
+      "para": "(\"qa\", \"seguranca\")",
+      "testes": [
+        "tests.test_parecer_de_volta.Selo.test_t1_o_proprio_e_o_alheio_recusa_nas_tres_etapas"
+      ]
+    },
+    {
+      "id": "M2",
+      "guarda": "parecer de volta: a etapa qa é de portão",
+      "arquivo": "bin/forge_parecer_de_volta.py",
+      "de": "(\"review\", \"qa\", \"seguranca\")",
+      "para": "(\"review\", \"seguranca\")",
+      "testes": [
+        "tests.test_parecer_de_volta.Selo.test_t1_o_proprio_e_o_alheio_recusa_nas_tres_etapas"
+      ]
+    },
+    {
+      "id": "M3",
+      "guarda": "parecer de volta: a etapa seguranca é de portão",
+      "arquivo": "bin/forge_parecer_de_volta.py",
+      "de": "(\"review\", \"qa\", \"seguranca\")",
+      "para": "(\"review\", \"qa\")",
+      "testes": [
+        "tests.test_parecer_de_volta.Selo.test_t1_o_proprio_e_o_alheio_recusa_nas_tres_etapas"
+      ]
+    },
+    {
+      "id": "M4",
+      "guarda": "parecer de volta: o brief do autor não é desta regra",
+      "arquivo": "bin/forge_parecer_de_volta.py",
+      "de": "if fc.grupo(fc.ETAPA_DO_CABECALHO, cabecalho) not in ETAPAS_DE_PORTAO:",
+      "para": "if False:",
+      "testes": [
+        "tests.test_parecer_de_volta.Selo.test_t1_o_brief_do_autor_nao_e_desta_regra"
+      ]
+    },
+    {
+      "id": "M5",
+      "guarda": "parecer de volta: a branch que só existe no origin é lida",
+      "arquivo": "bin/forge_parecer_de_volta.py",
+      "de": "fc.sha_do_commit(raiz, f\"refs/remotes/origin/{branch}\")",
+      "para": "None",
+      "testes": [
+        "tests.test_parecer_de_volta.Selo.test_branch_so_no_origin_e_lida"
+      ]
+    },
+    {
+      "id": "M6",
+      "guarda": "parecer de volta: a branch local é lida",
+      "arquivo": "bin/forge_parecer_de_volta.py",
+      "de": "fc.sha_do_commit(raiz, f\"refs/heads/{branch}\")",
+      "para": "None",
+      "testes": [
+        "tests.test_parecer_de_volta.Selo.test_t1_o_proprio_e_o_alheio_recusa_nas_tres_etapas"
+      ]
+    },
+    {
+      "id": "M7",
+      "guarda": "parecer de volta: só o head que não se lê cala a regra",
+      "arquivo": "bin/forge_parecer_de_volta.py",
+      "de": "if not head:",
+      "para": "if head:",
+      "testes": [
+        "tests.test_parecer_de_volta.Selo.test_t1_o_proprio_e_o_alheio_recusa_nas_tres_etapas"
+      ]
+    },
+    {
+      "id": "M8",
+      "guarda": "parecer de volta: o Entregar que manda a branch do brief dispensa",
+      "arquivo": "bin/forge_parecer_de_volta.py",
+      "de": "if branch not in citadas or outra in citadas]",
+      "para": "if True]",
+      "testes": [
+        "tests.test_parecer_de_volta.Selo.test_t6_entregar_manda_a_branch_do_brief_sela"
+      ]
+    },
+    {
+      "id": "M9",
+      "guarda": "parecer de volta: o Entregar que também cita a outra não dispensa",
+      "arquivo": "bin/forge_parecer_de_volta.py",
+      "de": "if branch not in citadas or outra in citadas]",
+      "para": "if branch not in citadas]",
+      "testes": [
+        "tests.test_parecer_de_volta.Selo.test_t7_entregar_cita_as_duas_branches_recusa"
+      ]
+    },
+    {
+      "id": "M10",
+      "guarda": "parecer de volta: sem a branch do brief no Entregar, recusa",
+      "arquivo": "bin/forge_parecer_de_volta.py",
+      "de": "if branch not in citadas or outra in citadas]",
+      "para": "if outra in citadas]",
+      "testes": [
+        "tests.test_parecer_de_volta.Selo.test_t1_o_proprio_e_o_alheio_recusa_nas_tres_etapas"
+      ]
+    },
+    {
+      "id": "M11",
+      "guarda": "parecer de volta: a conferida que cobre o head dispensa",
+      "arquivo": "bin/forge_parecer_de_volta.py",
+      "de": "if conferida_cobre(raiz, head, base_sha, fc.ref_da_base(raiz, base), pedido_txt, fc):",
+      "para": "if False:",
+      "testes": [
+        "tests.test_parecer_de_volta.Selo.test_t3_conferida_com_parecer_em_cima_ou_no_head_sela"
+      ]
+    },
+    {
+      "id": "M12",
+      "guarda": "parecer de volta: a conferida que já está na develop não dispensa",
+      "arquivo": "bin/forge_parecer_de_volta.py",
+      "de": "base_sha, fc.ref_da_base(raiz, base), pedido_txt",
+      "para": "base_sha, None, pedido_txt",
+      "testes": [
+        "tests.test_parecer_de_volta.Selo.test_t5_conferida_que_ja_entrou_na_develop_recusa"
+      ]
+    },
+    {
+      "id": "M13",
+      "guarda": "parecer de volta: a recusa reprova, não é aviso",
+      "arquivo": "bin/forge_parecer_de_volta.py",
+      "de": "\"Entregar\", True) for nome",
+      "para": "\"Entregar\", False) for nome",
+      "testes": [
+        "tests.test_parecer_de_volta.Selo.test_t1_o_proprio_e_o_alheio_recusa_nas_tres_etapas"
+      ]
+    },
+    {
+      "id": "M14",
+      "guarda": "parecer de volta: o nome da outra branch sai sem controle",
+      "arquivo": "bin/forge_parecer_de_volta.py",
+      "de": "é parecer da branch {fc.caminho_impresso(outra)}",
+      "para": "é parecer da branch {outra}",
+      "testes": [
+        "tests.test_parecer_de_volta.Selo.test_nome_do_parecer_nao_forja_linha"
+      ]
+    },
+    {
+      "id": "M15",
+      "guarda": "parecer de volta: o nome da branch é comparado inteiro",
+      "arquivo": "bin/forge_parecer_de_volta.py",
+      "de": "([^\\s`\\\"']+)",
+      "para": "([\\w./]+)",
+      "testes": [
+        "tests.test_parecer_de_volta.Selo.test_t8_nome_que_so_comeca_igual_recusa"
+      ]
+    },
+    {
+      "id": "M16",
+      "guarda": "parecer de volta: a pontuação do fim da frase não é do nome",
+      "arquivo": "bin/forge_parecer_de_volta.py",
+      "de": "nome.rstrip(\".,;:)\")",
+      "para": "nome",
+      "testes": [
+        "tests.test_parecer_de_volta.Selo.test_t6_entregar_manda_a_branch_do_brief_sela"
+      ]
+    }
+  ]
+}
