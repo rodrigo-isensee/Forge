@@ -6,7 +6,6 @@ Uma parte arquivada entra no `## Histórico` do pedido por uma linha de referên
 Parte ou referência que não confere levanta `ParteInvalida`, com o motivo e o caminho do pedido: nunca vira "sem prova" (N3, N4).
 Só o `cmd_arquivar_historico` e o `cmd_mover_provas`, chamados pelo `forge-check`, gravam.
 Como script (`python3 -I`), o `main` só lê: dá o pedido inteiro ao `forge-fechar`."""
-import collections
 import datetime
 import errno
 import hashlib
@@ -192,22 +191,22 @@ def tipo_da_prova(fc, linha):
 
 def data_da_prova(fc, linha):
     """`AAAA-MM-DD HH:MM` da linha, comparável como texto; a sem data vem depois de toda data e fica no pedido."""
-    if (marca := fc.MARCA_DO_HISTORICO.match(linha)) is None:
-        return "sem data"
-    return " ".join(marca.groups("00:00"))
+    marca = fc.MARCA_DO_HISTORICO.match(linha)
+    return " ".join(marca.groups("00:00")) if marca else "sem data"
 
 
 def provas_que_saem(fc, linhas, ate):
     """Os índices das provas do `## Histórico` antes da primeira posterior a `ate`: o corte é pela posição, porque há prova fora da ordem
-    de data e a sequência não pode mudar. A decisão do dono que também é lida como prova fica, e o corte para nela."""
-    secao, saem = False, []
+    de data e a sequência não pode mudar. O corte para na linha que o `forge-check` ou o `forge_dono` lê, toda ou em parte, como decisão do dono."""
+    secao, saem, registro = False, [], fc.modulo_do_bin("forge_dono").LINHA_DO_REGISTRO
     for i, linha in enumerate(linhas):
         if titulo := CABECALHO.match(linha):
             if secao:
                 break
             secao = titulo.group(1) == "Histórico"
         elif secao and tipo_da_prova(fc, linha):
-            if data_da_prova(fc, linha) > ate or fc.e_linha_de_decisao(linha):
+            if data_da_prova(fc, linha) > ate or any(
+                    fc.e_linha_de_decisao(l) or (m := registro.match(l)) and m["frase"] == fc.FRASE_DO_DONO for l in linha.splitlines()):
                 break
             saem.append(i)
     return saem
@@ -227,7 +226,7 @@ def ate_que_cabe(fc, provas, folga):
 def guardar_parte(fc, destino, dados):
     """Grava a parte por temporário, `fsync` e `os.replace`: na queda, ela existe inteira ou não existe."""
     temporario = destino.with_name(".parte.tmp")  # um só basta: a trava é a da pasta dos pedidos
-    if (fd := fc.abrir_o_arquivo(temporario)) is None:
+    if os.path.lexists(temporario) and os.lstat(temporario).st_nlink > 1 or (fd := fc.abrir_o_arquivo(temporario)) is None:
         raise ValueError(f"a pasta {fc.PASTA_DO_ARQUIVO}/ dos pedidos não é pasta real ou o temporário da parte é link")
     with os.fdopen(fd, "wb") as arquivo:
         arquivo.truncate(0)  # a sobra de uma queda
@@ -250,13 +249,16 @@ def tirar_provas(fc, arq, texto, ate):
     if (tamanho := len(dados)) > TETO_DA_PARTE:
         cabe = ate_que_cabe(fc, [linhas[i] for i in saem], TETO_DA_PARTE - len(cabeca.encode()))
         raise ValueError(f"a parte teria {tamanho} bytes, acima de {TETO_DA_PARTE}; o --ate que cabe é {cabe!r}")
+    fora = set(saem[1:])
+    juntas = "\n".join(linhas[i] for i in sorted(range(len(linhas)), key=lambda i: saem[0] if i in fora else i))
+    conferir_troca(fc, arq, texto, juntas)  # antes de gravar: a recusa não deixa parte solta, que travaria o --ate seguinte
     pasta, n = arq.parent / fc.PASTA_DO_ARQUIVO, 1
     while (parte := f"{arq.stem}-historico-{n}.md") + " " in texto:  # citada no pedido: é parte ou arquivo já em uso
         n += 1
     if not os.path.lexists(pasta / parte):
         guardar_parte(fc, pasta / parte, dados)
     elif ler_parte(pasta, parte) != dados:
-        raise ValueError(f"{fc.caminho_impresso(parte)} já existe sem referência no pedido e com outro conteúdo; repita o --ate escrito nela")
+        raise ValueError(f"{fc.caminho_impresso(parte)} já existe sem referência e com outro conteúdo; repita, na ordem, o --ate de cada parte solta")
     for nivel in (pasta, arq.parent):  # o nome da parte chega ao disco antes de o pedido citá-la
         fd = os.open(nivel, os.O_RDONLY | os.O_DIRECTORY)
         try:
@@ -264,26 +266,26 @@ def tirar_provas(fc, arq, texto, ate):
         finally:
             os.close(fd)
     linhas[saem[0]] = f"{MARCA}{parte} {hashlib.sha256(dados).hexdigest()} ({len(saem)} linhas)"
-    fora = set(saem[1:])
     return "\n".join(linha for i, linha in enumerate(linhas) if i not in fora)
 
 
 def conferir_troca(fc, arq, antes, depois):
-    """As contagens por tipo, se o pedido `depois` dá aos leitores as mesmas provas na mesma sequência e o mesmo conjunto de linhas que o
-    `antes`, com as partes relidas do disco; senão ValueError."""
+    """As contagens por tipo, se o pedido `depois` dá aos leitores as mesmas provas e as mesmas bases da conferência, na mesma sequência,
+    e o mesmo conjunto de linhas que o `antes`, com as partes relidas do disco; senão ValueError."""
     textos = [expandir(texto, arq) for texto in (antes, depois)]
     provas = [[(tipo, linha) for linha in fc.secoes_por(texto, CABECALHO).get("Histórico", []) if (tipo := tipo_da_prova(fc, linha))]
               for texto in textos]
     if provas[0] != provas[1] or sorted(textos[0].split("\n")) != sorted(textos[1].split("\n")):
         raise ValueError("a sequência das provas ou o conjunto das linhas mudaria")
-    contagens = [collections.Counter(tipo for tipo, _ in lista) for lista in provas]
-    return [f"{tipo}: {contagens[0][tipo]} antes, {contagens[1][tipo]} depois" for tipo in TIPOS_DE_PROVA.values()]
+    if fc.bases_do_pedido(textos[0]) != fc.bases_do_pedido(textos[1]):
+        raise ValueError("o ponto de partida da próxima conferência mudaria: há `conferida` ou base do dono entre as provas; mova antes até ela")
+    quantas = [[tipo for tipo, _ in lista].count for lista in provas]
+    return [f"{tipo}: {quantas[0](tipo)} antes, {quantas[1](tipo)} depois" for tipo in TIPOS_DE_PROVA.values()]
 
 
 def cmd_mover_provas(fc, raiz, pedido, ate, voltar):
     """v052 E900.1417 (corte 3): `--provas --ate` leva as provas antigas do pedido para uma parte e deixa a referência no lugar da primeira;
-    `--voltar` troca cada referência pelas linhas da parte, que fica no disco. Sob a trava do pedido, a do `brief selar` e do `anotar`, e
-    só depois da `conferir_troca`: recusa ou queda em qualquer passo deixa o pedido como estava. (linhas, rc)."""
+    `--voltar` põe no lugar da referência as linhas da parte, que fica no disco. Com a trava do pedido; recusa ou queda o deixa igual. (linhas, rc)."""
     def recusa(motivo):
         return [f"arquivar-historico: {fc.nome_seguro(motivo)}; nada movido"], 2
     if voltar and ate:

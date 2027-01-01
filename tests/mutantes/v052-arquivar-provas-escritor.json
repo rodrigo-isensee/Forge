@@ -46,24 +46,24 @@
       "id": "APE6",
       "guarda": "E900.1417 a prova posterior ao --ate para o corte",
       "arquivo": "bin/forge_check_provas.py",
-      "de": "            if data_da_prova(fc, linha) > ate or fc.e_linha_de_decisao(linha):",
-      "para": "            if fc.e_linha_de_decisao(linha):",
+      "de": "            if data_da_prova(fc, linha) > ate or any(",
+      "para": "            if any(",
       "testes": ["tests.test_arquivar_historico.ArquivarProvas.test_provas_mantem_sequencia_e_conjunto"]
     },
     {
       "id": "APE7",
       "guarda": "E900.1417 a decisão do dono não sai do pedido",
       "arquivo": "bin/forge_check_provas.py",
-      "de": " > ate or fc.e_linha_de_decisao(linha):",
-      "para": " > ate:",
+      "de": "for l in linha.splitlines()):",
+      "para": "for l in ()):",
       "testes": ["tests.test_arquivar_historico.ArquivarProvas.test_decisao_do_dono_nao_sai"]
     },
     {
       "id": "APE8",
       "guarda": "E900.1417 a prova sem data conta como posterior",
       "arquivo": "bin/forge_check_provas.py",
-      "de": "    if (marca := fc.MARCA_DO_HISTORICO.match(linha)) is None:",
-      "para": "    if (marca := fc.MARCA_DO_HISTORICO.match(linha)) is False:",
+      "de": " if marca else \"sem data\"",
+      "para": " if marca else \"\"",
       "testes": ["tests.test_arquivar_historico.ArquivarProvas.test_prova_sem_data_conta_como_posterior"]
     },
     {
@@ -86,8 +86,8 @@
       "id": "APE11",
       "guarda": "E900.1417 pasta arquivo/ por link recusa",
       "arquivo": "bin/forge_check_provas.py",
-      "de": "    if (fd := fc.abrir_o_arquivo(temporario)) is None:",
-      "para": "    if (fd := fc.abrir_o_arquivo(temporario)) is False:",
+      "de": "(fd := fc.abrir_o_arquivo(temporario)) is None:",
+      "para": "(fd := fc.abrir_o_arquivo(temporario)) is False:",
       "testes": ["tests.test_arquivar_historico.ArquivarProvas.test_pasta_ou_parte_por_link_recusa"]
     },
     {

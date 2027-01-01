@@ -309,6 +309,44 @@ class ArquivarProvas(unittest.TestCase):
             with self.subTest(nome=nome), mock.patch.object(provas, "tirar_provas", lambda *a, estraga=estraga: estraga(real(*a))):
                 self.assert_recusa(self.mover(), "mudaria")
 
+    def test_bases_da_conferencia_mudariam_recusa(self):
+        """E900.1653 (A1 das três revisões): a entrega movida não passa para antes da `conferida` solta nem da base do dono."""
+        entrega = "- 2026-01-02 08:00: entrega conferida " + "a" * 40
+        for nome, entre in (("solta", "- 2026-01-02 07:00: E1 conferida " + "b" * 40),
+                            ("dono", "- 2026-01-02 07:00: base do delta fixada pelo dono " + "b" * 40)):
+            with self.subTest(nome=nome):
+                self.gravar([DECISAO, SELO, entre, entrega])
+                bases = fc.bases_do_pedido(self.original)
+                self.assertEqual([sha[0] for sha, _ in bases], ["b", "a"])
+                self.assert_recusa(self.mover(), "o ponto de partida da próxima conferência mudaria")
+                self.assertFalse(self.pasta.exists())  # nem parte solta, que travaria o --ate seguinte
+                # o caminho que a mensagem dá: antes dela, e depois o resto
+                self.assertEqual([self.mover(ate)[1] for ate in ("2026-01-02 06:59", ATE)], [0, 0])
+                self.assertEqual(self.linhas_da_parte(2), [entrega])
+                self.assertEqual(fc.bases_do_pedido(fc.ler_pedido_inteiro(self.pedido)), bases)
+                self.assertEqual(self.voltar()[1], 0)
+                self.assertEqual(fc.bases_do_pedido(self.texto()), bases)
+                shutil.rmtree(self.pasta)
+
+    def test_bases_trocadas_por_quem_montou_o_texto_recusa_nos_dois_sentidos(self):
+        """A conferência final não confia no texto montado: com as bases noutra ordem, nem mover nem voltar grava."""
+        solta = "- 2026-01-05 10:00: E1 conferida " + "b" * 40
+        self.gravar([SELO, ENTREGA, PARECER_NOVO, solta, ENTREGA_VELHA])
+
+        def estraga(texto):
+            return texto.replace(f"{solta}\n{ENTREGA_VELHA}", f"{ENTREGA_VELHA}\n{solta}")
+        tirar, expandir, vezes = provas.tirar_provas, provas.expandir, []
+
+        def expandir_uma_vez_errado(*args):
+            vezes.append(1)
+            return estraga(expandir(*args)) if len(vezes) == 1 else expandir(*args)
+        with mock.patch.object(provas, "tirar_provas", lambda *a: estraga(tirar(*a))):
+            self.assert_recusa(self.mover(), "o ponto de partida da próxima conferência mudaria")
+        self.assertEqual(self.mover()[1], 0)
+        self.original = self.texto()
+        with mock.patch.object(provas, "expandir", expandir_uma_vez_errado):
+            self.assert_recusa(self.voltar(), "o ponto de partida da próxima conferência mudaria")
+
     def test_repetir_depois_da_queda_reusa_a_parte(self):
         self.assertEqual(self.mover()[1], 0)
         movido, parte = self.texto(), self.parte().stat()
@@ -320,8 +358,28 @@ class ArquivarProvas(unittest.TestCase):
     def test_parte_solta_e_diferente_recusa_e_nao_muda(self):
         self.pasta.mkdir()
         self.parte().write_text("outra\n", encoding="utf-8")
-        self.assert_recusa(self.mover(), "exemplo-historico-1.md já existe sem referência no pedido e com outro conteúdo")
+        self.assert_recusa(self.mover(), "exemplo-historico-1.md já existe sem referência e com outro conteúdo")
         self.assertEqual(self.parte().read_text(encoding="utf-8"), "outra\n")
+
+    def test_outro_ate_depois_do_voltar_diz_a_sequencia_a_repetir(self):
+        """E900.1653 (A2 do QA): com mais de uma parte solta, a recusa diz que os --ate se repetem na ordem, e isso funciona."""
+        ates = ("2026-01-01 09:10", "2026-01-01 09:30")
+        self.assertEqual([self.mover(ate)[1] for ate in ates], [0, 0])
+        self.assertEqual(self.voltar()[1], 0)
+        self.original = self.texto()
+        self.assert_recusa(self.mover(), "repita, na ordem, o --ate de cada parte solta")
+        self.assertEqual([self.mover(ate)[1] for ate in (*ates, ATE)], [0, 0, 0])
+        self.assertEqual(self.linhas_da_parte(3), [SELO_2, PARECER])
+
+    def test_temporario_com_outro_nome_recusa(self):
+        """E900.1653 (A3 da segurança): o temporário que é link físico não é truncado, e o outro arquivo fica como estava."""
+        fora = self.raiz / "fora.txt"
+        fora.write_text("de outro dono\n", encoding="utf-8")
+        self.pasta.mkdir()
+        os.link(fora, self.pasta / ".parte.tmp")
+        self.assert_recusa(self.mover(), "o temporário da parte é link")
+        self.assertEqual(fora.read_text(encoding="utf-8"), "de outro dono\n")
+        self.assertFalse(self.parte().exists())
 
     def test_sobra_do_temporario_nao_entra_na_parte(self):
         self.pasta.mkdir()
@@ -369,6 +427,29 @@ class ArquivarProvas(unittest.TestCase):
         self.assertEqual(self.mover()[1], 0)
         self.assertEqual(self.linhas_da_parte(), [SELO, ENTREGA])  # o corte para na decisão que também é lida como parecer
         self.assertIn(f"\n{DECISAO}\n{com_parecer}\n{SELO_2}\n", self.texto())
+
+    def test_decisao_em_forma_que_so_um_leitor_aceita_nao_sai(self):
+        """E900.1653 (A2 do review e da segurança): o corte para em toda linha que algum leitor conta como decisão do dono."""
+        decisao = "DECISÃO DO DONO: vale o parecer conferido " + "9" * 40
+        for nome, linha in (("quebra Unicode", f"{ENTREGA}\u2028- 2026-01-01 10:00: DECISÃO DO DONO: fica"),
+                            ("segundos", f"- 2026-01-01 10:00:30: {decisao}"),
+                            ("fuso", f"- 2026-01-01 10:00-03:00: {decisao}"),
+                            ("til", f"- 2026-01-01 ~10:00: {decisao}"),
+                            ("hora com h", f"- 2026-01-01 10h00: {decisao}"),
+                            ("sem dois-pontos", f"- 2026-01-01 10:00: {decisao.replace('DONO:', 'DONO')}")):
+            with self.subTest(nome=nome):
+                shutil.rmtree(self.pasta, True)
+                self.gravar([SELO, linha, SELO_2])
+                self.assertEqual(self.mover()[1], 0)
+                self.assertEqual(self.linhas_da_parte(), [SELO])
+                self.assertIn(f"\n{linha}\n{SELO_2}\n", self.texto())
+
+    def test_prova_que_so_cita_a_frase_ou_abre_pergunta_sai(self):
+        cita = f"{PARECER}, conforme a DECISÃO DO DONO de 01/01"
+        pergunta = "- 2026-01-01 10:00: PERGUNTA AO DONO: vale o parecer conferido " + "9" * 40 + "?"
+        self.gravar([SELO, cita, pergunta, SELO_2])
+        self.assertEqual(self.mover()[1], 0)
+        self.assertEqual(self.linhas_da_parte(), [SELO, cita, pergunta, SELO_2])
 
     def test_prova_sem_data_conta_como_posterior(self):
         sem_hora, sem_data = (f"- {data}PR 9 parecer conferido {'9' * 40}" for data in ("2026-01-02: ", ""))
