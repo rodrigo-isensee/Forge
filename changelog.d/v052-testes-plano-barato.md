@@ -1,0 +1,2 @@
+### Corrigido
+- forge-testes: o plano local acima do limite mantém dois testes baratos que leem o arquivo mudado: o do índice do Forge, com arquivo de bin/, hooks/ ou scripts/ no diff, e a classe dos invariantes, com arquivo que tem chave em `invariantes` de tests/config.json ou com ele mesmo (antes, esse diff rodava zero testes). Não ocupam vaga no limite: nenhum módulo sai (FORGE-TESTES-MAPA-E-EQUIVALENTE T3, v052 E900.1580)

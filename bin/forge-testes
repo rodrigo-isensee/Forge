@@ -24,8 +24,9 @@ Uso: forge-testes [--base REF] [--listar] [--completa | --afetados] [-k PADRAO .
                 arquivo mudado (o módulo de teste no diff e o test_<nome> sempre; a regra do MAPA só até o limite, sem o
                 test_forge; o BARATOS_DO_GIT se o arquivo de bin/, hooks/ ou scripts/ roda git, E1.983) e diz quantos
                 testes e quais módulos ficam para o CI do PR (E9.2, E1.170). Se só o COBRE passa do limite, roda o plano
-                sem ele. As VARREDURAS e, no corte, as classes que varrem a fonte (CLASSES_DA_FONTE, CLASSES_DO_MAPA)
-                não ocupam vaga no limite. Com a catraca, a última linha diz o desfecho: saída 1 =
+                sem ele. As VARREDURAS e, no corte, as classes que varrem a fonte (CLASSES_DA_FONTE, CLASSES_DO_MAPA), a
+                dos invariantes (arquivo com chave em `invariantes` de tests/config.json, ou ele mesmo) e o TESTE_DO_INDICE
+                (arquivo de bin/, hooks/ ou scripts/) não ocupam vaga no limite. Com a catraca, a última linha diz o desfecho: saída 1 =
                 teste vermelho, 3 = testes verdes e a catraca só pede o rótulo do dono (R-CONFORMIDADE), outra = a saída
                 da catraca vermelha
   --texto      o pré-envio de texto (PRE-ENVIO-RAPIDO, mp1311): o mapa de testes e os testes de tamanho de texto
@@ -551,16 +552,31 @@ def varreduras(caminhos, modulos, raiz=Path(".")):
 # limite: 17 testes, uns 13 s com load 25; 8 falhas do CI de 24/12 a 28/12 estavam nelas e fora do plano local.
 CLASSES_DA_FONTE = ("test_forge.NeutralidadeDoNucleo", "test_forge.SaidaSanitizada", "test_forge.TmpdirComRecuo")
 CLASSES_DO_MAPA = ("test_testes_tocados.MapaDoForgeCheck",)
+# v052 E900.1580: a classe que confere os trechos de `invariantes`, 3 testes em menos de 1 s, também fora das vagas do limite.
+CONFIG_DOS_TESTES = "tests/config.json"
+CLASSE_DOS_INVARIANTES = "test_forge.RegrasInviolaveis"
+
+
+def toca_invariante(caminhos, raiz=Path(".")):
+    """O diff toca tests/config.json ou um arquivo com chave em `invariantes` dele; a configuração ilegível conta como tocada
+    (na dúvida, a classe entra)."""
+    try:
+        chaves = json.loads((raiz / CONFIG_DOS_TESTES).read_text(encoding="utf-8"))["invariantes"]
+        return not {CONFIG_DOS_TESTES, *chaves}.isdisjoint(caminhos)
+    except (KeyError, OSError, TypeError, ValueError):
+        return True
 
 
 def classes_de_fonte(caminhos, plano, raiz=Path(".")):
-    """As CLASSES_DA_FONTE, se o diff toca PASTAS_VARRIDAS, e as CLASSES_DO_MAPA, se toca teste ou spec; só a que existe
-    e cujo módulo não está inteiro em `plano`."""
+    """As CLASSES_DA_FONTE, se o diff toca PASTAS_VARRIDAS, as CLASSES_DO_MAPA, se toca teste ou spec, e a
+    CLASSE_DOS_INVARIANTES (toca_invariante); só a que existe e cujo módulo não está inteiro em `plano`."""
     classes = set()
     if any(caminho.startswith(PASTAS_VARRIDAS) for caminho in caminhos):
         classes.update(CLASSES_DA_FONTE)
     if any(map(TOCA_AS_VARREDURAS.fullmatch, caminhos)):
         classes.update(CLASSES_DO_MAPA)
+    if toca_invariante(caminhos, raiz):
+        classes.add(CLASSE_DOS_INVARIANTES)
     return {c for c in classes if c.split(".")[0] not in plano and contar_testes([c], raiz)}
 
 
@@ -1082,6 +1098,14 @@ BARATOS_DO_GIT = {"test_ambiente_git": "20 testes, uns 55 s com load 6 (a Leitur
 RODA_GIT = re.compile(r"""["']git["']|(?:^|[\s;&|(`])git\s+-*[a-zA-Z]""", re.M)  # ["git", ...] ou `git x` do shell
 
 
+@functools.lru_cache(maxsize=None)  # v052 E900.1580: o corte e o aviso recontam os mesmos módulos; o test_forge leva 0,7 s
+def testes_das_classes(texto):
+    """(classe, quantos `def test*` no corpo dela) de cada classe do texto; erro do `ast` sobe a quem chama."""
+    return tuple((classe.name, sum(1 for no in classe.body if isinstance(no, (ast.FunctionDef, ast.AsyncFunctionDef))
+                                   and no.name.startswith("test")))
+                 for classe in ast.walk(ast.parse(texto)) if isinstance(classe, ast.ClassDef))
+
+
 def contar_testes(modulos, raiz=Path(".")):
     """Os testes do plano, contados sem importar (`def test*` no corpo de cada classe do módulo, ou só da classe de
     `test_x.Classe`); ilegível conta 0."""
@@ -1089,12 +1113,10 @@ def contar_testes(modulos, raiz=Path(".")):
     for modulo in modulos:
         so_a_classe = modulo.split(".")[-1] if CLASSE_NO_FIM.search(modulo) else None
         try:
-            arvore = ast.parse(arquivo_do_modulo(CLASSE_NO_FIM.sub("", modulo), raiz).read_text(encoding="utf-8"))
+            classes = testes_das_classes(arquivo_do_modulo(CLASSE_NO_FIM.sub("", modulo), raiz).read_text(encoding="utf-8"))
         except (OSError, SyntaxError, ValueError, RecursionError, MemoryError):
             continue
-        total += sum(1 for classe in ast.walk(arvore) if isinstance(classe, ast.ClassDef)
-                     and so_a_classe in (None, classe.name) for no in classe.body
-                     if isinstance(no, (ast.FunctionDef, ast.AsyncFunctionDef)) and no.name.startswith("test"))
+        total += sum(testes for classe, testes in classes if so_a_classe in (None, classe))
     return total
 
 
@@ -1152,6 +1174,8 @@ def corte_local(caminhos, extra, raiz=Path(".")):
         plano.update(m for m in BARATOS_DO_GIT if arquivo_do_modulo(m, raiz).is_file())
     plano |= varreduras(caminhos, plano, raiz)  # E1.1990: o corte as mantém (o módulo inteiro passaria do limite)
     plano |= classes_de_fonte(caminhos, plano, raiz)  # v052 E900.544: idem, as que varrem a fonte
+    for caminho in caminhos:  # v052 E900.1580: idem, o do índice, que roda o `--listar` e vence com arquivo novo
+        plano |= teste_do_indice(caminho, raiz)
     return sorted(plano)
 
 
