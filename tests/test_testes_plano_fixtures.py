@@ -87,6 +87,7 @@ class PlanoDaFixture(unittest.TestCase):
 
     def test_modulos_que_se_importam_nao_travam_o_plano(self):
         self.assertTrue(self.leem('import test_y\nfrom test_base import FIXTURES\nFIXTURES / "conformidade"\n', test_y="import test_x\n"))
+        self.assertFalse(self.leem("import test_y\n", test_y="import test_x\n"))  # o laço sem fim viraria RecursionError, e ele entraria
 
     def test_modulo_que_o_ast_nao_le_entra(self):
         self.assertTrue(self.leem("def (\n"))
