@@ -24,7 +24,8 @@
 # se este arquivo difere do bin/forge-fechar dela (cópia velha); e o merge exige todo check-run do head verde, não só os obrigatórios.
 # Código de saída: 0 fechado e limpo; 1 parou; 3 fechado (o merge ocorreu) com limpeza pendente (o resumo "limpeza: ..." lista o comando de cada parte);
 # 4 outra sessão fecha (ou fechou) o mesmo PR: parou antes do passo 1, sem enviar, mesclar nem limpar nada (FECHAR-TRAVA-POR-PR);
-# 6 esperando o rótulo do dono (FECHAR-ESPERA-ROTULO-PARA, v049 E1.669): a catraca pede o rótulo afrouxa-regra e nada dela roda; a linha
+# 6 esperando o rótulo do dono (FECHAR-ESPERA-ROTULO-PARA, v049 E1.669): a catraca pede o rótulo afrouxa-regra e nada dela roda. Depende da opção
+# no passo 4, só com --esperar-rotulo (sem a opção, a mesma parada sai com 1); no passo 6 e no P6 do --promover, sai com 6 com ou sem ela. A linha
 # `esperando rótulo <head>` vai à saída, nada foi mesclado, e o mesmo comando, depois do rótulo, retoma do PR aberto (com o head igual).
 # FECHAR-TRAVA-POR-PR (v049 E1.158, cartão I-152): antes do passo 1 (e do --limpar), uma trava por PR (origin e branch) em
 # ~/.forge-contrib/run/fechar-trava (sem HOME, no git-common-dir), vista por todos os clones da máquina, criada por `ln` atômico. Trava

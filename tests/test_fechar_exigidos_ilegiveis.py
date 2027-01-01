@@ -153,6 +153,11 @@ class ExigidosIlegiveis(base.AmbienteFechar, unittest.TestCase):
             self.assertNotIn(c, r.stderr)
         self.assertNotIn("x" * 200, r.stderr)
 
+    def test_a_ajuda_diz_quando_o_codigo_6_depende_da_opcao(self):
+        r = self.fechar("--help")
+        self.assertEqual(r.returncode, 0, r.stderr)
+        self.assertIn("no passo 4, só com --esperar-rotulo (sem a opção, a mesma parada sai com 1)", r.stdout)
+
 
 class ExigidosIlegiveisNaPromocao(unittest.TestCase):
     """A promoção (P6) lê as regras da homolog pela mesma função."""
