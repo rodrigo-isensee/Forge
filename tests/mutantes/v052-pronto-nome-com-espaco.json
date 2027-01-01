@@ -1,0 +1,86 @@
+{
+  "pedido": "v052-pronto-nome-com-espaco",
+  "executor": "unittest",
+  "mutantes": [
+    {
+      "id": "M1",
+      "guarda": "pronto rápido python: sem glob (host[s] não troca o arquivo conferido)",
+      "arquivo": "stacks/python/pronto.md",
+      "de": "Pronto rápido: `set -ef; ",
+      "para": "Pronto rápido: `set -e; ",
+      "testes": [
+        "tests.test_stack_python.NomeDeArquivoNoProntoRapido.test_cada_nome_chega_como_um_argumento_so"
+      ]
+    },
+    {
+      "id": "M2",
+      "guarda": "pronto rápido python: IFS só com a quebra de linha (nome com espaço é um argumento só)",
+      "arquivo": "stacks/python/pronto.md",
+      "de": "Pronto rápido: `set -ef; readonly IFS=\"${IFS#??}\"; ",
+      "para": "Pronto rápido: `set -ef; ",
+      "testes": [
+        "tests.test_stack_python.NomeDeArquivoNoProntoRapido.test_cada_nome_chega_como_um_argumento_so"
+      ]
+    },
+    {
+      "id": "M3",
+      "guarda": "pronto rápido python: o IFS não vai para o ambiente das ferramentas",
+      "arquivo": "stacks/python/pronto.md",
+      "de": "Pronto rápido: `set -ef; readonly IFS=",
+      "para": "Pronto rápido: `set -ef; export IFS=",
+      "testes": [
+        "tests.test_stack_python.NomeDeArquivoNoProntoRapido.test_cada_nome_chega_como_um_argumento_so"
+      ]
+    },
+    {
+      "id": "M4",
+      "guarda": "pronto rápido python: a abertura começa por palavra que a checagem de PATH acha",
+      "arquivo": "stacks/python/pronto.md",
+      "de": "Pronto rápido: `set -ef; readonly IFS=",
+      "para": "Pronto rápido: `set -ef; IFS=",
+      "testes": [
+        "tests.test_stack_python.NomeDeArquivoNoProntoRapido.test_checagem_de_path_do_pre_push_local_nao_barra_a_abertura"
+      ]
+    },
+    {
+      "id": "M5",
+      "guarda": "pronto rápido node-react: sem glob (host[s] não troca o arquivo conferido)",
+      "arquivo": "stacks/node-react/pronto.md",
+      "de": "Pronto rápido: `set -ef; ",
+      "para": "Pronto rápido: `set -e; ",
+      "testes": [
+        "tests.test_stack_python.NomeDeArquivoNoProntoRapido.test_cada_nome_chega_como_um_argumento_so"
+      ]
+    },
+    {
+      "id": "M6",
+      "guarda": "pronto rápido node-react: IFS só com a quebra de linha (nome com espaço é um argumento só)",
+      "arquivo": "stacks/node-react/pronto.md",
+      "de": "Pronto rápido: `set -ef; readonly IFS=\"${IFS#??}\"; ",
+      "para": "Pronto rápido: `set -ef; ",
+      "testes": [
+        "tests.test_stack_python.NomeDeArquivoNoProntoRapido.test_cada_nome_chega_como_um_argumento_so"
+      ]
+    },
+    {
+      "id": "M7",
+      "guarda": "pronto rápido node-react: o IFS não vai para o ambiente das ferramentas",
+      "arquivo": "stacks/node-react/pronto.md",
+      "de": "Pronto rápido: `set -ef; readonly IFS=",
+      "para": "Pronto rápido: `set -ef; export IFS=",
+      "testes": [
+        "tests.test_stack_python.NomeDeArquivoNoProntoRapido.test_cada_nome_chega_como_um_argumento_so"
+      ]
+    },
+    {
+      "id": "M8",
+      "guarda": "pronto rápido node-react: a abertura começa por palavra que a checagem de PATH acha",
+      "arquivo": "stacks/node-react/pronto.md",
+      "de": "Pronto rápido: `set -ef; readonly IFS=",
+      "para": "Pronto rápido: `set -ef; IFS=",
+      "testes": [
+        "tests.test_stack_python.NomeDeArquivoNoProntoRapido.test_checagem_de_path_do_pre_push_local_nao_barra_a_abertura"
+      ]
+    }
+  ]
+}

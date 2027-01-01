@@ -46,8 +46,8 @@
       "id": "M4",
       "guarda": "contar_testes: o filtro pela classe pedida",
       "arquivo": "bin/forge-testes",
-      "de": "and so_a_classe in (None, classe.name) for no",
-      "para": "and True for no",
+      "de": "in classes if so_a_classe in (None, classe))",
+      "para": "in classes if True)",
       "testes": [
         "tests.test_testes_tocados.VarredurasNoPlano.test_o_corte_do_plano_grande_mantem_as_varreduras"
       ]

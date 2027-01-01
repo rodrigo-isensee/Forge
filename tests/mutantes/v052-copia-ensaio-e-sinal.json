@@ -78,8 +78,8 @@
       "id": "ES21",
       "guarda": "o refspec da config não cria ref na busca do PR",
       "arquivo": "bin/forge-copia",
-      "de": "\"--refmap=\", \"origin\", ref]",
-      "para": "\"origin\", ref]",
+      "de": "\"--refmap=\", \"origin\", *refs]",
+      "para": "\"origin\", *refs]",
       "testes": ["tests.test_copia_ensaio_e_sinal.Ensaio.test_refspec_da_config_nao_cria_ref_no_ensaio"]
     },
     {

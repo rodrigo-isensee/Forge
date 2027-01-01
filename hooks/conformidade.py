@@ -209,6 +209,8 @@ CORRIGIR_PUBLICAR = "rode `forge-check parecer publicar <.forge/pareceres/<pedid
 # acorda a recusa do parecer de item nas pastas de parecer quando existe na `develop` do `origin`.
 MODULO_DE_PARECER = "forge_pareceres.py"
 LISTA_FECHADA = ".github/pareceres-lista-fechada.json"
+# Cópia da `PASTAS_DE_PARECER` do `forge_pareceres.py` (v052 E900.1551): carregá-lo soma passos a toda decisão do hook (+0,3% no
+# corpus, CORPUS-CUSTO-CONTADOR); `tests/test_parecer_lista_unica.py` falha se esta ou outra lista de parecer daqui divergir.
 PASTAS_DE_ITEM = ("reviews", "qa", "security", "devops")
 # ABRIR-PR-PORTOES (v049 E1.4225): a ferramenta que abre PR por um `gh` de dentro do processo, que o hook não vê
 FERRAMENTA_DE_PR = "forge-abrir-pr"
@@ -387,8 +389,8 @@ CONTORNO_DA_INTEGRACAO = ("faça o commit na branch de trabalho e mescle com `gi
                           "integração, `git merge --ff-only origin/<branch>`")
 # 0.45.3: parecer gravado pelo Bash (`>`, `>>`, `tee`, `cp`, `sed -i`...) não tem a autoria que o `forge-check pr` exige, e a
 # volta caía no PR; agora recusa na hora da escrita, para todo papel, com a forma certa. O `git` (checkout de parecer trazido) e
-# a remoção não são escrita de parecer.
-PASTAS_DE_PARECER = ("reviews", "qa", "security", "devops", "ux")
+# a remoção não são escrita de parecer. A UX entra de propósito: não é parecer de portão, mas também só se grava pelo Write.
+PASTAS_DE_PARECER = (*PASTAS_DE_ITEM, "ux")
 COMO_GRAVAR_PARECER = ("regrave com a ferramenta Write (o esqueleto sai de `forge-check parecer novo`); "
                        "parecer gravado pelo Bash fica sem autoria")
 # 0.45.3 (N1 resto): o alias do gh gravado antes da trava (`aliases:` do config.yml) troca o comando que o hook lê. O gh só
@@ -559,6 +561,40 @@ PASTAS_PROTEGIDAS = {".forge", ".githooks", ".claude"}
 MARCA_DA_SUITE = re.compile(r"forge-suite-[^/]*\.(verde|dirigida)(\.novo)?|forge-suite-verde(\.\d{1,10})?")
 PROVA_DA_SUITE = ("R-VERIFY", "a prova da suíte só é gravada pelo pre-push e pela suíte (scripts/suite-paralela.py)",
                   "rode o push ou .githooks/pre-push --suite")
+# MESCLA-AUTOMATICA-DEVELOP (v052 E900.1504): o botão da junção automática (o `INTERRUPTOR` do bin/forge-fechar) só o dono
+# liga. Vale o nome, em qualquer pasta, papel e sessão, como a prova da suíte; o `.log` e a `.trava` são outros nomes.
+# Ler e apagar (`rm`, `unlink`, `find -delete`) seguem livres. Limites em docs/hooks.md: a proteção de verdade é o ambiente.
+NOME_DO_BOTAO = "mescla-automatica"
+BOTAO_DO_DONO = ("R-CONFORMIDADE", f"o botão da junção automática ({NOME_DO_BOTAO}) só o dono liga",
+                 "peça ao dono (R-DECISAO); ler e apagar com rm seguem livres")
+# Em texto (compila só no uso: custo do corpus). O `-` do valor padrão (`${x:-nome}`, `${x-nome}`) não é parte do nome; a
+# âncora é o `${`, nunca a chave sozinha, que é a lista do bash (`{nome,x}`); o índice (`${x[-1]:-nome}`) pode ter `-`.
+BOTAO_NO_TEXTO = rf"(?:(?<![\w.-])|\$\{{[^-{{}}\[]*(?:\[[^\]]*\])?[^-{{}}]*-){NOME_DO_BOTAO}(?![\w.-])"
+# O que só o bash resolve, lido como `*`: cada pedaço até o próprio fechamento, do mais interno para fora (`checar_botao`
+# repete a troca); a crase sem aspas chega partida no espaço, sem a que fecha.
+PEDACO_OPACO = r"\$?(?:\([^()]*\)|\{[^{}]*\})|\$(?:\w+|[@*])|`[^`]*(?:`|$)"
+# A outra leitura, até o último fechamento: o sinal sem par entre aspas (`$(basename ')/x')`) engana a de cima.
+PEDACO_ATE_O_FIM = r"\$(?:\(.*\)|\{.*\}|\w+)|`.*`|`.*|\{.*\}"
+# O `-t` do `cp` e do `install`, junto de outras letras ou colado à pasta (menos depois da letra que leva valor), e o
+# `--target-directory` abreviado: o grupo é a pasta colada.
+OPCAO_DO_DESTINO = r"-[^-Sgmo]*?t(.*)|--t[a-z-]*(?:=(.*))?"
+# A opção que leva a palavra seguinte como valor (`destinos_e_origens`), do `cp`, `mv`, `install` e `ln`, e do `rsync`: na
+# curta, a primeira letra que leva valor encerra o grupo. `LONGA_SEM_VALOR`: a longa que não leva a palavra seguinte, tirada do
+# `--help` dos cinco e lida depois das que levam. A longa fora das listas é dúvida: a palavra seguinte conta das duas formas.
+# Fica fora das duas também a que leva ou não a palavra seguinte conforme a versão do programa: `--context` e `--no-preserve`.
+LEVA_VALOR = r"-[^-Sgmot]*[Sgmo]|--(?:su|sp|strip-p|mod|ow|gr)[a-z-]*"
+LEVA_VALOR_NO_RSYNC = (r"-[^-efTBM@]*[efTBM@]|--(?:exclude|include|filter|rsh|chmod|chown|suffix|info|debug|port|timeout|"
+                       r"bwlimit|(?!no-|whole-)[a-z-]+-(?:from|dir|dest|file|path|format|size|level|option))")
+LONGA_SEM_VALOR = (r"--(?:acls|append|append-verify|archive|atimes|attributes-only|backup|blocking-io|checksum|compare|compress|"
+                   r"copy-(?:contents|devices|dirlinks|links|unsafe-links)|crtimes|cvs-exclude|debug|del|delay-updates|"
+                   r"delete[a-z-]*|dereference|devices|directory|dirs|dry-run|exchange|executability|existing|fake-super|force|"
+                   r"from0|fsync|fuzzy|group|hard-links|human-readable|ignore-(?:errors|existing|missing-args|times)|inplace|"
+                   r"interactive|ipv[46]|itemize-changes|keep-(?:directory-symlink|dirlinks)|links?|list-only|logical|mkpath|"
+                   r"munge-links|no-(?!pr?$|pre)[a-z-]+|numeric-ids|old-(?:args|dirs)|omit-(?:dir|link)-times|one-file-system|"
+                   r"open-noatime|owner|parents|partial|perms|physical|preallocate|preserve|preserve-(?:context|timestamps)|progress|"
+                   r"prune-empty-dirs|quiet|recursive|reflink|relative|remove-(?:destination|source-files)|safe-links|"
+                   r"secluded-args|size-only|sparse|specials|stats|strip|strip-trailing-slashes|super|symbolic|symbolic-link|"
+                   r"times|trust-sender|unprivileged|update|verbose|whole-file|write-devices|xattrs)")
 # PROFUNDIDADE-BASH-C (v0457 E17.1): acima do teto de aninhamento o hook não lê a linha; recusa em toda sessão e pasta,
 # também fora de projeto (a `GuardaDaProva` a deixa passar), e não só quando ela aponta para o Forge.
 PROFUNDIDADE_EXCEDIDA = ("R-CONFORMIDADE", f"comando aninhado (bash -c, eval, $(, crase, heredoc) em mais de {PROFUNDIDADE} "
@@ -1426,6 +1462,77 @@ def relativo_ao_pai(posix, base):
     return posix[len(prefixo):] if posix.startswith(prefixo) else None
 
 
+# TRANSCRITO (v052 E900.1419): a pasta de `CLAUDE_CONFIG_DIR` é a que o Claude Code usa no lugar de `~/.claude`.
+CONFIG_DE_SEMPRE = "~/.claude/"
+CONFIG_DO_HOME = "~/.claude.json"  # com a variável, o Claude Code usa o arquivo de mesmo nome dentro da pasta apontada
+# `$X`, `${X}`, `${X%/}` e `${X:-padrão}` (também com `${…}` no padrão), em texto: compila no uso (custo do corpus)
+CONFIG_NA_PALAVRA = r"\$CLAUDE_CONFIG_DIR(?!\w)|\$\{CLAUDE_CONFIG_DIR(?:%/|:?[-=?](?:[^{}]|\{[^{}]*\})*)?\}"
+# A linha que começa por dar outro valor à variável, em comando próprio: dali em diante vale o valor novo
+CONFIG_TROCADA = (r"\s*(?:export\s+)?CLAUDE_CONFIG_DIR=((?:\"[^\"\\]*\"|'[^']*'|\$\([^()\\]*\)|[^\s;&|<>()\"'`\\])*)"
+                  r"[ \t]*(?:;|&&|\n)")
+
+
+def pastas_da_config():
+    """A pasta de `CLAUDE_CONFIG_DIR` como escrita e resolvida (iguais, uma só), sem a barra do fim; vazia, relativa ou com
+    `~` (que o Claude Code não expande): nenhuma, e fica só a regra de sempre, como em `segundo_plano.py`. O link e a pasta
+    que não existe contam: aqui a variável só barra mais."""
+    valor = os.environ.get("CLAUDE_CONFIG_DIR", "")
+    return tuple(dict.fromkeys((str(Path(valor)), os.path.realpath(valor)))) if os.path.isabs(valor) else ()
+
+
+def na_config(caminho, pastas):
+    """O `caminho` da política em `~/.claude/`, ou o `~/.claude.json`, dentro de cada uma das `pastas`; o de outro lugar,
+    nenhum. Quem chama só o faz com pasta apontada: sem a variável, nenhum passo a mais (custo do corpus)."""
+    if caminho == CONFIG_DO_HOME:
+        return [f"{p}/{caminho[2:]}" for p in pastas]
+    return [f"{p}/{caminho[len(CONFIG_DE_SEMPRE):]}" for p in pastas if caminho.startswith(CONFIG_DE_SEMPRE)]
+
+
+def destinos_e_origens(prog, args):
+    """[(a palavra do destino, as das origens)] de `cp`, `mv`, `install`, `ln` e `rsync`, um par por leitura possível: o
+    destino vem na opção (`OPCAO_DO_DESTINO`; no `rsync`, `-t` é a data) ou é a última palavra; o `ln` de uma palavra só grava
+    na pasta corrente. Só a opção longa desconhecida abre duas leituras: a palavra seguinte é valor dela ou segue na linha como
+    qualquer outra. As `leituras` que dali em diante não se distinguem viram uma, com as palavras das duas (um bit por palavra):
+    o número delas cresce com a linha, e não dobra a cada opção."""
+    leva_valor, do_destino = LEVA_VALOR_NO_RSYNC if prog == "rsync" else LEVA_VALOR, OPCAO_DO_DESTINO
+    if prog in ("cp", "mv", "ln"):  # `-g`, `-m` e `-o` só levam valor no `install`
+        leva_valor, do_destino = leva_valor.replace("gmo", ""), do_destino.replace("gmo", "")
+    leituras = {("opção", None, None): 0}  # (o que se espera, o destino da opção, a última palavra): as palavras vistas
+    for i, a in enumerate(args):
+        antes, leituras = leituras, {}
+        for (espera, destino, _), vistas in antes.items():
+            seguem = [(espera, destino)]
+            if espera == "valor":
+                seguem = [("opção", destino)]
+            elif espera == "destino":
+                seguem = [("opção", a)]
+            elif espera == "palavra" or a[:1] != "-":
+                vistas |= 1 << i
+            elif a == "--":
+                seguem = [("palavra", destino)]
+            elif prog != "rsync" and (opcao := re.fullmatch(do_destino, a)):
+                colada = opcao[1] or opcao[2]
+                seguem = [("opção", colada) if colada else ("destino", "")]
+            elif re.fullmatch(leva_valor, a):
+                seguem = [("valor", destino)]
+            elif a[:2] == "--" and "=" not in a and not re.fullmatch(LONGA_SEM_VALOR, a):
+                seguem.append(("valor", destino))
+            for espera, destino in seguem:
+                # sem destino na opção, a última palavra decide, e para o `ln` também se ela é a única
+                chave = espera, destino, (vistas.bit_length(), vistas & (vistas - 1) == 0) if destino is None else None
+                leituras[chave] = leituras.get(chave, 0) | vistas
+    pares = []
+    for destino, vistas in dict.fromkeys((destino, vistas) for (_, destino, _), vistas in leituras.items()):
+        palavras = [a for i, a in enumerate(args) if vistas >> i & 1]
+        if destino is not None:
+            pares.append((destino, palavras))
+        elif palavras:
+            pares.append((palavras[-1], palavras[:-1]))
+            if prog == "ln" and len(palavras) == 1:
+                pares.append((".", palavras))
+    return pares
+
+
 def casa(rel, caminho):
     """`rel` é o `caminho` (arquivo) ou está dentro dele (diretório, que termina em `/`). Um `*` no `caminho` vale por
     uma pasta qualquer (`~/.forge-contrib/*/docs/pedidos/`: a cópia de trabalho do Forge, qualquer que seja o nome)."""
@@ -2189,6 +2296,7 @@ class Guarda:
         self._listas = {}    # raiz git -> a lista fechada da transição está na develop (C1b-2)
         self._regras = None  # `regras_do_forge`, lido uma vez por decisão (a raiz e o `externo` não mudam nela)
         self._raiz_home = None  # (realpath da raiz, realpath do home), uma vez por decisão
+        self.config = pastas_da_config()  # TRANSCRITO: a pasta de `CLAUDE_CONFIG_DIR`, uma vez por decisão
         self._projeto = None  # `raiz_e_projeto`, lido uma vez por decisão (E1.3270: custo por comando; a raiz não muda nela)
         self._filtro_das_regras = None  # `alguma_regra_alcanca`: as âncoras e os trechos das regras, uma vez por decisão
         self._modulos_de_parecer = {}  # (pasta, alvo) -> `modulo_de_parecer_da_copia`, uma vez por decisão (E1.3270)
@@ -2377,6 +2485,9 @@ class Guarda:
         # nunca entra na lista de escrita, que continua recusando o que fica fora do home.
         pelo_link = [("home", f"~/{nome}/" + rel if rel != "." else f"~/{nome}") for nome, alvo_link in self.links_do_home(home)
                      if (rel := relativo_ao_pai(posix, alvo_link)) is not None]
+        if self.config:  # TRANSCRITO: também só barra
+            pelo_link += [("home", CONFIG_DO_HOME if rel == CONFIG_DO_HOME[2:] else CONFIG_DE_SEMPRE + rel) for p in self.config
+                          if (rel := relativo_ao_pai(posix, Path(p))) is not None]
         no_claude_do_home = relativo_ao_pai(posix, home / ".claude") is not None
         do_home = [r for t, r in [*formas, *pelo_link] if t == "home"]  # fora do laço das regras (custo por arquivo)
         do_proj = [r for t, r in formas if t == "proj"]
@@ -2493,13 +2604,57 @@ class Guarda:
             self.barrar("R-CONFORMIDADE", f"FIFO ou nó (mkfifo, mknod) no .git ou sob ele, ou alvo opaco: {caminho}",
                         "não crie arquivo especial no .git: ele prende o git e os hooks", trava=TRAVA)
 
-    def checar_escrita(self, caminho, pasta, parecer_conta=True, pela_ferramenta=False):
+    def checar_botao(self, caminho, alvos):
+        """MESCLA-AUTOMATICA-DEVELOP: recusa o `caminho` cujo nome, escrito ou resolvido (`alvos`: link, `..`), é o do botão.
+        O curinga conta quando o botão está na pasta (sem ele, o bash grava o nome com o curinga). O nome com variável,
+        substituição ou chaves conta quando pode ser o do botão e a parte fixa o identifica (três caracteres de palavra
+        seguidos); abaixo disso (`$f`, `$a-$b`), quando a linha cita o botão. Recusa se uma das duas leituras do pedaço
+        opaco casar; a que vai até o último fechamento só com a parte fixa, porque junta dois valores num só."""
+        nome = Path(caminho).name
+        achou = NOME_DO_BOTAO in (nome, *(a.name for a in alvos)) or CURINGA.search(nome) and glob_casa(
+            nome, NOME_DO_BOTAO) and any(os.path.lexists(a.parent / NOME_DO_BOTAO) for a in alvos)
+        if not achou and ("$" in caminho or "`" in caminho or "{" in caminho):
+            padrao, antes = caminho, None
+            while padrao != antes:
+                antes, padrao = padrao, re.sub(PEDACO_OPACO, "*", padrao)
+            padrao = re.sub(r"[*$].*[(){}].*", "*", padrao.rsplit("/", 1)[-1])  # sem par (`$(echo ")" x)`): opaco até o fim
+            achou = glob_casa(padrao, NOME_DO_BOTAO) and (
+                re.search(r"\w{3}", padrao) or re.search(BOTAO_NO_TEXTO, re.sub(r"[\"'\\]", "", self.linha)))
+            ate_o_fim = re.sub(PEDACO_ATE_O_FIM, "*", caminho).rsplit("/", 1)[-1]
+            achou = achou or re.search(r"\w{3}", ate_o_fim) and glob_casa(ate_o_fim, NOME_DO_BOTAO)
+        if achou:
+            self.barrar(*BOTAO_DO_DONO)
+
+    def botao_pela_origem(self, prog, args, alvo, pasta):
+        """O `cp`, o `install` e o `rsync` para a pasta do botão (ou para destino que o hook não sabe) dão ao arquivo novo o
+        nome da origem; o conteúdo de uma pasta (`cp -r x/. <pasta>`) conta se o botão está nela. O destino do `cp` e do
+        `install` pode vir na opção (`OPCAO_DO_DESTINO`); no `rsync`, `-t` é a data, e o destino é a última palavra. A
+        palavra que só parece a opção (depois do `--`, valor do `-S`) não esconde o destino: confere todos os candidatos."""
+        ultima = next((a for a in reversed(args) if not a.startswith("-")), alvo)
+        candidatos = [ultima] if prog == "rsync" else [alvo, ultima]
+        for i, a in enumerate(args if prog in ("cp", "install") else ()):
+            if opcao := re.fullmatch(OPCAO_DO_DESTINO, a):
+                candidatos.append(opcao[1] or opcao[2] or "".join(args[i + 1:i + 2]))
+        for candidato in dict.fromkeys(candidatos):
+            destino = self.expandir(candidato, pasta)
+            if not VARIAVEL.search(destino) and self.resolver(destino, pasta) != contrib():
+                continue
+            for a in args:
+                if a != candidato:
+                    origem = self.resolver(self.expandir(a, pasta), pasta)
+                    dentro = origem / NOME_DO_BOTAO
+                    self.checar_botao(a, [origem, dentro] if os.path.lexists(dentro) else [origem])
+
+    def checar_escrita(self, caminho, pasta, parecer_conta=True, pela_ferramenta=False, apaga=False):
         """Na dúvida, recusa: o que vem depois de uma substituição (`$(git rev-parse --show-toplevel)/docs/reviews/x`) é
         conferido também a partir da raiz do projeto. Pelo Bash, o parecer recusa depois da regra do caminho (0.45.3);
-        `parecer_conta=False` no `git` e na remoção; `pela_ferramenta`: quem grava no pedido é o `forge-check`."""
+        `parecer_conta=False` no `git` e na remoção; `pela_ferramenta`: quem grava no pedido é o `forge-check`; `apaga`:
+        a escrita só remove o arquivo, e desligar o botão do dono segue livre."""
         if MARCA_DA_SUITE.fullmatch(Path(caminho).name):  # S8 (C-2): o nome literal, antes da expansão
             self.barrar(*PROVA_DA_SUITE)
         alvos = self.alvos_da_escrita(caminho, pasta)
+        if not apaga:
+            self.checar_botao(caminho, alvos)
         self.curinga_na_prova(Path(caminho).name, self.pastas_do_curinga(caminho, pasta, alvos=alvos))
         for alvo in alvos:
             achado = self.caminho_barrado(alvo)
@@ -2653,6 +2808,19 @@ class Guarda:
             self.barrar("R-CONFORMIDADE", f"origem `{achado}` (nome do git ou de hook) para destino de $(…), crase ou "
                                           "variável que o hook não lê", "escreva o caminho literal do destino")
 
+    def nome_que_chega_na_config(self, prog, args, pasta):
+        """E900.1566: com o destino na pasta de configuração (`~/.claude` ou a de `CLAUDE_CONFIG_DIR`) ou abaixo dela, cada
+        origem é conferida com o nome que terá lá, como se a linha o escrevesse por inteiro. O nome com expansão o hook não
+        sabe: fica com as outras regras."""
+        configs = {Path(p) for p in (os.path.realpath(Path.home() / ".claude"), *self.config)}
+        for palavra, origens in destinos_e_origens(prog, args):
+            for destino in self.alvos_da_escrita(palavra, pasta):
+                if configs.isdisjoint((destino, *destino.parents)):
+                    continue
+                for origem in origens:
+                    if not OPACA_NA_PALAVRA.search(nome := Path(origem).name):
+                        self.checar_escrita(f"{destino}/{nome}", pasta)
+
     def corpo_positivo(self, palavra):
         """U3: a palavra é uma substituição só (direta ou pela única atribuição da variável na linha) cujo corpo está na
         lista positiva; a substituição sem aspas vale se todos os corpos da linha estiverem."""
@@ -2673,8 +2841,21 @@ class Guarda:
         alvos = [self.resolver(self.expandir(caminho, pasta), pasta)]
         no_git = self.resto_no_git(caminho, pasta)
         alvos = [*alvos, no_git] if no_git else alvos
+        if self.config:
+            alvos += self.pela_config(caminho, pasta)
         resto = caminho.rsplit(OPACO["$"], 1)[1].lstrip("/") if OPACO["$"] in caminho else ""
         return [*alvos, self.resolver(resto, Path(self.h.raiz))] if resto else alvos
+
+    def pela_config(self, caminho, pasta):
+        """TRANSCRITO: [o caminho resolvido com o valor de `$CLAUDE_CONFIG_DIR`], ou [] se ele não a cita. É alvo a mais: o
+        `expandir` segue sem ela, e a palavra continua opaca para as outras regras. Só com `self.config`: quem chama confere."""
+        if "CLAUDE_CONFIG_DIR" not in caminho:
+            return []
+        trocada = re.match(CONFIG_TROCADA, self.linha) if self.linha.count("CLAUDE_CONFIG_DIR=") == 1 else None
+        valor = self.config[0]
+        if trocada and "CLAUDE_CONFIG_DIR" not in trocada[1]:
+            valor = re.sub(r"[\"']", "", trocada[1])
+        return [self.resolver(self.expandir(re.sub(CONFIG_NA_PALAVRA, lambda _: valor, caminho), pasta), pasta)]
 
     def resto_no_git(self, caminho, pasta):
         """E20.6 (A2 da segurança, v046): o hook não sabe o valor de `$(…)`, da crase nem de variável. Se o resto depois do
@@ -2732,6 +2913,8 @@ class Guarda:
                     if not a.startswith("-") or a.startswith("--target-directory=")]
         alvos = [self.resolver(self.expandir(a, pasta), pasta) for a in caminhos]
         alvos += [d / Path(a).name for d in alvos if d.is_dir() for a in caminhos]
+        if self.config:
+            alvos += [alvo for a in caminhos for alvo in self.pela_config(a, pasta)]
         # LN-OBJETOS-GIT-ESCRITA: só a regra `.git/` genérica se libera; a origem em `.git/objects/` (OBJETO_DO_GIT) não,
         # porque o link físico dá ao objeto um nome em que se grava (A2 da segurança no #1108)
         generico = (next((f"{e['motivo']}: {e['caminho']}" for e in self.pol["caminhos"] if e["caminho"] == ".git/"), None),)
@@ -2848,7 +3031,7 @@ class Guarda:
         for j, a in enumerate(expressao):
             if a == "-delete":
                 for p in partidas:
-                    self.checar_escrita(p, pasta, parecer_conta=False)
+                    self.checar_escrita(p, pasta, parecer_conta=False, apaga=True)
                     self.checar_remocao(p, pasta)
             elif a in FIND_GRAVA and j + 1 < len(expressao):
                 self.checar_escrita(expressao[j + 1], pasta)
@@ -2863,6 +3046,8 @@ class Guarda:
         `$PWD` e `$CLAUDE_PROJECT_DIR` são expandidos; outra variável antes de uma pasta protegida (`$X/.forge`) não
         dá para resolver, então recusa (variável sozinha, `rm -rf $X`, é limite aceito: o sandbox é a garantia).
         `sai` (falso no destino do `mv`): a pasta `docs` ou `docs/pedidos` sai, e o Histórico com ela."""
+        if self.config:
+            self.remocao_na_config(caminho, pasta, ato, sai and ato == "apagar")
         caminho = self.expandir(caminho, pasta)
         if VARIAVEL.search(caminho):
             if PASTAS_PROTEGIDAS & set(Path(caminho).parts):
@@ -2887,16 +3072,36 @@ class Guarda:
         if sai and alvo.name in ("docs", "pedidos"):  # HISTORICO-SEM-REMOVER-SELO (o arquivo, em `checar_escrita`)
             self.historico_pelo_bash(alvo, remocao=True)
 
+    def remocao_na_config(self, caminho, pasta, ato, some):
+        """TRANSCRITO: `checar_remocao` na pasta de `CLAUDE_CONFIG_DIR`: ela, a pasta dentro dela que contém um caminho
+        protegido e, se o alvo `some` (não no destino do `mv`, na extração nem no `chmod`), a pasta que a contém. O home, a
+        raiz da sessão e as pastas acima deles ficam de fora, como lá."""
+        config = Path(self.config[-1])
+        isentas = {p for base in (Path.home(), self.h.raiz) for r in [Path(os.path.realpath(base))] for p in (r, *r.parents)}
+        for alvo in [self.resolver(self.expandir(caminho, pasta), pasta), *self.pela_config(caminho, pasta)]:
+            if alvo in isentas or not (some or config in (alvo, *alvo.parents)):
+                continue
+            for e in self.pol["caminhos"]:
+                for protegido in na_config(e["caminho"], self.config[-1:]):
+                    if alvo in Path(os.path.realpath(protegido)).parents:
+                        self.barrar("R-CONFORMIDADE", f"{ato} {alvo.name}/ alcança {e['caminho']}: {e['motivo']}",
+                                    f"só o usuário altera; proponha o diff (R-DECISAO); {SUGESTAO}", "instalacao", alvo=alvo)
+
     def checar_texto(self, texto):
         """Escrita em caminho protegido com o caminho em literal dentro de `python -c`, `node -e`, script."""
         if not ESCRITA_NO_TEXTO.search(texto):
             return
         if any(MARCA_DA_SUITE.fullmatch(Path(t).name) for t in re.split(r"[\s'\"(),;=]+", texto)):  # S8
             self.barrar(*PROVA_DA_SUITE)
+        if re.search(BOTAO_NO_TEXTO, texto):
+            self.barrar(*BOTAO_DO_DONO)
         for citado in re.findall(PEDIDO_NO_TEXTO, texto):  # HISTORICO-SEM-REMOVER-SELO: o pedido em literal no programa
             self.historico_pelo_bash(self.resolver(citado, Path(self.h.cwd())))
         raiz = Path(os.path.realpath(self.h.raiz))
-        for e in self.pol["caminhos"]:
+        caminhos = self.pol["caminhos"]
+        if self.config:  # TRANSCRITO: os mesmos caminhos, na pasta apontada
+            caminhos = [*caminhos, *({"caminho": n} for e in caminhos for n in na_config(e["caminho"], self.config))]
+        for e in caminhos:
             c = e["caminho"]
             if "*" in c:  # A9 da E63.3: o `*` da política casa um trecho sem barra no texto
                 if c.rsplit("*", 1)[1] not in texto:  # o fim depois do `*` antes da busca: custo do corpus
@@ -3372,7 +3577,8 @@ class Guarda:
         elif prog in TODOS_OS_ARGUMENTOS or (prog == "sed" and sed_no_lugar(args)):
             for a in args:
                 if not a.startswith("-"):
-                    self.checar_escrita(a, pasta, parecer_conta=prog == "mv" or prog not in REMOCAO)
+                    self.checar_escrita(a, pasta, apaga=prog in ("rm", "unlink"),
+                                        parecer_conta=prog == "mv" or prog not in REMOCAO)
                     if prog in REMOCAO:  # o destino do `mv` (o último) não sai
                         self.checar_remocao(a, pasta, sai=prog != "mv" or a is not args[-1])
                     if prog == "mv" and a is args[-1]:  # C6 (PR-3b): o destino que recebe a pasta, como o do `cp -r`
@@ -3388,10 +3594,14 @@ class Guarda:
                     self.curinga_na_prova(nomes[0], self.pastas_do_curinga(a, pasta))
                     if any(map(MARCA_DA_SUITE.fullmatch, nomes)):
                         self.barrar(*PROVA_DA_SUITE)
+            if prog in ("ln", "link") or any(re.fullmatch(LINK_DO_CP, a) for a in args):  # outro nome para o botão
+                for a in args:
+                    self.checar_botao(a, [self.resolver(self.expandir(a, pasta), pasta)])
             alvo = next((args[i + 1] for i, a in enumerate(args[:-1]) if a in ("-t", "--target-directory")), None)
             alvo = alvo or next((a.split("=", 1)[1] for a in args if a.startswith("--target-directory=")), None)  # A5
             alvo = alvo or next((a for a in reversed(args) if not a.startswith("-") or "`" in a), None)  # A3: `x --y`/config
             if alvo:
+                self.botao_pela_origem(prog, args, alvo, pasta)
                 self.checar_escrita(alvo, pasta)
                 self.registro_abaixo(alvo, pasta)
             # N3: depois da escrita no destino, para a regra do papel falar primeiro
@@ -3427,6 +3637,8 @@ class Guarda:
             self.pacote(prog, args)
         if prog in ("cp", "mv", "install", "ln"):  # A9, U3: depois das regras do destino e do link
             self.origem_do_git_no_opaco(args, pasta)
+        if prog in ("cp", "mv", "install", "ln", "rsync"):
+            self.nome_que_chega_na_config(prog, args, pasta)
         if prog == "sed":  # `w arquivo` no script escreve, com ou sem `-i`
             for a in args:
                 for destino in SED_ESCREVE.findall(script_do_sed(a)):
@@ -5078,7 +5290,7 @@ def autoria(hook, guarda, alvos):
         if guarda.so_clone and not clone:
             continue  # sessão do Forge: só o clone da área (PR-3b); a raiz e a worktree seguem sem registro
         rel = p.relative_to(raiz).as_posix() if raiz else ""
-        if rel.startswith(("docs/reviews/", "docs/qa/", "docs/devops/", "docs/security/")) or PARECER_A_PUBLICAR.fullmatch(rel):
+        if rel.startswith(CAMINHOS_DE_PARECER) or PARECER_A_PUBLICAR.fullmatch(rel):
             registro = {"caminho": rel, "sha256": sha,
                         "agente": hook.entrada.get("agent_type") or "", "papel": guarda.papel,
                         "quando": time.strftime("%Y-%m-%dT%H:%M:%S")}
@@ -5215,6 +5427,7 @@ ESTADO_NO_TEXTO = re.compile(r"\.git/forge(?![\w.-])|forge/run|forge/maquina|age
 # PARECER-PELO-PAPEL (v0478 E50.7, A3 de docs/security/v0479-entrega-parecer-mesclado.md): no clone do Forge, as recusas
 # das pastas de parecer valem também na `GuardaDaProva`, para todo papel, e também pela forma relativa ao topo da cópia
 # do Forge que contém o alvo (o clone ou `wt/*` com a raiz da sessão em outra cópia). O papel dono segue livre na pasta.
+# São as entradas da política: os aceites entram de propósito, com dono próprio (o usuário), embora não sejam parecer.
 CAMINHOS_DE_PARECER = ("docs/reviews/", "docs/qa/", "docs/devops/", "docs/security/aceites/", "docs/security/")
 # A5 e A6 da segurança: a pasta de parecer citada no texto da linha (a variável no alvo, `d=docs/qa; echo x > $d/n.md`);
 # `docs/security` cobre `docs/security/aceites`; a caixa não conta (`d=DOCS/QA; echo x > ${d,,}/n.md`).
@@ -5342,6 +5555,8 @@ class GuardaDaProva(Guarda):
         if (rid, o_que, corrigir) == PROVA_DA_SUITE:
             super().barrar(rid, o_que, corrigir, alvo=alvo, grupo=grupo)
         if (rid, o_que, corrigir) == PROFUNDIDADE_EXCEDIDA:
+            super().barrar(rid, o_que, corrigir, alvo=alvo, grupo=grupo)
+        if (rid, o_que, corrigir) == BOTAO_DO_DONO:
             super().barrar(rid, o_que, corrigir, alvo=alvo, grupo=grupo)
         if self.recusa_do_estado(o_que):
             super().barrar(rid, o_que, corrigir, alvo=alvo, grupo=grupo)
@@ -5608,6 +5823,8 @@ def prova_fora_de_projeto(hook, pol, papel, ferramenta, entrada, raiz, travas=Fa
         palavras = re.split(r"[\s'\"(),;=<>|&]+", alvo) if isinstance(alvo, str) else []
         if any(MARCA_DA_SUITE.fullmatch(Path(t).name) for t in palavras):
             Guarda.barrar(guarda, *PROVA_DA_SUITE)
+        if re.search(BOTAO_NO_TEXTO, str(alvo)):
+            Guarda.barrar(guarda, *BOTAO_DO_DONO)
         if guarda.no_clone and isinstance(alvo, str) and ESTADO_NO_TEXTO.search(juntar_continuacoes(alvo)):
             hook.registrar_erro(erro)
             Guarda.barrar(guarda, "R-CONFORMIDADE", "linha que o hook não lê ou erro interno, e ela cita o estado dos "
@@ -5660,13 +5877,16 @@ def termos_da_politica(pol):
         return None
     home = os.path.expanduser("~")
     homes = dict.fromkeys(("~", "$HOME", "${HOME}", home, os.path.realpath(home)))  # sem home, o termo a mais só marca a mais
-    padroes = []
+    apontadas = pastas_da_config()  # TRANSCRITO: lida uma vez, fora do laço (custo do corpus)
+    padroes = [BOTAO_NO_TEXTO]  # MESCLA-AUTOMATICA-DEVELOP: o erro interno na escrita do botão também falha fechado
     for entrada in caminhos:
         caminho = entrada.get("caminho") if isinstance(entrada, dict) else None
         if not isinstance(caminho, str) or not caminho.rstrip("/"):
             return None
         caminho = caminho.rstrip("/")
         variantes = [h + caminho[1:] for h in homes] if caminho.startswith("~/") else [caminho]
+        if apontadas:
+            variantes += na_config(caminho, apontadas)
         padroes += [re.escape(v).replace(r"\*", r"[^/\s]*") for v in variantes]
     return re.compile("|".join(dict.fromkeys(padroes)), re.I)
 

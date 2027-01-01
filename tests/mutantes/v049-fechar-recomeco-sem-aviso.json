@@ -30,7 +30,7 @@
       "id": "M4",
       "guarda": "I-090: a linha do head novo só sai se o aviso veio",
       "arquivo": "bin/forge-fechar",
-      "de": "  if grep -q -F -e \"$AVISO_SUITE_P1\" -- \"$1\"; then",
+      "de": "  if LC_ALL=C grep -a -q -e \"$AVISO_SUITE_P1\" -- \"$1\"; then",
       "para": "  if true; then",
       "testes": ["tests.test_fechar_recomeco_aviso.RecomecoSemAviso.test_recomeco_sem_o_aviso_nao_diz_nada_do_head"]
     },
@@ -38,7 +38,7 @@
       "id": "M5",
       "guarda": "I-090: o filtro tira só o aviso suite e repassa o resto",
       "arquivo": "bin/forge-fechar",
-      "de": "  grep -v -F -e \"$AVISO_SUITE_P1\" -- \"$1\" >&2 || true",
+      "de": "  LC_ALL=C grep -a -v -e \"$AVISO_SUITE_P1\" -- \"$1\" >&2 || true",
       "para": "  true",
       "testes": ["tests.test_fechar_recomeco_aviso.RecomecoSemAviso.test_recomeco_nao_repete_o_aviso_e_diz_que_o_head_e_o_novo"]
     }

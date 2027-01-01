@@ -47,6 +47,14 @@ linhas=$(git -c core.quotepath=false diff --no-color --no-ext-diff --no-textconv
   /^\+/ { n++; print (arq == "" ? "<linha não atribuída>" : arq) "\t" n "\t" substr($0, 2) }
 ')
 
+# ENVIO-SO-AFETADOS: um grep só sobre todas as linhas antes do laço, que gasta um grep por padrão em cada uma e passa a ver
+# só as candidatas. Os padrões não têm âncora: o que casa no texto casa na linha inteira, e quem decide continua sendo o laço.
+# O grupo aceita 0 (achou) e 1 (nada); erro do grep ou da entrada dele recusa, que "nada" sozinho também sai com 1.
+filtro=()
+for p in "${segredos[@]}" "$pessoal"; do filtro+=(-e "$p"); done
+candidatas=$({ grep -aE "${filtro[@]}" || [ "$?" -eq 1 ]; } <<<"$linhas") ||
+  { echo "verificar-contribuicao: o pré-filtro da varredura falhou." >&2; exit 2; }
+
 while IFS=$'\t' read -r arq n texto; do
   [ -n "$arq" ] || continue
   case "$texto" in *forge:exemplo*) continue ;; esac
@@ -54,7 +62,7 @@ while IFS=$'\t' read -r arq n texto; do
     if grep -Eq -- "$p" <<<"$texto"; then relatar "$arq:$n" "possível segredo"; break; fi
   done
   if grep -Eq -- "$pessoal" <<<"${texto//\/home\/runner\//@/}"; then relatar "$arq:$n" "caminho pessoal"; fi
-done <<<"$linhas"
+done <<<"$candidatas"
 
 if [ "$achados" -gt 0 ]; then
   echo "Contribuição barrada: $achados achado(s) no diff contra $base." >&2

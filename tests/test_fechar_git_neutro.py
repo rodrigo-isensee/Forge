@@ -18,6 +18,7 @@ from pathlib import Path
 
 sys.path.insert(0, str(Path(__file__).resolve().parent))  # tests/ no caminho também no modo `tests.<módulo>`
 from ambiente_git import remoto_sem_manutencao, sem_git_herdado  # noqa: E402
+from apoio_locale import exigir_locale  # noqa: E402
 import test_fechar as base  # noqa: E402  (o módulo, não a classe: a classe seria coletada de novo aqui)
 import test_fechar_corte as corte  # noqa: E402
 import test_forge_fechar as limpeza  # noqa: E402
@@ -192,6 +193,7 @@ class Teste(unittest.TestCase):
 
     def test_contador_herdado_com_digito_de_outra_escrita_para_em_qualquer_locale(self):
         """E1.646: o contador é conferido com os dígitos 0 a 9, sem o `[0-9]` do locale (en_US.UTF-8 casa o U+0663)."""
+        exigir_locale(self, "en_US.UTF-8")
         for loc in ("en_US.UTF-8", "C"):
             with self.subTest(locale=loc):
                 r = self.fechar("p1", "--ref", "melhoria/x", GIT_CONFIG_COUNT="\u0663", LANG=loc, LC_ALL=loc)

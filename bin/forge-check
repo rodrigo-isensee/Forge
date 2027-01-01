@@ -86,7 +86,7 @@ cada `E<n>` do `## Escopo` do pedido está no `Entregar` (citação `(E<n>)`), e
 (`corte: etapa (ok)`, sem marca) ou como corte real com a marca completa (`corte: real (marca completa)`; sem ela,
 `corte: sem marca`). Uma linha por campo, `arquivo:` com tamanho e sha256 completo, e a última, `resultado: aprovado|reprovado`
 (saída 0 ou 1; 2 se o arquivo ou o pedido não abre). O que não reconhece sai `não verificável`, nunca reprovado.
-`--destino` também confere o caminho `docs/briefs/<pedido>-<destino>-<n>.md`. Também reprova, antes do conferente (M1): `etapa: papel errado` (o Entregar cita etapa de outro papel), `contradição:` (o Entregar manda o que o `Fora do escopo` do pedido exclui) e `commit:` (head local da branch ausente de `origin` ou à frente dele, nas etapas que não são `codigo`; nas de parecer, a branch ausente do remoto conferido é só local e sai `aviso: commit:` com a ponta local no `Revisar-sha:`). Só avisa (P-N2): `aviso: etapa: branch nova <branch> sem etapa de code review no pedido` quando a `Branch:` ainda não está em `origin` (`git ls-remote`; sem rede, nada) e o `## Etapas` do pedido não tem `(tech-lead): code review`. `brief gerar` monta os blocos fixos (decisões
+`--destino` também confere o caminho `docs/briefs/<pedido>-<destino>-<n>.md`. Também reprova, antes do conferente (M1): `etapa: papel errado` (o Entregar cita etapa de outro papel), `contradição:` (o Entregar manda o que o `Fora do escopo` do pedido exclui) e `commit:` (head local da branch ausente de `origin` ou à frente dele, nas etapas que não são `codigo`; nas de parecer, a branch ausente do remoto conferido é só local e sai `aviso: commit:` com a ponta local no `Revisar-sha:`) e `parecer:` (o brief de portão manda tocar o parecer de outra branch antes da entrega conferida). Só avisa (P-N2): `aviso: etapa: branch nova <branch> sem etapa de code review no pedido` quando a `Branch:` ainda não está em `origin` (`git ls-remote`; sem rede, nada) e o `## Etapas` do pedido não tem `(tech-lead): code review`. `brief gerar` monta os blocos fixos (decisões
 do pedido copiadas literalmente, etapas de outro papel, marca de corte, formato das provas, Base-sha com `--branch`, folga do teto de
 cada texto citado na etapa) e recusa etapa de parecer, PR ou merge a papel sem Bash em `tools:` (BRIEF-PAPEL-SEM-BASH); o que
 o Jarvis decide fica em `PREENCHER`, e o `brief` reprova enquanto restar um. `gerar --etapa merge-integracao|pedido-de-merge-ao-dono`
@@ -212,6 +212,7 @@ COMMIT = re.compile(r"^[0-9a-f]{7,40}$")
 INTEIRO = re.compile(r"^\d+$")
 PARECER = {"aprovado", "reprovado"}
 # Caminhos que um commit posterior pode tocar sem invalidar o parecer (ADR 0004, item 3).
+# Não é a lista do que é parecer (`PASTAS_DE_PARECER` do forge_pareceres): soma o quadro e a UX de propósito.
 LIVRES = ("docs/reviews/", "docs/qa/", "docs/devops/", "docs/security/", "KANBAN.md", "docs/kanban/", "docs/ux/")
 # E2.252 (v047): anexo que o portão grava junto com o parecer (PA-7); no `pr` e no `parecer delta`, livre como os pareceres.
 ANEXOS_DO_PORTAO = ("docs/engineering/achados-recorrentes.md",)
@@ -2732,6 +2733,7 @@ def leu_o_ci(campos, texto):
 # PARECER-LE-O-CI, G3.7 (v0481 E8.10): o envio de um parecer cancela o run do `Revisar-sha` (cancel-in-progress) e o portão seguinte não
 # acha run completo nele; vale então `- ci: <sha40 do commit:> verde via <sha40 do descendente>`, o run verde de um descendente cujo
 # diff desde o `commit:` só toca as pastas dos pareceres. O merge segue exigindo todos os checks do head.
+# Sem docs/devops/ de propósito: o `via` foi aceito só para estas três, e somar pasta alarga o CI que vale.
 PROVA_DO_CI_VIA = re.compile(r"^- ci: ([0-9a-f]{40}) verde via ([0-9a-f]{40})[ \t]*$", re.M)
 PASTAS_DOS_PARECERES = ("docs/reviews/", "docs/qa/", "docs/security/")
 
@@ -2847,6 +2849,7 @@ ACEITES_DO_USUARIO = ("docs/security/aceites/",)
 CONFERIDA = re.compile(r"^\s*-\s.*\bconferida ([0-9a-f]{40})\b")  # registro do Jarvis, só dentro de `## Histórico` (A4)
 PARECER_CONFERIDO = re.compile(r"^\s*-\s.*\bparecer conferido ([0-9a-f]{40})\b")  # VOLTAS-REVISOR-WT (M5): não casa `conferida`
 BASE_DO_DONO = re.compile(r"^-\s+\d{4}-\d{2}-\d{2}(?: \d{2}:\d{2})?: base do delta fixada pelo dono ([0-9a-f]{40})\b")  # forma exata, abre a linha do `## Histórico` (CONF-BASE-DONO)
+# Do mapa por tipo, que é outra pergunta (de que portão é a pasta); um teste a confere com a do forge_pareceres, que os hooks não carregam
 PASTAS_DE_PARECER = tuple(pasta for pasta, _ in PASTA_E_REGRA.values())
 # CONFERENCIA-PATCH-DO-DONO (v047; ameaças P1-P12 em docs/security/v047-e1-ameacas.md): forma exata, abre a linha do `## Histórico`
 PATCH_DO_DONO = re.compile(r"^-\s+\d{4}-\d{2}-\d{2}(?: \d{2}:\d{2})?: patch do dono aplicado `?([^\s`]+)`? commit ([0-9a-f]{40})(?![0-9A-Za-z])")
@@ -4655,6 +4658,25 @@ def declarado_da_entrega(raiz, caminho, texto, branch, etapa, achado, head, base
     return anteriores, lambda nome: do_autor(nome) or anexo_do_brief_do_portao(raiz, base_sha, head, nome, branch, pedido_id)
 
 
+LINHA_DE_PARECER = "(^|[[:cntrl:]])[[:space:]]*parecer[[:space:]]*:"  # do `git grep -E`; o controle cobre o fim de linha só com CR
+
+
+def modelo_de_ameacas_declarado(raiz, head, nome, declarado, ultimos):
+    """ENTREGA-MODELO-DE-AMEACAS-COMO-PARECER (E900.891): o `modelo_de_ameacas` que o brief selado declara."""
+    return bool(declarado and modelo_de_ameacas(raiz, head, nome, ultimos) and declarado(nome))
+
+
+def modelo_de_ameacas(raiz, head, nome, ultimos):
+    """ENTREGA-MODELO-DE-AMEACAS-COMO-PARECER: o `nome` é documento da pasta que nunca guarda parecer, não um parecer a conferir:
+    prefixo exato (`PASTAS_SEM_PARECER`, sem normalizar caixa nem caminho), fora dos pareceres conferidos (`ultimos`), arquivo comum no
+    head (100644; nem link, nem executável, nem apagado) e sem linha `parecer:` (o `git grep` só sai com 1 se leu e não achou). O git que falha não vale."""
+    if not nome.startswith(modulo_do_bin("forge_pareceres").PASTAS_SEM_PARECER) or nome in ultimos:
+        return False
+    modo = git(raiz, "--literal-pathspecs", "ls-tree", "--full-tree", head, "--", nome)[1].partition(" blob ")[0]
+    busca = git(raiz, "grep", "-q", "-a", "-i", "-E", "-e", LINHA_DE_PARECER, f"{head}:{nome}", "--", ambiente={"LC_ALL": "C"})[0]
+    return (modo, busca) == ("100644", 1)
+
+
 def linhas_de_entrega(raiz, pedido, branch, base, base_sha, etapa, desde, briefs=(), declarado=None, ancoras=None, provas=None):
     """(rc, [(linha, reprova)]) do `cmd_entrega`, sem imprimir. Com `declarado` (0.43.1, P2: função nome -> rótulo ou None, o escopo
     declarado no brief selado), cada `escopo: confira` vira `ok (declarado no brief)` ou `fora do declarado no brief` (reprova).
@@ -4788,6 +4810,8 @@ def linhas_de_entrega(raiz, pedido, branch, base, base_sha, etapa, desde, briefs
         tipo = next((t for t, (pasta, _) in PASTA_E_REGRA.items() if nome.startswith(pasta + "/")), None)
         if nome.startswith(ACEITES_DO_USUARIO):  # M5.1: o aceite é do usuário e nunca é parecer, ainda que o registro de autoria exista
             tipo = None
+        if modelo_de_ameacas_declarado(raiz, head, nome, declarado, ultimos):  # não é parecer: só o escopo declarado o decide
+            tipo = None
         mostrado = nome_seguro(nome)
         de_portao = etapa in ETAPAS_DE_CODIGO and tipo and not com_controle(nome)  # MP1311: em toda etapa de código
         ancorado = de_portao and parecer_ancorado(raiz, base_sha, head, nome, tipo, branch, slug, reconhecidos())
@@ -4802,16 +4826,16 @@ def linhas_de_entrega(raiz, pedido, branch, base, base_sha, etapa, desde, briefs
         isento = (ancorado or sem_peso) and autoria_do_parecer(raiz, registros, head, nome, tipo) or sobre_o_codigo
         if shas and tipo not in (None, "qa") and not isento and (nome not in ultimos or blob_de(raiz, head, nome) != blob_de(raiz, ultimos[nome], nome)):  # M2
             linhas.append((f"escopo: fora (parecer não conferido ou superado) {mostrado}", True))
-        elif tipo and not com_controle(nome) and autoria_do_parecer(raiz, registros, head, nome, tipo):
-            if p := parecer_trazido(raiz, ultimos, head, nome):  # S4: a remoção já foi lida na conferência do P
-                linhas.append((f"escopo: ok (parecer trazido {p[:7]} de {PAPEL_DO_PARECER[tipo]}) {mostrado}", False))
-            elif removidas != "0" and not reescrito_por_portao(raiz, pedido_id, branch, head, nome, tipo):  # A6; G6: o portão do -REV reescreve
-                papel = PAPEL_DO_PARECER[tipo]
-                linhas.append(escopo_resolvido(declarado, nome, mostrado) or
-                              (f"escopo: confira {mostrado} +{acrescidas} -{removidas} (anexo com remoção do parecer de {papel}: "
-                               f"reprova se fora do \"Entregar\" da entrega do {papel})", False))
-            else:
-                linhas.append((f"escopo: ok (parecer de {PAPEL_DO_PARECER[tipo]}) {mostrado}", False))
+        elif (registrado := tipo and not com_controle(nome) and autoria_do_parecer(raiz, registros, head, nome, tipo)) \
+                and (p := parecer_trazido(raiz, ultimos, head, nome)):  # S4: a remoção já foi lida na conferência do P
+            linhas.append((f"escopo: ok (parecer trazido {p[:7]} de {PAPEL_DO_PARECER[tipo]}) {mostrado}", False))
+        elif registrado and removidas != "0" and not reescrito_por_portao(raiz, pedido_id, branch, head, nome, tipo):  # A6; G6: o portão do -REV reescreve
+            papel = PAPEL_DO_PARECER[tipo]  # E900.1561: vale também para o que não é parecer, antes do ramo da merge-integracao
+            linhas.append(escopo_resolvido(declarado, nome, mostrado) or
+                          (f"escopo: confira {mostrado} +{acrescidas} -{removidas} (anexo com remoção do parecer de {papel}: "
+                           f"reprova se fora do \"Entregar\" da entrega do {papel})", False))
+        elif registrado and modulo_do_bin("forge_pareceres").e_parecer(nome):  # E900.1551: o registro não faz parecer do que não é; o escopo decide
+            linhas.append((f"escopo: ok (parecer de {PAPEL_DO_PARECER[tipo]}) {mostrado}", False))
         elif revisados and not violacoes and not nome.startswith(ACEITES_DO_USUARIO) and nome != "tests/config.json":  # E1: a branch inteira, com os pareceres aprovados no head; A1: o aceite e o config nunca são anexo
             linhas.append((f"escopo: ok (merge-integracao: branch com os pareceres aprovados no head) {mostrado}", False))
         elif rotulo := anexo_implicito(raiz, de, head, slug, nome, tipo, removidas, registros):
@@ -6207,9 +6231,40 @@ def branch_do_anterior_diferente(do_item, branch):
     return None
 
 
+# ENVIO-SO-AFETADOS (v052 E900.1515): as três provas que o `brief gerar` já escreveu para o autor (afetados, tamanho de texto, achados
+# recorrentes), na forma de cada versão dele, depois do número (ou do `PQ-N` que ficou sem ele). O que identifica a linha são as opções
+# e o texto que a segue, inteiro: `<palavra>` (o script, que o portão não cita, ou a branch) e `<formato>` (o das refs) valem qualquer um
+AFETADOS_NO_PRE_PUSH = "`FORGE_PREPUSH_SUITE=afetados .githooks/pre-push` · espera: rc=0 · "
+SO_PARA_SE_GUIAR = "rode só os testes afetados para se guiar; a prova é o CI do PR no head · "
+TAMANHO_DE_TEXTO = ("`python3 -m unittest tests.test_testes_tocados tests.test_forge.Orcamento tests.test_jarvis_nucleo "
+                    "tests.test_metricas_texto tests.test_orcamento_instrucao` · espera: rc=0 · ")
+ACHADOS_DO_AUTOR = "`python3 -m unittest tests.test_forge_mutante.ConferirTodas` · espera: rc=0 · "
+PROVAS_RETIRADAS = (
+    AFETADOS_NO_PRE_PUSH + "testes afetados, com as refs do envio no stdin e em segundo plano, com log que termina em `rc=` (skill esperar-estado)",
+    AFETADOS_NO_PRE_PUSH + "refs no stdin, em segundo plano, log até `rc=` (esperar-estado)",
+    AFETADOS_NO_PRE_PUSH + SO_PARA_SE_GUIAR + "refs no stdin, em segundo plano, log até `rc=` (esperar-estado)",
+    "`<palavra> --afetados --base refs/remotes/origin/develop` · espera: rc=0 · " + SO_PARA_SE_GUIAR + "em segundo plano, log até "
+    "`rc=` (esperar-estado) · as checagens baratas (sintaxe, shellcheck, neutralidade, changelog) o hook do envio roda no push",
+    "`git for-each-ref --format='<formato>' refs/heads/<palavra> | " + AFETADOS_NO_PRE_PUSH[1:]
+    + SO_PARA_SE_GUIAR + "em segundo plano, log até `rc=` (esperar-estado); `nada a enviar` na saída: nenhum teste rodou, não é prova",
+    TAMANHO_DE_TEXTO + "mapa de testes e tamanho de texto",
+    TAMANHO_DE_TEXTO + "tamanho de texto",
+    ACHADOS_DO_AUTOR + "autoverificação contra os achados recorrentes antes de entregar (AR-12: spec de mutante alinhada à fonte; H3)",
+    ACHADOS_DO_AUTOR + "achados recorrentes (AR-12, H3)")
+PROVA_RETIRADA = re.compile(r"- PQ-(?:N|\d+) \(cmd, do autor\): (?:"
+                            + "|".join(re.escape(p).replace("<palavra>", r"[^\s`]+").replace("<formato>", "[^'`]+") for p in PROVAS_RETIRADAS)
+                            + r")\n?")
+
+
+def sem_as_provas_retiradas(linhas):
+    """As `linhas` do `Pronto quando` anterior sem as `PROVAS_RETIRADAS`: sai só a linha inteira na forma que o gerador escrevia; a
+    prova escrita à mão, mesmo com o mesmo comando, fica. Os números não mudam: o que cita uma `PQ-n` continua certo."""
+    return [linha for linha in linhas if not PROVA_RETIRADA.fullmatch(linha)]
+
+
 def gerar_volta(raiz, caminho_pedido, pedido_txt, a):
-    """Brief da volta (M7): blocos do brief aprovado copiados byte a byte, Entregar dos achados bloqueantes dos pareceres, decisões
-    do dono do pedido e a prova `forge-check entrega --desde`. Devolve (texto ou None, rc, mensagens)."""
+    """Brief da volta (M7): blocos do brief aprovado copiados byte a byte (o `Pronto quando`, sem as `PROVAS_RETIRADAS`), Entregar dos
+    achados bloqueantes dos pareceres, decisões do dono do pedido e a prova `forge-check entrega --desde`. Devolve (texto ou None, rc, mensagens)."""
     ref = sha_do_commit(raiz, a.ref)
     if not ref:
         return None, 2, ["brief gerar --volta: --ref <branch da entrega> é obrigatório e precisa ser um commit (C1)"]
@@ -6360,7 +6415,7 @@ def gerar_volta(raiz, caminho_pedido, pedido_txt, a):
     if a.etapa in ETAPAS_DE_MERGE:
         pronto.append(pq_de_merge(a.base).replace("PQ-N", f"PQ-{proximo + len(pronto)}"))
     pronto.append(f"- PQ-{proximo + len(pronto)} (cmd, do autor): `bin/forge-mutante --cobertura --base {sha_base}` · espera: rc=0")
-    saida += acrescentar(copiado("Pronto quando"), pronto)
+    saida += acrescentar(sem_as_provas_retiradas(copiado("Pronto quando")), pronto)
     saida += copiado("Relatório")
     return "".join(saida), 0, []
 
@@ -9871,16 +9926,15 @@ def remoto_da_branch(raiz, branch):
     return sha_do_commit(raiz, f"refs/remotes/origin/{branch}"), False
 
 
-# E2 BRIEF-HEAD-LOCAL: as pastas de parecer do `so_parecer` do `.githooks/pre-push` (não a `LIVRES`: sem kanban, ux, modelos nem aceites).
-PASTAS_DO_SO_PARECER = ("docs/reviews/", "docs/security/", "docs/qa/", "docs/devops/")
-PASTAS_RECUSADAS_DE_PARECER = ("docs/security/ameacas/", "docs/security/aceites/")
 ETAPAS_COM_PARECER_A_FRENTE = ("review", "seguranca", "qa")
 MODOS_DE_ARQUIVO = ("100644", "100755")
 
 
 def so_pareceres_a_frente(raiz, remota, head):
     """(None, n) se `remota` é ancestral de `head` e a árvore `remota..head` só acrescenta ou altera (A, M, arquivo comum) arquivos das
-    pastas de parecer; senão (motivo ou primeiro arquivo fora, 0). Falha do git e nome com controle reprovam."""
+    pastas de parecer; senão (motivo ou primeiro arquivo fora, 0). Falha do git e nome com controle reprovam. E2 BRIEF-HEAD-LOCAL: é
+    parecer o que o `e_parecer` diz, fora toda pasta `_*`; nunca aceita o que o `so_parecer` do `.githooks/pre-push` recusa."""
+    e_parecer = modulo_do_bin("forge_pareceres").e_parecer
     if not e_ancestral(raiz, remota, head):
         return "não descende de origin", 0
     cod, saida = git(raiz, "diff", "--raw", "-z", "--no-renames", "--no-ext-diff", "--no-textconv", remota, head, "--", bruto=True)
@@ -9892,8 +9946,7 @@ def so_pareceres_a_frente(raiz, remota, head):
     for meta, nome in zip(campos[::2], campos[1::2]):
         antigo, novo, _, _, status = meta.lstrip(":").split()
         aceito = (status in ("A", "M") and novo in MODOS_DE_ARQUIVO and (status == "A" or antigo in MODOS_DE_ARQUIVO)
-                  and not com_controle(nome) and "/_" not in nome and nome.startswith(PASTAS_DO_SO_PARECER)
-                  and not nome.startswith(PASTAS_RECUSADAS_DE_PARECER))
+                  and not com_controle(nome) and "/_" not in nome and e_parecer(nome))
         if not aceito:
             return nome, 0
     return None, len(campos) // 2
@@ -11513,6 +11566,8 @@ def avaliar_brief(raiz, brief, conteudo, texto, caminho_pedido, pedido_txt, dest
     copias = {chave_da_decisao(COPIADA_DE.sub("", linha)) for _, linhas_da_fonte in cobradas["fontes"] for _, linha in linhas_da_fonte}
     codigo = repositorio_conferido(raiz, texto, caminho_pedido)[0]  # E1.2648 (A6): resolvido uma vez, o caminho real vai ao git
     linhas += conferir_citacoes(raiz, texto, secoes_por(texto, CABECALHO_BRIEF), ler_pedido_brief(pedido_txt), copias, pedido_id, sondas, codigo)
+    volta = modulo_do_bin("forge_parecer_de_volta")  # E900.1574; sem repositório lido (`codigo` None), a regra se cala
+    linhas += volta.recusas_do_selo(codigo, texto, pedido_txt, {nome: globals()[nome] for nome in volta.NOMES})
     linhas += [(a, not a.startswith("aviso:")) for a in avisos_do_historico(pedido_txt) + aviso_de_recibo(pedido_txt)]
     linhas += travas_dos_evals(texto, secoes_por(texto, CABECALHO_BRIEF), pedido_id, sondas)
     if re.search(r"^Volta-de:", texto, re.M):  # brief de volta (M7): o anterior, os blocos copiados e os achados dos pareceres
@@ -12251,17 +12306,9 @@ LINHA_DOS_ACHADOS = (f"- bloco `## Achados`: uma linha por achado, `- A<n> (bloq
                      "texto livre vai em outra seção, ou o `parecer publicar` recusa")
 
 
-# PRE-ENVIO-RAPIDO (mp1311, diretriz 23 com a DECISÃO DO DONO de 13/11 17:31): caminho de código no Entregar, que pede os testes afetados
-CAMINHO_DE_CODIGO = re.compile(r"(?<![\w./-])(?:bin|hooks|scripts|tests)/[\w.*-]")
-# O mapa de testes e os quatro testes de tamanho de texto (ORDEM DO DONO 13/11 17:38), num `unittest` só; a mesma lista do modo de
-# texto do teste dirigido do autor, que o portão não chama (tests/test_pre_envio_brief.py confere que as duas batem)
-TESTES_DE_TEXTO = ("tests.test_testes_tocados", "tests.test_forge.Orcamento", "tests.test_jarvis_nucleo",
-                   "tests.test_metricas_texto", "tests.test_orcamento_instrucao")
-TESTE_DOS_ACHADOS = "tests.test_forge_mutante.ConferirTodas"  # H3 (a): o AR-12 de docs/engineering/achados-recorrentes.md, conferido pelo autor
-
-
 # G3-ENTREGA-PELO-CI (v0481 E28.6, F2 partes 2 e 3): no Forge, a prova do pronto é o CI do PR no head entregue, que a conferência da
-# entrega lê (`prova_do_ci`); o brief de código não pede o D2 nem a bateria local ao autor, só os testes afetados para se guiar.
+# entrega lê (`prova_do_ci`); o brief de código não pede o D2 nem a bateria local ao autor, só o teste do próprio item (ENVIO-SO-AFETADOS,
+# v052 E900.1515, decisões do dono de 31/12 10:44 e 10:48).
 # BRIEF-GERAR-DEFEITOS, corte 1C (v052 E900.755): os dois status do espera.yml que a `FORA_DA_ENTREGA` já não conta, ditos no brief
 STATUS_DE_ESPERA = ("os status `bateria (espera parecer)` e `catraca (espera rótulo)` ficam pendentes até o parecer e o rótulo e "
                     "também não contam")
@@ -12271,7 +12318,8 @@ PENDENTE_DO_CI = (" · não espere o CI: relate `pendente: CI em curso`, não `n
 # PR-RASCUNHO-NO-PRIMEIRO-COMMIT (v052 E900.1320, ordem do dono de 30/12): o `PQ_DO_CI` manda abrir o rascunho cedo
 PQ_DO_CI = ("- PQ-N (pr, do autor): `gh pr checks <n>` no head entregue · espera: concluídos e verdes "
             f"{FORA_DA_LINHA_DO_CI}; {STATUS_DE_ESPERA} · abra o PR em rascunho já no primeiro commit: a prova "
-            f"do pronto é o CI do PR no head, que a conferência da entrega lê (G3-ENTREGA-PELO-CI); o D2 e a bateria local não rodam: rode só os testes afetados para se guiar{PENDENTE_DO_CI}")
+            "do pronto é o CI do PR no head, que a conferência da entrega lê (G3-ENTREGA-PELO-CI); o D2 e a bateria local não rodam: "
+            f"aqui rode só o teste do próprio item; os outros ficam com o CI do PR{PENDENTE_DO_CI}")
 # BRIEF-SEM-PR-PROVA-PENDENTE (v048 E14.1262): a branch sem PR não cumpre as provas que o leem (o CI do head e a entrega pelo CI)
 PENDENTE_ATE_O_PR = " · até o PR abrir, relate `pendente até o PR`, não `não cumprido` (BRIEF-SEM-PR-PROVA-PENDENTE)"
 # Corte 1C: fora do Forge a entrega lê os logs do autor; a receita é a do `stacks/<nome>/pronto.md`, com o caminho que o PQ já traz
@@ -12318,28 +12366,18 @@ def corpo_do_pr(branch):
     return valor_de_shell_seguro("raiz", caminho)
 
 
-def pqs_de_pre_envio(raiz, etapa, entregar, branch=None):
-    """PRE-ENVIO-RAPIDO (mp1311, diretriz 23, parte a): as PQs que o autor roda antes do push, no Forge, nos briefs de autor (`codigo`
-    e `pr`): a descrição do PR pela catraca (o corpo em `corpo_do_pr(branch)`) e os `TESTES_DE_TEXTO` sempre; os testes afetados só no
-    `codigo` cujo Entregar declara caminho de código (bin/, hooks/, scripts/, tests/). Envio só de texto, parecer ou junção (`pr`) fica
-    sem eles. [] fora do Forge."""
+def pqs_de_pre_envio(raiz, etapa, entregar="", branch=None):
+    """PRE-ENVIO-RAPIDO (mp1311, diretriz 23, parte a): a PQ que o autor roda antes do push, no Forge, nos briefs de autor (`codigo` e
+    `pr`): a descrição do PR pela catraca (o corpo em `corpo_do_pr(branch)`). Teste de outro item fica com o CI do PR (ENVIO-SO-AFETADOS,
+    v052 E900.1515); o `entregar` não muda nada e só segue na assinatura por quem o passa pela posição. [] fora do Forge."""
     if (etapa or "codigo") not in ("codigo", "pr") or not e_o_forge(Path(raiz)):
         return []
     corpo = corpo_do_pr(branch)
     if corpo:
-        ramo, nota = branch, f"o corpo do `gh pr create --body-file {corpo}`"
-    else:  # a branch ou o caminho fora da forma de shell: o brief fica com os marcadores
-        corpo, ramo, nota = "<corpo do PR>", "<branch>", f"{PREENCHER}: o corpo do `gh pr create --body-file`"
-    linhas = [f"- PQ-N (cmd, do autor): `bin/forge-check pronto --so-corpo --corpo {corpo}` · espera: rc=0 · {nota}",
-              f"- PQ-N (cmd, do autor): `python3 -m unittest {' '.join(TESTES_DE_TEXTO)}` · espera: rc=0 · tamanho de texto"]
-    if (etapa or "codigo") == "codigo" and CAMINHO_DE_CODIGO.search(entregar):
-        # sem linha no stdin o pre-push sai 0 sem testar ("nada a enviar"): o for-each-ref a escreve como o git a passa
-        linhas.append(f"- PQ-N (cmd, do autor): `git for-each-ref --format='%(refname) %(objectname) %(refname) {'0' * 40}' refs/heads/{ramo} "
-                      "| FORGE_PREPUSH_SUITE=afetados .githooks/pre-push` · espera: rc=0 · rode só os testes "
-                      "afetados para se guiar; a prova é o CI do PR no head · em segundo plano, log até `rc=` (esperar-estado); `nada a "
-                      "enviar` na saída: nenhum teste rodou, não é prova")
-        linhas.append(f"- PQ-N (cmd, do autor): `python3 -m unittest {TESTE_DOS_ACHADOS}` · espera: rc=0 · achados recorrentes (AR-12, H3)")
-    return linhas
+        nota = f"o corpo do `gh pr create --body-file {corpo}`"
+    else:  # a branch ou o caminho fora da forma de shell: o brief fica com o marcador
+        corpo, nota = "<corpo do PR>", f"{PREENCHER}: o corpo do `gh pr create --body-file`"
+    return [f"- PQ-N (cmd, do autor): `bin/forge-check pronto --so-corpo --corpo {corpo}` · espera: rc=0 · {nota}"]
 
 
 # H3 (c) e H8 (0.47.5): o brief de portão diz, pelas linhas do `forge-check pr` da branch, se o portão precisa de agente. Só lê e avisa:
@@ -12703,7 +12741,7 @@ def montar_brief(raiz, pedido, destino, branch, base, etapa=None, volta=None, co
               f"- PQ-N (arquivo): `test -e <caminho>` · {PREENCHER}"]
     if branch and not codigo_em:  # E1.2326: com o código fora, a entrega é o commit local
         saida.append(PQ_DO_ENVIO.get(etapa, PQ_DO_PUSH).format(branch=branch))
-    saida += pqs_de_pre_envio(raiz, etapa, dados["etapas"][coberta][1] if coberta else "", branch)
+    saida += pqs_de_pre_envio(raiz, etapa, branch=branch)
     if branch and etapa in ETAPAS_DE_PARECER:
         saida += linha_do_ci_do_parecer(raiz, branch, etapa)
     if etapa == "codigo" and not branch:  # B1 (E2, versao-075): sem a branch não há o que o executor confira

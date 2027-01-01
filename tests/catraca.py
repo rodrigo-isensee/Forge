@@ -7,7 +7,7 @@ Modos (`--modo`): `regras` (padrão), `pr-texto` (corpo do PR em $PR_BODY, com o
 Exceção única das regras (menos `R-CUSTO`, que só tem `custo_permitido`): rótulo `afrouxa-regra` aplicado pelo `dono` (de tests/config.json da base) depois do
 último push, ou cujos arquivos protegidos (VIGIADOS_DO_ROTULO e forma compilada: mesmo blob e modo) e a piora dos testes não
 mudaram desde o rótulo (P9), ou cujo diff efetivo (merge-base, fora dos pareceres dos pedidos desta branch) não mudou desde ele, e
-cujas violações já existiam no head rotulado. Na promoção (PROMOCOES), também vale o rótulo do dono já posto num PR mesclado
+cujas violações já existiam no head rotulado. Título mudado depois do rótulo pede o rótulo de novo. Na promoção (PROMOCOES), também vale o rótulo do dono já posto num PR mesclado
 em base..head, só para as violações "mudança em <arquivo>" cujo arquivo tem o mesmo blob e modo do head rotulado (S-16). Com squash
 (develop → homolog) o head rotulado vem de `refs/pull/<n>/head`, buscado num namespace próprio (`refs/catraca/pull/<n>`), e vale
 o mesmo arquivo no merge e no head rotulado no lugar da ancestralidade (S-16-PROMOCAO-DEVELOP); qualquer falha vale como sem rótulo.
@@ -207,6 +207,11 @@ def violacao_de_git(e):
 
 
 FALHAS_DO_GIT = (ErroDeGit, subprocess.TimeoutExpired, OSError)
+
+
+def toca_aceite(caminho):
+    """O caminho está na pasta dos aceites ou toma o lugar dela ou de uma pasta acima (link, submódulo, arquivo)."""
+    return caminho.startswith(ACEITES) or any(a.startswith(f"{caminho}/") for a in ACEITES)
 
 
 def alterados(raiz, base, head):
@@ -910,6 +915,108 @@ def regra_testes_afrouxados(raiz, b, h, aprovado=None):
     return v
 
 
+# --- Item tirado de lista que alimenta teste (v052 E900.1525) ---------------------------------------------------------------
+# O teste que percorre uma lista perde cobertura quando um item dela sai, com as asserções e os valores esperados iguais.
+def _itens_da_lista(no):
+    """Os itens dos contêineres literais em `no`, cada um como (texto inteiro, nome, se o nome é único na lista dele). O nome do caso em
+    tupla é a 1.ª constante; o do resto, o próprio texto. A lista dentro do caso ou do valor do dicionário também dá os itens dela."""
+    if isinstance(no, ast.Dict):
+        trios = [(item, item, [valor]) for chave, valor in zip(no.keys, no.values) for item in [chave or valor]]
+    elif isinstance(no, (ast.List, ast.Tuple, ast.Set)):
+        trios = [(e, e.elts[0], [c for c in e.elts if isinstance(c, (ast.List, ast.Tuple, ast.Set, ast.Dict))])
+                 if isinstance(e, ast.Tuple) and e.elts and isinstance(e.elts[0], ast.Constant) else (e, e, []) for e in no.elts]
+    else:
+        return [i for filho in ast.iter_child_nodes(no) for i in _itens_da_lista(filho)]
+    vezes = Counter(ast.unparse(nome) for _, nome, _ in trios)
+    itens = []
+    for inteiro, nome, dentro in trios:
+        itens.append((ast.unparse(inteiro), ast.unparse(nome), vezes[ast.unparse(nome)] == 1))
+        itens += [i for lista in dentro for i in _itens_da_lista(lista)]
+    return itens
+
+
+def _afirma(no):
+    return isinstance(no, ast.Assert) or _nome(getattr(no, "func", None)).startswith("assert")
+
+
+def _iteraveis_afirmados(dono):
+    """O que percorrem, em `dono`, o `for` com asserção no corpo e a compreensão dentro de uma asserção."""
+    achados = []
+    for no in ast.walk(dono):
+        if isinstance(no, (ast.For, ast.AsyncFor)) and any(map(_afirma, ast.walk(no))):
+            achados.append(no.iter)
+        elif _afirma(no):
+            achados += [c.iter for c in ast.walk(no) if isinstance(c, ast.comprehension)]
+    return achados
+
+
+def _valores_citados(fila, nos):
+    """Os valores que `nos` atribuem aos nomes citados nas expressões de `fila`, direto ou por outro nome."""
+    valores, achados = {}, []
+    for no in nos:
+        if isinstance(no, (ast.Assign, ast.AnnAssign, ast.AugAssign)) and no.value:
+            for alvo in no.targets if isinstance(no, ast.Assign) else [no.target]:
+                valores.setdefault(_nome(alvo), []).append(no.value)
+    while fila:
+        for nome in {_nome(x) for x in ast.walk(fila.pop())} & valores.keys() - {""}:
+            citados = valores.pop(nome)
+            fila += citados
+            achados += citados
+    return achados
+
+
+def itens_percorridos(arvore):
+    """Os itens das listas que alimentam teste no módulo: a escrita no próprio laço com asserção (`_iteraveis_afirmados`), a variável
+    local que um laço assim percorre na mesma função, e a constante do módulo ou da classe que qualquer laço percorre."""
+    nos, listas = list(ast.walk(arvore)), _iteraveis_afirmados(arvore)
+    for funcao in (no for no in nos if isinstance(no, (ast.FunctionDef, ast.AsyncFunctionDef))):
+        listas += _valores_citados(_iteraveis_afirmados(funcao), ast.walk(funcao))
+    lacos = [no.iter for no in nos if isinstance(no, (ast.For, ast.AsyncFor, ast.comprehension))]
+    listas += _valores_citados(lacos + listas, (f for dono in nos if isinstance(dono, (ast.Module, ast.ClassDef)) for f in dono.body))
+    return [i for lista in {id(no): no for no in listas}.values() for i in _itens_da_lista(lista)]
+
+
+def _itens_que_faltam(antes, livres):
+    """Os itens de `antes` sem par em `livres`, que perde os pares usados. O par é o item inteiro ou, se o nome era único na lista, o nome."""
+    resto, faltam = [], []
+    for item in antes:
+        if livres[item[:2]]:
+            livres[item[:2]] -= 1
+        else:
+            resto.append(item)
+    for inteiro, nome, unico in resto:
+        par = next((p for p, sobra in livres.items() if sobra and p[1] == nome), None) if unico else None
+        if par:
+            livres[par] -= 1
+        else:
+            faltam.append(nome if unico else inteiro)
+    return sorted(faltam)
+
+
+def regra_itens_de_lista(raiz, b, h):
+    """Barra o item que saiu das listas que alimentam teste num módulo tocado, mesmo com item novo no lugar. Movido no mesmo módulo
+    passa; os módulos que saíram valem pelos novos, e cada item de um novo cobre um só."""
+    modulos = [a for a in alterados(raiz, b, h) if a != "tests/catraca.py" and a.endswith(".py")]  # fora de tests/: não lido
+    lados = []
+    for ref in (b, h):
+        presentes, lado = set(listar(raiz, ref, "tests")), {}
+        for arq in modulos:
+            try:
+                if (arvore := _arvore_do_modulo(raiz, ref, arq, presentes)) is not None:
+                    lado[arq] = itens_percorridos(arvore)
+            except ILEGIVEL:  # fundo demais: conta como ilegível, igual ao módulo que o `ast.parse` recusa
+                continue
+        lados.append(lado)
+    antes, depois = lados
+    livres = {arq: Counter(i[:2] for i in itens) for arq, itens in depois.items()}
+    novos = sum((livres[arq] for arq in depois if arq not in antes), Counter())
+    return [msg("R-CONFORMIDADE", f"o item {hashlib.sha256(item.encode('utf-8', 'replace')).hexdigest()[:8]} ({' '.join(item.split())[:80]}) "
+                f"saiu da lista que alimenta teste em {arq}, ou a lista deixou de ser percorrida à vista",
+                "o teste que percorre a lista deixa de conferir o item com o CI verde, e item novo no lugar não o confere",
+                f"devolva o item à lista e a lista ao laço com asserção, ou peça o rótulo `{ROTULO}` ao dono", "docs/regras/R-CONFORMIDADE.md")
+            for arq, itens in sorted(antes.items()) for item in _itens_que_faltam(itens, livres.get(arq, novos))]
+
+
 ARVORE_VAZIA = "4b825dc642cb6eb9a060e54bf8d69288fbee4904"  # sem .gitattributes; git sem `--attr-source` dá erro e recua
 
 
@@ -1333,7 +1440,7 @@ def regra_custo(raiz, ref, permitido):
 
 
 def msg_protegido(a):
-    return msg("R-CONFORMIDADE", f"mudança em {a}", "workflows, rulesets, CODEOWNERS, hooks do git, dependabot, a catraca, os hooks que decidem o bloqueio e o forge-check são os próprios controles",
+    return msg("R-CONFORMIDADE", f"mudança em {a}", "workflows, rulesets, CODEOWNERS, hooks do git, dependabot, a catraca, os hooks que decidem o bloqueio, o forge-check e o aceite de risco são os próprios controles",
                f"só passa com o rótulo `{ROTULO}` do dono, aplicado depois do último push", ADR)
 
 
@@ -1349,7 +1456,7 @@ def arquivo_da_violacao(v):
 def regra_protegidos(raiz, b, h):
     if not existe(raiz, b, "tests/catraca.py"):  # introdução da própria catraca; erro do git levanta (não é "ausente")
         return []
-    return [msg_protegido(a) for a in alterados(raiz, b, h) if a.startswith(PROTEGIDOS) and not acrescimo_inerte(raiz, b, h, a)]
+    return [msg_protegido(a) for a in alterados(raiz, b, h) if (a.startswith(PROTEGIDOS) or toca_aceite(a)) and not acrescimo_inerte(raiz, b, h, a)]
 
 
 PRAGMA_DE_FERRAMENTA = re.compile(rb"noqa|type:\s*ignore|pragma|nosec|pylint|shellcheck|fmt:|flake8", re.I)  # comentário que desliga uma checagem
@@ -1514,7 +1621,7 @@ def _violacoes_das_regras(raiz, base, head):
     permitido = (ch or {}).get("custo_permitido", {})
     return (regras_de_config(cb, ch or {}) + regra_arquivos_de_regras(raiz, b, head, cb or {}) + regra_hooks(raiz, b, head) + regra_testes(raiz, b, head)
             + regra_testes_enfraquecidos(raiz, b, head) + regra_controles_enfraquecidos(raiz, b, head)
-            + regra_testes_afrouxados(raiz, b, head, commit_aprovado(raiz, b, head))
+            + regra_testes_afrouxados(raiz, b, head, commit_aprovado(raiz, b, head)) + regra_itens_de_lista(raiz, b, head)
             + regra_testes_no_ci(raiz, b, head, cb, ch) + regra_teto_pulados(cb, ch) + regra_guardas_dos_hooks(raiz, b, head)
             + regra_mutante_removido(raiz, b, head) + regra_politica(raiz, b, head)
             + regra_custo(raiz, head, permitido) + regra_protegidos(raiz, b, head) + regra_compilados(raiz, b, head)
@@ -1685,6 +1792,17 @@ def rotulo_liberado(eventos, dono, ultimo_push):
     return bool(ultimo) and instante(ultimo["created_at"]) > instante(ultimo_push)
 
 
+def titulo_mudou_depois_do_rotulo(eventos, dono):
+    """True se há troca de título (`renamed`, de qualquer conta) no instante do rótulo vigente do dono ou depois dele: o título diz
+    quais regras o rótulo libera (I2312-0237 e I2312-0258). Título devolvido também conta, e a hora igual não prova a ordem."""
+    if eventos is None:
+        return False
+    rotulo = rotulo_do_dono(eventos, dono)
+    if not rotulo:
+        return False
+    return any(e.get("event") == "renamed" and instante(e["created_at"]) >= instante(rotulo["created_at"]) for e in eventos)
+
+
 def commit_do_rotulo(eventos, execucoes, numero, dono):
     """SHA do head do PR no instante em que o dono aplicou o rótulo; None se não der para saber com segurança.
 
@@ -1716,7 +1834,7 @@ def pareceres_do_pedido(raiz, base, rotulado, head, ramo):
     commitado depois do rótulo, derrubava o rótulo no merge da base do passo 2b do forge-fechar). O aceite do usuário
     (`docs/security/aceites/`) nunca. Caminho com curinga fica de fora (falha fechada)."""
     def tocados(ref):
-        return {a for a in alterados(raiz, base_efetiva(raiz, base, ref), ref) if a.startswith(PARECERES) and not a.startswith(ACEITES)}
+        return {a for a in alterados(raiz, base_efetiva(raiz, base, ref), ref) if a.startswith(PARECERES) and not toca_aceite(a)}
     nome = ramo.rsplit("/", 1)[-1]
     antes = tocados(rotulado)
     livres = antes | {a for a in tocados(head) if nome and Path(a).stem == nome and Path(a).parent.as_posix() + "/" in PARECERES}
@@ -1735,7 +1853,8 @@ def violacoes_novas(atuais, rotuladas):
 
 
 # PARECER-CONTEUDO (0.43.1, P9, decisão do dono de 08/11): o rótulo fica preso aos arquivos que o fazem ser exigido. Além dos
-# PROTEGIDOS e da forma compilada, os arquivos de configuração que as regras leem (a contagem e a força dos testes vão por número).
+# PROTEGIDOS, do aceite de risco (`toca_aceite`) e da forma compilada, os arquivos de configuração que as regras leem (a contagem e
+# a força dos testes vão por número).
 VIGIADOS_DO_ROTULO = PROTEGIDOS + ("tests/config.json", POLITICA, "hooks/hooks.json")
 
 
@@ -1762,12 +1881,12 @@ def deficits_dos_testes(raiz, base, head):
 
 
 def protegidos_como_no_rotulo(raiz, base, rotulado, head):
-    """True se cada arquivo vigiado (VIGIADOS_DO_ROTULO ou forma compilada) que o PR muda, no head ou no head rotulado, tem no head o
+    """True se cada arquivo vigiado (VIGIADOS_DO_ROTULO, aceite de risco ou forma compilada) que o PR muda, no head ou no head rotulado, tem no head o
     mesmo modo e blob do head rotulado (ou já não difere da base), e os testes não pioram mais do que pioravam no head rotulado.
     Push que não muda arquivo vigiado não derruba o rótulo (P9). Falha do git levanta (falha fechada)."""
     bh, br = base_efetiva(raiz, base, head), base_efetiva(raiz, base, rotulado)
     nomes = {a for a in alterados(raiz, bh, head) + alterados(raiz, br, rotulado)
-             if a.startswith(VIGIADOS_DO_ROTULO) or FORMA_COMPILADA.search(a)}
+             if a.startswith(VIGIADOS_DO_ROTULO) or toca_aceite(a) or FORMA_COMPILADA.search(a)}
     for a in sorted(nomes):
         atual = blob_e_modo(raiz, head, a)
         if atual != blob_e_modo(raiz, rotulado, a) and atual != blob_e_modo(raiz, bh, a):
@@ -3035,7 +3154,11 @@ def _main(a):
                 avisos.append(msg_nao_declarada(liberaveis - declaradas, liberaveis))
             custo += [x for x in viol if x.split(":", 1)[0] not in declaradas]  # regra não declarada no título
             dono, liberado, falhas = cfg.get("dono"), None, []  # E47.6: consulta sem resposta tira a espera do rótulo
-            if not custo and eventos is not None:
+            renomeado = titulo_mudou_depois_do_rotulo(eventos, dono)
+            if renomeado:
+                avisos.append(msg("R-CONFORMIDADE", f"o título do PR mudou depois do rótulo `{ROTULO}`, que deixou de valer", "o título diz ao dono "
+                                  "quais regras o rótulo libera", "confira o título e peça ao dono para tirar o rótulo e pôr de novo", ADR))
+            if not custo and eventos is not None and not renomeado:
                 if push and rotulo_liberado(eventos, dono, push):
                     liberado = "aplicado depois do último push"
                 else:
@@ -3057,6 +3180,9 @@ def _main(a):
                 motivo = "só há mudança em arquivo protegido" if so_protegido else f"o título declara `[{ROTULO}`"
                 if fonte is None or fonte.pr_atual() is None:
                     falhas.append("o PR")
+                if not falhas and renomeado:
+                    return espera(f"{motivo} e o título do PR mudou depois do rótulo do dono: acerte o título antes e peça ao dono "
+                                  "que tire o rótulo e o ponha de novo", viol)
                 if not falhas:
                     cedo = rotulo_do_dono(eventos, dono)  # I-261: o rótulo do dono anterior ao head nunca vale; a espera diz por quê
                     return espera(f"{motivo} e o rótulo do dono, posto em {cedo['created_at']}, é anterior ao último push ou à primeira "

@@ -1,0 +1,127 @@
+{
+  "pedido": "v052-testes-plano-fixtures",
+  "executor": "unittest",
+  "mutantes": [
+    {
+      "id": "M16",
+      "guarda": "padrao_do_caminho: Path(...) é uma chamada",
+      "arquivo": "bin/forge-testes",
+      "de": "    elif isinstance(no, ast.Call) and isinstance(no.func, ast.Name) and no.func.id == \"Path\" and len(no.args) == 1:",
+      "para": "    elif isinstance(no.func, ast.Name) and no.func.id == \"Path\" and len(no.args) == 1:",
+      "testes": ["tests.test_testes_plano_fixtures.PlanoDaFixture.test_as_formas_de_montar_o_caminho"]
+    },
+    {
+      "id": "M17",
+      "guarda": "padrao_do_caminho: a chamada do resultado de outra não quebra",
+      "arquivo": "bin/forge-testes",
+      "de": "    elif isinstance(no, ast.Call) and isinstance(no.func, ast.Name) and no.func.id == \"Path\" and len(no.args) == 1:",
+      "para": "    elif isinstance(no, ast.Call) and no.func.id == \"Path\" and len(no.args) == 1:",
+      "testes": ["tests.test_testes_plano_fixtures.PlanoDaFixture.test_quem_nao_le_a_fixture_fica_fora"]
+    },
+    {
+      "id": "M18",
+      "guarda": "padrao_do_caminho: outra função com o texto não lê a pasta",
+      "arquivo": "bin/forge-testes",
+      "de": "    elif isinstance(no, ast.Call) and isinstance(no.func, ast.Name) and no.func.id == \"Path\" and len(no.args) == 1:",
+      "para": "    elif isinstance(no, ast.Call) and isinstance(no.func, ast.Name) and len(no.args) == 1:",
+      "testes": ["tests.test_testes_plano_fixtures.PlanoDaFixture.test_quem_nao_le_a_fixture_fica_fora"]
+    },
+    {
+      "id": "M19",
+      "guarda": "padrao_do_caminho: Path() sem argumento não quebra",
+      "arquivo": "bin/forge-testes",
+      "de": "    elif isinstance(no, ast.Call) and isinstance(no.func, ast.Name) and no.func.id == \"Path\" and len(no.args) == 1:",
+      "para": "    elif isinstance(no, ast.Call) and isinstance(no.func, ast.Name) and no.func.id == \"Path\":",
+      "testes": ["tests.test_testes_plano_fixtures.PlanoDaFixture.test_quem_nao_le_a_fixture_fica_fora"]
+    },
+    {
+      "id": "M20",
+      "guarda": "padrao_do_caminho: o nome que guarda caminho vale",
+      "arquivo": "bin/forge-testes",
+      "de": "    elif isinstance(no, (ast.Name, ast.Attribute)):",
+      "para": "    elif isinstance(no, ast.Attribute):",
+      "testes": ["tests.test_testes_plano_fixtures.PlanoDaFixture.test_as_formas_de_montar_o_caminho"]
+    },
+    {
+      "id": "M21",
+      "guarda": "padrao_do_caminho: .parent sobe uma pasta",
+      "arquivo": "bin/forge-testes",
+      "de": "        if getattr(no, \"attr\", \"\") == \"parent\" and (base := padrao_do_caminho(no.value, nomes)) is not None:",
+      "para": "        if (base := padrao_do_caminho(no.value, nomes)) is not None:",
+      "testes": ["tests.test_testes_plano_fixtures.PlanoDaFixture.test_as_formas_de_montar_o_caminho"]
+    },
+    {
+      "id": "M22",
+      "guarda": "padrao_do_caminho: .parent de caminho desconhecido não quebra",
+      "arquivo": "bin/forge-testes",
+      "de": "        if getattr(no, \"attr\", \"\") == \"parent\" and (base := padrao_do_caminho(no.value, nomes)) is not None:",
+      "para": "        if getattr(no, \"attr\", \"\") == \"parent\" and ((base := padrao_do_caminho(no.value, nomes)) or True):",
+      "testes": ["tests.test_testes_plano_fixtures.PlanoDaFixture.test_quem_nao_le_a_fixture_fica_fora"]
+    },
+    {
+      "id": "M23",
+      "guarda": "padrao_do_caminho: pasta temporária não é do repositório",
+      "arquivo": "bin/forge-testes",
+      "de": "    return None if base is None else os.path.join(base,",
+      "para": "    return None if False else os.path.join(base,",
+      "testes": ["tests.test_testes_plano_fixtures.PlanoDaFixture.test_quem_nao_le_a_fixture_fica_fora"]
+    },
+    {
+      "id": "M24",
+      "guarda": "padrao_do_caminho: a parte variável vira *",
+      "arquivo": "bin/forge-testes",
+      "de": "padrao_do_caminho(parte, nomes) or \"*\"",
+      "para": "padrao_do_caminho(parte, nomes) or \"\"",
+      "testes": ["tests.test_testes_plano_fixtures.PlanoDaFixture.test_texto_local_de_mesmo_nome_nao_esconde_a_leitura",
+                 "tests.test_testes_plano_fixtures.PlanoDaFixture.test_as_formas_de_montar_o_caminho"]
+    },
+    {
+      "id": "M25",
+      "guarda": "nomes_de_caminho: módulos que se importam não entram em laço",
+      "arquivo": "bin/forge-testes",
+      "de": "    if modulo in prontos:",
+      "para": "    if False:",
+      "testes": ["tests.test_testes_plano_fixtures.PlanoDaFixture.test_modulos_que_se_importam_nao_travam_o_plano"]
+    },
+    {
+      "id": "M26",
+      "guarda": "nomes_de_caminho: from ... import é o nó de importação",
+      "arquivo": "bin/forge-testes",
+      "de": "        if isinstance(no, ast.ImportFrom) and no.module in arvores:",
+      "para": "        if no.module in arvores:",
+      "testes": ["tests.test_testes_plano_fixtures.PlanoDaFixture.test_as_formas_de_montar_o_caminho"]
+    },
+    {
+      "id": "M27",
+      "guarda": "nomes_de_caminho: from de fora de tests/ é ignorado",
+      "arquivo": "bin/forge-testes",
+      "de": "        if isinstance(no, ast.ImportFrom) and no.module in arvores:",
+      "para": "        if isinstance(no, ast.ImportFrom):",
+      "testes": ["tests.test_testes_plano_fixtures.PlanoDaFixture.test_as_formas_de_montar_o_caminho"]
+    },
+    {
+      "id": "M28",
+      "guarda": "nomes_de_caminho: o apelido do from vale",
+      "arquivo": "bin/forge-testes",
+      "de": "nomes.update({a.asname or a.name: de[a.name]",
+      "para": "nomes.update({False or a.name: de[a.name]",
+      "testes": ["tests.test_testes_plano_fixtures.PlanoDaFixture.test_as_formas_de_montar_o_caminho"]
+    },
+    {
+      "id": "M29",
+      "guarda": "nomes_de_caminho: sem apelido, vale o nome do from",
+      "arquivo": "bin/forge-testes",
+      "de": "nomes.update({a.asname or a.name: de[a.name]",
+      "para": "nomes.update({a.asname or False: de[a.name]",
+      "testes": ["tests.test_testes_plano_fixtures.PlanoDaFixture.test_os_planos_locais_levam_quem_le_a_pasta_e_so_ele"]
+    },
+    {
+      "id": "M30",
+      "guarda": "nomes_de_caminho: o nome importado que não é caminho é ignorado",
+      "arquivo": "bin/forge-testes",
+      "de": " for a in no.names if a.name in de})",
+      "para": " for a in no.names if True})",
+      "testes": ["tests.test_testes_plano_fixtures.PlanoDaFixture.test_apoio_que_le_leva_quem_o_importa_e_para_no_modulo_de_teste"]
+    }
+  ]
+}

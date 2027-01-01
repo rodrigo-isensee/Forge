@@ -158,7 +158,8 @@ class EscritaDoDestino(Base):
         shutil.copytree(HOOKS, plugin / "hooks", ignore=shutil.ignore_patterns("__pycache__"))
         (plugin / "bin").mkdir()
         copiar_forge_check(plugin / "bin")
-        for nome in ("forge_erros.py", "forge_pareceres.py"):  # v049 E1.3650: o teto do pedido vem do forge_erros; v052 E900.85: o `ls-remote` do `git()`, do forge_pareceres
+        # v049 E1.3650: o teto do pedido vem do forge_erros; v052 E900.85: o `ls-remote` do `git()`, do forge_pareceres; E900.1574: a recusa do selo
+        for nome in ("forge_erros.py", "forge_pareceres.py", "forge_parecer_de_volta.py"):
             shutil.copy2(HOOKS.parent / "bin" / nome, plugin / "bin" / nome)
         (plugin / "hooks" / "conformidade.json").write_text("{", encoding="utf-8")
         rc, saida = self.caso("forge-dev:aq", "docs/propostas/x.md", plugin=plugin)
