@@ -204,7 +204,7 @@ class Declaracao(unittest.TestCase):
             "entre aspas": f"[a](x \"\n{linha}\n\")\n",
             "entre aspas simples": f"[a](x '\n{linha}\n')\n",
             "entre colchetes": f"[a][\n{linha}\n]\n",
-            "entre parênteses": f"[a](x(\n{linha}\n))\n",
+            "entre parênteses": f"[a](x(y(z(\n{linha}\n))))\n",
             "caractere de uso privado no lugar do parêntese": f"{linha} real \ue002catraca\ue003\n",
             "caractere de uso privado antes do qualificador": f"{linha} real\ue002 (catraca)\n",
             "colchete escapado": f"{linha} real \\[(catraca)\n",
