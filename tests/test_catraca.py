@@ -5118,10 +5118,9 @@ class FiltrosSobreFixtures(unittest.TestCase):
                 self.assertEqual(self.jq(m.group(1), {"check_runs": caso["check_runs"]}), caso["espera"])
 
     def test_fora_da_entrega_filtra_por_nome_em_qualquer_workflow(self):
-        """R1076-FILTRO-POR-NOME (A1 do QA do #1076): comportamento atual, defeito sem conserto aqui (vira ideia). Na entrega, o
-        `bateria (espera parecer)` vermelho de outro workflow some como o status pendente; um nome diferente do mesmo workflow,
-        não. O merge (`checks_ruins` sem `fora`) segue barrando o de mesmo nome. Quando o filtro olhar o workflow, a 1.ª asserção
-        inverte."""
+        """R1076-FILTRO-POR-NOME (A1 do QA do #1076), consertado no v052 E900.1680: a entrega filtra pelo par workflow e nome. O
+        `bateria (espera parecer)` vermelho de outro workflow conta e segura a entrega, como já contava um nome diferente do mesmo
+        workflow. O merge (`checks_ruins` sem `fora`) também barra o de mesmo nome."""
         fc = catraca.forge_check()
         dados = self.fixture("checks-fora-da-entrega.json")
         verdes = [{"name": p.split("/", 1)[1].replace(" (*)", " (tests/mutantes/x.json)"), "bucket": "pass", "workflow": "CI"}
