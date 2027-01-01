@@ -86,6 +86,26 @@ RODE = "rode forge-contador --quadro"
 ENCHE = resultado("x" * (4 * 1024 * 1024 + 1000), id_="grande")  # sozinho, passa dos 4 MB lidos do fim do transcrito
 
 
+def na_fila(**campos):
+    """A mensagem que o dono manda no meio do turno, como o cliente a grava: `attachment`, não `user`."""
+    return {"type": "attachment", "isSidechain": False, "attachment": {
+        "type": "queued_command", "commandMode": "prompt", "origin": {"kind": "human"}, "prompt": "e agora?", **campos}}
+
+
+IMAGEM = {"type": "image", "source": {"type": "base64", "data": "x"}}
+FALA = json.dumps(dono("e agora?")).encode()
+# fala do dono que `texto_do_dono` não lê: (registro, se antes dos 4 MB vale o contador depois dela)
+NAO_LIDAS = {
+    "imagem e texto": (dono([IMAGEM, {"type": "text", "text": "e agora?"}]), True), "só imagem": (dono([IMAGEM]), True),
+    "só documento": (dono([{**IMAGEM, "type": "document"}]), True), "meio do turno": (na_fila(), True),
+    "começa com <": (dono("<b>e agora?</b>"), False),
+    "começa com <, em lista": (dono([{"type": "text", "text": "<b>e agora?</b>"}]), False),
+    "bloco de tipo novo": (dono([{"type": "novo"}]), False), "sem mensagem": ({"type": "user"}, False),
+    "junto de um resultado": (dono([*resultado("ok", id_="b1")["message"]["content"], IMAGEM]), False),
+    "truncado colado à fala": (b'{"type":"assistant","mess' + FALA, False), "fala truncada": (FALA[:-5], False),
+    "bytes nulos": (b"\0" * 20, False), "aninhada demais": (b"[" * 200_000, False)}
+
+
 class RodadaMaiorQueALeitura(unittest.TestCase):
     """v052 E900.1608: o contador rodado na rodada vale mesmo fora dos 4 MB lidos do fim; o de antes do dono, não.
     Mutantes: tests/mutantes/v052-recibo-causas-restantes.json."""
@@ -241,6 +261,55 @@ class RodadaMaiorQueALeitura(unittest.TestCase):
                 transcrito = self.gravar(dono(), *contador(SAIDA_DO_CONTADOR), torta, texto(FINAL))
                 self.assertCala(self.rodar(FINAL, transcript_path=transcrito))
                 self.assertEqual(self.conferir(transcrito)[0], [])  # o erro interno também calaria o hook
+
+    # a fala que o filtro não lê, em toda posição: nenhum contador de antes dela passa se a base o recusava (E900.1660)
+    def test_fala_nao_lida_nao_deixa_passar_o_contador_de_antes_dela(self):
+        novo, fim = contador(SAIDA_DO_CONTADOR), texto(FINAL)
+        for nome, (fala, abre) in NAO_LIDAS.items():
+            voltam = {"fala no fim, contador antes dos 4 MB": [dono(), *novo, ENCHE, fala, fim],
+                      "fala e resultado no fim, chamada antes": [dono(), novo[0], ENCHE, fala, novo[1], fim],
+                      "os dois antes dos 4 MB, contador antes dela": [dono(), *novo, fala, ENCHE, fim]}
+            calam = {"os dois no fim, contador antes dela": [dono(), ENCHE, *novo, fala, fim],
+                     "os dois no fim, contador depois dela": [dono(), ENCHE, fala, *novo, fim],
+                     "tudo nos 4 MB, contador antes dela": [dono(), *novo, fala, fim],
+                     "fala antes dos 4 MB, contador no fim": [dono(), fala, ENCHE, *novo, fim]}
+            (calam if abre else voltam)["os dois antes dos 4 MB, contador depois dela"] = [dono(), fala, *novo, ENCHE, fim]
+            for onde, registros in voltam.items():
+                with self.subTest(nome, onde=onde):
+                    self.assertEqual([m[:len(RODE)] for m in self.conferir(self.gravar(*registros))[0]], [RODE])
+            for onde, registros in calam.items():
+                with self.subTest(nome, onde=onde):
+                    self.assertEqual(self.conferir(self.gravar(*registros))[0], [])
+            with self.subTest(nome, onde="no hook"):
+                transcrito = self.gravar(dono(), *novo, ENCHE, fala, agente(), fim)
+                self.assertVolta(self.rodar(FINAL, transcript_path=transcrito), RODE, f"{self.PASSA}turno longo, lido só o fim).")
+
+    def test_mensagem_do_meio_do_turno_nao_apaga_o_recibo_nem_a_cobranca_dele(self):
+        novo, fila_ = contador(SAIDA_DO_CONTADOR), na_fila()
+        outra = [chamada("Bash", {"command": "true"}, "b1"), resultado("ok", id_="b1")]
+        casos = {"agente sem recibo antes dela": ([agente(), fila_, *novo], [SEM_RECIBO]),
+                 "recibo antes dela": ([texto(RECIBO), *outra, fila_, *novo, agente()], []),
+                 "contador só antes de uma delas": ([fila_, *novo, fila_], [RODE])}
+        for nome, (antes, esperados) in casos.items():
+            with self.subTest(nome):
+                motivos = self.conferir(self.gravar(dono(), *antes, ENCHE, texto(FINAL)))[0]
+                self.assertEqual([m[:len(e)] for m, e in zip(motivos, esperados, strict=True)], esperados)
+
+    def test_contador_depois_das_mensagens_do_meio_do_turno_se_procura_uma_vez_so(self):
+        transcrito = self.gravar(dono(), *[na_fila()] * 30, *contador(SAIDA_DO_CONTADOR), ENCHE, texto(FINAL))
+        with mock.patch.object(hook_recibo, "linha_do_contador", wraps=hook_recibo.linha_do_contador) as buscas:
+            self.assertEqual(self.conferir(transcrito)[0], [])
+        self.assertEqual(buscas.call_count, 3)  # ao passar dos 4 MB, na 1ª mensagem e na conferência
+
+    def test_o_que_nao_e_fala_do_dono_no_fim_nao_impede_a_leitura_para_tras(self):
+        casos = {"aviso": aviso(), "aviso meta": aviso_meta(), "outra sessão": outra_sessao(), "aviso na fila": fila(),
+                 "outro agente na fila": na_fila(origin={"kind": "peer"}, isMeta=True), "fala em branco": dono("  "),
+                 "notificação na fila": na_fila(commandMode="task-notification"), "linha em branco": b"  ",
+                 "resultado": resultado("<ok>", id_="b1"), "não é objeto": b'"texto"'}
+        for nome, registro in casos.items():
+            with self.subTest(nome):
+                transcrito = self.gravar(dono(), *contador(SAIDA_DO_CONTADOR), ENCHE, registro, texto(FINAL))
+                self.assertEqual(self.conferir(transcrito)[0], [])
 
     def test_fala_do_dono_com_meio_par_substituto_so_encerra_a_rodada(self):
         fala, novo = dono("e \ud83d agora?"), contador(SAIDA_DO_CONTADOR)

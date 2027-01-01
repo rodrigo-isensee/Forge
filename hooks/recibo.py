@@ -35,27 +35,35 @@ SEM_CARTOES = "P (o quadro lido não tem cartões)"  # 0 abertos: quadro velho o
 
 
 def abre_rodada(registro, antes_do_fim):
-    """Fala do dono: a rodada começa depois dela. `antes_do_fim` (fora dos LEITURA_MAXIMA bytes do fim): conta também a
-    com imagem ou documento, que `texto_do_dono` não lê, e dá None na dúvida, a começada por `<`: pode ser dele ou a
-    saída de um comando local (v052 E900.1651)."""
+    """A rodada começa depois deste registro? True: é fala do dono. None: pode ser, e `texto_do_dono` não a lê: a com
+    imagem ou documento, a começada por `<` (ou a saída de um comando local), a mensagem que ele manda no meio do turno
+    (`attachment`) e a que vem junto de um resultado. `antes_do_fim` (fora dos LEITURA_MAXIMA bytes do fim): a com
+    imagem ou documento é dele, e dá True (v052 E900.1651 e E900.1660)."""
     try:
         texto = texto_do_dono(registro)
     except UnicodeEncodeError:
         return True  # meio par substituto: só o texto já aceito como do dono chega a ser codificado
-    if texto is None:
-        if antes_do_fim and not blocos(registro, "tool_result") and digitado_pelo_dono(registro):
-            return bool(blocos(registro, "image", "document")) or None
+    if texto is not None:
+        return bool(texto.strip())
+    anexo = registro.get("attachment")
+    na_fila = isinstance(anexo, dict) and anexo.get("commandMode") == "prompt"
+    if not digitado_pelo_dono({**registro, **anexo, "type": "user"} if na_fila else registro):
         return False
-    return bool(texto.strip())
+    resultados = blocos(registro, "tool_result")
+    if resultados and resultados == registro["message"]["content"]:
+        return False
+    return antes_do_fim and not resultados and bool(blocos(registro, "image", "document")) or None
 
 
 def rodada(transcrito):
     """(registros, inteira): os registros do transcrito depois da última fala digitada pelo dono, na ordem em que vieram,
     e se nada da rodada ficou de fora. Lê para trás numa passada só: os LEITURA_MAXIMA bytes do fim e, sem o contador
-    neles, até essa fala (v052 E900.1627). Vencido um teto, ou achada antes do fim uma linha em dúvida (ilegível ou
-    começada por `<`: pode ser essa fala), devolve só os do fim, e a fala volta. A linha só acaba em \\n, a quebra do
-    JSONL: outro separador Unicode dentro do texto não a parte."""
-    registros, do_fim, linhas = [], None, 0
+    neles, até essa fala (v052 E900.1627). Vencido um teto, ou achada uma linha em dúvida (ilegível, ou o None de
+    `abre_rodada`: pode ser essa fala), não passa dela nem dos bytes do fim: devolve só os do fim, e a fala volta se o
+    contador não está neles. A mensagem do meio do turno não abre rodada: antes do fim, com um contador depois dela, a
+    leitura segue (v052 E900.1660). A linha só acaba em \\n, a quebra do JSONL: outro separador Unicode dentro do texto
+    não a parte."""
+    registros, do_fim, linhas, duvida, novo = [], None, 0, False, False
     try:
         with open(transcrito, "rb") as f, mmap.mmap(f.fileno(), 0, access=mmap.ACCESS_READ) as m:
             tamanho = fim = len(m)
@@ -63,7 +71,7 @@ def rodada(transcrito):
                 comeco = m.rfind(b"\n", max(0, tamanho - TETO_DA_RODADA), fim) + 1
                 if do_fim is None and comeco < tamanho - LEITURA_MAXIMA:
                     do_fim = registros[::-1]
-                    if linha_do_contador(do_fim) is not None:
+                    if duvida or linha_do_contador(do_fim) is not None:
                         return do_fim, False
                 linhas += 1
                 if do_fim is not None and (comeco < tamanho - TETO_DA_RODADA or linhas > TETO_DE_LINHAS):
@@ -72,17 +80,21 @@ def rodada(transcrito):
                 try:
                     registro = json.loads(linha.decode("utf-8", errors="replace"))
                 except (ValueError, RecursionError):
-                    if do_fim is not None and linha.strip():
-                        return do_fim, False
-                    continue
-                if not isinstance(registro, dict):
-                    continue
-                abertura = abre_rodada(registro, do_fim is not None)
-                if abertura is None:
-                    return do_fim, False
+                    registro, abertura = None, None if linha.strip() else False
+                else:
+                    abertura = isinstance(registro, dict) and abre_rodada(registro, do_fim is not None)
                 if abertura:
                     break
-                registros.append(registro)
+                if abertura is None:
+                    if do_fim is None:
+                        duvida = True
+                    elif (registro or {}).get("type") != "attachment" \
+                            or not novo and linha_do_contador(registros[::-1]) is None:
+                        return do_fim, False
+                    else:
+                        novo = True  # há contador depois dela: não se procura de novo
+                if isinstance(registro, dict):
+                    registros.append(registro)
     except (OSError, TypeError, ValueError):
         return [], True  # não se lê, ou está vazio: a fala volta
     return registros[::-1], True

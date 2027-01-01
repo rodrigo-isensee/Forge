@@ -6,8 +6,8 @@
       "id": "M1",
       "guarda": "registro fora da forma é pulado",
       "arquivo": "hooks/recibo.py",
-      "de": "        if not isinstance(registro, dict):",
-      "para": "        if False:",
+      "de": "isinstance(registro, dict) and abre_rodada(",
+      "para": "abre_rodada(",
       "testes": [
         "tests.test_hook_recibo.HookRecibo.test_registro_torto_no_transcrito_e_pulado"
       ]

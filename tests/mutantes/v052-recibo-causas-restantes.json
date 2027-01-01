@@ -19,7 +19,7 @@
       "de": "linha, fim = m[comeco:fim], comeco - 1",
       "para": "linha, fim = (m[comeco:fim].decode('utf-8', 'replace').splitlines() or [''])[-1].encode(), comeco - 1",
       "testes": [
-        "tests.test_recibo_le_a_fala_certa.RodadaMaiorQueALeitura.test_fala_do_dono_com_separador_ou_byte_invalido_encerra_a_rodada"
+        "tests.test_recibo_le_a_fala_certa.RodadaMaiorQueALeitura.test_saida_do_contador_com_separador_ou_byte_invalido_vale_nas_duas_leituras"
       ]
     },
     {
@@ -29,7 +29,7 @@
       "de": "linha.decode(\"utf-8\", errors=\"replace\")",
       "para": "linha.decode(\"utf-8\")",
       "testes": [
-        "tests.test_recibo_le_a_fala_certa.RodadaMaiorQueALeitura.test_fala_do_dono_com_separador_ou_byte_invalido_encerra_a_rodada"
+        "tests.test_recibo_le_a_fala_certa.RodadaMaiorQueALeitura.test_saida_do_contador_com_separador_ou_byte_invalido_vale_nas_duas_leituras"
       ]
     },
     {
@@ -56,8 +56,8 @@
       "id": "M6",
       "guarda": "com o contador no fim, não lê mais",
       "arquivo": "hooks/recibo.py",
-      "de": "if linha_do_contador(do_fim) is not None:",
-      "para": "if False:",
+      "de": "or linha_do_contador(do_fim) is not None:",
+      "para": "or False:",
       "testes": [
         "tests.test_recibo_le_a_fala_certa.RodadaMaiorQueALeitura.test_contador_ou_dono_na_leitura_nao_le_mais_nada"
       ]
@@ -66,8 +66,8 @@
       "id": "M7",
       "guarda": "sem o contador no fim, segue para trás",
       "arquivo": "hooks/recibo.py",
-      "de": "if linha_do_contador(do_fim) is not None:",
-      "para": "if True:",
+      "de": "or linha_do_contador(do_fim) is not None:",
+      "para": "or True:",
       "testes": [
         "tests.test_recibo_le_a_fala_certa.RodadaMaiorQueALeitura.test_contador_da_rodada_antes_da_leitura_cala"
       ]
@@ -106,8 +106,8 @@
       "id": "M11",
       "guarda": "a leitura que para no fim não dá a ordem da ferramenta",
       "arquivo": "hooks/recibo.py",
-      "de": "if linha_do_contador(do_fim) is not None:\n                        return do_fim, False",
-      "para": "if linha_do_contador(do_fim) is not None:\n                        return do_fim, True",
+      "de": "or linha_do_contador(do_fim) is not None:\n                        return do_fim, False",
+      "para": "or linha_do_contador(do_fim) is not None:\n                        return do_fim, True",
       "testes": [
         "tests.test_recibo_le_a_fala_certa.RodadaMaiorQueALeitura.test_turno_que_comeca_antes_da_leitura_nao_ganha_ordem_de_ferramenta"
       ]
