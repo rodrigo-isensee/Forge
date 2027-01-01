@@ -1445,6 +1445,32 @@ def relativo_ao_pai(posix, base):
     return posix[len(prefixo):] if posix.startswith(prefixo) else None
 
 
+# TRANSCRITO (v052 E900.1419): a pasta de `CLAUDE_CONFIG_DIR` é a que o Claude Code usa no lugar de `~/.claude`.
+CONFIG_DE_SEMPRE = "~/.claude/"
+CONFIG_DO_HOME = "~/.claude.json"  # com a variável, o Claude Code usa o arquivo de mesmo nome dentro da pasta apontada
+# `$X`, `${X}`, `${X%/}` e `${X:-padrão}` (também com `${…}` no padrão), em texto: compila no uso (custo do corpus)
+CONFIG_NA_PALAVRA = r"\$CLAUDE_CONFIG_DIR(?!\w)|\$\{CLAUDE_CONFIG_DIR(?:%/|:?[-=?](?:[^{}]|\{[^{}]*\})*)?\}"
+# A linha que começa por dar outro valor à variável, em comando próprio: dali em diante vale o valor novo
+CONFIG_TROCADA = (r"\s*(?:export\s+)?CLAUDE_CONFIG_DIR=((?:\"[^\"\\]*\"|'[^']*'|\$\([^()\\]*\)|[^\s;&|<>()\"'`\\])*)"
+                  r"[ \t]*(?:;|&&|\n)")
+
+
+def pastas_da_config():
+    """A pasta de `CLAUDE_CONFIG_DIR` como escrita e resolvida (iguais, uma só), sem a barra do fim; vazia, relativa ou com
+    `~` (que o Claude Code não expande): nenhuma, e fica só a regra de sempre, como em `segundo_plano.py`. O link e a pasta
+    que não existe contam: aqui a variável só barra mais."""
+    valor = os.environ.get("CLAUDE_CONFIG_DIR", "")
+    return tuple(dict.fromkeys((str(Path(valor)), os.path.realpath(valor)))) if os.path.isabs(valor) else ()
+
+
+def na_config(caminho, pastas):
+    """O `caminho` da política em `~/.claude/`, ou o `~/.claude.json`, dentro de cada uma das `pastas`; o de outro lugar,
+    nenhum. Quem chama só o faz com pasta apontada: sem a variável, nenhum passo a mais (custo do corpus)."""
+    if caminho == CONFIG_DO_HOME:
+        return [f"{p}/{caminho[2:]}" for p in pastas]
+    return [f"{p}/{caminho[len(CONFIG_DE_SEMPRE):]}" for p in pastas if caminho.startswith(CONFIG_DE_SEMPRE)]
+
+
 def casa(rel, caminho):
     """`rel` é o `caminho` (arquivo) ou está dentro dele (diretório, que termina em `/`). Um `*` no `caminho` vale por
     uma pasta qualquer (`~/.forge-contrib/*/docs/pedidos/`: a cópia de trabalho do Forge, qualquer que seja o nome)."""
@@ -2208,6 +2234,7 @@ class Guarda:
         self._listas = {}    # raiz git -> a lista fechada da transição está na develop (C1b-2)
         self._regras = None  # `regras_do_forge`, lido uma vez por decisão (a raiz e o `externo` não mudam nela)
         self._raiz_home = None  # (realpath da raiz, realpath do home), uma vez por decisão
+        self.config = pastas_da_config()  # TRANSCRITO: a pasta de `CLAUDE_CONFIG_DIR`, uma vez por decisão
         self._projeto = None  # `raiz_e_projeto`, lido uma vez por decisão (E1.3270: custo por comando; a raiz não muda nela)
         self._filtro_das_regras = None  # `alguma_regra_alcanca`: as âncoras e os trechos das regras, uma vez por decisão
         self._modulos_de_parecer = {}  # (pasta, alvo) -> `modulo_de_parecer_da_copia`, uma vez por decisão (E1.3270)
@@ -2396,6 +2423,9 @@ class Guarda:
         # nunca entra na lista de escrita, que continua recusando o que fica fora do home.
         pelo_link = [("home", f"~/{nome}/" + rel if rel != "." else f"~/{nome}") for nome, alvo_link in self.links_do_home(home)
                      if (rel := relativo_ao_pai(posix, alvo_link)) is not None]
+        if self.config:  # TRANSCRITO: também só barra
+            pelo_link += [("home", CONFIG_DO_HOME if rel == CONFIG_DO_HOME[2:] else CONFIG_DE_SEMPRE + rel) for p in self.config
+                          if (rel := relativo_ao_pai(posix, Path(p))) is not None]
         no_claude_do_home = relativo_ao_pai(posix, home / ".claude") is not None
         do_home = [r for t, r in [*formas, *pelo_link] if t == "home"]  # fora do laço das regras (custo por arquivo)
         do_proj = [r for t, r in formas if t == "proj"]
@@ -2736,8 +2766,21 @@ class Guarda:
         alvos = [self.resolver(self.expandir(caminho, pasta), pasta)]
         no_git = self.resto_no_git(caminho, pasta)
         alvos = [*alvos, no_git] if no_git else alvos
+        if self.config:
+            alvos += self.pela_config(caminho, pasta)
         resto = caminho.rsplit(OPACO["$"], 1)[1].lstrip("/") if OPACO["$"] in caminho else ""
         return [*alvos, self.resolver(resto, Path(self.h.raiz))] if resto else alvos
+
+    def pela_config(self, caminho, pasta):
+        """TRANSCRITO: [o caminho resolvido com o valor de `$CLAUDE_CONFIG_DIR`], ou [] se ele não a cita. É alvo a mais: o
+        `expandir` segue sem ela, e a palavra continua opaca para as outras regras. Só com `self.config`: quem chama confere."""
+        if "CLAUDE_CONFIG_DIR" not in caminho:
+            return []
+        trocada = re.match(CONFIG_TROCADA, self.linha) if self.linha.count("CLAUDE_CONFIG_DIR=") == 1 else None
+        valor = self.config[0]
+        if trocada and "CLAUDE_CONFIG_DIR" not in trocada[1]:
+            valor = re.sub(r"[\"']", "", trocada[1])
+        return [self.resolver(self.expandir(re.sub(CONFIG_NA_PALAVRA, lambda _: valor, caminho), pasta), pasta)]
 
     def resto_no_git(self, caminho, pasta):
         """E20.6 (A2 da segurança, v046): o hook não sabe o valor de `$(…)`, da crase nem de variável. Se o resto depois do
@@ -2795,6 +2838,8 @@ class Guarda:
                     if not a.startswith("-") or a.startswith("--target-directory=")]
         alvos = [self.resolver(self.expandir(a, pasta), pasta) for a in caminhos]
         alvos += [d / Path(a).name for d in alvos if d.is_dir() for a in caminhos]
+        if self.config:
+            alvos += [alvo for a in caminhos for alvo in self.pela_config(a, pasta)]
         # LN-OBJETOS-GIT-ESCRITA: só a regra `.git/` genérica se libera; a origem em `.git/objects/` (OBJETO_DO_GIT) não,
         # porque o link físico dá ao objeto um nome em que se grava (A2 da segurança no #1108)
         generico = (next((f"{e['motivo']}: {e['caminho']}" for e in self.pol["caminhos"] if e["caminho"] == ".git/"), None),)
@@ -2926,6 +2971,8 @@ class Guarda:
         `$PWD` e `$CLAUDE_PROJECT_DIR` são expandidos; outra variável antes de uma pasta protegida (`$X/.forge`) não
         dá para resolver, então recusa (variável sozinha, `rm -rf $X`, é limite aceito: o sandbox é a garantia).
         `sai` (falso no destino do `mv`): a pasta `docs` ou `docs/pedidos` sai, e o Histórico com ela."""
+        if self.config:
+            self.remocao_na_config(caminho, pasta, ato, sai and ato == "apagar")
         caminho = self.expandir(caminho, pasta)
         if VARIAVEL.search(caminho):
             if PASTAS_PROTEGIDAS & set(Path(caminho).parts):
@@ -2950,6 +2997,21 @@ class Guarda:
         if sai and alvo.name in ("docs", "pedidos"):  # HISTORICO-SEM-REMOVER-SELO (o arquivo, em `checar_escrita`)
             self.historico_pelo_bash(alvo, remocao=True)
 
+    def remocao_na_config(self, caminho, pasta, ato, some):
+        """TRANSCRITO: `checar_remocao` na pasta de `CLAUDE_CONFIG_DIR`: ela, a pasta dentro dela que contém um caminho
+        protegido e, se o alvo `some` (não no destino do `mv`, na extração nem no `chmod`), a pasta que a contém. O home, a
+        raiz da sessão e as pastas acima deles ficam de fora, como lá."""
+        config = Path(self.config[-1])
+        isentas = {p for base in (Path.home(), self.h.raiz) for r in [Path(os.path.realpath(base))] for p in (r, *r.parents)}
+        for alvo in [self.resolver(self.expandir(caminho, pasta), pasta), *self.pela_config(caminho, pasta)]:
+            if alvo in isentas or not (some or config in (alvo, *alvo.parents)):
+                continue
+            for e in self.pol["caminhos"]:
+                for protegido in na_config(e["caminho"], self.config[-1:]):
+                    if alvo in Path(os.path.realpath(protegido)).parents:
+                        self.barrar("R-CONFORMIDADE", f"{ato} {alvo.name}/ alcança {e['caminho']}: {e['motivo']}",
+                                    f"só o usuário altera; proponha o diff (R-DECISAO); {SUGESTAO}", "instalacao", alvo=alvo)
+
     def checar_texto(self, texto):
         """Escrita em caminho protegido com o caminho em literal dentro de `python -c`, `node -e`, script."""
         if not ESCRITA_NO_TEXTO.search(texto):
@@ -2961,7 +3023,10 @@ class Guarda:
         for citado in re.findall(PEDIDO_NO_TEXTO, texto):  # HISTORICO-SEM-REMOVER-SELO: o pedido em literal no programa
             self.historico_pelo_bash(self.resolver(citado, Path(self.h.cwd())))
         raiz = Path(os.path.realpath(self.h.raiz))
-        for e in self.pol["caminhos"]:
+        caminhos = self.pol["caminhos"]
+        if self.config:  # TRANSCRITO: os mesmos caminhos, na pasta apontada
+            caminhos = [*caminhos, *({"caminho": n} for e in caminhos for n in na_config(e["caminho"], self.config))]
+        for e in caminhos:
             c = e["caminho"]
             if "*" in c:  # A9 da E63.3: o `*` da política casa um trecho sem barra no texto
                 if c.rsplit("*", 1)[1] not in texto:  # o fim depois do `*` antes da busca: custo do corpus
@@ -5735,6 +5800,7 @@ def termos_da_politica(pol):
         return None
     home = os.path.expanduser("~")
     homes = dict.fromkeys(("~", "$HOME", "${HOME}", home, os.path.realpath(home)))  # sem home, o termo a mais só marca a mais
+    apontadas = pastas_da_config()  # TRANSCRITO: lida uma vez, fora do laço (custo do corpus)
     padroes = [BOTAO_NO_TEXTO]  # MESCLA-AUTOMATICA-DEVELOP: o erro interno na escrita do botão também falha fechado
     for entrada in caminhos:
         caminho = entrada.get("caminho") if isinstance(entrada, dict) else None
@@ -5742,6 +5808,8 @@ def termos_da_politica(pol):
             return None
         caminho = caminho.rstrip("/")
         variantes = [h + caminho[1:] for h in homes] if caminho.startswith("~/") else [caminho]
+        if apontadas:
+            variantes += na_config(caminho, apontadas)
         padroes += [re.escape(v).replace(r"\*", r"[^/\s]*") for v in variantes]
     return re.compile("|".join(dict.fromkeys(padroes)), re.I)
 

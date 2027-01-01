@@ -66,8 +66,8 @@
       "id": "M23",
       "guarda": "LIMPEZA-AO-FIM-DO-ITEM: recusa do forge-copia vira pendência",
       "arquivo": "bin/forge-fechar",
-      "de": "\" limpar \"$d\" --base \"$base\"; then",
-      "para": "\" limpar \"$d\" --base \"$base\" || true; then",
+      "de": "\" limpar \"$d\" --base \"$base\" \"${so_ver[@]}\"; then",
+      "para": "\" limpar \"$d\" --base \"$base\" \"${so_ver[@]}\" || true; then",
       "testes": [
         "tests.test_forge_fechar.LimparSemMerge.test_copia_suja_fica_com_codigo_3"
       ]

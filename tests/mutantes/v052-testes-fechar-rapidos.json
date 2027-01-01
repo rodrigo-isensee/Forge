@@ -1,0 +1,147 @@
+{
+  "pedido": "v052-testes-fechar-rapidos",
+  "executor": "unittest",
+  "mutantes": [
+    {
+      "id": "M1",
+      "guarda": "apoio: só o texto que começa pelo env bash é reescrito",
+      "arquivo": "tests/apoio_forge_fechar_rapido.py",
+      "de": "if not texto.startswith(ENV_BASH):",
+      "para": "if False:",
+      "testes": [
+        "tests.test_apoio_forge_fechar_rapido.BashDireto.test_outro_texto_volta_igual"
+      ]
+    },
+    {
+      "id": "M2",
+      "guarda": "apoio: o modelo é montado uma vez por chave",
+      "arquivo": "tests/apoio_forge_fechar_rapido.py",
+      "de": "if marca not in _modelos:",
+      "para": "if True:",
+      "testes": [
+        "tests.test_apoio_forge_fechar_rapido.CopiarModelo.test_monta_uma_vez_e_cada_copia_tem_o_seu_remoto"
+      ]
+    },
+    {
+      "id": "M3",
+      "guarda": "apoio: os caminhos do teste voltam mesmo com a montagem que falha",
+      "arquivo": "tests/apoio_forge_fechar_rapido.py",
+      "de": "teste.remoto, teste.proj = remoto, proj",
+      "para": "pass",
+      "testes": [
+        "tests.test_apoio_forge_fechar_rapido.CopiarModelo.test_montagem_que_falha_nao_fica_guardada_e_devolve_os_caminhos"
+      ]
+    },
+    {
+      "id": "M4",
+      "guarda": "apoio: o que havia no destino sai antes da cópia",
+      "arquivo": "tests/apoio_forge_fechar_rapido.py",
+      "de": "shutil.rmtree(destino, ignore_errors=True)\n        shutil.copytree(modelo / nome, destino, symlinks=True)",
+      "para": "shutil.copytree(modelo / nome, destino, symlinks=True, dirs_exist_ok=True)",
+      "testes": [
+        "tests.test_apoio_forge_fechar_rapido.CopiarModelo.test_o_que_havia_no_destino_sai"
+      ]
+    },
+    {
+      "id": "M5",
+      "guarda": "apoio: modelo sem o remoto dele no config para",
+      "arquivo": "tests/apoio_forge_fechar_rapido.py",
+      "de": "if velho not in texto:",
+      "para": "if False:",
+      "testes": [
+        "tests.test_apoio_forge_fechar_rapido.CopiarModelo.test_modelo_sem_o_remoto_dele_no_config_falha"
+      ]
+    },
+    {
+      "id": "M6",
+      "guarda": "apoio: a cópia aponta para o remoto dela, nunca para o do modelo",
+      "arquivo": "tests/apoio_forge_fechar_rapido.py",
+      "de": "texto.replace(velho, str(remoto))",
+      "para": "texto",
+      "testes": [
+        "tests.test_apoio_forge_fechar_rapido.CopiarModelo.test_o_que_um_teste_muda_nao_chega_ao_outro",
+        "tests.test_apoio_forge_fechar_rapido.CopiarModelo.test_monta_uma_vez_e_cada_copia_tem_o_seu_remoto"
+      ]
+    },
+    {
+      "id": "M7",
+      "guarda": "apoio: o índice copiado é relido",
+      "arquivo": "tests/apoio_forge_fechar_rapido.py",
+      "de": "\"update-index\", \"-q\", \"--refresh\"",
+      "para": "\"rev-parse\", \"HEAD\"",
+      "testes": [
+        "tests.test_apoio_forge_fechar_rapido.CopiarModelo.test_copia_sai_com_o_indice_relido"
+      ]
+    },
+    {
+      "id": "M8",
+      "guarda": "apoio: o ambiente do teste entra na chave do modelo",
+      "arquivo": "tests/apoio_forge_fechar_rapido.py",
+      "de": "return ambiente, conteudos, getattr",
+      "para": "return conteudos, getattr",
+      "testes": [
+        "tests.test_apoio_forge_fechar_rapido.CopiarModelo.test_ambiente_trocado_monta_outro_modelo_no_formato_pedido"
+      ]
+    },
+    {
+      "id": "M9",
+      "guarda": "apoio: a função que monta entra na chave do modelo",
+      "arquivo": "tests/apoio_forge_fechar_rapido.py",
+      "de": "marca = (chave, montar, _retrato(teste))",
+      "para": "marca = (chave, _retrato(teste))",
+      "testes": [
+        "tests.test_apoio_forge_fechar_rapido.CopiarModelo.test_outra_montagem_na_mesma_chave_monta_outro_modelo"
+      ]
+    },
+    {
+      "id": "M10",
+      "guarda": "apoio: a pasta de cada teste sai do ambiente, e o modelo é reaproveitado",
+      "arquivo": "tests/apoio_forge_fechar_rapido.py",
+      "de": "valor.replace(raiz, \"<tmp>\")",
+      "para": "valor",
+      "testes": [
+        "tests.test_apoio_forge_fechar_rapido.CopiarModelo.test_pasta_do_teste_no_ambiente_nao_monta_outro_modelo"
+      ]
+    },
+    {
+      "id": "M11",
+      "guarda": "apoio: o texto da config global e do git do teste entra na chave",
+      "arquivo": "tests/apoio_forge_fechar_rapido.py",
+      "de": "c.read_bytes() if c.is_file() else None",
+      "para": "None",
+      "testes": [
+        "tests.test_apoio_forge_fechar_rapido.CopiarModelo.test_config_global_e_git_do_teste_entram_pelo_conteudo"
+      ]
+    },
+    {
+      "id": "M12",
+      "guarda": "apoio: o método git do teste entra na chave",
+      "arquivo": "tests/apoio_forge_fechar_rapido.py",
+      "de": "conteudos, getattr(metodo, \"__func__\", metodo)",
+      "para": "conteudos",
+      "testes": [
+        "tests.test_apoio_forge_fechar_rapido.CopiarModelo.test_metodo_git_trocado_monta_outro_modelo"
+      ]
+    },
+    {
+      "id": "M13",
+      "guarda": "apoio: variável ausente vira caminho que não se lê",
+      "arquivo": "tests/apoio_forge_fechar_rapido.py",
+      "de": "in arquivos if a]",
+      "para": "in arquivos if True]",
+      "testes": [
+        "tests.test_apoio_forge_fechar_rapido.CopiarModelo.test_monta_uma_vez_e_cada_copia_tem_o_seu_remoto"
+      ]
+    },
+    {
+      "id": "M14",
+      "guarda": "apoio: só o que é arquivo se lê",
+      "arquivo": "tests/apoio_forge_fechar_rapido.py",
+      "de": "if c.is_file() else",
+      "para": "if True else",
+      "testes": [
+        "tests.test_apoio_forge_fechar_rapido.CopiarModelo.test_config_global_que_nao_existe_nao_quebra_o_retrato"
+      ]
+    }
+  ]
+}
