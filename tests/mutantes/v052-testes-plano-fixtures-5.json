@@ -15,7 +15,7 @@
       "guarda": "main: a fixture no diff pede o plano sem os opcionais, mesmo sem COBRE",
       "arquivo": "bin/forge-testes",
       "de": " or any(map(FIXTURE.fullmatch, caminhos))",
-      "para": "",
+      "para": " or False",
       "testes": ["tests.test_testes_plano_fixtures.PlanoDaFixture.test_plano_que_cabia_nao_perde_modulo_para_os_leitores_da_fixture"]
     },
     {
@@ -23,7 +23,7 @@
       "guarda": "main: quem declara o caminho pede o plano sem os opcionais, mesmo sem fixture",
       "arquivo": "bin/forge-testes",
       "de": "declaram = any(quem_declara(caminho, cobre) for caminho in caminhos) or any(",
-      "para": "declaram = any(",
+      "para": "declaram = False or any(",
       "testes": ["tests.test_mapa_calculado.CobreNoCorte.test_o_malformado_de_outro_modulo_nao_tira_quem_ja_rodava"]
     },
     {
