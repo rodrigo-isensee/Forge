@@ -13,6 +13,7 @@ import sys
 import time
 import unittest
 from pathlib import Path
+from unittest import mock
 
 sys.path.insert(0, str(Path(__file__).resolve().parent))  # tests/ no caminho também no modo `tests.<módulo>`
 import test_fechar as base  # noqa: E402  (o módulo, não a classe: a classe seria coletada de novo aqui)
@@ -331,6 +332,30 @@ class TravaPorPr(unittest.TestCase):
         self.assertEqual(r.returncode, 1, r.stderr + r.stdout)
         self.assertIn("não criei a pasta da trava por PR", r.stderr)
         self.assertEqual(self.chamadas(), [])
+
+
+class LocaleExigido(unittest.TestCase):
+    """I2312-0576: o locale ausente reprova no CI e avisa fora dele, sem pular o teste."""
+    AUSENTE = "xx_YY.UTF-8"
+
+    def test_ausente_no_ci_reprova(self):
+        with mock.patch.dict(os.environ, {"CI": "true"}), self.assertRaisesRegex(self.failureException, self.AUSENTE):
+            exigir_locale(self, self.AUSENTE)
+
+    def test_ausente_fora_do_ci_avisa_e_segue(self):
+        with mock.patch.dict(os.environ, {"CI": ""}), self.assertWarnsRegex(UserWarning, self.AUSENTE):
+            exigir_locale(self, self.AUSENTE)
+
+    def test_presente_na_maquina_nao_e_dado_como_ausente(self):
+        """O veredito segue o `locale -a`: com `==` no lugar do `=~` da guarda, o locale presente saía como ausente."""
+        lista = subprocess.run(["locale", "-a"], capture_output=True, text=True, check=True).stdout.lower().replace("-", "").split()
+        with mock.patch.dict(os.environ, {"CI": "true"}):
+            try:
+                exigir_locale(self, "en_US.UTF-8")
+                aceito = True
+            except self.failureException:
+                aceito = False
+        self.assertEqual(aceito, "en_us.utf8" in lista)
 
 
 if __name__ == "__main__":

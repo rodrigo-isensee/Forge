@@ -15,8 +15,9 @@ import warnings
 
 
 def exigir_locale(teste, nome):
-    """Confere no bash que, no locale `nome`, o `[0-9]` casa o U+0663: é o que o teste da guarda do dígito supõe."""
-    r = subprocess.run(["bash", "-c", '[[ "$1" == [0-9] ]]', "bash", "\u0663"], stderr=subprocess.DEVNULL,
+    """Confere no bash que, no locale `nome`, o `[0-9]` casa o U+0663: é o que o teste da guarda do dígito supõe.
+    Com o `=~`, como na guarda do script: no `==`, o globasciiranges do bash fixa o `[0-9]` no ASCII em todo locale."""
+    r = subprocess.run(["bash", "-c", '[[ "$1" =~ ^[0-9]$ ]]', "bash", "\u0663"], stderr=subprocess.DEVNULL,
                        env={"PATH": os.environ.get("PATH", os.defpath), "LC_ALL": nome})
     if r.returncode == 0:
         return
