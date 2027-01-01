@@ -1,8 +1,11 @@
 """O plano local do forge-testes leva quem lê o arquivo de exemplo mudado em tests/<pasta>/ (v052 E900.1537).
 
 Carrega o script sem importar outro teste nem apoio: por eles, este módulo entraria no plano de todo diff da ferramenta de conferência."""
+import contextlib
 import importlib.machinery
 import importlib.util
+import io
+import os
 import tempfile
 import unittest
 from pathlib import Path
@@ -87,6 +90,54 @@ class PlanoDaFixture(unittest.TestCase):
 
     def test_modulo_que_o_ast_nao_le_entra(self):
         self.assertTrue(self.leem("def (\n"))
+
+    def test_expressao_funda_demais_entra_com_quem_importa_dela(self):
+        for funda in ("X = (" + " + ".join(['"a"'] * 500) + ").x\n", "X = AQUI" + ' / "a"' * 1200 + "\n"):  # a soma e o caminho
+            with self.subTest(funda[:12]):
+                funda = AQUI + funda + 'HOOKS = AQUI / "hooks"\n'
+                self.assertTrue(self.leem(funda))
+                # o nome que vem depois da expressão funda não some para quem é lido em seguida
+                importa = 'from test_funda import HOOKS\nHOOKS / "conformidade"\n'
+                self.assertEqual(self.f.caminhos_lidos((("test_funda", funda), ("test_x", importa))), {"test_funda": None, "test_x": None})
+
+    def test_nome_com_colchetes_lido_por_caminho_literal_acha_o_leitor(self):
+        caso = "tests/hooks/conformidade/a[1].json"
+        raiz = self.brinquedo({**BASE, caso: "{}", "tests/test_x.py": AQUI + 'AQUI / "hooks" / "conformidade" / "a[1].json"\n'})
+        self.assertEqual(self.f.planejar([caso], raiz, []), ("dirigido", ["test_base", "test_x"]))
+
+    def test_o_corte_nao_le_os_testes_de_novo(self):
+        raiz = self.brinquedo(BASE)
+        self.f.caminhos_lidos.cache_clear()
+        self.f.planejar_afetados([CASO], raiz)
+        self.f.corte_local([CASO], (), raiz)
+        self.assertEqual(self.f.caminhos_lidos.cache_info().misses, 1)
+        (raiz / "tests/test_novo.py").write_text('from test_base import FIXTURES\nFIXTURES / "conformidade"\n', encoding="utf-8")
+        self.assertIn("test_novo", self.f.corte_local([CASO], (), raiz))  # o teste mudou: lê de novo
+
+    def afetados(self, caminhos, **testes):
+        """(plano, avisos) do comando inteiro, na pasta de brinquedo; cada teste é (quantos testes, começo do módulo)."""
+        raiz = self.brinquedo({**BASE, **{f"tests/{nome}.py": inicio + "\nclass T:\n" + "    def test_a(self): pass\n" * quantos
+                                          for nome, (quantos, inicio) in testes.items()}})
+        self.addCleanup(os.chdir, os.getcwd())
+        saida, avisos = io.StringIO(), io.StringIO()
+        with (mock.patch.object(self.f, "git", return_value=str(raiz)), contextlib.redirect_stdout(saida),
+              contextlib.redirect_stderr(avisos)):
+            os.chdir(raiz)
+            self.assertEqual(self.f.main(["--afetados", "--listar", *caminhos]), 0)
+        return saida.getvalue().split("dirigido (", 1)[1].split(")", 1)[0].split(", "), avisos.getvalue()
+
+    def test_plano_que_cabia_nao_perde_modulo_para_os_leitores_da_fixture(self):
+        le = 'from test_base import FIXTURES\nFIXTURES / "conformidade"\n'
+        for declara in ("", 'COBRE = ("docs/" "a.md",)'):  # sem ele, só a fixture pede o plano sem os leitores; em partes, não cita
+            testes = {"test_cita": (600, 'X = "docs/a.md"'), "test_dono": (200, declara or 'X = "docs/a.md"')}
+            with self.subTest(declara):
+                antes, avisos = self.afetados(["docs/a.md"], **testes)
+                self.assertEqual(antes, ["test_cita", "test_dono"])
+                self.assertNotIn("passa do limite", avisos)
+                plano, avisos = self.afetados(["docs/a.md", CASO], **testes, test_le_cabe=(200, le), test_le_nao_cabe=(201, le))
+                self.assertEqual(plano, ["test_base", "test_cita", "test_dono", "test_le_cabe"])
+                self.assertIn("roda o plano sem o COBRE e sem os leitores da fixture (1000 testes", avisos)
+                self.assertIn("em 1 módulos cortados: test_le_nao_cabe.", avisos)
 
     def test_pasta_com_nome_de_modulo_nao_derruba_o_plano(self):
         self.assertEqual(self.f.leitores_das_fixtures([CASO], self.brinquedo({**BASE, "tests/pasta.py/a.txt": ""})), {CASO: {"test_base"}})

@@ -46,8 +46,8 @@
       "id": "M50",
       "guarda": "leitores_das_fixtures: o módulo que o ast não lê entra",
       "arquivo": "bin/forge-testes",
-      "de": "if montados is None or any(",
-      "para": "if False or any(",
+      "de": "if montados is None or fixture in",
+      "para": "if False or fixture in",
       "testes": ["tests.test_testes_plano_fixtures.PlanoDaFixture.test_modulo_que_o_ast_nao_le_entra"]
     },
     {

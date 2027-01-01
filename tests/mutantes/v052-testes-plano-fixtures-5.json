@@ -1,0 +1,54 @@
+{
+  "pedido": "v052-testes-plano-fixtures",
+  "executor": "unittest",
+  "mutantes": [
+    {
+      "id": "M58",
+      "guarda": "planejar_afetados: o plano sem os opcionais não leva os leitores da fixture",
+      "arquivo": "bin/forge-testes",
+      "de": "leitores_das_fixtures(caminhos, raiz) if cobre is None else {}",
+      "para": "leitores_das_fixtures(caminhos, raiz) if True else {}",
+      "testes": ["tests.test_testes_plano_fixtures.PlanoDaFixture.test_plano_que_cabia_nao_perde_modulo_para_os_leitores_da_fixture"]
+    },
+    {
+      "id": "M59",
+      "guarda": "main: a fixture no diff pede o plano sem os opcionais, mesmo sem COBRE",
+      "arquivo": "bin/forge-testes",
+      "de": " or any(map(FIXTURE.fullmatch, caminhos))",
+      "para": "",
+      "testes": ["tests.test_testes_plano_fixtures.PlanoDaFixture.test_plano_que_cabia_nao_perde_modulo_para_os_leitores_da_fixture"]
+    },
+    {
+      "id": "M60",
+      "guarda": "main: quem declara o caminho pede o plano sem os opcionais, mesmo sem fixture",
+      "arquivo": "bin/forge-testes",
+      "de": "declaram = any(quem_declara(caminho, cobre) for caminho in caminhos) or any(",
+      "para": "declaram = any(",
+      "testes": ["tests.test_mapa_calculado.CobreNoCorte.test_o_malformado_de_outro_modulo_nao_tira_quem_ja_rodava"]
+    },
+    {
+      "id": "M61",
+      "guarda": "caminhos_lidos: a expressão funda demais não derruba o plano",
+      "arquivo": "bin/forge-testes",
+      "de": "        except RecursionError:\n            lidos[modulo], prontos",
+      "para": "        except ZeroDivisionError:\n            lidos[modulo], prontos",
+      "testes": ["tests.test_testes_plano_fixtures.PlanoDaFixture.test_expressao_funda_demais_entra_com_quem_importa_dela"]
+    },
+    {
+      "id": "M62",
+      "guarda": "caminhos_lidos: os nomes lidos pela metade não valem para quem importa o módulo fundo",
+      "arquivo": "bin/forge-testes",
+      "de": "            lidos[modulo], prontos = None, {}",
+      "para": "            lidos[modulo] = None",
+      "testes": ["tests.test_testes_plano_fixtures.PlanoDaFixture.test_expressao_funda_demais_entra_com_quem_importa_dela"]
+    },
+    {
+      "id": "M63",
+      "guarda": "leitores_das_fixtures: o caminho literal vale por igualdade, antes do curinga",
+      "arquivo": "bin/forge-testes",
+      "de": " or fixture in montados or any(",
+      "para": " or any(",
+      "testes": ["tests.test_testes_plano_fixtures.PlanoDaFixture.test_nome_com_colchetes_lido_por_caminho_literal_acha_o_leitor"]
+    }
+  ]
+}
