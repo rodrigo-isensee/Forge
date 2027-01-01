@@ -131,6 +131,36 @@
       "testes": [
         "tests.test_entrega_mensagem_de_volta.Causa.test_outra_branch"
       ]
+    },
+    {
+      "id": "M14",
+      "guarda": "parecer de volta: sem parecer de outra branch não procura a conferida",
+      "arquivo": "bin/forge_parecer_de_volta.py",
+      "de": "if not alheios or conferida_cobre(raiz, head, base_sha, fc.ref_da_base(raiz, base), pedido_txt, fc):",
+      "para": "if conferida_cobre(raiz, head, base_sha, fc.ref_da_base(raiz, base), pedido_txt, fc):",
+      "testes": [
+        "tests.test_parecer_de_volta.Selo.test_so_procura_a_conferida_com_parecer_de_outra_branch"
+      ]
+    },
+    {
+      "id": "M15",
+      "guarda": "parecer de volta: o nome com controle não chega ao git",
+      "arquivo": "bin/forge_parecer_de_volta.py",
+      "de": "for nome in nomes if not fc.com_controle(nome)]",
+      "para": "for nome in nomes]",
+      "testes": [
+        "tests.test_parecer_de_volta.SeloLigado.test_controle_no_caminho_nao_derruba_a_conferencia_avulsa"
+      ]
+    },
+    {
+      "id": "M16",
+      "guarda": "parecer de volta: só o nome com controle é recusado por isso",
+      "arquivo": "bin/forge_parecer_de_volta.py",
+      "de": "for nome in nomes if nome not in limpos]",
+      "para": "for nome in nomes]",
+      "testes": [
+        "tests.test_parecer_de_volta.Selo.test_t2_so_o_proprio_ja_commitado_sela"
+      ]
     }
   ]
 }

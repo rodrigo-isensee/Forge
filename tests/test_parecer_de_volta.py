@@ -290,6 +290,22 @@ class SeloLigado(ComParecerDaVersao):
         self.assertNotIn("Traceback", saida)
         self.assertNotIn("é parecer da branch", saida)
 
+    def test_controle_no_caminho_nao_derruba_a_conferencia_avulsa(self):
+        """Segurança do PR 2069, A1: o caractere nulo num caminho do `arquivos:` saía como erro cru, sem as outras recusas."""
+        rc, saida = self.selar_review("docs/reviews/x.md, docs/reviews/versao.md")
+        self.assertEqual(rc, 1, saida)
+        arq = self.proj / "docs/briefs/exemplo-tech-lead-1.md"
+        for controle in ("\x00", "\x1b"):
+            with self.subTest(controle=controle):
+                texto = arq.read_text(encoding="utf-8")
+                arq.write_text(base.trocar(texto, "docs/reviews/x.md,", f"docs/reviews/x{controle}.md,"), encoding="utf-8")
+                rc, saida = self.rodar("brief", "docs/briefs/exemplo-tech-lead-1.md", "--pedido", "exemplo")
+                arq.write_text(texto, encoding="utf-8")
+                self.assertEqual(rc, 1, saida)
+                self.assertNotIn("Traceback", saida)
+                self.assertIn("parecer: docs/reviews/x .md tem caractere de controle no nome; Corrigir: ", saida)
+                self.assertIn("parecer: docs/reviews/versao.md é parecer da branch melhoria/versao, ", saida)
+
 
 if __name__ == "__main__":
     unittest.main()

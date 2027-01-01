@@ -6,8 +6,8 @@
       "id": "M17",
       "guarda": "parecer de volta: o parecer é lido no head, não no Base-sha",
       "arquivo": "bin/forge_parecer_de_volta.py",
-      "de": "pareceres_de_outra_branch(raiz, head, texto, branch, fc)\n               if",
-      "para": "pareceres_de_outra_branch(raiz, base_sha, texto, branch, fc)\n               if",
+      "de": "pareceres_de_outra_branch(raiz, head, limpos, branch, fc)\n               if",
+      "para": "pareceres_de_outra_branch(raiz, base_sha, limpos, branch, fc)\n               if",
       "testes": [
         "tests.test_parecer_de_volta.Selo.test_t9_parecer_lido_no_head_da_branch"
       ]
@@ -16,8 +16,8 @@
       "id": "M18",
       "guarda": "parecer de volta: só o parecer da raiz da pasta",
       "arquivo": "bin/forge_parecer_de_volta.py",
-      "de": "if not (e_parecer(nome) and any(fc.na_raiz(nome, pasta) for pasta in fc.PASTAS_DE_PARECER)):",
-      "para": "if not e_parecer(nome):",
+      "de": "if e_parecer(nome) and any(fc.na_raiz(nome, pasta) for pasta in fc.PASTAS_DE_PARECER)]",
+      "para": "if e_parecer(nome)]",
       "testes": [
         "tests.test_parecer_de_volta.Selo.test_so_o_parecer_da_raiz_por_caminho_exato"
       ]
@@ -26,8 +26,8 @@
       "id": "M29",
       "guarda": "parecer de volta: o modelo não é parecer",
       "arquivo": "bin/forge_parecer_de_volta.py",
-      "de": "if not (e_parecer(nome) and any(fc.na_raiz(nome, pasta) for pasta in fc.PASTAS_DE_PARECER)):",
-      "para": "if not any(fc.na_raiz(nome, pasta) for pasta in fc.PASTAS_DE_PARECER):",
+      "de": "if e_parecer(nome) and any(fc.na_raiz(nome, pasta) for pasta in fc.PASTAS_DE_PARECER)]",
+      "para": "if any(fc.na_raiz(nome, pasta) for pasta in fc.PASTAS_DE_PARECER)]",
       "testes": [
         "tests.test_parecer_de_volta.Selo.test_o_modelo_nao_e_parecer"
       ]
@@ -56,8 +56,8 @@
       "id": "M20",
       "guarda": "parecer de volta: o arquivo sem frontmatter não quebra a regra",
       "arquivo": "bin/forge_parecer_de_volta.py",
-      "de": "fc.frontmatter_do_parecer(raiz, head, nome) or {}",
-      "para": "fc.frontmatter_do_parecer(raiz, head, nome) or None",
+      "de": "outra = (fc.frontmatter_do_parecer(raiz, head, nome) or {})",
+      "para": "outra = (fc.frontmatter_do_parecer(raiz, head, nome) or None)",
       "testes": [
         "tests.test_parecer_de_volta.Selo.test_o_que_nao_se_le_cala_a_regra"
       ]
@@ -66,8 +66,8 @@
       "id": "M21",
       "guarda": "parecer de volta: o branch: vem do frontmatter do parecer",
       "arquivo": "bin/forge_parecer_de_volta.py",
-      "de": "fc.frontmatter_do_parecer(raiz, head, nome) or {}",
-      "para": "None or {}",
+      "de": "outra = (fc.frontmatter_do_parecer(raiz, head, nome) or {})",
+      "para": "outra = (None or {})",
       "testes": [
         "tests.test_parecer_de_volta.Selo.test_t1_o_proprio_e_o_alheio_recusa_nas_tres_etapas"
       ]
@@ -76,8 +76,8 @@
       "id": "M22",
       "guarda": "parecer de volta: o arquivo sem branch não é de outra",
       "arquivo": "bin/forge_parecer_de_volta.py",
-      "de": "if outra and outra != branch:",
-      "para": "if outra != branch:",
+      "de": "if outra and outra != branch:\n            achados",
+      "para": "if outra != branch:\n            achados",
       "testes": [
         "tests.test_parecer_de_volta.Selo.test_o_que_nao_se_le_cala_a_regra"
       ]
@@ -86,8 +86,8 @@
       "id": "M23",
       "guarda": "parecer de volta: o parecer da própria branch não é de outra",
       "arquivo": "bin/forge_parecer_de_volta.py",
-      "de": "if outra and outra != branch:",
-      "para": "if outra:",
+      "de": "if outra and outra != branch:\n            achados",
+      "para": "if outra:\n            achados",
       "testes": [
         "tests.test_parecer_de_volta.Selo.test_t2_so_o_proprio_ja_commitado_sela"
       ]

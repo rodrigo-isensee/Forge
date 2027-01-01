@@ -14,7 +14,7 @@ from types import SimpleNamespace
 from forge_pareceres import e_parecer
 
 NOMES = ("CABECALHO_BRIEF", "CABECALHO_DE_BRIEF_CAMPOS", "COMMIT", "ETAPA_DO_CABECALHO", "PASTAS_DE_PARECER", "PASTA_E_REGRA",
-         "arquivos_do_brief", "cabecalho_do_brief", "caminho_impresso", "entregas_conferidas", "fora_de_parecer",
+         "arquivos_do_brief", "cabecalho_do_brief", "caminho_impresso", "com_controle", "entregas_conferidas", "fora_de_parecer",
          "frontmatter_do_parecer", "grupo", "na_raiz", "ref_da_base", "secoes_por", "sha_do_commit", "tipo_da_pasta",
          "trabalho_da_branch")
 ETAPAS_DE_PORTAO = ("review", "qa", "seguranca")
@@ -30,17 +30,22 @@ def recusas_do_selo(raiz, texto, pedido_txt, ctx):
         return []
     branch, base, base_sha = (fc.grupo(fc.CABECALHO_DE_BRIEF_CAMPOS[c], cabecalho) for c in ("Branch", "Base", "Base-sha"))
     head = fc.sha_do_commit(raiz, f"refs/heads/{branch}") or fc.sha_do_commit(raiz, f"refs/remotes/origin/{branch}")
+    nomes = pareceres_do_brief(texto, fc)
+    limpos = [nome for nome in nomes if not fc.com_controle(nome)]  # o nulo derruba a chamada do git: o nome com controle nem chega a ela
+    recusas = [(f"parecer: {fc.caminho_impresso(nome)} tem caractere de controle no nome; Corrigir: escreva o caminho sem ele", True)
+               for nome in nomes if nome not in limpos]
     if not head:
-        return []
+        return recusas
     citadas = branches_no_entregar(texto, fc)
-    alheios = [(nome, outra) for nome, outra in pareceres_de_outra_branch(raiz, head, texto, branch, fc)
+    alheios = [(nome, outra) for nome, outra in pareceres_de_outra_branch(raiz, head, limpos, branch, fc)
                if branch not in citadas or outra in citadas]
     if not alheios or conferida_cobre(raiz, head, base_sha, fc.ref_da_base(raiz, base), pedido_txt, fc):
-        return []
+        return recusas
     esta = fc.caminho_impresso(branch)
-    return [(f"parecer: {fc.caminho_impresso(nome)} é parecer da branch {fc.caminho_impresso(outra)}, e a entrega da {esta} o recusa se "
-             f"ele seguir com essa `branch:`; Corrigir: revalide só depois da entrega conferida ou, se ele passa a ser desta branch, "
-             f"escreva `branch: {esta}` no Entregar", True) for nome, outra in alheios]
+    recusas += [(f"parecer: {fc.caminho_impresso(nome)} é parecer da branch {fc.caminho_impresso(outra)}, e a entrega da {esta} o "
+                 f"recusa se ele seguir com essa `branch:`; Corrigir: revalide só depois da entrega conferida ou, se ele passa a "
+                 f"ser desta branch, escreva `branch: {esta}` no Entregar", True) for nome, outra in alheios]
+    return recusas
 
 
 def causa_da_recusa(ultima, raiz, head, nome, branch, ctx):
@@ -74,13 +79,18 @@ def branches_no_entregar(texto, fc):
     return {nome.rstrip(".,;:)") for nome in BRANCH_NO_ENTREGAR.findall(entregar)}
 
 
-def pareceres_de_outra_branch(raiz, head, texto, branch, fc):
-    """[(arquivo, branch dele)] dos caminhos exatos do `arquivos:` que, no `head`, são parecer da raiz de uma pasta de parecer com
-    `branch:` de outra. O que não existe no head, a pasta, o glob, o modelo (`_*`) e o arquivo sem `branch:` ficam de fora."""
+def pareceres_do_brief(texto, fc):
+    """Os caminhos exatos do `arquivos:` que são parecer da raiz de uma pasta de parecer, cada um uma vez: a pasta, o glob e o modelo
+    (`_*`) ficam de fora."""
+    return [nome for nome in dict.fromkeys(fc.arquivos_do_brief(texto))
+            if e_parecer(nome) and any(fc.na_raiz(nome, pasta) for pasta in fc.PASTAS_DE_PARECER)]
+
+
+def pareceres_de_outra_branch(raiz, head, nomes, branch, fc):
+    """[(arquivo, branch dele)] dos `nomes` que, no `head`, têm `branch:` de outra. O que não existe no head e o sem `branch:` ficam
+    de fora."""
     achados = []
-    for nome in dict.fromkeys(fc.arquivos_do_brief(texto)):
-        if not (e_parecer(nome) and any(fc.na_raiz(nome, pasta) for pasta in fc.PASTAS_DE_PARECER)):
-            continue
+    for nome in nomes:
         outra = (fc.frontmatter_do_parecer(raiz, head, nome) or {}).get("branch")
         if outra and outra != branch:
             achados.append((nome, outra))
