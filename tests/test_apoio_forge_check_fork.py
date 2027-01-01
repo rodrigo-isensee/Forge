@@ -14,7 +14,7 @@ SONDA = """import os, sys, tempfile
 from pathlib import Path
 CASA = Path.home()
 if __name__ == "__main__":
-    print(sys.argv[1:], __file__ == sys.argv[0], sys.path[0] == os.path.dirname(__file__), CASA, tempfile.gettempdir())
+    print(sys.argv[1:], __file__ == sys.argv[0], sys.path[0] == os.path.dirname(__file__), CASA, tempfile.gettempdir(), os.getcwd())
     print("erro\\r", file=sys.stderr)
     if sys.argv[1] == "estoura":
         raise ValueError("estourou")
@@ -32,8 +32,8 @@ class IgualAoScript(unittest.TestCase):
                 for arg, casa in (("0", "a"), ("3", "b"), ("texto", "a"), ("estoura", "a")):  # o `HOME` muda: a carga o relê
                     with self.subTest(arg):
                         env = {"HOME": str(Path(d, casa)), "TMPDIR": d, "PATH": os.environ["PATH"]}
-                        direto = subprocess.run([sys.executable, str(sonda), arg], env=env, capture_output=True, text=True)
-                        filho = apoio.rodar_forge_check([arg], env)
+                        direto = subprocess.run([sys.executable, str(sonda), arg], env=env, capture_output=True, text=True, cwd=d)
+                        filho = apoio.rodar_forge_check([arg], env, cwd=d)
                         self.assertEqual((filho.returncode, filho.stdout), (direto.returncode, direto.stdout), filho.stderr)
                         fim = direto.stderr.splitlines()[-1]  # o rastro da exceção muda nos quadros; a última linha não
                         self.assertEqual(filho.stderr.splitlines()[-1], fim)

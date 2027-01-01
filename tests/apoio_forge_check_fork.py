@@ -40,7 +40,7 @@ def _codigo():
     return _CODIGO[0]
 
 
-def _filho(codigo, args, env, saida, erro):
+def _filho(codigo, args, env, cwd, saida, erro):
     """No filho: troca saídas, ambiente, `argv` e `sys.path`, roda o script como `__main__` e termina o processo."""
     rc = 1
     try:
@@ -50,6 +50,7 @@ def _filho(codigo, args, env, saida, erro):
         sys.stderr = open(2, "w", encoding="utf-8", errors="backslashreplace", closefd=False)
         os.environ.clear()
         os.environ.update(env)
+        os.chdir(cwd or ".")
         tempfile.tempdir = None  # o do pai fica guardado no módulo; o processo novo o leria do próprio TMPDIR
         _esquecer_modulos(list(sys.modules))
         sys.argv = [str(FORGE_CHECK), *args]
@@ -73,16 +74,16 @@ def _filho(codigo, args, env, saida, erro):
             os._exit(rc)  # sem atexit nem limpeza herdados do processo do teste
 
 
-def rodar_forge_check(args, env):
-    """`CompletedProcess` (texto) do `bin/forge-check args` com o ambiente `env`, no diretório atual."""
+def rodar_forge_check(args, env, cwd=None):
+    """`CompletedProcess` (texto) do `bin/forge-check args` com o ambiente `env`, no diretório `cwd` (padrão: o atual)."""
     codigo = _codigo()
-    args = [str(a) for a in args]
+    args, env = [str(a) for a in args], dict(env)  # o `os.environ` dado é copiado antes de o filho o limpar
     with tempfile.TemporaryFile() as saida, tempfile.TemporaryFile() as erro:
         sys.stdout.flush()
         sys.stderr.flush()
         pid = os.fork()
         if pid == 0:
-            _filho(codigo, args, env, saida, erro)
+            _filho(codigo, args, env, cwd, saida, erro)
         rc = os.waitstatus_to_exitcode(os.waitpid(pid, 0)[1])
         textos = []
         for arquivo in (saida, erro):

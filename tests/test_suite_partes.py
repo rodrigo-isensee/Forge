@@ -1313,12 +1313,11 @@ class ForgeCheckSemRecompilarNosModulosLentos(unittest.TestCase):
     def test_os_auxiliares_usam_o_lancador(self):
         import test_etapa_do_brief as etapa  # noqa: PLC0415
         import test_selo_e_entrega as selo  # noqa: PLC0415
-        import test_volta_por_delta as volta  # noqa: PLC0415
+        import test_volta_por_delta as volta  # noqa: PLC0415  (E900.1697: roda num fork, sem processo novo)
         from apoio_forge_check_rapido import comando_do_forge_check as rapido  # noqa: PLC0415
         raiz = Path("raiz-de-brinquedo")
         falso = unittest.mock.Mock(tmp=raiz, proj=raiz, repo=raiz, home=raiz, env={}, mostra_origem=True)
         casos = (("selo", selo.Repositorio.rodar, (), rapido(isolado=True)),
-                 ("volta", volta.Repositorio.check, (), rapido()),
                  ("etapa", etapa.Base.rodar, (), rapido()),
                  ("etapa pr", etapa.RecusaDoIdDoPedido.pr, ("p1",), rapido()),
                  ("etapa isolada", etapa.GerarComCumpridas.rodar, (), rapido(isolado=True)))
@@ -1327,6 +1326,9 @@ class ForgeCheckSemRecompilarNosModulosLentos(unittest.TestCase):
             with self.subTest(nome), unittest.mock.patch.object(subprocess, "run", return_value=feito) as run:
                 auxiliar(falso, *args)
                 self.assertEqual(run.call_args.args[0][:len(inicio)], inicio)
+        with unittest.mock.patch.object(volta, "rodar_forge_check", return_value=feito) as fork:
+            volta.Repositorio.check(falso)
+            fork.assert_called_once()
 
     def test_o_isolado_e_o_mesmo_programa_que_o_python_menos_i(self):
         from apoio_forge_check_rapido import FORGE_CHECK, LANCADOR, comando_do_forge_check as rapido  # noqa: PLC0415
