@@ -194,6 +194,20 @@ class Declaracao(unittest.TestCase):
             "texto em duas linhas": "[texto\nRótulo](https://exemplo.test): sem afrouxamento\n",
         }, True)
 
+    def test_imagem_e_referencia_em_mais_de_uma_linha_nao_escondem(self):
+        """v052 E900.1675: a imagem não é letra na página, e o nome da referência pode ocupar mais de uma linha."""
+        self.confere({
+            "referência em duas linhas": "[Rótulo][a\nb]: sem afrouxamento\n\n[a b]: https://exemplo.test\n",
+            "referência em duas linhas e colchete no texto": "[R[ó]tulo][a\nb]: sem afrouxamento\n",
+            "imagem com texto alternativo no link": "[![logo](https://exemplo.test/a.png)Rótulo](https://exemplo.test): sem afrouxamento\n",
+            "imagem por referência no link": "[![logo][a]Rótulo](https://exemplo.test): sem afrouxamento\n",
+            "imagem só com o texto no link": "[![logo]Rótulo](https://exemplo.test): sem afrouxamento\n",
+            "imagem com endereço na linha de baixo": "![logo](\nhttps://exemplo.test/a.png)Rótulo: sem afrouxamento\n",
+            "imagem com título entre parênteses": "![logo](https://exemplo.test/a.png (b))Rótulo: sem afrouxamento\n",
+            "imagem com colchete no texto alternativo": "![l[o]go](https://exemplo.test/a.png)Rótulo: sem afrouxamento\n",
+            "imagem no link por referência em duas linhas": "[![logo](https://exemplo.test/a.png)Rótulo][a\nb]: sem afrouxamento\n",
+        }, True)
+
     def test_a_linha_perto_de_um_link_aberto_conta(self):
         """v052 E900.1664: o alvo do link não leva junto uma linha que a página mostra, nem o sinal escapado vira outro."""
         linha = "R**ó**tulo: sem afrouxamento"
@@ -204,6 +218,7 @@ class Declaracao(unittest.TestCase):
             "entre aspas": f"[a](x \"\n{linha}\n\")\n",
             "entre aspas simples": f"[a](x '\n{linha}\n')\n",
             "entre colchetes": f"[a][\n{linha}\n]\n",
+            "entre colchetes de imagem, com link por referência": "![\n[R**ó**tulo][1]: sem afrouxamento\n]\n",
             "entre parênteses": f"[a](x(y(z(\n{linha}\n))))\n",
             "caractere de uso privado no lugar do parêntese": f"{linha} real \ue002catraca\ue003\n",
             "caractere de uso privado antes do qualificador": f"{linha} real\ue002 (catraca)\n",
@@ -275,6 +290,8 @@ class Declaracao(unittest.TestCase):
             "modelo na caixa de tarefa": "- [x] Rótulo: sem afrouxamento real (catraca)\n",
             "modelo com ênfase e parêntese escapado": "R**ó**tulo: sem afrouxamento real \\(catraca\\)\n",
             "modelo dentro de link": "Rótulo: [sem afrouxamento real (catraca)](https://exemplo.test/a(b))\n",
+            "modelo depois de imagem": "![logo](https://exemplo.test/a.png) Rótulo: sem afrouxamento real (catraca)\n",
+            "modelo com referência em duas linhas": "[Rótulo][a\nb]: sem afrouxamento real (catraca)\n",
             "prosa": "A linha `Rótulo: sem afrouxamento` barra.\n",
         }, False)
 
@@ -282,7 +299,7 @@ class Declaracao(unittest.TestCase):
 class CorpoGrande(unittest.TestCase):
     def test_o_maior_corpo_responde_no_prazo(self):
         for peca in ("\n", " \n", "<!--", " x<!--", "x <!-- a --> ", "<style>", "<b>", "<a b=\"", "`a\n", "```\n", "&#x0;", "> ", "[a](", "[a][", "[ ] ",
-                     "\\[", "[a]((", "[a](()()", "[a](b(c)", "[a](\n", "[a](b ", "[a](b \"c\" "):
+                     "\\[", "[a]((", "[a](()()", "[a](b(c)", "[a](\n", "[a](b ", "[a](b \"c\" ", "![", "![a](", "![a][", "![a](b(c)", "[a][b\n"):
             corpo = (peca * MAIOR_CORPO)[:MAIOR_CORPO]
             for nome, le in (("declaração", declara), ("lista", falta_o_item), ("seções", catraca.violacoes_do_texto)):
                 with self.subTest(peca=peca, conferencia=nome):
