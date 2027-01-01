@@ -1,0 +1,147 @@
+{
+  "pedido": "v052-parecer-lista-unica",
+  "executor": "unittest",
+  "mutantes": [
+    {
+      "id": "PLU1",
+      "guarda": "o registro de autoria não faz parecer do que o `e_parecer` recusa",
+      "arquivo": "bin/forge-check",
+      "de": "        elif registrado and modulo_do_bin(\"forge_pareceres\").e_parecer(nome):",
+      "para": "        elif registrado:",
+      "testes": [
+        "tests.test_conferencia_dois_pedidos.ModeloDeAmeacasNaoEParecer.test_modelo_fora_do_brief_com_registro_nao_sai_como_parecer",
+        "tests.test_conferencia_dois_pedidos.VereditoPorEtapa.test_veredito_de_cada_caso_em_cada_etapa"
+      ]
+    },
+    {
+      "id": "PLU8",
+      "guarda": "o arquivo na pasta de parecer sem registro de autoria não sai como parecer do papel",
+      "arquivo": "bin/forge-check",
+      "de": "        elif registrado and modulo_do_bin(\"forge_pareceres\").e_parecer(nome):",
+      "para": "        elif tipo and modulo_do_bin(\"forge_pareceres\").e_parecer(nome):",
+      "testes": [
+        "tests.test_conferencia_dois_pedidos.VereditoPorEtapa.test_veredito_de_cada_caso_em_cada_etapa"
+      ]
+    },
+    {
+      "id": "PLU9",
+      "guarda": "a remoção registrada é lida pelo escopo antes do ramo da merge-integracao",
+      "arquivo": "bin/forge-check",
+      "de": "        elif registrado and removidas != \"0\" and not reescrito_por_portao(",
+      "para": "        elif registrado and modulo_do_bin(\"forge_pareceres\").e_parecer(nome) and removidas != \"0\" and not reescrito_por_portao(",
+      "testes": [
+        "tests.test_conferencia_dois_pedidos.VereditoPorEtapa.test_veredito_de_cada_caso_em_cada_etapa"
+      ]
+    },
+    {
+      "id": "PLU10",
+      "guarda": "a remoção sem registro de autoria segue fora do ramo da remoção do parecer",
+      "arquivo": "bin/forge-check",
+      "de": "        elif registrado and removidas != \"0\" and not reescrito_por_portao(",
+      "para": "        elif tipo and removidas != \"0\" and not reescrito_por_portao(",
+      "testes": [
+        "tests.test_conferencia_dois_pedidos.VereditoPorEtapa.test_veredito_de_cada_caso_em_cada_etapa"
+      ]
+    },
+    {
+      "id": "PLU11",
+      "guarda": "só a remoção entra no ramo da remoção: o parecer por acréscimo segue aceito",
+      "arquivo": "bin/forge-check",
+      "de": "        elif registrado and removidas != \"0\" and not reescrito_por_portao(",
+      "para": "        elif registrado and not reescrito_por_portao(",
+      "testes": [
+        "tests.test_conferencia_dois_pedidos.VereditoPorEtapa.test_veredito_de_cada_caso_em_cada_etapa"
+      ]
+    },
+    {
+      "id": "PLU12",
+      "guarda": "o parecer reescrito pelo portão do -REV segue aceito",
+      "arquivo": "bin/forge-check",
+      "de": "        elif registrado and removidas != \"0\" and not reescrito_por_portao(raiz, pedido_id, branch, head, nome, tipo):",
+      "para": "        elif registrado and removidas != \"0\":",
+      "testes": [
+        "tests.test_forge.EntregasParalelas.test_parecer_reescrito_pelo_portao_do_rev_casa_pelo_commit_e_pelo_papel"
+      ]
+    },
+    {
+      "id": "PLU13",
+      "guarda": "o parecer conferido sem registro de autoria não sai como trazido",
+      "arquivo": "bin/forge-check",
+      "de": "        elif (registrado := tipo and not com_controle(nome) and autoria_do_parecer(raiz, registros, head, nome, tipo)) \\\n                and (p :=",
+      "para": "        elif ((registrado := tipo and not com_controle(nome) and autoria_do_parecer(raiz, registros, head, nome, tipo)) or True) \\\n                and (p :=",
+      "testes": [
+        "tests.test_revisor_wt.ParecerTrazido.test_o_ultimo_p_trazido_com_remocao_e_ok_em_qualquer_etapa"
+      ]
+    },
+    {
+      "id": "PLU14",
+      "guarda": "sem o registro de autoria na conta, o arquivo não registrado passaria por parecer",
+      "arquivo": "bin/forge-check",
+      "de": "(registrado := tipo and not com_controle(nome) and autoria_do_parecer(raiz, registros, head, nome, tipo))",
+      "para": "(registrado := tipo and not com_controle(nome))",
+      "testes": [
+        "tests.test_conferencia_dois_pedidos.VereditoPorEtapa.test_veredito_de_cada_caso_em_cada_etapa"
+      ]
+    },
+    {
+      "id": "PLU2",
+      "guarda": "à frente do remoto, só passa o que o `e_parecer` do forge_pareceres diz que é parecer",
+      "arquivo": "bin/forge-check",
+      "de": "\"/_\" not in nome and e_parecer(nome))",
+      "para": "\"/_\" not in nome)",
+      "testes": [
+        "tests.test_parecer_lista_unica.OMesmoVeredito.test_o_que_nao_e_parecer_segue_recusado_nos_dois"
+      ]
+    },
+    {
+      "id": "PLU3",
+      "guarda": "a pasta com sublinhado, que o `e_parecer` aceita, segue recusada na entrega",
+      "arquivo": "bin/forge-check",
+      "de": "and \"/_\" not in nome and e_parecer(nome))",
+      "para": "and e_parecer(nome))",
+      "testes": [
+        "tests.test_parecer_lista_unica.OMesmoVeredito.test_pasta_com_sublinhado_segue_recusada_na_entrega"
+      ]
+    },
+    {
+      "id": "PLU4",
+      "guarda": "a autoria do parecer é registrada nas pastas da lista",
+      "arquivo": "hooks/conformidade.py",
+      "de": "        if rel.startswith(CAMINHOS_DE_PARECER) or PARECER_A_PUBLICAR",
+      "para": "        if PARECER_A_PUBLICAR",
+      "testes": [
+        "tests.test_parecer_lista_unica.OMesmoVeredito.test_autoria_registrada_so_nas_pastas_da_lista"
+      ]
+    },
+    {
+      "id": "PLU5",
+      "guarda": "a autoria não é registrada para a pasta de parecer dentro de outra pasta",
+      "arquivo": "hooks/conformidade.py",
+      "de": "        if rel.startswith(CAMINHOS_DE_PARECER) or PARECER_A_PUBLICAR.fullmatch(rel):",
+      "para": "        if True:",
+      "testes": [
+        "tests.test_parecer_lista_unica.OMesmoVeredito.test_autoria_registrada_so_nas_pastas_da_lista"
+      ]
+    },
+    {
+      "id": "PLU6",
+      "guarda": "a cópia do hook diverge da lista do forge_pareceres: o teste falha",
+      "arquivo": "hooks/conformidade.py",
+      "de": "PASTAS_DE_ITEM = (\"reviews\", \"qa\", \"security\", \"devops\")",
+      "para": "PASTAS_DE_ITEM = (\"reviews\", \"qa\", \"security\")",
+      "testes": [
+        "tests.test_parecer_lista_unica.AsCopiasSaoIguais.test_hook_conformidade"
+      ]
+    },
+    {
+      "id": "PLU7",
+      "guarda": "declarar no brief não basta: só o modelo de ameaças perde o tipo de parecer",
+      "arquivo": "bin/forge-check",
+      "de": "bool(declarado and modelo_de_ameacas(raiz, head, nome, ultimos) and declarado(nome))",
+      "para": "bool(declarado and declarado(nome))",
+      "testes": [
+        "tests.test_conferencia_dois_pedidos.ModeloDeAmeacasNaoEParecer.test_parecer_na_pasta_do_modelo_segue_cobrado"
+      ]
+    }
+  ]
+}

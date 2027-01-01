@@ -16,7 +16,7 @@
       "id": "M10",
       "guarda": "FECHAR-ANEXAR-SEM-WORKTREE-REMOVE (v049 E1.3107): o core.hooksPath global ou do sistema vale na copia, sem o hooks/ comum por cima (R-VERIFY)",
       "arquivo": "bin/forge-fechar",
-      "de": "if git config \"$escopo\" --includes --get core.hooksPath >/dev/null; then ganchos=\"\"; fi",
+      "de": "if git config --show-scope --get-all core.hooksPath | grep -E '^(global|system)[[:space:]]' >/dev/null; then ganchos=\"\"; fi",
       "para": "if false; then ganchos=\"\"; fi",
       "testes": [
         "tests.test_fechar_marca_sem_worktree.MarcaSemWorktree.test_hooks_path_global_vale_na_marca"

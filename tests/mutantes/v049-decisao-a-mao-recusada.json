@@ -57,8 +57,8 @@
       "id": "DM-M6",
       "guarda": "A6 na remoção: a linha protegida inclui a de decisão pelo predicado do leitor",
       "arquivo": "hooks/conformidade.py",
-      "de": "    return linhas_de_decisao(texto) | (",
-      "para": "    return collections.Counter() | (",
+      "de": "    return linhas_de_decisao(texto) | linhas_da_forma(",
+      "para": "    return collections.Counter() | linhas_da_forma(",
       "testes": [
         "tests.test_decisao_a_mao_recusada.DecisaoAMaoRecusada.test_remocao_e_bash_usam_o_mesmo_predicado"
       ]

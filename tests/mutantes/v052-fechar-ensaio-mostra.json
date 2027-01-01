@@ -1,0 +1,134 @@
+{
+  "pedido": "v052-fechar-ensaio-mostra",
+  "executor": "unittest",
+  "mutantes": [
+    {
+      "id": "EM-M1",
+      "guarda": "o ensaio passa --seco ao forge-copia",
+      "arquivo": "bin/forge-fechar",
+      "de": "if [ \"$seco\" = 1 ]; then so_ver=(--seco)",
+      "para": "if false; then so_ver=(--seco)",
+      "testes": ["tests.test_fechar_ensaio_mostra.LimparMostra.test_worktree_limpa_do_item_sairia"]
+    },
+    {
+      "id": "EM-M2",
+      "guarda": "a rodada real não imprime as linhas do ensaio",
+      "arquivo": "bin/forge-fechar",
+      "de": "  [ \"$seco\" = 1 ] || return 0\n  chave=",
+      "para": "  chave=",
+      "testes": ["tests.test_fechar_ensaio_mostra.LimparMostra.test_worktree_suja_do_item_fica"]
+    },
+    {
+      "id": "EM-M3",
+      "guarda": "a pasta-mãe que sumiu não derruba o ensaio",
+      "arquivo": "bin/forge-fechar",
+      "de": "2>/dev/null && pwd -P || true)/${2##*/}\"",
+      "para": "2>/dev/null && pwd -P)/${2##*/}\"",
+      "testes": ["tests.test_fechar_ensaio_mostra.LimparMostra.test_worktree_com_a_pasta_ja_apagada_fica_como_na_rodada_real"]
+    },
+    {
+      "id": "EM-M4",
+      "guarda": "cada cópia sai uma vez só na lista, com a primeira decisão",
+      "arquivo": "bin/forge-fechar",
+      "de": "  if grep -qxF -- \"$chave\" <<<\"$ditas\"; then return 0; fi",
+      "para": "  :",
+      "testes": ["tests.test_fechar_ensaio_mostra.LimparMostra.test_faxina_que_nao_alcanca_outra_branch_diz"]
+    },
+    {
+      "id": "EM-M5",
+      "guarda": "do link sai só o link, também com o .lixo que é link",
+      "arquivo": "bin/forge-fechar",
+      "de": "  if [ -L \"$d\" ]; then o_que=\"só o link\"",
+      "para": "  if false; then o_que=\"só o link\"",
+      "testes": ["tests.test_fechar_ensaio_mostra.LimparMostra.test_lixo_que_e_link_segura_as_copias_e_nao_o_link"]
+    },
+    {
+      "id": "EM-M6",
+      "guarda": "o .lixo que é link segura a cópia no ensaio como na rodada real",
+      "arquivo": "bin/forge-fechar",
+      "de": "  elif [ -L \"${d%/*}/.lixo\" ]; then diz fica",
+      "para": "  elif false; then diz fica",
+      "testes": ["tests.test_fechar_ensaio_mostra.LimparMostra.test_lixo_que_e_link_segura_as_copias_e_nao_o_link"]
+    },
+    {
+      "id": "EM-M7",
+      "guarda": "a linha do clone diz a branch dele",
+      "arquivo": "bin/forge-fechar",
+      "de": "  elif [ -e \"$d/.git\" ]; then o_que=",
+      "para": "  elif false; then o_que=",
+      "testes": ["tests.test_fechar_ensaio_mostra.LimparMostra.test_lista_as_copias_e_avisa_da_faxina_em_outras_branches"]
+    },
+    {
+      "id": "EM-M8",
+      "guarda": "o clone destacado também sai na lista",
+      "arquivo": "bin/forge-fechar",
+      "de": "--short HEAD 2>/dev/null || echo destacado)",
+      "para": "--short HEAD 2>/dev/null || true)",
+      "testes": ["tests.test_fechar_ensaio_mostra.LimparMostra.test_lista_as_copias_e_avisa_da_faxina_em_outras_branches"]
+    },
+    {
+      "id": "EM-M9",
+      "guarda": "o ensaio nunca passa do começo do tirar_pelo_lixo: nada é apagado",
+      "arquivo": "bin/forge-fechar",
+      "de": "  if [ \"$seco\" = 1 ]; then ensaiar_saida; return; fi",
+      "para": "  if false; then ensaiar_saida; return; fi",
+      "testes": ["tests.test_fechar_ensaio_mostra.LimparMostra.test_lista_as_copias_e_avisa_da_faxina_em_outras_branches"]
+    },
+    {
+      "id": "EM-M10",
+      "guarda": "o clone do item com outro origin sai como fica, com o motivo",
+      "arquivo": "bin/forge-fechar",
+      "de": "      diz fica \"$d\" \"clone de $ref com outro origin\"\n",
+      "para": "",
+      "testes": ["tests.test_fechar_ensaio_mostra.LimparMostra.test_lista_as_copias_e_avisa_da_faxina_em_outras_branches"]
+    },
+    {
+      "id": "EM-M11",
+      "guarda": "o clone do item com trabalho sai como fica, com o motivo",
+      "arquivo": "bin/forge-fechar",
+      "de": "      diz fica \"$d\" \"clone de $ref com trabalho fora do servidor ou não mesclado; o detalhe está no aviso\"\n",
+      "para": "",
+      "testes": ["tests.test_fechar_ensaio_mostra.LimparMostra.test_lista_as_copias_e_avisa_da_faxina_em_outras_branches"]
+    },
+    {
+      "id": "EM-M12",
+      "guarda": "o ensaio não diz que apagou",
+      "arquivo": "bin/forge-fechar",
+      "de": "      [ \"$seco\" = 1 ] || echo \"registro: apaguei o clone",
+      "para": "      false || echo \"registro: apaguei o clone",
+      "testes": ["tests.test_fechar_ensaio_mostra.LimparMostra.test_lista_as_copias_e_avisa_da_faxina_em_outras_branches"]
+    },
+    {
+      "id": "EM-M13",
+      "guarda": "o que a faxina geral deixa sai na lista",
+      "arquivo": "bin/forge-fechar",
+      "de": "then diz fica \"$d\" \"$porque\"; continue; fi",
+      "para": "then continue; fi",
+      "testes": ["tests.test_fechar_ensaio_mostra.LimparMostra.test_lista_as_copias_e_avisa_da_faxina_em_outras_branches"]
+    },
+    {
+      "id": "EM-M14",
+      "guarda": "o ensaio avisa o alcance da faxina geral",
+      "arquivo": "bin/forge-fechar",
+      "de": "  if [ \"$seco\" = 1 ]; then\n    if [ \"$soltos$clones\" = 00 ]",
+      "para": "  if false; then\n    if [ \"$soltos$clones\" = 00 ]",
+      "testes": ["tests.test_fechar_ensaio_mostra.LimparMostra.test_lista_as_copias_e_avisa_da_faxina_em_outras_branches"]
+    },
+    {
+      "id": "EM-M15",
+      "guarda": "sem alcance em outra branch, o ensaio diz isso e não o aviso",
+      "arquivo": "bin/forge-fechar",
+      "de": "    if [ \"$soltos$clones\" = 00 ]; then echo \"faxina geral",
+      "para": "    if false; then echo \"faxina geral",
+      "testes": ["tests.test_fechar_ensaio_mostra.LimparMostra.test_faxina_que_nao_alcanca_outra_branch_diz"]
+    },
+    {
+      "id": "EM-M16",
+      "guarda": "a recusa do forge-copia --seco conta como fica",
+      "arquivo": "bin/forge-fechar",
+      "de": "\"${so_ver[@]}\" || copia_rc=$?",
+      "para": "\"${so_ver[@]}\" || true",
+      "testes": ["tests.test_fechar_ensaio_mostra.LimparMostra.test_worktree_suja_do_item_fica"]
+    }
+  ]
+}

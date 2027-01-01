@@ -174,7 +174,7 @@ class CorpusDoCliente(unittest.TestCase):
     def falhas(self, registros, final=None):
         hook = Hook("recibo")
         hook.entrada = self.entrada(registros, final)
-        return recibo.falhas(hook, self.projeto)
+        return recibo.falhas(hook, self.projeto)[0]
 
     def test_corpus_tem_um_registro_por_tipo_do_transcrito_real(self):
         tipos = [tipo(r) for r in corpus()]

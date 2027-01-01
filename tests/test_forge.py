@@ -6478,8 +6478,6 @@ class SaidaSanitizada(Raiz):
 
     def test_todo_valor_de_caminho_numa_fstring_passa_pelo_sanitizador(self):  # abuso 18 (ast, sem executar)
         import ast
-        fonte = (RAIZ / "bin" / "forge-check").read_text(encoding="utf-8")
-        arvore = ast.parse(fonte)
 
         def nome_de(valor):
             if isinstance(valor, ast.Name):
@@ -6492,15 +6490,19 @@ class SaidaSanitizada(Raiz):
                 return nome_de(valor.value)
             return None
 
-        crus = []
-        for no in ast.walk(arvore):
-            if isinstance(no, ast.JoinedStr):
-                for parte in no.values:
-                    if isinstance(parte, ast.FormattedValue) and nome_de(parte.value) in self.LISTA \
-                            and not any(chave in ast.unparse(no) for chave in self.EXCECOES):
-                        crus.append(f"{no.lineno}: {ast.unparse(no)[:90]}")
+        crus, poucos = [], []
+        for script, minimo in (("bin/forge-check", 8), ("bin/forge_check_provas.py", 4)):
+            fonte = (RAIZ / script).read_text(encoding="utf-8")
+            if fonte.count("caminho_impresso(") < minimo:
+                poucos.append(script)
+            for no in ast.walk(ast.parse(fonte)):
+                if isinstance(no, ast.JoinedStr):
+                    for parte in no.values:
+                        if isinstance(parte, ast.FormattedValue) and nome_de(parte.value) in self.LISTA \
+                                and not any(chave in ast.unparse(no) for chave in self.EXCECOES):
+                            crus.append(f"{script}:{no.lineno}: {ast.unparse(no)[:90]}")
         self.assertEqual(crus, [], "interpolação crua de caminho (use caminho_impresso, nome_seguro ou sem_controle)")
-        self.assertGreaterEqual(fonte.count("caminho_impresso("), 8)  # o teste não passa em silêncio
+        self.assertEqual(poucos, [], "menos caminho_impresso( que o mínimo: o teste passaria em silêncio")
 
     def test_o_ast_pega_o_print_novo_sem_sanitizador(self):  # abuso 18
         import ast
@@ -8509,10 +8511,11 @@ class TmpdirComRecuo(unittest.TestCase):
         return re.findall(r".{0,40}\$\{?TMPDIR\b.{0,20}", texto.replace(self.FRASE_DO_ENVIO, ""))
 
     def test_sonda_s1_tmpdir_em_prosa(self):
-        """Sonda S1 do review c17f30e: linha "Pasta do log, se faltar: `$TMPDIR/forge`." após skills/esperar-estado/SKILL.md:36; TmpdirComRecuo e test_pq_sem_variavel_skills"""
+        """Sonda S1 do review c17f30e: linha "Pasta do log, se faltar: `$TMPDIR/forge`." após a linha do cache do `gh` de skills/esperar-estado/SKILL.md; TmpdirComRecuo e test_pq_sem_variavel_skills"""
         linhas = (RAIZ / "skills" / "esperar-estado" / "SKILL.md").read_text(encoding="utf-8").splitlines(keepends=True)
-        self.assertTrue(linhas[35].startswith("Cache do `gh` só de leitura:"), linhas[35])
-        sonda = "".join(linhas[:36] + ["Pasta do log, se faltar: `$TMPDIR/forge`.\n"] + linhas[36:])
+        cache = [n for n, linha in enumerate(linhas, 1) if linha.startswith("Cache do `gh` só de leitura:")]
+        self.assertEqual(len(cache), 1, cache)
+        sonda = "".join(linhas[:cache[0]] + ["Pasta do log, se faltar: `$TMPDIR/forge`.\n"] + linhas[cache[0]:])
         self.assertEqual(len(self.tmpdir_na_esperar(sonda)), 1)
 
 

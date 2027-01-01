@@ -4,6 +4,7 @@
 # no push das branches do fluxo (develop, homolog, main), nunca no push de branch de trabalho (o PR já a roda).
 # Um workflow só, sem filtro de caminho: o job "mudanca" detecta se TODOS os arquivos alterados são documento; só então a
 # suíte é pulada, e o único check "ci" aceita o pulo. Na dúvida (sem base, erro de diff) a detecção diz "código" e a suíte roda.
+# No push da junção de um PR, a suíte não repete se a árvore do commit é a que ela já testou no PR, com a rodada verde.
 name: CI
 
 on:
@@ -28,8 +29,12 @@ jobs:
     timeout-minutes: 3
     permissions:
       contents: read
+      actions: read # só leitura: as rodadas e os passos do PR
+      pull-requests: read # só leitura: o PR mesclado neste commit e os eventos dele
     outputs:
       so_documento: ${{ steps.detecta.outputs.so_documento }}
+      ja_testada: ${{ steps.prova.outputs.ja_testada }}
+      motivo: ${{ steps.prova.outputs.motivo }}
     steps:
       - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4.4.0
         with:
@@ -52,11 +57,47 @@ jobs:
             done <<< "$arquivos"
           fi
           echo "so_documento=$so_documento" >> "$GITHUB_OUTPUT"
+      # Só no push. A prova exige, juntos: PR do próprio repositório mesclado neste commit e nesta branch; uma só rodada deste
+      # workflow no head do PR, verde e na primeira tentativa; PR que nunca trocou de base; e, nessa rodada, o passo da suíte que
+      # leva a árvore DESTE commit (a do merge de teste que ela testou, não a do head), o número desse PR e esta branch como base.
+      # Na dúvida ou com falha na consulta, a suíte roda.
+      - name: Junção com árvore já testada no PR
+        id: prova
+        if: github.event_name == 'push'
+        env:
+          GH_TOKEN: ${{ github.token }}
+          REPO: ${{ github.repository }}
+          SHA: ${{ github.sha }}
+          RAMO: ${{ github.ref_name }}
+          FLUXO: ${{ github.workflow_ref }}
+        run: |
+          ja_testada=false
+          motivo=
+          ler() { timeout 30 gh api "$@" 2>/dev/null; }
+          fluxo=${FLUXO%@*}
+          if arvore=$(git rev-parse --verify "$SHA^{tree}") &&
+             pr=$(ler "repos/$REPO/commits/$SHA/pulls" --jq '.[] | select(.merge_commit_sha == env.SHA and .merged_at != null and .base.ref == env.RAMO and .head.repo.full_name == env.REPO) | "\(.number) \(.head.sha)"') &&
+             [[ "$pr" =~ ^([0-9]+)\ ([0-9a-f]{40})$ ]] &&
+             numero=${BASH_REMATCH[1]} cabeca=${BASH_REMATCH[2]} &&
+             rodada=$(ler "repos/$REPO/actions/workflows/${fluxo##*/}/runs?head_sha=$cabeca&event=pull_request&per_page=100" --jq '.workflow_runs | if length == 1 and .[0].status == "completed" and .[0].conclusion == "success" and .[0].run_attempt == 1 then .[0].id else empty end') &&
+             [[ "$rodada" =~ ^[0-9]+$ ]] &&
+             base=$(ler "repos/$REPO/issues/$numero/events?per_page=100" --jq 'if length > 0 and length < 100 and all(.[]; .event != "base_ref_changed" and .event != "automatic_base_change_succeeded") then "mesma" else empty end') &&
+             [ "$base" = mesma ] &&
+             passos=$(ler "repos/$REPO/actions/runs/$rodada/jobs?per_page=100" --jq '.jobs[] | select(.conclusion == "success") | .steps[] | select(.conclusion == "success") | .name') &&
+             grep -qxF "suíte verde na árvore $arvore, PR $numero para $RAMO" <<< "$passos"; then
+            ja_testada=true
+            motivo="a árvore $arvore é a que a suíte testou no PR #$numero, rodada $rodada, verde"
+          fi
+          echo "ja_testada=$ja_testada" >> "$GITHUB_OUTPUT"
+          echo "motivo=$motivo" >> "$GITHUB_OUTPUT"
 
+  # Com a árvore já testada, a suíte é pulada no push da junção, e com ela todo passo deste job e todo job com needs nele.
+  # Publicar ou implantar no push vai em job próprio, sem needs na suíte: needs: [ci], com
+  # if: github.event_name == 'push' && !cancelled() && needs.ci.result == 'success'
   suite:
     name: suíte
     needs: [mudanca]
-    if: needs.mudanca.outputs.so_documento != 'true'
+    if: needs.mudanca.outputs.so_documento != 'true' && needs.mudanca.outputs.ja_testada != 'true'
     runs-on: ubuntu-latest
     timeout-minutes: 15
     permissions:
@@ -65,10 +106,18 @@ jobs:
       - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4.4.0
         with:
           persist-credentials: false
+      # A árvore que este run testa (em PR, a do merge de teste), lida antes de a suíte rodar.
+      - name: Árvore testada
+        id: arvore
+        run: echo "arvore=$(git rev-parse 'HEAD^{tree}')" >> "$GITHUB_OUTPUT"
       # Toolchain e cache da stack: copie da seção "CI" de stacks/<stack>/pronto.md (ações fixadas por SHA).
       - name: Pronto
         run: |
           {{COMANDO_PRONTO}}
+      # O nome deste passo é a prova que o push da junção lê: só sai com a suíte verde. Não o renomeie.
+      - name: suíte verde na árvore ${{ steps.arvore.outputs.arvore }}, PR ${{ github.event.pull_request.number }} para ${{ github.base_ref }}
+        if: github.event_name == 'pull_request'
+        run: echo "suíte verde nesta árvore" >> "$GITHUB_STEP_SUMMARY"
       # Preview por PR (R-CUSTO, skill ci-cd): artefato desligado por padrão. Liga com a variável PREVIEW_PASTA do
       # repositório (a pasta que o build gera, stacks/<stack>/pronto.md); só em PR do próprio repositório, nunca de fork.
       # O teto vem de PREVIEW_LIMITE_MB (padrão 100), sempre por env e nunca dentro de run. O du segue link (-L) e mede o
@@ -98,7 +147,7 @@ jobs:
           if-no-files-found: error
 
   # Agregador de nome fixo e único: é este o check a exigir na proteção da branch (o dono configura, R-CONFORMIDADE).
-  # Passa com a suíte verde; a suíte pulada só vale quando a detecção provou "só documento".
+  # Passa com a suíte verde; a suíte pulada só vale com "só documento" provado ou com a árvore já testada no PR.
   ci:
     name: ci
     if: always()
@@ -107,15 +156,19 @@ jobs:
     timeout-minutes: 2
     permissions: {}
     steps:
-      - name: Suíte verde ou só documento
+      - name: Suíte verde ou pulo provado
         env:
           MUDANCA: ${{ needs.mudanca.result }}
           SO_DOCUMENTO: ${{ needs.mudanca.outputs.so_documento }}
           SUITE: ${{ needs.suite.result }}
+          JA_TESTADA: ${{ needs.mudanca.outputs.ja_testada }}
+          MOTIVO: ${{ needs.mudanca.outputs.motivo }}
         run: |
           test "$MUDANCA" = "success" || exit 1
-          if [ "$SO_DOCUMENTO" = "true" ]; then
-            test "$SUITE" = "skipped"
+          if [ "$SO_DOCUMENTO" = "true" ] || [ "$JA_TESTADA" = "true" ]; then
+            test "$SUITE" = "skipped" || exit 1
+            [ "$JA_TESTADA" = "true" ] || MOTIVO="a mudança é só de documento"
+            echo "suíte pulada: $MOTIVO" | tee -a "${GITHUB_STEP_SUMMARY:-/dev/null}"
           else
             test "$SUITE" = "success"
           fi

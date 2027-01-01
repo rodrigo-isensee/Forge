@@ -66,8 +66,8 @@
       "id": "M7",
       "guarda": "sem PR mesclado que contenha o HEAD, a conferencia fica a de sempre",
       "arquivo": "bin/forge-copia",
-      "de": "            if pr:  # depois do --not",
-      "para": "            if True:  # depois do --not",
+      "de": "            if na_origem:  # depois do --not",
+      "para": "            if na_origem := na_origem or [\"HEAD\"]:  # depois do --not",
       "testes": [
         "tests.test_forge_copia.Limpar.test_commit_fora_da_origem_fica"
       ]

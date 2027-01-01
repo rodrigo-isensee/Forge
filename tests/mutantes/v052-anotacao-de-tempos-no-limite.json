@@ -1,0 +1,16 @@
+{
+  "pedido": "v052",
+  "executor": "unittest",
+  "mutantes": [
+    {
+      "id": "M1",
+      "guarda": "cada anotacao cabe nos 4096 caracteres que a API devolve",
+      "arquivo": "scripts/suite-partes.py",
+      "de": "LIMITE_DA_ANOTACAO = 3900",
+      "para": "LIMITE_DA_ANOTACAO = 12000",
+      "testes": [
+        "tests.test_suite_partes.AnotacaoDeTempos.test_muitas_unidades_viram_blocos_e_acima_do_limite_nenhuma"
+      ]
+    }
+  ]
+}

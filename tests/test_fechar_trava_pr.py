@@ -10,13 +10,16 @@ import shutil
 import signal
 import subprocess
 import sys
+import tempfile
 import time
 import unittest
 from pathlib import Path
+from unittest import mock
 
 sys.path.insert(0, str(Path(__file__).resolve().parent))  # tests/ no caminho também no modo `tests.<módulo>`
 import test_fechar as base  # noqa: E402  (o módulo, não a classe: a classe seria coletada de novo aqui)
 import test_fechar_base_andou as andou  # noqa: E402  (idem)
+from apoio_locale import exigir_locale  # noqa: E402
 SCRIPT = base.SCRIPT
 
 # forge-check falso que, no `pr`, segura só a primeira sessão (a que cria $ESTADO/segura) até o arquivo $ESTADO/solta existir; a
@@ -114,6 +117,7 @@ class TravaPorPr(unittest.TestCase):
                 p.kill()
                 p.communicate()
         self.assertEqual(sum(c.startswith("gh pr merge") for c in self.chamadas()), 1)
+        self.assertTrue(self.trava().exists(), "a trava sumiu depois do merge")
         self.assertTrue(self.trava().read_text().startswith("mesclado "), self.trava().read_text())
         self.registro.write_text("")
         r = self.fechar("p1", "--ref", "melhoria/x")
@@ -261,8 +265,16 @@ class TravaPorPr(unittest.TestCase):
                 self.gravar_trava(linha)
                 self.assert_parou_sem_passo(self.fechar("p1", "--ref", "melhoria/x"), "a trava está ilegível")
 
+    def test_trava_de_estado_desconhecido_para_e_fica(self):
+        """I2312-0195 (A3): pid e hora na forma, mas o estado não é `rodando` nem `mesclado`: para e não apaga a trava."""
+        linha = f"suspenso 1 x {self.ns()} {int(time.time())} melhoria/x"
+        self.gravar_trava(linha)
+        self.assert_parou_sem_passo(self.fechar("p1", "--ref", "melhoria/x"), f"a trava está ilegível ({linha})")
+        self.assertEqual(self.trava().read_text(), linha + "\n")
+
     def test_trava_com_digito_de_outra_escrita_para_em_qualquer_locale(self):
         """E1.646: o pid e a hora da trava são conferidos com os dígitos 0 a 9, sem o `[0-9]` do locale (en_US.UTF-8 casa o U+0663)."""
+        exigir_locale(self, "en_US.UTF-8")
         for loc in ("en_US.UTF-8", "C"):
             with self.subTest(locale=loc):
                 self.registro.write_text("")  # cada locale lê só as chamadas dele
@@ -307,6 +319,7 @@ class TravaPorPr(unittest.TestCase):
         self.mv_falso("troca")
         self.gravar_trava(f"rodando 1 x pid:[1] {int(time.time()) - 21601} melhoria/x")
         self.assert_parou_sem_passo(self.fechar("p1", "--ref", "melhoria/x"), "outra sessão acabou de tomar a trava")
+        self.assertTrue(self.trava().exists(), "a trava da outra sessão não voltou ao lugar")
         self.assertTrue(self.trava().read_text().startswith("rodando 1 nova "))
 
     def test_liberacao_que_falha_duas_vezes_para(self):
@@ -320,6 +333,35 @@ class TravaPorPr(unittest.TestCase):
         self.assertEqual(r.returncode, 1, r.stderr + r.stdout)
         self.assertIn("não criei a pasta da trava por PR", r.stderr)
         self.assertEqual(self.chamadas(), [])
+
+
+class LocaleExigido(unittest.TestCase):
+    """I2312-0576: o locale ausente reprova no CI e avisa fora dele, sem pular o teste."""
+    AUSENTE = "xx_YY.UTF-8"
+
+    def test_ausente_no_ci_reprova(self):
+        with mock.patch.dict(os.environ, {"CI": "true"}), self.assertRaisesRegex(self.failureException, self.AUSENTE + ".*O que fazer"):
+            exigir_locale(self, self.AUSENTE)
+
+    def test_ausente_fora_do_ci_avisa_e_segue(self):
+        """Também o locale que existe e não casa o dígito (o C) e o que o LOCPATH esconde, que o script sob teste herda."""
+        with tempfile.TemporaryDirectory() as vazia:
+            for nome, extra in ((self.AUSENTE, {}), ("C", {}), ("en_US.UTF-8", {"LOCPATH": vazia})):
+                with self.subTest(locale=nome), mock.patch.dict(os.environ, {"CI": "", **extra}), \
+                        self.assertWarnsRegex(UserWarning, f"locale {nome} .*O que fazer"):
+                    exigir_locale(self, nome)
+
+    def test_presente_na_maquina_nao_e_dado_como_ausente(self):
+        """O veredito segue o `=~` do bash desta máquina: com `==` na conferência, o locale presente saía como ausente."""
+        casa = subprocess.run(["bash", "-c", "[[ $1 =~ [0-9] ]]", "bash", "\u0663"], env={**os.environ, "LC_ALL": "en_US.UTF-8"},
+                              stderr=subprocess.DEVNULL).returncode == 0
+        with mock.patch.dict(os.environ, {"CI": "true"}):
+            try:
+                exigir_locale(self, "en_US.UTF-8")
+                aceito = True
+            except self.failureException:
+                aceito = False
+        self.assertEqual(aceito, casa)
 
 
 if __name__ == "__main__":

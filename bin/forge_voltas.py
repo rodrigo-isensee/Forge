@@ -17,6 +17,9 @@ import sys
 import unicodedata
 from pathlib import Path
 
+sys.path.insert(0, str(Path(__file__).resolve().parent))
+from forge_check_provas import ParteInvalida, expandir, expandir_com_aviso  # noqa: E402
+
 
 # ---- voltas (T-1, M13): o vai e volta lido do disco, só leitura ----
 RANGO_DA_COLUNA = {"em andamento": 1, "conferencia": 2, "review": 3}  # colunas em que voltar é andar para trás
@@ -94,7 +97,7 @@ def reversoes_do_pedido(arquivo, ctx):
     """L11 (OK-6): quantas linhas do `## Histórico` do pedido dizem `suposição revertida`; 0 se o pedido não abre. Só leitura."""
     _sem_acento, linhas_da_secao = ctx["_sem_acento"], ctx["linhas_da_secao"]
     try:
-        texto = Path(arquivo).read_text(encoding="utf-8", errors="replace")
+        texto = expandir(Path(arquivo).read_text(encoding="utf-8", errors="replace"), arquivo)  # da parte inválida, o `historico:` já avisou
     except OSError:
         return 0
     return sum(1 for linha in linhas_da_secao(texto, "Histórico") if "suposicao revertida" in _sem_acento(linha))
@@ -285,9 +288,13 @@ def _origens_do_brief(linhas):
 
 def voltas_do_historico(raiz, nome, ctx):
     """None sem pedido ou sem selo no `## Histórico`; senão {voltas, origens…, selos, sem-prova}. Um nome selado é um brief (os sha256 dele
-    formam um conjunto); a volta é o provado com `Volta-de:` no cabeçalho; o sem prova fica fora e, se todos são, tudo é nao-medido."""
+    formam um conjunto); a volta é o provado com `Volta-de:` no cabeçalho; o sem prova fica fora e, se todos são, tudo é nao-medido.
+    A parte arquivada que não confere avisa em stderr e deixa tudo nao-medido (v052 E900.929): nunca é "sem selo"."""
+    arquivo = raiz / "docs" / "pedidos" / f"{nome}.md"
     try:
-        texto = (raiz / "docs" / "pedidos" / f"{nome}.md").read_text(encoding="utf-8", errors="replace")
+        texto = expandir_com_aviso(arquivo.read_text(encoding="utf-8", errors="replace"), arquivo)
+    except ParteInvalida:
+        return dict.fromkeys(("voltas", *ORIGENS, "selos", "sem-prova"), NAO_MEDIDO)
     except OSError:
         return None
     shas = {}

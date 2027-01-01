@@ -24,9 +24,10 @@ Uso: forge-testes [--base REF] [--listar] [--completa | --afetados] [-k PADRAO .
                 arquivo mudado (o módulo de teste no diff e o test_<nome> sempre; a regra do MAPA só até o limite, sem o
                 test_forge; o BARATOS_DO_GIT se o arquivo de bin/, hooks/ ou scripts/ roda git, E1.983) e diz quantos
                 testes e quais módulos ficam para o CI do PR (E9.2, E1.170). Se só o COBRE passa do limite, roda o plano
-                sem ele. As VARREDURAS e, no corte, as classes que varrem a fonte (CLASSES_DA_FONTE, CLASSES_DO_MAPA)
-                não ocupam vaga no limite. Com a catraca, a última linha diz o desfecho: saída 1 =
-                teste vermelho, 3 = testes verdes e a catraca só pede o rótulo do dono (R-CONFORMIDADE), outra = a saída
+                sem ele. As VARREDURAS e, no corte, as classes que varrem a fonte (CLASSES_DA_FONTE, CLASSES_DO_MAPA), a
+                dos invariantes (arquivo com chave em `invariantes` de tests/config.json, ou ele mesmo) e o TESTE_DO_INDICE
+                (arquivo de bin/, hooks/ ou scripts/) não ocupam vaga no limite. Com a catraca, a última linha diz o
+                desfecho: saída 1 = teste vermelho, 3 = testes verdes e a catraca só pede o rótulo do dono (R-CONFORMIDADE), outra = a saída
                 da catraca vermelha
   --texto      o pré-envio de texto (PRE-ENVIO-RAPIDO, mp1311): o mapa de testes e os testes de tamanho de texto
                 (`TESTES_DE_TEXTO`), num `unittest` só, com o código de saída dele e uma linha de resumo; não combina com nada
@@ -41,8 +42,9 @@ Uso: forge-testes [--base REF] [--listar] [--completa | --afetados] [-k PADRAO .
                 diff toca a fonte de um derivado (bin/, hooks/, scripts/ ou tests/hooks/), chama o gerador único
                 (`scripts/gerar-derivados.py`), numa lista fechada (os derivados dele); os pesos da suíte
                 ficam fora (só a marca de versão os regera; escrevê-los aqui sai 2). Não segue link e nunca escreve arquivo de controle (a
-                escrita fora da lista, versionada, nova ou ignorada pelo git, ou no `hooks/` ou no `config` do diretório comum do git, sai 2; só o
-                __pycache__ fica de fora; em worktree, a de outro processo nesse diretório, durante o gerador, também conta); mostra
+                escrita fora da lista, versionada (também a marcada `assume-unchanged` ou `skip-worktree`), nova ou ignorada pelo git, ou no
+                `hooks/` (o link vale pela pasta real), no `config` ou num `config.worktree` do diretório comum do git, sai 2; só o
+                __pycache__ fica de fora; a de outro processo durante o gerador também conta: confira antes de desfazer); mostra
                 o diff para o autor commitar. Saída 0 = regerado ou nada a regerar, 1 = gerador vermelho, 2 = sem veredito,
                 link no derivado ou escrita fora da lista; não combina com nada além de --base
   --versoes    os afetados (PR-VERDE D1), rodado pelo autor antes da entrega com a árvore commitada: o plano do --afetados
@@ -65,7 +67,7 @@ Os módulos do plano dirigido rodam em paralelo por `scripts/suite-partes.py` (o
                 casa em módulo nenhum também, e a saída diz qual. A prova restrita não vale como a inteira.
 
 Convenção (O2, 0.44.1): sem regra no mapa, bin/forge-x leva a tests/test_forge_x.py, hooks/x.py e scripts/x.py a
-tests/test_x.py (se o arquivo existe); o mapa fica para as exceções. Sem as duas (E14.1): bin/forge-x leva a tests/test_x.py,
+tests/test_x.py (se o arquivo existe) e a quem cita o caminho fora de comentário; o mapa fica para as exceções. Sem as duas (E14.1): bin/forge-x leva a tests/test_x.py,
 test_forge e quem cita forge-x; bin/forge_x.py, a quem cita forge_x e test_forge; tests/mutantes/<spec>.json, aos módulos
 do campo `testes` da spec e ao test_forge_mutante. O hook leva também a quem o importa, direto ou por outro hook, apoio
 ou módulo de teste (E1.253).
@@ -97,6 +99,7 @@ script, `--vermelho` incluído: ele é evidência que o autor e o QA colam no pa
 """
 import argparse
 import ast
+import errno
 import fnmatch
 import functools
 import importlib.util
@@ -135,7 +138,7 @@ SUITE_COMPLETA = [sys.executable, "-m", "unittest", "discover", "-s", "tests", "
 PRE_PUSH = Path(__file__).resolve().parent.parent / ".githooks" / "pre-push"
 PRAZO_PADRAO = 600
 # PRE-ENVIO-RAPIDO (mp1311, ORDEM DO DONO 13/11 17:38): o mapa de testes e os quatro testes de tamanho de texto, que o CI
-# derruba quando o envio esquece; o `brief gerar` do Forge cobra a mesma lista (`TESTES_DE_TEXTO` do forge-check) do brief de autor.
+# derruba quando o envio esquece; o `brief gerar` não os pede ao autor (v052 E900.1515).
 TESTES_DE_TEXTO = ("tests.test_testes_tocados", "tests.test_forge.Orcamento", "tests.test_jarvis_nucleo",
                    "tests.test_metricas_texto", "tests.test_orcamento_instrucao")
 PRAZO_MAXIMO = 3600
@@ -390,13 +393,19 @@ MAPA = [
 # arquivos de apoio de tests/ (inclui tests/hooks/, tests/migracoes/, tests/transcricoes/ e fixtures), LICENSE,
 # CLAUDE.md, .claude/ e .gitignore. O que não casa com uma regra acima não roda a suíte completa (decisão do dono de
 # 10/12 18:45, FORGE-TESTES-SEM-MAPA) quando o caminho é pedido na linha de comando e é arquivo no disco: o `main`
-# avisa em stderr e roda só o que os outros caminhos pedidos acham; o plano do diff (sem caminho pedido, o do
+# avisa em stderr e roda só o que os outros caminhos pedidos acham (a fixture, antes, leva quem a lê: leitores_das_fixtures); o plano do diff (sem caminho pedido, o do
 # scripts/conferir-reversao.py) segue na completa (decisão 7 do dono sobre a opção C da M8). O hook leva também a
 # quem o importa (`quem_importa`, E1.253).
 # O próprio script entra na suíte completa: ver ALTERA_O_MAPA.
 # Módulo de teste no diff (AFETADOS-LOCAIS, ordem do dono de 27/11, no lugar da opção C da M8): roda ele, quem o importa
 # pelo fecho, JUNTO_DO_MODULO e quem varre tests/ (`modulos_do_teste`); o apagado cai na suíte completa.
 ALTERA_O_MAPA = {"bin/forge-testes", "tests/config.json"}
+# v052 E900.1093: quem lê o arquivo que segue sem regra de propósito: o plano do diff continua na suíte completa; o do caminho
+# pedido e o corte levam estes, em vez de nenhum.
+LEITORES_FORA_DO_MAPA = {
+    "scripts/placar-mutacao.py": ("test_placar_duracao", "test_placar_recusa_folga", "test_changelog", "test_forge_mutante"),
+    "tests/fixtures/mutantes-pendentes.txt": ("test_diario_mutantes_matriz", "test_suite_partes", "test_forge_mutante"),
+}
 # O2 (0.44.1): sem regra no MAPA, o teste se acha pelo nome: bin/forge-x -> tests/test_forge_x.py, hooks/x.py e scripts/x.py ->
 # tests/test_x.py, mais quem varre a pasta (test_forge varre as três; test_testes_tocados, scripts/). O MAPA fica para as exceções:
 # arquivo lido por outros testes, nome que não segue a convenção e o que a decisão manda à suíte completa (SEM_CONVENCAO).
@@ -454,7 +463,7 @@ def git(*args):
     returncode, saida = apoio.git_lido(*args)
     if returncode:
         raise RuntimeError(f"git {' '.join(args)}: saiu com {returncode}")
-    return saida.decode()
+    return os.fsdecode(saida)  # o nome de arquivo pode ter byte fora de UTF-8, e volta inteiro ao disco
 
 
 def caminhos_alterados(base):
@@ -483,6 +492,7 @@ def planejar(caminhos, raiz=Path("."), sem_mapa=None):
     caminho sem mapa entra nela em vez de levar à suíte completa; o módulo de teste apagado e o que não é arquivo no
     disco (pasta, apagado, inexistente) seguem na completa."""
     modulos, cobre = set(), cobre_declarado(textos_dos_testes(raiz))
+    das_fixtures = {} if sem_mapa is None else leitores_das_fixtures(caminhos, raiz)  # o plano do diff segue na completa
     for caminho in caminhos:
         if caminho in ALTERA_O_MAPA:
             return "completo", [f"{caminho} altera o mapa ou a configuração"]
@@ -491,6 +501,8 @@ def planejar(caminhos, raiz=Path("."), sem_mapa=None):
             if re.fullmatch(padrao, caminho):
                 casou = destino
                 break
+        if casou is None and modulos_da_convencao(caminho, raiz):
+            modulos |= quem_cita(caminho, raiz)
         casou = casou or modulos_da_convencao(caminho, raiz) or modulos_do_novo(caminho, raiz)
         casou = casou or modulos_do_teste(caminho, raiz)  # AFETADOS-LOCAIS: o módulo de teste do diff
         casou = casou or modulos_do_workflow(caminho, raiz)  # E14.789: o workflow do CI, pelos testes que o leem
@@ -501,6 +513,7 @@ def planejar(caminhos, raiz=Path("."), sem_mapa=None):
         # o pedido que não é arquivo no disco (pasta, bin, ., apagado, inexistente) segue na completa (segurança A1, A3)
         if casou is None and not (raiz / caminho).is_file():
             return "completo", [f"{caminho} sem mapa"]
+        casou = casou or LEITORES_FORA_DO_MAPA.get(caminho) or das_fixtures.get(caminho) or None
         if casou is None:
             sem_mapa.append(caminho)
             modulos |= declaram
@@ -521,32 +534,53 @@ def planejar(caminhos, raiz=Path("."), sem_mapa=None):
 # AFETADOS-ESCAPAM-VARREDURAS (v049 E1.1990): as classes que varrem tests/ e as specs de mutante pelo texto entram no plano
 # do diff que toca tests/*.py ou tests/mutantes/*.json, e no corte (só o CI as pegava: PR 1430, 1439, 1445); a classe e
 # não o módulo inteiro, que o corte tiraria. O diff só de docs/ não as traz.
-VARREDURAS = ("test_ambiente_git.LeituraEstatica", "test_reval_delta.Guarda", "test_forge_mutante.SpecsDoForge",
+VARREDURAS = ("test_mutantes_id_unico.IdUnicoNoPedido",  # v052 E900.1093: a regra do id que a SpecsDoForge aplica
+              "test_ambiente_git.LeituraEstatica", "test_reval_delta.Guarda", "test_forge_mutante.SpecsDoForge",
               "test_forge_mutante.ConferirTodas", "test_testes_tocados.CobreDeclarado")
-TOCA_AS_VARREDURAS = re.compile(r"tests/([^/]+\.py|mutantes/[^/]+\.json)")
+TOCA_AS_VARREDURAS = re.compile(r"tests/(.+\.py|mutantes/[^/]+\.json)")  # v052 E900.1093: também o .py de subpasta
+# v052 E900.1093: a trava por PR e a conferência das specs que citam o script; aqui, e não no MAPA, porque lá tirariam do
+# corte um teste que já cabe no limite.
+DO_FECHAR = ("test_fechar_trava_pr", "test_forge_mutante.ConferirTodas")
 
 
 def varreduras(caminhos, modulos, raiz=Path(".")):
-    """As VARREDURAS cujo módulo existe e não está inteiro em `modulos`, se o diff toca teste ou spec; senão, vazio."""
-    if not any(TOCA_AS_VARREDURAS.fullmatch(caminho) for caminho in caminhos):
-        return set()
-    return {v for v in VARREDURAS if v.split(".")[0] not in modulos and arquivo_do_modulo(v.split(".")[0], raiz).is_file()}
+    """As VARREDURAS, se o diff toca teste ou spec, e as DO_FECHAR, se toca o bin/forge-fechar; só a que existe e cujo módulo
+    não está inteiro em `modulos`."""
+    levam = DO_FECHAR if "bin/forge-fechar" in caminhos else ()
+    if any(TOCA_AS_VARREDURAS.fullmatch(caminho) for caminho in caminhos):
+        levam += VARREDURAS
+    return {v for v in levam if v.split(".")[0] not in modulos and arquivo_do_modulo(v.split(".")[0], raiz).is_file()}
 
 
 # FORGE-TESTES-MAPA-E-EQUIVALENTE (v052 E900.544): as classes que varrem a fonte e que o corte mantém, fora das vagas do
 # limite: 17 testes, uns 13 s com load 25; 8 falhas do CI de 24/12 a 28/12 estavam nelas e fora do plano local.
 CLASSES_DA_FONTE = ("test_forge.NeutralidadeDoNucleo", "test_forge.SaidaSanitizada", "test_forge.TmpdirComRecuo")
 CLASSES_DO_MAPA = ("test_testes_tocados.MapaDoForgeCheck",)
+# v052 E900.1580: a classe que confere os trechos de `invariantes`, 3 testes em menos de 1 s, também fora das vagas do limite.
+CONFIG_DOS_TESTES = "tests/config.json"
+CLASSE_DOS_INVARIANTES = "test_forge.RegrasInviolaveis"
+
+
+def toca_invariante(caminhos, raiz=Path(".")):
+    """O diff toca tests/config.json ou um arquivo com chave em `invariantes` dele; a configuração ilegível conta como tocada
+    (na dúvida, a classe entra)."""
+    try:
+        chaves = json.loads((raiz / CONFIG_DOS_TESTES).read_text(encoding="utf-8"))["invariantes"]
+        return not {CONFIG_DOS_TESTES, *chaves}.isdisjoint(caminhos)
+    except (KeyError, OSError, TypeError, ValueError):
+        return True
 
 
 def classes_de_fonte(caminhos, plano, raiz=Path(".")):
-    """As CLASSES_DA_FONTE, se o diff toca PASTAS_VARRIDAS, e as CLASSES_DO_MAPA, se toca teste ou spec; só a que existe
-    e cujo módulo não está inteiro em `plano`."""
+    """As CLASSES_DA_FONTE, se o diff toca PASTAS_VARRIDAS, as CLASSES_DO_MAPA, se toca teste ou spec, e a
+    CLASSE_DOS_INVARIANTES (toca_invariante); só a que existe e cujo módulo não está inteiro em `plano`."""
     classes = set()
     if any(caminho.startswith(PASTAS_VARRIDAS) for caminho in caminhos):
         classes.update(CLASSES_DA_FONTE)
     if any(map(TOCA_AS_VARREDURAS.fullmatch, caminhos)):
         classes.update(CLASSES_DO_MAPA)
+    if toca_invariante(caminhos, raiz):
+        classes.add(CLASSE_DOS_INVARIANTES)
     return {c for c in classes if c.split(".")[0] not in plano and contar_testes([c], raiz)}
 
 
@@ -684,8 +718,9 @@ def cita_o_nome(modulo, texto):
 
 
 @functools.lru_cache(maxsize=None)  # o plano lê cada texto uma vez por módulo do diff
-def so_codigo(texto):
-    """O texto com comentários e docstrings trocados por espaço (E14.506); o que o tokenize não lê volta inteiro."""
+def so_codigo(texto, com_docstring=False):
+    """O texto com comentários e docstrings (estas ficam com `com_docstring`) trocados por espaço (E14.506); o que o
+    tokenize não lê volta inteiro."""
     linhas = io.StringIO(texto).readlines()  # como o tokenize as conta, só no \n
     inicio = [0]
     for linha in linhas:
@@ -699,6 +734,7 @@ def so_codigo(texto):
     for i, ficha in enumerate(fichas):
         antes, depois = tipos[i], tipos[i + 2]
         docstring = ficha.type == tokenize.STRING and antes in SEPARAM_INSTRUCAO and depois in SEPARAM_INSTRUCAO
+        docstring = docstring and not com_docstring
         if ficha.type == tokenize.COMMENT or docstring:
             trechos.append((inicio[ficha.start[0] - 1] + ficha.start[1], inicio[ficha.end[0] - 1] + ficha.end[1]))
     for de, ate in reversed(trechos):
@@ -742,10 +778,25 @@ def fecho_de_importacao(nomes, raiz=Path("."), textos=None):
     return vistos & set(textos)
 
 
+def palavra_inteira(nome):
+    """A regex de `nome` como palavra inteira (forge-x não casa com forge-xy nem com o_forge-x)."""
+    return re.compile(rf"(?<![\w-]){re.escape(nome)}(?![\w-])")
+
+
 def leitores(nome, raiz=Path(".")):
-    """Módulos de teste que citam `nome` como palavra inteira (forge-x não casa com forge-xy nem com o_forge-x)."""
-    palavra = re.compile(rf"(?<![\w-]){re.escape(nome)}(?![\w-])")
+    """Módulos de teste que citam `nome` como palavra inteira."""
+    palavra = palavra_inteira(nome)
     return {m for m, texto in textos_dos_testes(raiz).items() if palavra.search(texto)}
+
+
+def quem_cita(caminho, raiz=Path(".")):
+    """I2312-0776: os módulos de teste que citam o caminho no código ou na docstring, que diz o que o módulo testa (só no
+    comentário não conta); o bin/forge_x.py, pelo nome do import. O teste da convenção não os tira do plano. Quem monta o
+    caminho em partes não o cita: é caso do MAPA, que a MapaCobreOQueOsTestesLeem cobra."""
+    do_bin = MODULO_DO_BIN.fullmatch(caminho)
+    nome = do_bin.group(1) if do_bin else caminho
+    textos = textos_dos_testes(raiz)
+    return {m for m in leitores(nome, raiz) if palavra_inteira(nome).search(so_codigo(textos[m], com_docstring=True))}
 
 
 def leem_o_caminho(caminho, raiz=Path(".")):
@@ -782,6 +833,113 @@ def pedacos_dos_literais(texto):
             em_caminho |= {id(arg) for arg in no.args}
     return frozenset(pedaco for no in ast.walk(arvore) if isinstance(no, ast.Constant) and isinstance(no.value, str)
                      and ("/" in no.value or id(no) in em_caminho) for pedaco in no.value.split("/"))
+
+
+# v052 E900.1537 (FORGE-TESTES-MAPA-E-EQUIVALENTE, T2): o arquivo de exemplo de uma subpasta de tests/ (tests/hooks/<hook>/x.json) leva
+# a quem o lê pelas expressões de caminho do teste, sem lista à mão; o de tests/mutantes/ tem regra própria (modulos_do_novo).
+FIXTURE = re.compile(r"tests/(?!mutantes/)[^/]+/.+(?<!\.py)")
+
+
+def padrao_do_caminho(no, nomes):
+    """O caminho desde a raiz que a expressão monta, com `*` na parte que só se sabe ao rodar, ou None se ela não parte da raiz
+    do repositório: `RAIZ / "a"`, `Path(__file__).parent / "a"`, `PASTA.joinpath(x)`, `PASTA.glob("*.json")`."""
+    if isinstance(no, ast.Constant):
+        return no.value if isinstance(no.value, str) else None
+    if isinstance(no, ast.JoinedStr):
+        return "".join(parte.value if isinstance(parte, ast.Constant) else "*" for parte in no.values)
+    if isinstance(no, ast.BinOp) and isinstance(no.op, ast.Div):
+        base, resto = padrao_do_caminho(no.left, nomes), [no.right]
+    elif isinstance(no, ast.Call) and isinstance(no.func, ast.Attribute):
+        base, resto = padrao_do_caminho(no.func.value, nomes), no.args
+        if no.func.attr in ("resolve", "absolute"):
+            return base
+        if no.func.attr not in ("glob", "rglob", "joinpath"):
+            return None
+    elif isinstance(no, ast.Call) and isinstance(no.func, ast.Name) and no.func.id == "Path" and len(no.args) == 1:
+        return padrao_do_caminho(no.args[0], nomes)
+    elif isinstance(no, (ast.Name, ast.Attribute)):
+        if getattr(no, "attr", "") == "parent" and (base := padrao_do_caminho(no.value, nomes)) is not None:
+            return os.path.dirname(base)
+        return nomes.get(re.sub(r"^(self|cls)\.", "", ast.unparse(no)))
+    else:
+        return None
+    return None if base is None else os.path.join(base, *(padrao_do_caminho(parte, nomes) or "*" for parte in resto))
+
+
+def nomes_de_caminho(modulo, arvores, prontos):
+    """{nome: caminho} do que o módulo atribui ou importa de outro arquivo de tests/ (`from test_hooks import FIXTURES`)."""
+    if modulo in prontos:
+        return prontos[modulo]
+    nomes = prontos[modulo] = {"__file__": f"tests/{modulo.replace('.', '/')}.py"}
+    for no in ast.walk(arvores[modulo]):
+        if isinstance(no, ast.ImportFrom) and no.module in arvores:
+            de = nomes_de_caminho(no.module, arvores, prontos)
+            nomes.update({a.asname or a.name: de[a.name] for a in no.names if a.name in de})
+        elif isinstance(no, ast.Import):
+            for a in (a for a in no.names if a.name in arvores):
+                nomes.update({f"{a.asname or a.name}.{nome}": caminho
+                              for nome, caminho in nomes_de_caminho(a.name, arvores, prontos).items()})
+        elif isinstance(no, ast.Assign) and isinstance(no.targets[0], ast.Name):
+            local = isinstance(no.value, (ast.Constant, ast.JoinedStr)) and no not in arvores[modulo].body
+            if not local and (caminho := padrao_do_caminho(no.value, nomes)) is not None:  # o texto local (`nome = "x"`) fica `*`
+                nomes.setdefault(no.targets[0].id, caminho)
+    return nomes
+
+
+def caminhos_montados(arvore, nomes):
+    """Os caminhos das expressões inteiras do módulo: a parte de uma expressão maior, o texto solto e o nome que o recebe não contam."""
+    achados, nos = set(), [arvore]
+    while nos:
+        no = nos.pop()
+        solto = isinstance(no, (ast.Constant, ast.JoinedStr)) or isinstance(getattr(no, "ctx", None), ast.Store)
+        montado = None if solto else padrao_do_caminho(no, nomes)
+        if montado is None:
+            nos += ast.iter_child_nodes(no)
+        else:
+            achados.add(montado)
+    return achados
+
+
+@functools.lru_cache(maxsize=1)  # o corte lê os mesmos testes de novo; pelo conteúdo, a leitura guardada nunca é velha
+def caminhos_lidos(textos):
+    """{módulo: os caminhos que ele monta} dos pares (módulo, texto); None se o ast não o lê ou a expressão é funda demais."""
+    arvores, lidos, prontos = {}, {}, {}
+    for modulo, texto in textos:
+        try:
+            arvores[modulo] = ast.parse(texto)
+        except (SyntaxError, ValueError, RecursionError, MemoryError):
+            lidos[modulo] = None
+    for modulo, arvore in arvores.items():
+        try:
+            lidos[modulo] = caminhos_montados(arvore, nomes_de_caminho(modulo, arvores, prontos))
+        except RecursionError:
+            lidos[modulo], prontos = None, {}  # sem os nomes pela metade: quem importa o módulo fundo também entra
+    return lidos
+
+
+def leitores_das_fixtures(caminhos, raiz=Path(".")):
+    """{fixture: os módulos de teste que a leem}: o caminho que o teste monta é o dela, casa com ela (glob) ou é uma pasta acima dela,
+    até tests/<pasta>. O apoio que a lê leva a quem o importa, direto ou por outro apoio (nunca por um módulo de teste, que levaria todos
+    os do hook); o arquivo que o ast não lê entra (na dúvida, o módulo entra)."""
+    fixtures = [c for c in caminhos if FIXTURE.fullmatch(c) and c not in LEITORES_FORA_DO_MAPA]
+    if not fixtures:
+        return {}
+    testes, saida = textos_dos_testes(raiz), {}
+    arquivos = [p for p in (raiz / "tests").glob("*.py") if p.is_file()]
+    textos = {**{p.stem: p.read_text(encoding="utf-8", errors="replace") for p in arquivos}, **testes}
+    lidos = caminhos_lidos(tuple(textos.items()))
+    for fixture in fixtures:
+        pasta = fixture.split("/")[:2]
+        leem = {m for m, montados in lidos.items() if montados is None or fixture in montados or any(  # `in`: o nome com [ ]
+            c.split("/")[:2] == pasta and (fnmatch.fnmatchcase(fixture, c) or fixture.startswith(c + "/")) for c in montados)}
+        apoios = leem - set(testes)
+        while apoios:
+            apoio_lido = apoios.pop()
+            novos = {m for m, texto in textos.items() if apoio_lido in importados(texto)} - leem
+            leem |= novos
+            apoios |= novos - set(testes)
+        saida[fixture] = leem & set(testes)
+    return saida
 
 
 def equivalente_sem_testes(m):
@@ -851,11 +1009,12 @@ def agulhas_do_caminho(caminho):
 def planejar_afetados(caminhos, raiz=Path("."), cobre=None):
     """(módulos, notas) dos testes afetados por `caminhos`, para o pre-push. Conservador: na dúvida, o módulo entra.
     Nunca devolve a suíte completa; o que não tem leitor conhecido vira nota (o CI do PR roda a suíte inteira). Com
-    `cobre` vazio, o plano sem as declarações."""
+    `cobre` vazio, o plano sem as declarações e sem os leitores da fixture."""
     textos = textos_dos_testes(raiz)
+    das_fixtures = leitores_das_fixtures(caminhos, raiz) if cobre is None else {}  # antes de o `cobre` mudar, na linha abaixo
     modulos, notas, cobre = set(), [], cobre_declarado(textos) if cobre is None else cobre
     for caminho in caminhos:
-        achados = set(citam(textos, {caminho}))
+        achados = citam(textos, {caminho}) | das_fixtures.get(caminho, set())
         regra = (next((destino for padrao, destino in MAPA if re.fullmatch(padrao, caminho)), None)
                  or modulos_da_convencao(caminho, raiz) or modulos_do_novo(caminho, raiz))
         achados.update(regra or ())
@@ -879,7 +1038,7 @@ def planejar_afetados(caminhos, raiz=Path("."), cobre=None):
         modulos |= achados
     ausentes = sorted(m for m in modulos if m not in textos)
     if ausentes:
-        notas.append(f"módulo do mapa sem arquivo (fica para o CI): {', '.join(ausentes)}")
+        notas.append(f"{SEM_ARQUIVO} (fica para o CI): {', '.join(ausentes)}")
     modulos -= set(ausentes)
     modulos |= varreduras(caminhos, modulos, raiz)
     if modulos:
@@ -887,12 +1046,21 @@ def planejar_afetados(caminhos, raiz=Path("."), cobre=None):
     return sorted(modulos), notas
 
 
-def motivo_sem_teste(caminhos, base):
-    """Por que o `--afetados` não rodou teste nenhum (E1.563, PREPUSH-AFETADOS-NO-OP-SEM-AVISO): diff vazio (HEAD na base)
-    ou arquivos mudados que nenhum teste lê. Sem o motivo, o "nada a rodar" passava por verde de quem esperava teste."""
+SEM_ARQUIVO = "módulo do mapa sem arquivo"  # o começo da nota do planejar_afetados, que o motivo_sem_teste reconhece
+
+
+def motivo_sem_teste(caminhos, base, notas=(), cortados=()):
+    """Por que o `--afetados` não rodou teste nenhum (E1.563, PREPUSH-AFETADOS-NO-OP-SEM-AVISO): diff vazio (HEAD na base),
+    plano cortado inteiro pelo limite, módulo do mapa sem arquivo ou arquivos mudados que nenhum teste lê. Sem o motivo, o "nada a rodar" passava por verde de quem esperava teste."""
     if not caminhos:
         return f"nenhum arquivo mudou desde o ancestral comum com {base} (HEAD na base ou envio sem diff)"
-    return f"{len(caminhos)} arquivo(s) mudado(s) e nenhum teste os lê (notas acima)"
+    mudados = f"{len(caminhos)} arquivo(s) mudado(s)"
+    if cortados:
+        return f"{mudados} e o corte do limite local deixou todo o plano para o CI ({len(cortados)} módulos, aviso acima)"
+    if any(nota.startswith(SEM_ARQUIVO) for nota in notas):
+        resto = "; os outros, nenhum teste lê" if len(notas) > 1 else ""
+        return f"{mudados} e o módulo de teste que o mapa pede não tem arquivo{resto} (notas acima)"
+    return f"{mudados} e nenhum teste os lê (notas acima)"
 
 
 # E9.1 (v048, AFETADOS-CATRACA-E-CUSTO): o diff que toca hooks/, bin/, scripts/ ou um arquivo protegido da catraca
@@ -960,6 +1128,14 @@ BARATOS_DO_GIT = {"test_ambiente_git": "20 testes, uns 55 s com load 6 (a Leitur
 RODA_GIT = re.compile(r"""["']git["']|(?:^|[\s;&|(`])git\s+-*[a-zA-Z]""", re.M)  # ["git", ...] ou `git x` do shell
 
 
+@functools.lru_cache(maxsize=None)  # v052 E900.1580: o corte e o aviso recontam os mesmos módulos; o test_forge leva 0,7 s
+def testes_das_classes(texto):
+    """(classe, quantos `def test*` no corpo dela) de cada classe do texto; erro do `ast` sobe a quem chama."""
+    return tuple((classe.name, sum(1 for no in classe.body if isinstance(no, (ast.FunctionDef, ast.AsyncFunctionDef))
+                                   and no.name.startswith("test")))
+                 for classe in ast.walk(ast.parse(texto)) if isinstance(classe, ast.ClassDef))
+
+
 def contar_testes(modulos, raiz=Path(".")):
     """Os testes do plano, contados sem importar (`def test*` no corpo de cada classe do módulo, ou só da classe de
     `test_x.Classe`); ilegível conta 0."""
@@ -967,12 +1143,10 @@ def contar_testes(modulos, raiz=Path(".")):
     for modulo in modulos:
         so_a_classe = modulo.split(".")[-1] if CLASSE_NO_FIM.search(modulo) else None
         try:
-            arvore = ast.parse(arquivo_do_modulo(CLASSE_NO_FIM.sub("", modulo), raiz).read_text(encoding="utf-8"))
+            classes = testes_das_classes(arquivo_do_modulo(CLASSE_NO_FIM.sub("", modulo), raiz).read_text(encoding="utf-8"))
         except (OSError, SyntaxError, ValueError, RecursionError, MemoryError):
             continue
-        total += sum(1 for classe in ast.walk(arvore) if isinstance(classe, ast.ClassDef)
-                     and so_a_classe in (None, classe.name) for no in classe.body
-                     if isinstance(no, (ast.FunctionDef, ast.AsyncFunctionDef)) and no.name.startswith("test"))
+        total += sum(testes for classe, testes in classes if so_a_classe in (None, classe))
     return total
 
 
@@ -1018,6 +1192,8 @@ def corte_local(caminhos, extra, raiz=Path(".")):
     nucleo, regra = partes_do_arquivo(caminhos)
     cobre = cobre_declarado(textos_dos_testes(raiz))
     regra += sorted({m for caminho in caminhos for m in quem_declara(caminho, cobre)})
+    regra += [m for caminho in caminhos for m in LEITORES_FORA_DO_MAPA.get(caminho, ())]  # por último: não tira vaga de ninguém
+    regra += sorted(set().union(*leitores_das_fixtures(caminhos, raiz).values()))  # v052 E900.1537: idem
     plano = {m for m in nucleo.union(extra) if arquivo_do_modulo(m, raiz).is_file()}
     total = contar_testes(plano, raiz)
     for modulo in dict.fromkeys(m for m in regra if m != "test_forge" and m not in plano):
@@ -1028,6 +1204,8 @@ def corte_local(caminhos, extra, raiz=Path(".")):
         plano.update(m for m in BARATOS_DO_GIT if arquivo_do_modulo(m, raiz).is_file())
     plano |= varreduras(caminhos, plano, raiz)  # E1.1990: o corte as mantém (o módulo inteiro passaria do limite)
     plano |= classes_de_fonte(caminhos, plano, raiz)  # v052 E900.544: idem, as que varrem a fonte
+    for caminho in caminhos:  # v052 E900.1580: idem, o do índice, que roda o `--listar` e vence com arquivo novo
+        plano |= teste_do_indice(caminho, raiz)
     return sorted(plano)
 
 
@@ -1173,6 +1351,7 @@ def anotar(modo, modulos, segundos, codigo, filtros=()):
 # Cada cópia é um clone local em $TMPDIR com `.git` próprio (os testes do Forge rodam `git ls-files` na raiz), feito do
 # commit e nunca da árvore de trabalho. O executor por teste é `executar`, chamado pelo caminho absoluto deste script.
 PROVA = ("prova (asserção)", "prova (API ausente)", "prova (exceção)")
+ONDE = {"H": "no HEAD", "B": "na base"}  # as duas cópias do `--vermelho`, na mensagem
 ENTREGA = "falha da entrega (regressão ou sem veredito)"
 HERDADA = "não prova (herdada da base)"  # teste que já existia: a falha de carga ou de setup da base não é dele
 ERROS_DE_API = {"ImportError", "AttributeError", "NameError"}
@@ -1263,17 +1442,34 @@ def filtrar(suite, filtros):
     return sorted(sem_par)
 
 
+def classe_pedida(modulo):
+    """`Classe` de `test_x.Classe` ou de `test_x.Classe.teste`; None para o módulo inteiro."""
+    achado = CLASSE_NO_FIM.search(modulo)
+    return achado.group().split(".")[1] if achado else None
+
+
 def arquivo_sem_par(registro):
     """Onde o executor deixa os filtros sem par, ao lado do registro dos testes."""
     return Path(f"{registro}.sem-par")
 
 
+def arquivo_da_causa(registro):
+    """Onde o executor deixa o erro que impediu a carga do módulo, ao lado do registro dos testes."""
+    return Path(f"{registro}.causa")
+
+
 def executar(modulo, registro, filtros=()):
     """Roda `tests.<modulo>` no diretório atual e grava um registro por teste em `registro` (JSON, uma linha por teste).
-    Com `filtros`, só os testes que casam (`filtrar`)."""
+    Com `filtros`, só os testes que casam (`filtrar`). O módulo que não carrega fica sem registro e deixa a causa."""
     sys.path.insert(0, os.getcwd())
     resultado = Registro()
-    suite = unittest.defaultTestLoader.loadTestsFromName(f"tests.{modulo}")
+    try:
+        suite = unittest.defaultTestLoader.loadTestsFromName(f"tests.{modulo}")
+    except Exception as erro:
+        arquivo = getattr(erro, "filename", None)
+        arquivo = os.path.relpath(os.path.realpath(arquivo)) if isinstance(arquivo, str) else None
+        arquivo_da_causa(registro).write_text(json.dumps([type(erro).__name__, arquivo]), encoding="utf-8")
+        raise
     if filtros:
         arquivo_sem_par(registro).write_text(json.dumps(filtrar(suite, filtros)), encoding="utf-8")
     suite.run(resultado)
@@ -1305,6 +1501,23 @@ def rodar_modulo(copia, modulo, registro, prazo, filtros=()):
 
 def ler_registro(caminho):
     return {e["id"]: e for e in map(json.loads, Path(caminho).read_text(encoding="utf-8").splitlines())}
+
+
+def por_que_sem_registro(registros, novos):
+    """I2312-2206: a causa de cada cópia sem registro, `registros` = {lado: arquivo}. Só a mensagem: segue sem veredito.
+    `novos`: os arquivos de produção que o diff cria, que a cópia da base não tem."""
+    causas, mudos = [], []
+    for lado, registro in registros.items():
+        try:
+            tipo, arquivo = json.loads(arquivo_da_causa(registro).read_text(encoding="utf-8"))
+        except (OSError, ValueError):
+            mudos.append(lado)
+            continue
+        causa = f"o módulo não carrega {ONDE[lado]}: {tipo}" + (f" em {arquivo}" if arquivo else "")
+        causas.append(causa + (", arquivo novo do diff, que a base não tem" if lado == "B" and arquivo in novos else ""))
+    if mudos:
+        causas.append(f"prazo, sinal ou executor sem registro em {','.join(mudos)}")
+    return "; ".join(causas)
 
 
 def classificar(h, b, mudou, removidos):
@@ -1426,7 +1639,8 @@ def vermelho(base_pedida, modulos_pedidos, prazo, filtros=()):
     producao = [(s, c) for s, c in itens if not TESTE_DO_DIFF.fullmatch(c)]
     mantidos = [c for c in caminhos if TESTE_DO_DIFF.fullmatch(c)]
     modificados = {nome_do_modulo(c) for c in caminhos if nome_do_modulo(c)}
-    removidos = {Path(c).stem for s, c in producao if s == "A"}
+    novos = {c for s, c in producao if s == "A"}
+    removidos = {Path(c).stem for c in novos}
     todos = sorted(n for n in map(nome_do_modulo, (p.relative_to(raiz).as_posix() for p in (raiz / "tests").rglob("test_*.py"))) if n)
     if modulos_pedidos is not None:
         modulos, restrito = modulos_pedidos, " (restrito por --modulos)"
@@ -1478,14 +1692,21 @@ def vermelho(base_pedida, modulos_pedidos, prazo, filtros=()):
             progresso(f"[{numero}/{len(modulos)}] {modulo} H {segundos['H']:.1f} s, B {segundos['B']:.1f} s; "
                       f"{time.monotonic() - inicio:.0f} s no total")
             if lados["H"] is None or lados["B"] is None:
-                quem = ",".join(l for l in lados if lados[l] is None)
-                linhas.append(f"{modulo} · sem veredito (prazo, sinal ou executor sem registro em {quem})")
+                mudos = {l: trabalho / f"{l}-{modulo}.jsonl" for l in lados if lados[l] is None}
+                linhas.append(f"{modulo} · sem veredito ({por_que_sem_registro(mudos, novos)})")
                 contagem["sem veredito"] = contagem.get("sem veredito", 0) + 1
                 sem_veredito = True
                 continue
             vazios = [l for l in lados if not lados[l]]
             if filtros and vazios:
                 linhas.append(f"{modulo} · sem veredito (o filtro {filtros_visiveis(filtros)} não casa com teste nenhum em {','.join(vazios)})")
+                contagem["sem veredito"] = contagem.get("sem veredito", 0) + 1
+                sem_veredito = True
+                continue
+            classe = classe_pedida(modulo)
+            sem_classe = [ONDE[l] for l in lados if classe in lados[l]]  # o carregador põe o nome dela no lugar do teste
+            if sem_classe:
+                linhas.append(f"{modulo} · sem veredito (a classe {classe} não existe {' nem '.join(sem_classe)})")
                 contagem["sem veredito"] = contagem.get("sem veredito", 0) + 1
                 sem_veredito = True
                 continue
@@ -1601,6 +1822,7 @@ GERADOR_UNICO = "scripts/gerar-derivados.py"
 COPIA_DO_GERADOR = Path(__file__).resolve().parent.parent / GERADOR_UNICO
 FONTES_DOS_DERIVADOS = (INDICE_DAS_PASTAS, re.compile(r"tests/hooks/.+"))  # índice do Forge; índice das fixtures
 LIMPO = "limpo"  # o caminho fora do `git status`
+ERROS_DE_AUSENCIA = (errno.ENOENT, errno.ENOTDIR, errno.ELOOP)  # não há o que ler; a falta de permissão não é ausência
 SEM_BYTECODE = ":(exclude,glob)**/__pycache__/**"  # pathspec: o bytecode não entra na fotografia
 
 
@@ -1612,24 +1834,45 @@ def link_no_caminho(caminho):
     return None
 
 
+def modo_do(ler, caminho):
+    """O modo que `ler` (`os.stat` ou `os.lstat`) dá ao caminho, ou 0 no ausente; sem permissão de chegar a ele, OSError."""
+    try:
+        return ler(caminho).st_mode
+    except OSError as erro:
+        if erro.errno not in ERROS_DE_AUSENCIA:
+            raise
+        return 0
+
+
 def fotografia():
-    """{caminho: conteúdo ou None} de todo caminho que o `git status` mostra, inclusive o ignorado arquivo a arquivo
+    """{caminho: (marca do índice, conteúdo ou None)} de todo caminho que o `git status` mostra, inclusive o ignorado arquivo a arquivo
     (`.forge/`, `.claude/hooks`: o `matching` listaria só a pasta), fora o cache de bytecode, que o teste filho com
-    ambiente limpo regrava; o que não aparece vale `LIMPO`."""
+    ambiente limpo regrava; o que não aparece vale `LIMPO`. Entra também o que o índice esconde do `git status`
+    (`assume-unchanged`, `skip-worktree`): no `ls-files -v`, a marca que não é `H`; pô-la ou tirá-la também é mudança."""
     nomes = git("status", "--porcelain", "-z", "--untracked-files=all", "--no-renames", "--ignored=traditional",
                 "--", SEM_BYTECODE).split("\0")[:-1]  # termina em \0
-    return {n[3:]: Path(n[3:]).read_bytes() if Path(n[3:]).is_file() else None for n in nomes}
+    marcas = {n[2:]: n[0] for n in git("ls-files", "-v", "-z").split("\0")[:-1] if n[0] != "H"}
+    return {n: (marcas.get(n), Path(n).read_bytes() if stat.S_ISREG(modo_do(os.stat, n)) else None)
+            for n in [n[3:] for n in nomes] + list(marcas)}
 
 
 def fotografia_do_git(comum):
-    """{caminho: estado} do `config` e de tudo em `hooks/` no diretório comum do git, que o `git status` não mostra: modo e,
-    no arquivo, o conteúdo; no link, o destino escrito nele (não sigo link). Pasta ou arquivo ilegível, OSError."""
-    foto, pendentes = {}, [comum / "config", comum / "hooks"]
+    """{caminho: estado} do `config`, dos `config.worktree` e de tudo em `hooks/` no diretório comum do git, que o
+    `git status` não mostra: modo e, no arquivo, o conteúdo; no link, o destino escrito nele (não sigo link, salvo o próprio
+    `hooks`, de onde o git roda os hooks). Pasta ou arquivo ilegível, OSError."""
+    foto, hooks, worktrees = {}, comum / "hooks", comum / "worktrees"
+    try:
+        copias = os.listdir(worktrees)
+    except FileNotFoundError:  # só a pasta ausente vale vazia
+        copias = []
+    pendentes = [comum / "config", comum / "config.worktree", *(worktrees / c / "config.worktree" for c in copias), hooks]
+    if hooks.is_symlink():
+        pendentes.append(Path(os.path.realpath(hooks)))
     while pendentes:
         caminho = pendentes.pop()
-        if not os.path.lexists(caminho):
+        modo = modo_do(os.lstat, caminho)
+        if not modo:
             continue
-        modo = caminho.lstat().st_mode
         conteudo = None
         if stat.S_ISLNK(modo):
             conteudo = os.readlink(caminho)
@@ -1642,11 +1885,22 @@ def fotografia_do_git(comum):
 
 
 def derivados():
-    """A lista fechada: o derivado de cada gerador do gerador único da cópia deste script; ausente, OSError."""
+    """A lista fechada: o derivado de cada gerador do gerador único da cópia deste script; ausente, OSError; que não carrega
+    ou sem `GERADORES` no formato, RuntimeError com a causa."""
     spec = importlib.util.spec_from_file_location("forge_gerar_derivados", COPIA_DO_GERADOR)
     modulo = importlib.util.module_from_spec(spec)
-    spec.loader.exec_module(modulo)
-    return tuple(Path(derivado) for _, _, derivado in modulo.GERADORES)
+    try:
+        spec.loader.exec_module(modulo)
+        return tuple(Path(derivado) for _, _, derivado in modulo.GERADORES)
+    except OSError:
+        raise
+    except (Exception, SystemExit) as erro:  # o código do gerador pode falhar de qualquer jeito, ou sair
+        raise RuntimeError(f"{COPIA_DO_GERADOR} não carrega: {type(erro).__name__}: {erro}; conserte esse arquivo e rode de novo") from erro
+
+
+def visivel(nome):
+    """O nome com quebra de linha, ESC e outro caractere de controle escapados: não forja linha nem cor no terminal."""
+    return "".join(c if c.isprintable() else c.encode("unicode_escape").decode() for c in nome)
 
 
 def regerar(base):
@@ -1676,8 +1930,8 @@ def regerar(base):
     mudados = (c for c in antes.keys() | depois.keys() if antes.get(c, LIMPO) != depois.get(c, LIMPO))
     fora = sorted(c for c in mudados if Path(c) not in lista)
     if fora:
-        print(f"forge-testes: regerar escreveu fora da lista fechada ({', '.join(fora)}); desfaça e confira o gerador",
-              file=sys.stderr)
+        print(f"forge-testes: regerar: mudança fora da lista fechada ({', '.join(map(visivel, fora))}); pode ter sido o gerador "
+              "ou outro processo (outra sessão, o editor, o git): confira quem escreveu antes de desfazer", file=sys.stderr)
         return 2
     for nome in vermelhos:
         print(f"forge-testes: gerador vermelho: {nome}", file=sys.stderr)
@@ -1805,7 +2059,7 @@ def main(argv=None):
     p.add_argument("--completa", action="store_true")
     p.add_argument("--afetados", action="store_true",
                    help="plano do pre-push: os testes afetados, nunca a suíte completa (o CI a roda); acima de"
-                        f" {LIMITE_LOCAL} testes, só o essencial, ou o plano sem o COBRE, se só ele passa do limite")
+                        f" {LIMITE_LOCAL} testes, só o essencial, ou o plano sem o COBRE, se só ele passa do limite (idem os leitores da fixture)")
     p.add_argument("-k", dest="filtros", action="append", default=[], metavar="PADRAO",
                    help="só os testes cujo nome contém PADRAO (como `unittest -k`; repita para somar)")
     p.add_argument("--vermelho", nargs="?", const=True, default=None, metavar="BASE")
@@ -1919,26 +2173,27 @@ def main(argv=None):
     if modo == "dirigido" and sem_mapa:  # FORGE-TESTES-SEM-MAPA: avisa e roda só o que os outros caminhos pedidos acham
         print(f"forge-testes: sem teste no mapa: {', '.join(sem_mapa)}; roda só o que os outros caminhos pedidos acham."
               " O CI do PR roda a suíte inteira.", file=sys.stderr)
-    catraca, extra = False, ()
+    catraca, extra, cortados = False, (), []
     if modo == "dirigido":  # E9.1: a catraca e o teste de custo entram antes do "nada a rodar"
         extra, catraca = custo_e_catraca(caminhos)
         detalhe = sorted({*detalhe, *extra})
     if args.afetados and (total := contar_testes(detalhe)) > limite_local(detalhe):  # E9.2: acima do limite, só o essencial
         cobre = cobre_declarado(textos_dos_testes())
-        declaram = any(quem_declara(caminho, cobre) for caminho in caminhos)  # sem eles, o segundo plano repetiria o primeiro
+        # sem quem declare nem fixture, o segundo plano repetiria o primeiro
+        declaram = any(quem_declara(caminho, cobre) for caminho in caminhos) or any(map(FIXTURE.fullmatch, caminhos))
         sem_cobre = {*planejar_afetados(caminhos, cobre={})[0], *extra} if declaram else ()
         # v052 E900.114: o COBRE malformado não tira quem já rodava
         so_o_cobre = declaram and contar_testes(sem_cobre) <= limite_local(sem_cobre)
         plano = corte_local(caminhos, sem_cobre if so_o_cobre else extra)
         cortados, detalhe = sorted(set(detalhe) - set(plano)), plano
-        roda = "o plano sem o COBRE" if so_o_cobre else "só a catraca, o teste de custo e os testes do arquivo mudado"
+        roda = "o plano sem o COBRE e sem os leitores da fixture" if so_o_cobre else "só a catraca, o teste de custo e os testes do arquivo mudado"
         print(f"forge-testes: plano de {total} testes passa do limite local de {LIMITE_LOCAL}: roda {roda}"
               f" ({contar_testes(detalhe)} testes; a regra do mapa até o limite);"
               f" {total - contar_testes(detalhe)} testes ficam para o CI do PR, em {len(cortados)} módulos cortados:"
               f" {', '.join(cortados)}. Quem declara o caminho em COBRE entra depois da regra do mapa, só enquanto cabe no"
               " limite.", file=sys.stderr)
     if modo == "dirigido" and not detalhe and not catraca:
-        print(f"forge-testes: nada a rodar (nenhum teste afetado): nenhum teste rodou; {motivo_sem_teste(caminhos, args.base)}."
+        print(f"forge-testes: nada a rodar (nenhum teste afetado): nenhum teste rodou; {motivo_sem_teste(caminhos, args.base, notas, cortados)}."
               " O CI do PR roda a suíte inteira." if args.afetados
               else "forge-testes: nada a rodar (nenhum teste para os caminhos pedidos)." if pedidos
               else "forge-testes: nada alterado; nada a rodar.")
@@ -1986,4 +2241,5 @@ def main(argv=None):
 
 
 if __name__ == "__main__":
+    sys.stdout.reconfigure(errors="backslashreplace")  # como o stderr: nome fora de UTF-8 não derruba a linha impressa
     sys.exit(main())

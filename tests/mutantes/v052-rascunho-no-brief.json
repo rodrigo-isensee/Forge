@@ -1,0 +1,26 @@
+{
+  "pedido": "v052-rascunho-no-brief",
+  "executor": "unittest",
+  "mutantes": [
+    {
+      "id": "RB-M1",
+      "guarda": "PR-RASCUNHO-NO-PRIMEIRO-COMMIT (E900.1320): o brief de código manda abrir o rascunho no primeiro commit",
+      "arquivo": "bin/forge-check",
+      "de": " · abra o PR em rascunho já no primeiro commit: a prova",
+      "para": " · a prova",
+      "testes": [
+        "tests.test_brief_rascunho_primeiro_commit.RascunhoNoPrimeiroCommit.test_brief_de_codigo_manda_abrir_no_primeiro_commit_uma_vez"
+      ]
+    },
+    {
+      "id": "RB-M2",
+      "guarda": "BRIEF-SEM-PR-PROVA-PENDENTE: sem PR, a prova que o lê é pendente, não descumprida",
+      "arquivo": "bin/forge-check",
+      "de": "relate `pendente até o PR`, não `não cumprido` (BRIEF",
+      "para": "relate `não cumprido` (BRIEF",
+      "testes": [
+        "tests.test_brief_rascunho_primeiro_commit.RascunhoNoPrimeiroCommit.test_sem_pr_a_prova_segue_pendente_e_nao_descumprida"
+      ]
+    }
+  ]
+}

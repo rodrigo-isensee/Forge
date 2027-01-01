@@ -46,7 +46,7 @@
       "id": "M5",
       "guarda": "BRIEF-PASSOS-DE-COMANDO-A-PAPEL-SEM-BASH (v049 E1.3096): o brief ao destino sem Bash tira as provas de comando",
       "arquivo": "bin/forge-check",
-      "de": "    if destino_sem_bash(destino):  # BRIEF-PASSOS",
+      "de": "    if sem_bash:  # BRIEF-PASSOS",
       "para": "    if False:  # BRIEF-PASSOS",
       "testes": [
         "tests.test_brief_gerar_sem_bash.BriefSemBash.test_destino_sem_bash_so_leva_prova_de_arquivo"

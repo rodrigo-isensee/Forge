@@ -1,0 +1,134 @@
+{
+  "pedido": "v052-mescla-botao-do-dono",
+  "executor": "unittest",
+  "mutantes": [
+    {
+      "id": "BD1",
+      "guarda": "o nome resolvido (link, ..) conta",
+      "arquivo": "hooks/conformidade.py",
+      "de": "achou = NOME_DO_BOTAO in (nome, *(a.name for a in alvos)) or",
+      "para": "achou = NOME_DO_BOTAO in (nome,) or",
+      "testes": ["tests.test_mescla_botao_do_dono.BotaoDoDono.test_link_recusa"]
+    },
+    {
+      "id": "BD2",
+      "guarda": "o nome escrito conta, mesmo quando ele é um link para outro arquivo",
+      "arquivo": "hooks/conformidade.py",
+      "de": "achou = NOME_DO_BOTAO in (nome, *(a.name for a in alvos)) or",
+      "para": "achou = NOME_DO_BOTAO in [a.name for a in alvos] or",
+      "testes": ["tests.test_mescla_botao_do_dono.BotaoDoDono.test_link_recusa"]
+    },
+    {
+      "id": "BD3",
+      "guarda": "sem curinga, só o nome exato conta",
+      "arquivo": "hooks/conformidade.py",
+      "de": " or CURINGA.search(nome) and glob_casa(\n            nome, NOME_DO_BOTAO)",
+      "para": " or glob_casa(\n            nome, NOME_DO_BOTAO)",
+      "testes": ["tests.test_mescla_botao_do_dono.ComOBotaoNoDisco.test_apagar_pelo_curinga_e_curinga_de_outros_seguem_livres"]
+    },
+    {
+      "id": "BD4",
+      "guarda": "o curinga que acha o botão no disco recusa",
+      "arquivo": "hooks/conformidade.py",
+      "de": " or CURINGA.search(nome) and glob_casa(\n            nome, NOME_DO_BOTAO)",
+      "para": " or False and glob_casa(\n            nome, NOME_DO_BOTAO)",
+      "testes": ["tests.test_mescla_botao_do_dono.ComOBotaoNoDisco.test_curinga_que_acha_o_botao_recusa"]
+    },
+    {
+      "id": "BD5",
+      "guarda": "o curinga de outros nomes segue livre",
+      "arquivo": "hooks/conformidade.py",
+      "de": " or CURINGA.search(nome) and glob_casa(\n            nome, NOME_DO_BOTAO) and any(",
+      "para": " or CURINGA.search(nome) and any(",
+      "testes": ["tests.test_mescla_botao_do_dono.ComOBotaoNoDisco.test_apagar_pelo_curinga_e_curinga_de_outros_seguem_livres"]
+    },
+    {
+      "id": "BD6",
+      "guarda": "sem o botão no disco, o curinga não o acha",
+      "arquivo": "hooks/conformidade.py",
+      "de": "any(os.path.lexists(a.parent / NOME_DO_BOTAO) for a in alvos)",
+      "para": "True",
+      "testes": ["tests.test_mescla_botao_do_dono.BotaoDoDono.test_ler_apagar_e_o_resto_seguem_livres"]
+    },
+    {
+      "id": "BD7",
+      "guarda": "o achado pelo nome resolvido não se perde na leitura do valor opaco",
+      "arquivo": "hooks/conformidade.py",
+      "de": "if not achou and (\"$\" in caminho or",
+      "para": "if True and (\"$\" in caminho or",
+      "testes": ["tests.test_mescla_botao_do_dono.BotaoDoDono.test_link_recusa"]
+    },
+    {
+      "id": "BD8",
+      "guarda": "a variável e a substituição no caminho contam",
+      "arquivo": "hooks/conformidade.py",
+      "de": "if not achou and (\"$\" in caminho or",
+      "para": "if not achou and (",
+      "testes": ["tests.test_mescla_botao_do_dono.BotaoDoDono.test_valor_que_o_hook_nao_sabe_recusa"]
+    },
+    {
+      "id": "BD9",
+      "guarda": "a crase no caminho conta",
+      "arquivo": "hooks/conformidade.py",
+      "de": "or \"`\" in caminho or \"{\" in caminho):",
+      "para": "or \"{\" in caminho):",
+      "testes": ["tests.test_mescla_botao_do_dono.BotaoDoDono.test_valor_que_o_hook_nao_sabe_recusa"]
+    },
+    {
+      "id": "BD10",
+      "guarda": "as chaves do bash no caminho contam",
+      "arquivo": "hooks/conformidade.py",
+      "de": "or \"`\" in caminho or \"{\" in caminho):",
+      "para": "or \"`\" in caminho):",
+      "testes": ["tests.test_mescla_botao_do_dono.BotaoDoDono.test_valor_que_o_hook_nao_sabe_recusa"]
+    },
+    {
+      "id": "BD11",
+      "guarda": "o nome com variável que não pode ser o do botão segue livre",
+      "arquivo": "hooks/conformidade.py",
+      "de": "achou = glob_casa(padrao, NOME_DO_BOTAO) and (",
+      "para": "achou = True and (",
+      "testes": ["tests.test_mescla_botao_do_dono.BotaoDoDono.test_ler_apagar_e_o_resto_seguem_livres"]
+    },
+    {
+      "id": "BD12",
+      "guarda": "a parte literal do nome basta, sem a linha citar o botão",
+      "arquivo": "hooks/conformidade.py",
+      "de": "re.search(r\"\\w{3}\", padrao) or re.search(",
+      "para": "re.search(",
+      "testes": ["tests.test_mescla_botao_do_dono.BotaoDoDono.test_valor_que_o_hook_nao_sabe_recusa"]
+    },
+    {
+      "id": "BD13",
+      "guarda": "o destino que é só variável recusa quando a linha cita o botão",
+      "arquivo": "hooks/conformidade.py",
+      "de": "re.search(r\"\\w{3}\", padrao) or re.search(BOTAO_NO_TEXTO, re.sub(r\"[\\\"'\\\\]\", \"\", self.linha)))",
+      "para": "re.search(r\"\\w{3}\", padrao))",
+      "testes": ["tests.test_mescla_botao_do_dono.BotaoDoDono.test_valor_que_o_hook_nao_sabe_recusa"]
+    },
+    {
+      "id": "BD14",
+      "guarda": "as aspas no valor da variável não escondem o nome",
+      "arquivo": "hooks/conformidade.py",
+      "de": "re.sub(r\"[\\\"'\\\\]\", \"\", self.linha)))",
+      "para": "self.linha))",
+      "testes": ["tests.test_mescla_botao_do_dono.BotaoDoDono.test_valor_que_o_hook_nao_sabe_recusa"]
+    },
+    {
+      "id": "BD15",
+      "guarda": "o destino que é só variável, sem a linha citar o botão, segue com as outras regras",
+      "arquivo": "hooks/conformidade.py",
+      "de": "re.search(r\"\\w{3}\", padrao) or re.search(BOTAO_NO_TEXTO, re.sub(r\"[\\\"'\\\\]\", \"\", self.linha)))",
+      "para": "True)",
+      "testes": ["tests.test_mescla_botao_do_dono.BotaoDoDono.test_ler_apagar_e_o_resto_seguem_livres"]
+    },
+    {
+      "id": "BD16",
+      "guarda": "o achado recusa",
+      "arquivo": "hooks/conformidade.py",
+      "de": "        if achou:\n            self.barrar(*BOTAO_DO_DONO)",
+      "para": "        if False:\n            self.barrar(*BOTAO_DO_DONO)",
+      "testes": ["tests.test_mescla_botao_do_dono.BotaoDoDono.test_caminho_literal_recusa"]
+    }
+  ]
+}

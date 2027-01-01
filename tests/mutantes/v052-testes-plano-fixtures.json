@@ -1,0 +1,126 @@
+{
+  "pedido": "v052-testes-plano-fixtures",
+  "executor": "unittest",
+  "mutantes": [
+    {
+      "id": "M1",
+      "guarda": "planejar: só o caminho pedido lê quem lê a fixture",
+      "arquivo": "bin/forge-testes",
+      "de": "{} if sem_mapa is None else leitores_das_fixtures",
+      "para": "{} if sem_mapa is not None else leitores_das_fixtures",
+      "testes": ["tests.test_testes_plano_fixtures.PlanoDaFixture.test_os_planos_locais_levam_quem_le_a_pasta_e_so_ele"]
+    },
+    {
+      "id": "M2",
+      "guarda": "planejar: o caminho pedido sem regra leva os leitores da fixture",
+      "arquivo": "bin/forge-testes",
+      "de": " or das_fixtures.get(caminho) or None",
+      "para": " or None",
+      "testes": ["tests.test_testes_plano_fixtures.PlanoDaFixture.test_os_planos_locais_levam_quem_le_a_pasta_e_so_ele"]
+    },
+    {
+      "id": "M3",
+      "guarda": "planejar: a fixture sem leitor segue avisada como sem mapa",
+      "arquivo": "bin/forge-testes",
+      "de": " or das_fixtures.get(caminho) or None",
+      "para": " or das_fixtures.get(caminho)",
+      "testes": ["tests.test_testes_plano_fixtures.PlanoDaFixture.test_sem_leitor_segue_a_regra_de_antes"]
+    },
+    {
+      "id": "M4",
+      "guarda": "planejar_afetados: os leitores da fixture entram",
+      "arquivo": "bin/forge-testes",
+      "de": " | das_fixtures.get(caminho, set())",
+      "para": "",
+      "testes": ["tests.test_testes_plano_fixtures.PlanoDaFixture.test_os_planos_locais_levam_quem_le_a_pasta_e_so_ele"]
+    },
+    {
+      "id": "M5",
+      "guarda": "corte_local: os leitores da fixture entram",
+      "arquivo": "bin/forge-testes",
+      "de": "    regra += sorted(set().union(*leitores_das_fixtures(caminhos, raiz).values()))",
+      "para": "    regra += []",
+      "testes": ["tests.test_testes_plano_fixtures.PlanoDaFixture.test_os_planos_locais_levam_quem_le_a_pasta_e_so_ele"]
+    },
+    {
+      "id": "M6",
+      "guarda": "padrao_do_caminho: a constante vale pelo texto",
+      "arquivo": "bin/forge-testes",
+      "de": "    if isinstance(no, ast.Constant):\n        return no.value if",
+      "para": "    if False:\n        return no.value if",
+      "testes": ["tests.test_testes_plano_fixtures.PlanoDaFixture.test_as_formas_de_montar_o_caminho"]
+    },
+    {
+      "id": "M7",
+      "guarda": "padrao_do_caminho: a constante que não é texto não é caminho",
+      "arquivo": "bin/forge-testes",
+      "de": "return no.value if isinstance(no.value, str) else None",
+      "para": "return no.value if True else None",
+      "testes": ["tests.test_testes_plano_fixtures.PlanoDaFixture.test_quem_nao_le_a_fixture_fica_fora"]
+    },
+    {
+      "id": "M8",
+      "guarda": "padrao_do_caminho: a f-string guarda a parte fixa",
+      "arquivo": "bin/forge-testes",
+      "de": "    if isinstance(no, ast.JoinedStr):",
+      "para": "    if False:",
+      "testes": ["tests.test_testes_plano_fixtures.PlanoDaFixture.test_quem_nao_le_a_fixture_fica_fora"]
+    },
+    {
+      "id": "M9",
+      "guarda": "padrao_do_caminho: na f-string, só a parte variável vira *",
+      "arquivo": "bin/forge-testes",
+      "de": "parte.value if isinstance(parte, ast.Constant) else \"*\"",
+      "para": "parte.value if False else \"*\"",
+      "testes": ["tests.test_testes_plano_fixtures.PlanoDaFixture.test_quem_nao_le_a_fixture_fica_fora"]
+    },
+    {
+      "id": "M10",
+      "guarda": "padrao_do_caminho: a barra é de uma operação binária",
+      "arquivo": "bin/forge-testes",
+      "de": "    if isinstance(no, ast.BinOp) and isinstance(no.op, ast.Div):\n        base, resto",
+      "para": "    if isinstance(no.op, ast.Div):\n        base, resto",
+      "testes": ["tests.test_testes_plano_fixtures.PlanoDaFixture.test_as_formas_de_montar_o_caminho"]
+    },
+    {
+      "id": "M11",
+      "guarda": "padrao_do_caminho: só a barra monta caminho, a soma não",
+      "arquivo": "bin/forge-testes",
+      "de": "    if isinstance(no, ast.BinOp) and isinstance(no.op, ast.Div):\n        base, resto",
+      "para": "    if isinstance(no, ast.BinOp):\n        base, resto",
+      "testes": ["tests.test_testes_plano_fixtures.PlanoDaFixture.test_quem_nao_le_a_fixture_fica_fora"]
+    },
+    {
+      "id": "M12",
+      "guarda": "padrao_do_caminho: o método é de uma chamada",
+      "arquivo": "bin/forge-testes",
+      "de": "    elif isinstance(no, ast.Call) and isinstance(no.func, ast.Attribute):\n        base, resto",
+      "para": "    elif isinstance(no.func, ast.Attribute):\n        base, resto",
+      "testes": ["tests.test_testes_plano_fixtures.PlanoDaFixture.test_as_formas_de_montar_o_caminho"]
+    },
+    {
+      "id": "M13",
+      "guarda": "padrao_do_caminho: a chamada de função não é método",
+      "arquivo": "bin/forge-testes",
+      "de": "    elif isinstance(no, ast.Call) and isinstance(no.func, ast.Attribute):\n        base, resto",
+      "para": "    elif isinstance(no, ast.Call):\n        base, resto",
+      "testes": ["tests.test_testes_plano_fixtures.PlanoDaFixture.test_as_formas_de_montar_o_caminho"]
+    },
+    {
+      "id": "M14",
+      "guarda": "padrao_do_caminho: resolve e absolute não mudam o caminho",
+      "arquivo": "bin/forge-testes",
+      "de": "        if no.func.attr in (\"resolve\", \"absolute\"):",
+      "para": "        if False:",
+      "testes": ["tests.test_testes_plano_fixtures.PlanoDaFixture.test_as_formas_de_montar_o_caminho"]
+    },
+    {
+      "id": "M15",
+      "guarda": "padrao_do_caminho: outro método não monta caminho",
+      "arquivo": "bin/forge-testes",
+      "de": "        if no.func.attr not in (\"glob\", \"rglob\", \"joinpath\"):",
+      "para": "        if False:",
+      "testes": ["tests.test_testes_plano_fixtures.PlanoDaFixture.test_quem_nao_le_a_fixture_fica_fora"]
+    }
+  ]
+}

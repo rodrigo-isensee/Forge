@@ -65,6 +65,14 @@ por troca de nome para o .lixo/ e rmtree pelo fd, só se a pasta movida é a con
 sai 1), e a administração dela depois, pelo fd; travada (git worktree lock) fica com 1; nunca `git worktree remove` nem `prune`.
 COPIA-LIMPAR-PR-MESCLADO: com a branch remota apagada, o commit contido no refs/pull/<n>/head de um PR MERGED da branch (do próprio
 repositório, pelo gh com --state merged) conta como na origem; o resto da conferência fica igual.
+COPIA-CONTEUDO-NO-SERVIDOR (v052 E900.1418, decisão do dono): o commit local (no clone, também o do reflog) conta como na origem se um commit
+só das branches do origin (ls-remote de agora) ou do PR mesclado fez todas as mudanças dele, com o mesmo modo, blob e caminho, antes e
+depois: o parecer levado por cherry-pick, com outro sha, não segura a cópia. Perdem-se com ela a mensagem, o autor e a data do commit
+local e a branch ou tag local (com a mensagem da tag). Vale no limpar, no varrer e no --enviadas; no --entregues, que não busca nada na
+cópia, ele segura. Também seguram: a mudança que se repete no histórico local (o que foi desfeito só aqui, o commit emendado mais de uma
+vez com os mesmos arquivos, a junção só local), a combinação que nenhum commit do servidor tem, a versão intermediária que só a cópia
+tem, o commit vazio, o commit local em clone raso (o histórico cortado esconde a repetição), no clone o reflog que cita commit ausente,
+e o origin que não responde.
 COPIA-LEVE-DISCO (v049 E1.4095): achado esse PR, a cópia é lida de novo depois da última consulta ao gh e à rede, e o escrito nesse
 intervalo segura; o histórico vem dos objetos, não do índice de commits (commit-graph) gravado, e o erro do índice segue segurando.
 FORGE-COPIA-CAMINHO-REAL: o clone fica no caminho pedido (o ~/.forge-contrib pode ser link), conferido pelo caminho real; o limpar
@@ -98,6 +106,12 @@ com a limpeza geral em curso, a cópia fica (sai 2) e basta repetir. A cópia ma
 parada antes da nova conferência, o varrer --apagar a devolve à pasta das cópias, não à pasta de dentro.
 COPIA-LIMPAR-SECO (limpar --seco): a mesma conferência do limpar, sem apagar nem renomear nada; sai 0 e diz que a cópia sairia,
 ou sai 2 com o motivo de ela ficar (o mesmo do limpar).
+COPIA-SECO-NAO-GRAVA (limpar e varrer --seco, v052 E900.980): nem objeto nem ref nova na cópia. O PR mesclado é buscado como na rodada
+real, para dar o mesmo veredito, mas os objetos dele, e os da mescla do `forge-check vazio`, vão a uma pasta temporária fora da cópia,
+apagada no fim, também no SIGTERM, no SIGHUP e no Ctrl-C. O objeto que a cópia já tem não é regravado; o git só renova a hora do arquivo
+dele. Limite: o sinal que mata só a ferramenta não para o git dela, e o que estava no meio de receber um pacote pode recriar a pasta.
+Outro: com a pasta de objetos da cópia sem permissão de escrita, o ensaio diz que ela sairia e a rodada real, que não grava o PR, a segura.
+Com `:` no caminho da pasta temporária (TMPDIR), o --seco recusa (sai 2) sem julgar cópia nenhuma.
 COPIA-VARRER-SECO (varrer --seco): lista cada entrada da pasta das cópias (~/.forge-contrib/wt; num projeto, .forge/wt) com `sairia`
 ou `fica` e o motivo, sem apagar nem renomear nada. Antes de qualquer git que leia a árvore ou o remoto, a entrada fica se: o nome
 começa com `-` ou é protegido (`dono-*`, `base`); ela ou o .git dela é link (nunca seguido) ou não é pasta; a config local tem
@@ -165,9 +179,15 @@ COPIA-UNE-DEPS (--instalar, v049 E1.4190): a instalação própria que deu certo
 com a da cópia irmã mais nova de mesmo lockfile (na pasta das cópias ou um nível abaixo), antes de ir à espera. O principal vem antes
 (v052 E900.583): o bloco dividido só entre irmãs volta a contar inteiro na última que sobra. Não dá confiança (U8):
 não põe a marca .forge-deps nem dispensa o comando de instalação ou o deps --selar. Sem irmã que sirva: um aviso, e só o principal vale.
+COPIA-SIGTERM-LS-REMOTE (v052 E900.1030): parada por SIGTERM, SIGHUP ou Ctrl-C, em qualquer modo, a ferramenta encerra antes o comando que
+ela abriu e o grupo dele, e só eles: pede (SIGTERM) e, em até 3 s, força (SIGKILL). Sai pelo mesmo sinal. Com terminal, o sinal só na
+ferramenta alcança o comando, não o que ele abriu, salvo no post-checkout. O SIGKILL na ferramenta não se trata: aí os processos ficam.
+COPIA-CRIACAO-INTEIRA (v052 E900.1029): o clone ou a worktree parado antes do fim (SIGTERM, SIGHUP ou Ctrl-C), também no --instalar, não
+fica: saem a pasta (a que já existia vazia se esvazia), o registro e a branch desta chamada. O que mudou de dono fica, com aviso.
 COPIA-GC-AUTO: o clone nasce com gc.auto 0 e maintenance.auto false (config local); a limpeza do git roda à parte: `git -C <cópia> gc`.
 Saída: 0 criou (ou apagou); 1 git ou instalação falhou; 2 recusou."""
 import argparse
+import collections
 import contextlib
 import datetime
 import errno
@@ -222,6 +242,13 @@ CHAVES_DA_FILA, NOME_DA_FILA = {"v", "quando", "nome", "head", "dev", "ino", "et
 VIVO = re.compile(r"[0-9a-f]{40}\trefs/heads/\S+")  # COPIA-APAGA-AO-ENVIAR (A5): a linha do ls-remote; outra forma, nada sai
 PROTOCOLOS, SHA40 = "https:ssh", re.compile(r"[0-9a-f]{40}")  # COPIA-APAGA-AO-ENVIAR (A5, A4): o file: só no teste, que o injeta
 TETO_BASE_S = 600  # COPIA-BASE-OBJETOS: o clone e o fetch da base, fora do sandbox; o atalho põe o teto dele por fora
+SINAIS = (signal.SIGTERM, signal.SIGHUP, signal.SIGINT)  # COPIA-SIGTERM-LS-REMOTE: os que param a ferramenta
+PRAZO_PARAR_S, ABERTOS = 3, []  # COPIA-SIGTERM-LS-REMOTE: do pedido de saída à força; como encerrar o comando em curso
+ESPIAR = os.WEXITED | os.WNOHANG | os.WNOWAIT  # se o filho já saiu, sem recolhê-lo
+# O post-checkout como o `git worktree add` o chama: o hook de quem chamou, na cópia nova, com o ambiente do git e sem o GIT_DIR dele.
+POST_CHECKOUT = """h=$(git rev-parse --git-path hooks/post-checkout) || exit 1; case $h in /*) ;; *) h=$(pwd -P)/$h;; esac; [ -x "$h" ] || exit 0
+GIT_PREFIX=$(git rev-parse --show-prefix); GIT_EXEC_PATH=$(git --exec-path); PATH=$GIT_EXEC_PATH:$PATH; export GIT_PREFIX GIT_EXEC_PATH
+unset GIT_DIR GIT_WORK_TREE; cd "$0" && exec "$h" "$@" </dev/null >&2"""
 # O que forja linha ou mexe no terminal, escrito como no repr: controles, separadores de linha e troca de direção do texto (PR1290-A1).
 CONTROLES = {n: repr(chr(n))[1:-1] for n in (*range(32), *range(127, 160), *range(0x2028, 0x202F), *range(0x2066, 0x206A))}
 MARCA = os.sep + os.path.join(".forge", "wt") + os.sep  # as cópias de um projeto: <projeto>/.forge/wt/<item>, na pasta do sandbox dele
@@ -327,8 +354,164 @@ def destino_dentro(destino, branch="", papel=""):
     return real, None
 
 
+class Parada(BaseException):
+    """O sinal que parou a ferramenta: sobe até o `parada`, e no caminho o `inteira` desfaz a criação."""
+
+
+@contextlib.contextmanager
+def sem_sinal():
+    """Adia a parada até o fim do bloco: o que se cria e a nota de que é desta chamada não se separam."""
+    antes = signal.pthread_sigmask(signal.SIG_BLOCK, SINAIS)
+    try:
+        yield
+    finally:
+        signal.pthread_sigmask(signal.SIG_SETMASK, antes)
+
+
+@contextlib.contextmanager
+def encerravel(sessao=None):
+    """COPIA-SIGTERM-LS-REMOTE: as opções do comando que a parada encerra, e só ele, antes de a exceção subir: vivo, recriaria a pasta
+    apagada. Sai o grupo da sessão que ele abre; com terminal, só o filho direto, porque ele fica na sessão da ferramenta para o git
+    pedir a senha (o Ctrl-C já chega a todos). O `sessao=True` é de quem nunca pede senha."""
+    if sessao is None:  # o tty_nr
+        sessao = Path("/proc/self/stat").read_text(errors="replace").rpartition(")")[2].split()[4] == "0"
+    le, escreve = os.pipe()
+
+    def encerrar(espera=False):
+        """Pede (SIGTERM: o git apaga o temporário dele) e força (SIGKILL) quando o filho sai ou no fim do prazo, que é um só."""
+        os.set_blocking(le, espera)
+        fim, dar = time.monotonic() + PRAZO_PARAR_S, os.killpg if sessao else os.kill
+        with contextlib.suppress(OSError, ValueError):  # BlockingIOError e ValueError: nenhum filho abriu, ou já o encerrei
+            pid = int(os.read(le, 20))
+            os.waitid(os.P_PID, pid, ESPIAR)  # o filho já recolhido sobe ChildProcessError: o número pode ser de outro processo
+            dar(pid, signal.SIGTERM)
+            while not os.waitid(os.P_PID, pid, ESPIAR) and time.monotonic() < fim:
+                time.sleep(0.05)
+            dar(pid, signal.SIGKILL)  # sem recolher o filho, o número segue dele, mesmo morto
+    with os.fdopen(le), os.fdopen(escreve, "w") as aviso:
+        ABERTOS.append(encerrar)
+        try:
+            yield {"start_new_session": sessao, "preexec_fn": lambda: os.write(escreve, b"%d" % os.getpid())}
+        except Parada:  # veio no meio da abertura: o número ainda chega
+            aviso.close()
+            encerrar(True)
+            raise
+        finally:
+            ABERTOS.remove(encerrar)
+
+
+def filho(cmd, sessao=None, **mais):
+    """O rc do comando, que a parada encerra."""
+    with encerravel(sessao) as opcoes:
+        return subprocess.run(cmd, **opcoes, **mais).returncode
+
+
+@contextlib.contextmanager
+def parada():
+    """COPIA-SIGTERM-LS-REMOTE: no sinal, encerra o comando aberto, deixa cada `finally` limpar o seu e sai pelo mesmo sinal."""
+    sinais = []
+
+    def parar(sinal, _):
+        signal.pthread_sigmask(signal.SIG_BLOCK, SINAIS)  # o segundo não interrompe o desfazer
+        if not sinais:
+            sinais.append(sinal)
+            for encerrar in ABERTOS:
+                encerrar()
+            raise Parada
+    antes = {s: signal.signal(s, parar) for s in SINAIS if signal.getsignal(s) != signal.SIG_IGN}  # o nohup segue ignorado
+    try:
+        yield
+    except Parada:
+        with contextlib.suppress(OSError):  # o que já foi dito não se perde
+            sys.stdout.flush()
+        signal.signal(sinais[0], signal.SIG_DFL)
+        os.kill(os.getpid(), sinais[0])
+        signal.pthread_sigmask(signal.SIG_UNBLOCK, SINAIS)
+    finally:
+        for s, tratador in antes.items():
+            signal.signal(s, tratador)
+
+
+class Criacao:
+    """COPIA-CRIACAO-INTEIRA: o que esta chamada criou, para desfazer só isso. A pasta vale pelo fd aberto e travado, nunca pelo nome; o
+    registro da worktree e o conteúdo dela, pela saída 0 do git que os criou; a branch, pelo commit e por ninguém a usar."""
+
+    def __init__(self, real):
+        self.real, self.fd, self.trava, self.nova, self.branch, self.registro = real, None, None, False, None, ""
+        self.do_registro, self.de_cima = None, []  # o fd do registro: aberto, o número da pasta não se repete; as pastas de cima, criadas aqui
+
+    def abrir(self):
+        """Cria a pasta, ou abre a vazia que já existia. Devolve 2 se é de outro processo; o que não abre fica para o git dizer: None."""
+        with sem_sinal(), contextlib.suppress(OSError):
+            for pasta in reversed(Path(self.real).parents):
+                with contextlib.suppress(FileExistsError):
+                    os.mkdir(pasta)
+                    self.de_cima.append((pasta, os.open(pasta, SEM_LINK)))
+            with contextlib.suppress(FileExistsError):
+                os.mkdir(self.real)
+                self.nova = True
+            self.trava = os.open(self.real, SEM_LINK)
+            with contextlib.suppress(BlockingIOError):
+                fcntl.flock(self.trava, fcntl.LOCK_EX | fcntl.LOCK_NB)
+                self.fd = None if os.listdir(self.trava) else self.trava  # sem fd, nada ali é desta chamada
+            return None if self.fd is not None else recusa(f"outro processo ocupou {self.real} ou cria uma cópia ali agora")
+
+    def tirar_pasta(self, com_conteudo):
+        if not mesma(self.real, ".", self.fd):
+            raise OSError(f"{self.real} não é mais a pasta que criei, e não apaguei nada dela")
+        for _ in range(20):  # quem ainda morre pode gravar no meio
+            if com_conteudo:
+                shutil.rmtree(".", ignore_errors=True, dir_fd=self.fd)  # só o conteúdo: o `.` o sistema não apaga
+            with contextlib.suppress(OSError):  # com algo dentro, o rmdir recusa
+                if self.nova:
+                    os.rmdir(self.real)
+            if not com_conteudo or not os.listdir(self.fd):
+                return
+            time.sleep(0.05)
+        raise OSError(f"não consegui apagar tudo de {self.real}; apague o que sobrou antes de repetir")
+
+    def desfazer(self, git_falhou=False):
+        """Apaga a pasta, o registro e a branch, nesta ordem: o que falha segura os seguintes. Devolve o que ficou, ou ""."""
+        try:
+            if self.fd is not None:
+                if os.fstat(self.fd).st_nlink:  # sem nome nenhum, o git já a apagou
+                    self.tirar_pasta(self.registro or not (git_falhou or self.branch))  # na worktree, só o registro prova que o conteúdo é desta chamada
+                    if not git_falhou and os.listdir(self.fd):
+                        raise OSError(f"{self.real} tem algo que não provo ser desta chamada, e não apaguei nada dela")
+                if mesma(self.registro, ".", self.do_registro):  # sem registro, ou com o nome já de outra worktree, não
+                    tirar_administracao(self.registro.rpartition("/worktrees/")[0], os.path.basename(self.registro))
+            with contextlib.suppress(OSError):  # com algo dentro, ficam
+                for pasta, fd in reversed(self.de_cima):
+                    if mesma(pasta, ".", fd):  # a que outro refez fica
+                        os.rmdir(pasta)
+            if self.branch:
+                ref, sha = self.branch
+                rc, usos = ler(["git", "worktree", "list", "--porcelain"])
+                if rc or f"branch {ref}" in usos.splitlines() or ler(["git", "update-ref", "-d", ref, sha])[0]:
+                    raise OSError("uma worktree a usa, ela mudou depois que a criei ou o git recusou")
+        except OSError as erro:
+            return f"{erro}{f'; a branch {self.branch[0]} fica' if self.branch else ''}"
+        self.fd = self.branch = None
+        return ""
+
+
+@contextlib.contextmanager
+def inteira(real):
+    """COPIA-CRIACAO-INTEIRA: a criação parada por SIGTERM, SIGHUP ou Ctrl-C se desfaz, e a ferramenta sai pelo mesmo sinal."""
+    criada = Criacao(real)
+    try:
+        yield criada
+    except Parada:
+        with contextlib.suppress(OSError):  # o terminal que fechou não recebe o aviso; o desfazer vem antes dele
+            print(f"forge-copia: parei no meio da criação: {criada.desfazer() or 'apaguei o que ela criou'}", file=sys.stderr)
+        raise
+    finally:
+        if criada.trava is not None:
+            os.close(criada.trava)
+
+
 def git(*args, cwd=None):
-    return subprocess.run(["git", *args], cwd=cwd).returncode
+    return filho(["git", *args], cwd=cwd)
 
 
 def existe(copia, ref):
@@ -411,7 +594,7 @@ def origem_real(origem):
     return url, None
 
 
-def worktree(real, branch, base):
+def worktree(real, branch, base, criada):
     """A worktree nasce como o clone (COPIA-BASE), numa branch criada antes e de forma atômica, sem rastreio: a que já existe
     (até a que outro processo acabou de criar) fica e sai 1. Se o git falha, apaga a branch que criou, só se não andou. Devolve 0 ou 1."""
     ponto, ref = ponto_de_partida(".", branch, base), f"refs/heads/{branch}"
@@ -419,17 +602,25 @@ def worktree(real, branch, base):
         print(f"forge-copia: não criei a worktree de {branch}: {falha_do_ponto(branch, base, ponto, False)}", file=sys.stderr)
         return 1
     sha = ler(["git", "rev-parse", "--verify", "-q", f"{ponto}^{{commit}}"])[1].strip()
-    if ler(["git", "update-ref", "-m", "forge-copia: worktree", ref, sha, ""])[0]:  # valor antigo vazio: falha se ela já existe
+    with sem_sinal():
+        ref_recusada = ler(["git", "update-ref", "-m", "forge-copia: worktree", ref, sha, ""])[0]
+        criada.branch = None if ref_recusada else (ref, sha)
+    if ref_recusada:  # valor antigo vazio: falha se ela já existe
         if existe(".", ref):
             print(f"forge-copia: não criei a worktree de {branch}: a branch já existe (ou o git recusou criá-la)", file=sys.stderr)
         else:  # I-247: sem a branch, a recusa é do git (o .git só leitura do sandbox), não da branch
             print(f"forge-copia: não criei a worktree de {branch}: o git recusou criar a branch {branch} (o .git sem escrita, "
                   "como no sandbox); use forge-copia clone", file=sys.stderr)
         return 1
-    if git("worktree", "add", "--", real, branch) == 0:
+    with sem_sinal():  # sem os arquivos, o git acaba logo: a parada espera, e nunca vê o registro pela metade nem o git a apagá-lo
+        if not criada.abrir() and git("worktree", "add", "--no-checkout", "--", real, branch) == 0:
+            criada.registro = ler(["git", "rev-parse", "--resolve-git-dir", os.path.join(real, ".git")])[1].removesuffix("\n")
+            with contextlib.suppress(OSError):  # sem abrir, o registro não se prova desta chamada, e fica
+                criada.do_registro = os.open(criada.registro, SEM_LINK)
+    if criada.registro and git("--git-dir", criada.registro, "--work-tree", real, "read-tree", "--reset", "-u", "--no-recurse-submodules",
+                               "HEAD", cwd=real) == 0 and filho(["sh", "-c", POST_CHECKOUT, real, "0" * len(sha), sha, "1"], True) == 0:
         return 0
-    if ler(["git", "update-ref", "-d", ref, sha])[0] == 0:
-        print(f"forge-copia: a worktree falhou; apaguei a branch {branch} que criei para ela", file=sys.stderr)
+    print(f"forge-copia: a worktree falhou; {criada.desfazer(True) or f'apaguei a branch {branch} que criei para ela'}", file=sys.stderr)
     return 1
 
 
@@ -550,7 +741,8 @@ def componentes(copia, pasta, lockfile, modelo, cmds):
     arvores = [ler(["git", "-C", copia, "rev-parse", "--verify", "--quiet", f"HEAD:{rel}"]) for rel in rels]
     if any(rc for rc, _ in arvores):
         return None, "dependência local fora do git da cópia"
-    r = subprocess.run(modelo["versao"], cwd=pasta, env=env_sem_credencial(), capture_output=True, text=True)  # sem ele: OSError
+    with encerravel() as opcoes:
+        r = subprocess.run(modelo["versao"], cwd=pasta, env=env_sem_credencial(), capture_output=True, text=True, **opcoes)  # sem ele: OSError
     maior = re.search(r"\d+", r.stdout)
     if r.returncode or not maior:
         return None, f"versão ilegível ({' '.join(modelo['versao'])})"
@@ -788,11 +980,13 @@ def para_espera(pasta, modelo, chave, dados, detecta):
                 os.rename("registro.json.novo", "registro.json", src_dir_fd=fe, dst_dir_fd=fe)
             finally:
                 os.close(fe)
-    except OSError as e:
+    except (OSError, Parada) as e:
         motivo = f"a espera falhou ({e})"
         if criada:
             with contextlib.suppress(OSError):
                 shutil.rmtree(nome, dir_fd=fd)
+        if isinstance(e, Parada):
+            raise
     finally:
         if fd is not None:
             os.close(fd)
@@ -1040,7 +1234,7 @@ def instalar(copia):
         for cmd in cmds:
             print(f"forge-copia: instalando ({nome}, {lockfile} em {os.path.relpath(pasta, os.path.realpath(copia))}): {' '.join(cmd)}", file=sys.stderr)
             try:
-                rc = subprocess.run(cmd, cwd=pasta, env=env_sem_credencial()).returncode
+                rc = filho(cmd, cwd=pasta, env=env_sem_credencial())
             except OSError as e:
                 print(f"forge-copia: comando de instalação indisponível ({cmd[0]}): {e.strerror}", file=sys.stderr)
                 return 1
@@ -1474,16 +1668,17 @@ def selar_esperas(casa, specs, seco):
     return 0
 
 
-def ler(cmd, cwd=None, teto=None):
+def ler(cmd, cwd=None, teto=None, entrada=None):
     """O (rc, saída) do `ler_com_aviso`, sem a saída de erro."""
-    return ler_com_aviso(cmd, cwd, teto)[:2]
+    return ler_com_aviso(cmd, cwd, teto, entrada)[:2]
 
 
-def ler_com_aviso(cmd, cwd=None, teto=None):
+def ler_com_aviso(cmd, cwd=None, teto=None, entrada=None):
     """(rc, saída, saída de erro) de um comando só de leitura; o comando ausente vira rc 127. O byte que não é UTF-8 (nome de arquivo no status -z,
     caminho de cópia) vira substituto, nunca UnicodeDecodeError (COPIA-LIMPAR-NOME-NAO-UTF8). Passou do `teto` (em segundos), rc 124."""
     try:
-        r = subprocess.run(cmd, cwd=cwd, timeout=teto, capture_output=True, text=True, errors="surrogateescape")
+        with encerravel() as opcoes:
+            r = subprocess.run(cmd, cwd=cwd, timeout=teto, input=entrada, capture_output=True, text=True, errors="surrogateescape", **opcoes)
     except subprocess.TimeoutExpired:
         return 124, "", ""
     except OSError:
@@ -1502,7 +1697,7 @@ def ler_nos_dois(g, *cmd):
     return rc, saida + com_indice
 
 
-def fim_do_item(copia, branch, base):
+def fim_do_item(copia, branch, base, desvio=()):
     """None se o item acabou (PR do próprio repositório MERGED ou CLOSED e nenhum OPEN; sem PR, `vazio: sim`); senão o motivo para a cópia ficar."""
     rc, saida = ler(["gh", "pr", "list", "--head", branch, "--state", "all", "--json", "state,isCrossRepository",
                      "--jq", '.[] | "\\(.state) \\(.isCrossRepository)"'], copia)
@@ -1517,8 +1712,18 @@ def fim_do_item(copia, branch, base):
     if estados:
         return None
     check = os.path.join(os.path.dirname(os.path.realpath(__file__)), "forge-check")
-    rc, saida = ler([sys.executable, "-I", check, "vazio", "--ref", branch, "--base", base, "--raiz", copia], copia)
+    rc, saida = ler([*desvio, sys.executable, "-I", check, "vazio", "--ref", branch, "--base", base, "--raiz", copia], copia)
     return None if rc == 0 and saida.startswith("vazio: sim") else "sem PR fechado e sem `vazio: sim` (forge-check vazio)"
+
+
+def trazer(rede, *refs):
+    """Busca no origin só os objetos das `refs` (nem ref, pelo refspec da config, nem a limpeza do git); se falha, quem chama não os acha
+    e a cópia fica."""
+    # o alternates (o do ensaio ou o da base) não roda programa da config; fora do BLINDADO: o clone da base usa as refs do --reference
+    rede = [*rede, "-c", "core.alternateRefsCommand=true"]
+    # o pacote fica inteiro: aberto, o git renova a hora de cada objeto que a cópia já tem, e o ensaio não muda nada nela
+    rede += ["-c", "fetch.unpackLimit=1"]
+    ler([*rede, *COM_INDICE, "fetch", "-q", "--no-tags", "--no-recurse-submodules", "--no-write-fetch-head", "--no-auto-gc", "--refmap=", "origin", *refs])
 
 
 def head_do_pr_mesclado(g, real, branch, rede):
@@ -1537,10 +1742,65 @@ def head_do_pr_mesclado(g, real, branch, rede):
             return None
         ref = f"refs/pull/{campos[0]}/head"
         sha = (ler([*rede, "ls-remote", "origin", ref])[1].split() or [""])[0]
-        ler([*rede, *COM_INDICE, "fetch", "-q", "--no-tags", "--no-recurse-submodules", "--no-write-fetch-head", "origin", ref])  # só traz os objetos; sem eles, o merge-base abaixo falha e a cópia fica
+        trazer(rede, ref)  # sem os objetos, o merge-base abaixo falha e a cópia fica
         if sha and ler_nos_dois(g, "merge-base", "--is-ancestor", "HEAD", sha)[0] == 0:
             return sha
     return None
+
+
+def mudancas(g, commits, caminhos=()):
+    """COPIA-CONTEUDO-NO-SERVIDOR: {commit: {(modos e blobs de antes e de depois, caminho)}} de cada arquivo que o commit mudou, contra cada
+    pai; com `caminhos`, só neles. O commit que não muda nada não entra. Vazio se o git falhou: a lista pela metade não solta nada."""
+    rc, saida = ler([*g, "--literal-pathspecs", "diff-tree", "--stdin", "-r", "-m", "--root", "--raw", "--no-abbrev", "--no-renames",
+                     "--ignore-submodules=none", "-z", "--", *caminhos], entrada="".join(f"{c}\n" for c in commits))
+    achadas, campos, commit = {}, iter([] if rc else saida.split("\0")), ""
+    for campo in campos:  # o commit e, de cada arquivo, ":<modo> <modo> <blob> <blob> <letra>" e o caminho
+        if campo.startswith(":"):
+            achadas.setdefault(commit, set()).add((campo, next(campos)))
+        else:
+            commit = campo
+    return achadas
+
+
+def mesmo_conteudo(g, commits, vivos):
+    """COPIA-CONTEUDO-NO-SERVIDOR: cada um dos `commits` que os `vivos` não alcançam tem todas as suas mudanças (antes e depois de cada arquivo)
+    num commit só do servidor, e nenhuma delas se repete no histórico local. A repetida pode ser algo já enviado e desfeito só aqui: o
+    servidor tem a primeira vez, não a volta. A mensagem não conta. Commit sem arquivo mudado, clone raso e leitura que falhou: False."""
+    rc, saida = ler([*g, "rev-list", "--ignore-missing", *commits, "--not", *vivos])
+    locais = saida.split()
+    if rc:
+        return False
+    if not locais:
+        return True
+    if ler([*g, "rev-parse", "--is-shallow-repository"]) != (0, "false\n"):  # no raso, a primeira vez pode estar além do corte
+        return False
+    delas = mudancas(g, locais)
+    if len(delas) < len(locais):
+        return False
+    caminhos = sorted({caminho for dela in delas.values() for _, caminho in dela})
+    rc, historico = ler([*g, "rev-list", *locais])
+    if rc:
+        return False
+    vezes = collections.Counter(m for feitas in mudancas(g, historico.split(), caminhos).values() for m in feitas)
+    if any(vezes[m] != 1 for dela in delas.values() for m in dela):
+        return False
+    _, servidor = ler([*g, "rev-list", "--ignore-missing", *vivos])  # lido pela metade, só segura mais
+    deles = mudancas(g, servidor.split(), caminhos).values()
+    return all(any(dela <= dele for dele in deles) for dela in delas.values())
+
+
+def no_servidor(g, real, rede, commits, do_pr):
+    """COPIA-CONTEUDO-NO-SERVIDOR: os `commits` se o conteúdo deles já está nas branches do origin (ls-remote de agora) ou no head do PR
+    mesclado (`do_pr`); senão, ou se o origin não respondeu, []. A branch que a cópia não conhece é buscada sem gravar ref."""
+    if config_fora(g, real):
+        return []  # COPIA-LIMPAR-CONFIG: a config posta durante o gh não chega à rede
+    rc, saida = ler([*rede, "ls-remote", "--heads", "origin"], teto=TETO_REDE_S)
+    if rc:
+        return []
+    vivos = saida.split()[0::2]
+    if ler([*g, "rev-list", "--no-walk", *vivos])[0]:  # falta algum; sem ele, a conta abaixo só segura mais
+        trazer(rede, *vivos)
+    return commits if mesmo_conteudo(g, commits, [*vivos, *do_pr]) else []
 
 
 REGISTROS_DO_FORGE = frozenset(f"!! .forge/run/{nome}" for nome in
@@ -1632,18 +1892,22 @@ def fora_da_vista(real, dele):
     return None
 
 
-def sujeira(g, real, worktree, branch, rede=None, pr_mesclado=True, sombra=False, commits=True):
+def sujeira(g, real, worktree, branch, rede=None, pr_mesclado=True, sombra=False, commits=True, desvio=()):
     """Motivo para a cópia ficar (mudança, arquivo ignorado, stash, commit fora da origem, no clone também o que só o reflog guarda,
     worktree ligada, marca no índice) ou None se ela está limpa. O commit que só o head de um PR mesclado da branch tem (branch remota apagada) conta
     como na origem (COPIA-LIMPAR-PR-MESCLADO); sem `pr_mesclado` (o --entregues), nem o gh nem o git com rede rodam. Com `sombra` (o
     git do conferida), o status nunca desce ao submódulo, com ou sem rede (S5). Sem `commits` (só o mudou_no_lixo, na worktree), o commit
     fora da origem não conta.
+    COPIA-CONTEUDO-NO-SERVIDOR: o commit cujo conteúdo já está no servidor (ver `no_servidor`) também conta como na origem, com a mesma
+    releitura depois da rede; sem `pr_mesclado`, não há rede e ele segura.
     COPIA-SUBMODULO-NO-INDICE: a cópia com gitlink no índice fica, porque o status não mostra o trabalho de dentro dele; custo aceito:
     projeto com submódulo não tem cópia limpa apagada sozinha. Com `sombra`, o conferida já fez essa recusa antes.
     COPIA-SOBRA-DE-SUBMODULO: com e sem `sombra`, a pasta `modules` do git da cópia não vazia, link ou ilegível a segura.
     COPIA-LEVE-DISCO (E1.4095): achado o PR mesclado, a config, o status, os commits e o gitlink são lidos de novo: a última leitura vem
     depois de toda consulta ao gh e à rede, e o que foi escrito durante ela segura a cópia.
-    COPIA-GIT-ANINHADO: por fim, o fora_da_vista e, no clone, a pasta `worktrees` do git dele não vazia, link ou que não abre."""
+    COPIA-GIT-ANINHADO: por fim, o fora_da_vista e, no clone, a pasta `worktrees` do git dele não vazia, link ou que não abre.
+    COPIA-SECO-NAO-GRAVA: o `desvio` (do ensaio) só entra na busca do PR e nas contas de commits; o status julgaria por ele o `.git` aninhado."""
+    lido = [*desvio, *g]
     status = ["status", "--porcelain", "-z", "--ignored", "-uall", *(["--ignore-submodules=all"] if sombra or rede else ["--ignore-submodules=dirty"])]  # não entra no submódulo (S2, S5); o rede só vem da sombra
     conferir = [(status, "mudança ou arquivo novo (ou ignorado)")]  # o ignorado some com a pasta
     if worktree:
@@ -1651,10 +1915,10 @@ def sujeira(g, real, worktree, branch, rede=None, pr_mesclado=True, sombra=False
             conferir.append((["rev-list", "HEAD", "--not", "--remotes"], "commit fora da origem"))
     else:
         conferir += [(["stash", "list"], "stash"), (["rev-list", "--all", "--reflog", "--not", "--remotes"], "commit fora da origem")]
-    consultou = False
-    for cmd, motivo in conferir:  # a lista cresce uma vez, depois da consulta do PR
+    consultou, com_rede = False, pr_mesclado
+    for cmd, motivo in conferir:  # a lista cresce depois da consulta do PR e depois da do conteúdo, uma vez cada
         if cmd[0] != "status":
-            rc, saida = ler_nos_dois(g, *cmd)
+            rc, saida = ler_nos_dois(lido, *cmd)
         else:  # -uall lista cada arquivo ignorado, e o gerado (bytecode, registro do Forge) sai da conta (COPIA-LIMPAR-PYCACHE)
             rc, saida, aviso = ler_com_aviso([*g, *COM_INDICE, *cmd])
             if aviso:  # a pasta sem leitura não entra na lista e o rc é 0: só o aviso a conta
@@ -1663,12 +1927,13 @@ def sujeira(g, real, worktree, branch, rede=None, pr_mesclado=True, sombra=False
             saida = "\0".join(e for e in saida.split("\0") if e and not gerado(e))
             saida = "\0".join(e for e in saida.split("\0") if not publicado(g, real, e))
         if not rc and saida.strip() and cmd[0] == "rev-list":
-            pr = head_do_pr_mesclado(g, real, branch, rede or g) if branch and pr_mesclado else None  # o --detach não tem PR: vale a origem
-            if pr:  # depois do --not, o sha do PR também sai da conta
+            pr = head_do_pr_mesclado(lido, real, branch, rede or lido) if branch and pr_mesclado else None  # o --detach não tem PR: vale a origem
+            na_origem = [pr] if pr else no_servidor(lido, real, rede or lido, saida.split(), cmd[cmd.index("--remotes") + 1:]) if com_rede else []
+            if na_origem:  # depois do --not, o sha do PR (ou o do commit de conteúdo já no servidor) também sai da conta
                 if fora := config_fora(g, real):  # antes do status, como na primeira leitura
                     return fora
-                pr_mesclado, consultou = False, True  # uma consulta só: nada de rede depois da releitura
-                conferir += [conferir[0], ([*cmd, pr], motivo)]
+                pr_mesclado, consultou, com_rede = False, True, bool(pr)  # uma consulta de cada: nada de rede depois da última releitura
+                conferir += [conferir[0], ([*cmd, *na_origem], motivo)]
                 continue
         if rc or saida.strip():
             return f"a cópia {real} tem {motivo}; ela fica"
@@ -1718,6 +1983,10 @@ def sujeira(g, real, worktree, branch, rede=None, pr_mesclado=True, sombra=False
     if ligadas:
         return (f"o clone {real} tem registro de worktree ligada em {registros!r} (não vazia, link ou ilegível), que o `git worktree list` "
                 "pode não mostrar; ele fica (confira os commits dessa worktree, tire o registro e repita a limpeza)")
+    if not worktree:  # os objetos da worktree são do principal, que fica; o commit ausente dá rc 0, só com aviso, como no so_no_reflog
+        rc, _, aviso = ler_com_aviso([*g, "rev-list", "--no-walk", "--reflog", "--all"])  # sem o --all, o reflog vazio é erro de uso
+        if rc or aviso:
+            return f"o clone {real} tem reflog que cita commit ausente ou que não se lê inteiro; ele fica (confira com `git reflog --all`)"
     return None
 
 
@@ -1764,9 +2033,31 @@ def config_fora(g, real):
                        "pode ser a do principal), tire o que o motivo aponta, se você não precisa dele, e repita a limpeza")
 
 
-def avaliar(destino, base, env=None, comum=None):
+@contextlib.contextmanager
+def ensaio(g, real):
+    """COPIA-SECO-NAO-GRAVA (I2312-0732): o `desvio` da sujeira: vai antes do git `g` e leva os objetos novos a uma pasta temporária fora
+    da cópia, apagada no fim. Ele lê os da cópia pelo alternates; a busca do PR mesclado e a conta são as da rodada real, e o veredito também.
+    O segundo prefixo é o do `forge-check vazio`, que descarta as GIT_* herdadas: o único `git` do PATH dele põe o desvio em cada chamada.
+    No SIGTERM e no SIGHUP a ferramenta morre pelo mesmo sinal, como sem o ensaio; só apaga a pasta antes."""
+    objetos = os.path.join(real, ler([*g, "rev-parse", "--git-path", "objects"])[1].removesuffix("\n"))
+    pasta = os.path.join(tempfile.gettempdir(), f"forge-copia-seco-{secrets.token_hex(8)}")  # o nome vem antes da pasta: o sinal já a acha
+    try:
+        os.mkdir(pasta, 0o700)
+        os.mkdir(os.path.join(pasta, "info"))
+        Path(pasta, "info", "alternates").write_bytes(os.fsencode(f"{objetos}\n"))
+        desvio = ("/usr/bin/env", f"GIT_OBJECT_DIRECTORY={pasta}")
+        com_git = shlex.join([*desvio, f"PATH={os.environ.get('PATH', os.defpath)}", "git"])
+        Path(pasta, "git").write_text(f'#!/bin/sh\nexec {com_git} "$@"\n')
+        os.chmod(os.path.join(pasta, "git"), 0o700)
+        yield {"desvio": desvio}, ("/usr/bin/env", f"PATH={pasta}")
+    finally:
+        shutil.rmtree(pasta, ignore_errors=True)
+
+
+def avaliar(destino, base, env=None, comum=None, seco=False):
     """A conferência do limpar, sem apagar nada (LIMPEZA-AO-FIM-DO-ITEM): (motivo para a cópia ficar, None) ou (None, a cópia que
-    sairia, como (g, real, worktree, branch, solto)). Com `comum` (o --entregues), todo git na cópia vai pela sombra do conferida."""
+    sairia, como (g, real, worktree, branch, solto)). Com `comum` (o --entregues), todo git na cópia vai pela sombra do conferida.
+    Com `seco`, nem os objetos do PR mesclado são gravados nela (ver `ensaio`)."""
     real, b = str(Path(destino).expanduser().resolve()), raiz()
     if real == b or os.path.commonpath([b, real]) != b:
         return f"a cópia fica fora de {b} ou é a própria pasta", None
@@ -1793,13 +2084,14 @@ def avaliar(destino, base, env=None, comum=None):
     branch = ref.strip().removeprefix("refs/heads/")  # em --detach, o symbolic-ref não imprime nada: branch vazia
     if outro_origin(g):
         return f"a cópia {real} fica: {OUTRO_ORIGIN}", None
-    antes = sujeira(g, real, worktree, branch)
-    if antes:
-        return antes, None
-    if env:  # COPIA-VARRER-ENVIADAS: o ramo vivo do origin no lugar do fim do item
-        motivo = enviada(g, real, worktree, branch, env)[0]
-        return (motivo, None) if motivo else (None, (g, real, worktree, branch, solto))
-    motivo = None if solto else fim_do_item(real, branch, base)  # o clone em --detach não é de item: basta estar limpo e na origem
+    with ensaio(g, real) if seco else contextlib.nullcontext(({}, ())) as (so_no_ensaio, no_vazio):  # daqui em diante há busca na rede
+        antes = sujeira(g, real, worktree, branch, **so_no_ensaio)
+        if antes:
+            return antes, None
+        if env:  # COPIA-VARRER-ENVIADAS: o ramo vivo do origin no lugar do fim do item
+            motivo = enviada([*so_no_ensaio.get("desvio", ()), *g], real, worktree, branch, env)[0]
+            return (motivo, None) if motivo else (None, (g, real, worktree, branch, solto))
+        motivo = None if solto else fim_do_item(real, branch, base, no_vazio)  # o clone em --detach não é de item: basta estar limpo e na origem
     if motivo:
         return f"o item de {branch} não acabou: {motivo}; a cópia fica", None
     return None, (g, real, worktree, branch, solto)
@@ -1904,7 +2196,7 @@ def pelo_lixo(real, marca, branch, admin=".git"):
 def limpar(destino, base, seco=False):
     """Apaga a cópia do item que acabou, só limpa e com tudo na origem (LIMPEZA-AO-FIM-DO-ITEM). Com `seco`, só diz se ela sairia e
     por quê, sem apagar nem renomear nada (COPIA-LIMPAR-SECO). Devolve 0, 1 ou 2."""
-    motivo, copia = avaliar(destino, base)
+    motivo, copia = avaliar(destino, base, seco=seco)
     if motivo:
         return recusa(motivo)
     if seco:
@@ -1938,7 +2230,7 @@ def do_origin(topo):
 def enviada(g, real, worktree, branch, env):
     """COPIA-VARRER-ENVIADAS: (motivo para a cópia ficar, None) ou (None, sha do HEAD), com o critério do limpar_wt.py (E1.2135):
     sem PR aberto e com o HEAD, as refs locais fora de refs/remotes (no clone; na worktree são do principal) e o reflog do HEAD num
-    ramo vivo."""
+    ramo vivo, ou com o conteúdo num deles (COPIA-CONTEUDO-NO-SERVIDOR), sem buscar nada: o que falta aqui segura."""
     vivos, ramos, shas = env
     nome = os.path.basename(real)
     head = ler([*g, "rev-parse", "--verify", "-q", "HEAD"])[1].strip()  # sem HEAD, o rev-list abaixo falha e a cópia fica
@@ -1951,6 +2243,8 @@ def enviada(g, real, worktree, branch, env):
     rc_wt, refs = ler([*g, "for-each-ref", "--format=%(objectname)", "refs/worktree/", "refs/bisect/"])  # A1e: as refs só dela
     rc, revs = rc or rc_wt, revs + refs.split()
     rc_rev, fora = ler_nos_dois(g, "rev-list", "--ignore-missing", *revs, "--not", *vivos)  # o vivo que a cópia não tem não solta nada
+    if mesmo_conteudo(g, fora.split(), vivos):
+        fora = ""
     if rc or rc_rev or fora.strip():
         return "commit fora dos ramos vivos do origin (ls-remote de agora)", None
     return None, head
@@ -1996,14 +2290,15 @@ def ramos_vivos(topo):
     cmd = ["/usr/bin/env", "-i", "PATH=/usr/bin:/bin", f"HOME={os.path.expanduser('~')}", "LANG=C.UTF-8", "GIT_CONFIG_NOSYSTEM=1",
            "GIT_TERMINAL_PROMPT=0", f"GIT_ALLOW_PROTOCOL={PROTOCOLOS}", "GIT_SSH_COMMAND=ssh -o BatchMode=yes", "git", *BLINDADO,
            "-C", topo, "ls-remote", "--heads", "origin"]  # o HOME do dono: a credencial do global
-    p = subprocess.Popen(cmd, stdin=subprocess.DEVNULL, stdout=subprocess.PIPE, stderr=subprocess.DEVNULL, start_new_session=True)
-    try:
-        linhas = p.communicate(timeout=TETO_REDE_S)[0].decode("utf-8", "replace").splitlines()
-    except subprocess.TimeoutExpired:
-        os.killpg(p.pid, signal.SIGKILL)  # o grupo: o neto ssh que segura o pipe morre junto
-        with contextlib.suppress(subprocess.TimeoutExpired):
-            p.communicate(timeout=5)
-        return None
+    with encerravel(True) as opcoes:
+        p = subprocess.Popen(cmd, stdin=subprocess.DEVNULL, stdout=subprocess.PIPE, stderr=subprocess.DEVNULL, **opcoes)
+        try:
+            linhas = p.communicate(timeout=TETO_REDE_S)[0].decode("utf-8", "replace").splitlines()
+        except subprocess.TimeoutExpired:
+            os.killpg(p.pid, signal.SIGKILL)  # o grupo: o neto ssh que segura o pipe morre junto
+            with contextlib.suppress(subprocess.TimeoutExpired):
+                p.communicate(timeout=5)
+            return None
     if p.returncode or not all(VIVO.fullmatch(linha) for linha in linhas):  # a saída vazia sai [] e o varrer recusa
         return None
     return [linha.split("\t")[0] for linha in linhas]
@@ -2164,7 +2459,7 @@ def config_da_copia(g):
     return None, dela
 
 
-def conferir_entrada(caminho, dados, base, env=None, entregues=False):
+def conferir_entrada(caminho, dados, base, env=None, entregues=False, seco=False):
     """COPIA-VARRER-SECO: (motivo para a entrada ficar, None) ou o que o avaliar devolve. Nada roda nela antes das condições 2 e 3."""
     topo, comum, url, travadas, vigentes = dados
     nome = os.path.basename(caminho)
@@ -2195,7 +2490,7 @@ def conferir_entrada(caminho, dados, base, env=None, entregues=False):
             return "worktree travada (git worktree lock)", None
     if not entregues and uso_recente(g, real):  # COPIA-APAGA-AO-ENVIAR: o --entregues troca o uso recente pelo HEAD, o inode e o /proc
         return f"uso recente (menos de {RECENTE_S // 60} min) ou que não consegui ler", None
-    motivo, copia = avaliar(real, base, env, comum if entregues else None)  # COPIA-APAGA-AO-ENVIAR (A1 e A6 da segurança)
+    motivo, copia = avaliar(real, base, env, comum if entregues else None, seco)  # COPIA-APAGA-AO-ENVIAR (A1 e A6 da segurança)
     if copia and (vigentes is None or copia[3] in vigentes):
         return "agente vigente (ou não li o agentes.json)", None
     return motivo, copia
@@ -2621,7 +2916,7 @@ def varrer(base, apagar=False, enviadas=False, entregues=False):
         if pedido and marca_de(caminho) != pedido[1]:
             motivo, copia = "ausente ou outra pasta (o inode não é o da linha da fila)", None
         else:
-            motivo, copia = conferir_entrada(caminho, dados, base, env, entregues)
+            motivo, copia = conferir_entrada(caminho, dados, base, env, entregues, not apagar)
         veredito = "fica" if motivo else "sairia"
         if copia:
             branch, solto = copia[3], copia[4]
@@ -2678,7 +2973,7 @@ def com_teto(cmd, teto):
     for s in nossos:
         signal.signal(s, matar)
     try:
-        with subprocess.Popen(cmd, start_new_session=True) as p:
+        with encerravel(True) as opcoes, subprocess.Popen(cmd, **opcoes) as p:
             grupo.append(p.pid)
             if sinais:
                 matar()
@@ -2990,6 +3285,8 @@ def main(argv=None):
         return selar(a.seco)
     if a.modo == "base":
         return base_de_objetos(a.desligar)
+    if a.seco and os.pathsep in tempfile.gettempdir():  # o PATH do ensaio se partiria nele, e o veredito não seria o da rodada real
+        return recusa("--seco: a pasta temporária tem `:` no caminho, e o ensaio não roda nela; aponte o TMPDIR para uma sem `:` e repita")
     if a.modo == "varrer":
         return varrer(a.base, a.apagar, a.enviadas, a.entregues) if a.seco or a.apagar else recusa("o varrer roda com --seco ou --apagar")
     if a.modo == "limpar":
@@ -3021,8 +3318,14 @@ def main(argv=None):
     falha = ignorar_no_projeto()
     if falha:
         return recusa(falha)
+    with inteira(real) as criada:
+        return criar(a, real, criada)
+
+
+def criar(a, real, criada):
+    """O clone ou a worktree já conferidos pelo main, com o que nasce anotado em `criada`. Devolve o código de saída."""
     if a.modo == "worktree":
-        if worktree(real, a.branch, a.base):
+        if worktree(real, a.branch, a.base, criada):
             return 1
         return instalar(real) if a.instalar else 0
     if not a.origem:
@@ -3035,7 +3338,10 @@ def main(argv=None):
     base, sem = base_conferida(origem, os.path.abspath(topo), *([a.origem] if os.path.isdir(a.origem) else []))
     if sem:
         print(f"forge-copia: aviso: clono sem a base de objetos ({sem}); o histórico vem todo do origin", file=sys.stderr)
+    if criada.abrir():
+        return 2
     if git("clone", *SEM_GC, "--no-checkout", *(["--reference-if-able", base] if base else []), "--", origem, real):
+        criada.desfazer(git_falhou=True)
         return 1
     ponto = ponto_de_partida(real, a.branch, a.base, a.revisao)
     alvo = ["--detach"] if a.d2 else ["--no-track", "-c", a.branch]
@@ -3044,8 +3350,7 @@ def main(argv=None):
     else:
         falha = "" if ponto and not git("switch", *alvo, ponto, cwd=real) else falha_do_ponto(a.branch, a.base, ponto, a.revisao)
     if falha:
-        shutil.rmtree(real, ignore_errors=True)  # COPIA-BASE: sem a branch criada, a cópia não fica (na branch padrão do clone)
-        print(f"forge-copia: não criei {a.branch or 'o clone D2'}: {falha}; apaguei a cópia", file=sys.stderr)
+        print(f"forge-copia: não criei {a.branch or 'o clone D2'}: {falha}; {criada.desfazer() or 'apaguei a cópia'}", file=sys.stderr)
         return 1
     sha = ler(["git", "-C", real, "rev-parse", "HEAD"])[1].strip()  # COPIA-SHA: o commit de fato em que a branch nasceu
     print(f"forge-copia: criei {a.branch or 'o clone D2 destacado'} em {sha} (de {ponto.removeprefix('refs/remotes/')}) em {real}", file=sys.stderr)
@@ -3056,4 +3361,5 @@ def main(argv=None):
 
 if __name__ == "__main__":
     sys.stdout.reconfigure(errors="backslashreplace")  # caminho não UTF-8 sai escapado, nunca cru (COPIA-LIMPAR-NOME-NAO-UTF8)
-    sys.exit(main())
+    with parada():
+        sys.exit(main())
