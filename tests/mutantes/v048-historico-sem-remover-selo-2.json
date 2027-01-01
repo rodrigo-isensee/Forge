@@ -56,8 +56,8 @@
       "id": "HS-M13",
       "guarda": "conteúdo que não é texto não tem linha protegida (falha fechada)",
       "arquivo": "hooks/conformidade.py",
-      "de": "collections.Counter(LINHA_PROTEGIDA.findall(texto)) if isinstance(texto, str) else collections.Counter())",
-      "para": "collections.Counter(LINHA_PROTEGIDA.findall(texto)) if True else collections.Counter())",
+      "de": "Texto que não é str vale vazio (falha fechada).\"\"\"\n    if not isinstance(texto, str):",
+      "para": "Texto que não é str vale vazio (falha fechada).\"\"\"\n    if False:",
       "testes": [
         "tests.test_historico_sem_remover_selo.HistoricoSemRemoverSelo.test_cada_caminho_de_escrita_que_tira_a_linha_recusa"
       ]

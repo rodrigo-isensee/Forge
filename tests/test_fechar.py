@@ -15,6 +15,7 @@ from pathlib import Path
 
 sys.path.insert(0, str(Path(__file__).resolve().parent))  # tests/ no caminho também no modo `tests.<módulo>`
 from ambiente_git import remoto_sem_manutencao, sem_manutencao  # noqa: E402
+from apoio_forge_fechar_rapido import bash_direto, copiar_modelo  # noqa: E402
 
 RAIZ = Path(__file__).resolve().parent.parent
 SCRIPT = RAIZ / "bin" / "forge-fechar"
@@ -125,10 +126,29 @@ case "$1 $2" in
     # merged_apos N: o merge direto deu certo, mas o GitHub só mostra o MERGED na N-ésima leitura do estado
     if [ -f "$ESTADO/merged_apos" ]; then : > "$ESTADO/mergeado"; exit 0; fi
     echo MERGED > "$ESTADO/estado"; exit 0 ;;
+  "api repos/{owner}/{repo}/rules/branches/develop?per_page=100"|"api repos/{owner}/{repo}/rulesets/"*|"api repos/{owner}/{repo}/commits/"*"/check-runs?"*)
+    # RB10 (v052 E900.1446): a proteção lida antes da junção automática; o --jq do script roda de verdade sobre regras.json, ruleset_<id>.json e
+    # apps.json (sem o arquivo, a develop protegida e os três checks do aplicativo 15368). JSON vazio falha, como o 404. As outras leituras seguem abaixo.
+    if [[ "$2" == */rulesets/* || "$*" == *".app.id"* || "$*" == *".ruleset_id"* ]]; then
+      [ "$3" = --jq ] || exit 64
+      tres='["bateria","bateria (python 3.14)","catraca"]'
+      case "$2" in
+        */rules/*) f=regras.json; padrao="$(jq -nc "$tres"' | [{type: "required_status_checks", ruleset_id: 1, parameters: {required_status_checks: map({context: ., integration_id: 15368})}}, {type: "deletion", ruleset_id: 2}]')" ;;
+        */rulesets/*) f="ruleset_${2##*/}.json"; padrao='{"bypass_actors":[]}' ;;
+        *) f=apps.json; padrao="$(jq -nc "$tres"' | {total_count: 3, check_runs: map({name: ., id: 900, status: "completed", conclusion: "success", app: {id: 15368}})}')" ;;
+      esac
+      dado="$(cat "$ESTADO/$f" 2>/dev/null || printf '%s' "$padrao")"
+      [ -n "$dado" ] || { echo "HTTP 404" >&2; exit 1; }
+      jq -r "$4" <<<"$dado"; exit $?
+    fi ;;&
   "api repos/{owner}/{repo}/rules/branches/"*)
-    # E114.5 (A3 da segurança): exigidos_<branch> traz os contextos que o ruleset da branch exige (a saída do --jq); sem ele, a leitura falha (404)
-    cat "$ESTADO/exigidos_${2##*/}" 2>/dev/null || exit 1
+    # E114.5 (A3 da segurança): exigidos_<branch> traz os contextos que o ruleset da branch exige (a saída do --jq); sem ele, a branch não tem regra (`[]`)
+    [[ "$2" == *"?per_page=100" ]] || exit 64
+    f="${2##*/}"; cat "$ESTADO/exigidos_${f%%\?*}" 2>/dev/null
     exit 0 ;;
+  "api repos/{owner}/{repo}/branches/"*"/protection/required_status_checks")
+    # I2312-0264: a branch sem proteção clássica, como o GitHub responde
+    echo '{"message":"Branch not protected","status":"404"}'; echo "gh: Branch not protected (HTTP 404)" >&2; exit 1 ;;
   "api repos/{owner}/{repo}/compare/"*)
     # FECHAR-CI-TOPO: só a forma que o script pede (dois sha40 e o --jq .status); a saída é compare_<base>_<head>, sem ele a leitura falha (404)
     [[ "$2" =~ ^repos/\{owner\}/\{repo\}/compare/([0-9a-f]{40})\.\.\.([0-9a-f]{40})$ ]] || exit 64
@@ -149,11 +169,21 @@ case "$1 $2" in
     cat "$ESTADO/suites" 2>/dev/null || echo 77
     exit 0 ;;
   "api repos/{owner}/{repo}/commits/"*"/statuses?"*)
-    # RB3 (v049 E1.2717): os statuses do head, o mais novo primeiro (statuses.json; o --jq do script roda de verdade); sem o arquivo, dois pareceres em success
+    # RB3 (v049 E1.2717): os statuses de um commit (statuses_<sha>.json, senão statuses.json; o --jq do script roda de verdade); sem os arquivos, os três
+    # pareceres aprovados pela conta `dona`
     [[ "$2" =~ ^repos/\{owner\}/\{repo\}/commits/[0-9a-f]{40}/statuses\?per_page=100$ ]] && [ "$3" = --jq ] || exit 64
     falha_n falha_statuses && { echo "HTTP 502" >&2; exit 1; }
-    if [ -f "$ESTADO/statuses.json" ]; then jq -r "$4" "$ESTADO/statuses.json"; else echo '[{"context":"parecer-review","state":"success"},{"context":"parecer-qa","state":"success"}]' | jq -r "$4"; fi
+    sha_st="${2#*/commits/}"; st="$ESTADO/statuses_${sha_st%%/*}.json"; [ -f "$st" ] || st="$ESTADO/statuses.json"
+    if [ -f "$st" ]; then jq -r "$4" "$st"; else
+      printf '{"state":"success","creator":{"login":"dona"},"created_at":"2026-12-18T10:00:00Z","description":"aprovado · sha256 x"}' \
+        | jq -c '[. + {context: ("parecer-review", "parecer-qa", "parecer-seguranca")}]' | jq -r "$4"
+    fi
     exit $? ;;
+  "api repos/{owner}/{repo}")
+    [ "${*:3}" = "--jq .owner.login" ] || exit 64
+    [ -f "$ESTADO/falha_dona" ] && exit 1
+    cat "$ESTADO/dona" 2>/dev/null || echo dona
+    exit 0 ;;
   "api repos/{owner}/{repo}/commits/"*"/pulls?"*)
     # volta 1 (A1): os PRs do sha como commits/<sha>/pulls os devolve (JSON em pulls.json, o --jq do script roda de verdade); sem o arquivo, nenhum PR (o número do PR servido pelo falso varia por teste; os casos com PRs escrevem pulls.json)
     # volta 2 (A2 do QA de c8f9e0d): como a plataforma, commits/<sha>/pulls NÃO devolve PR fechado sem merge (sonda: PR 1546, fechado, devolve 0);
@@ -253,6 +283,29 @@ def promover_falso(caminho, marca, rc='int(os.environ.get("PROMOVER_RC", "0"))')
     return str(caminho)
 
 
+def montar_repositorio(t):
+    """O repositório de partida em `t.remoto` e `t.proj`: o modelo que `copiar_modelo` monta uma vez e cada teste recebe copiado."""
+    t.git("init", "-q", "--bare", str(t.remoto), cwd=t.tmp)
+    remoto_sem_manutencao(t.remoto)
+    t.git("clone", "-q", str(t.remoto), str(t.proj), cwd=t.tmp)
+    (t.proj / "a").write_text("1\n")
+    (t.proj / ".claude-plugin").mkdir()
+    (t.proj / ".claude-plugin" / "plugin.json").write_text('{\n  "name": "forge"\n}\n')
+    t.git("add", "a", ".claude-plugin/plugin.json")
+    t.git("commit", "-q", "-m", "chore: inicio")
+    t.git("branch", "-M", "develop")
+    t.git("push", "-q", "origin", "develop")
+    t.git("switch", "-q", "-c", "melhoria/x")
+    (t.proj / "b").write_text("2\n")
+    t.git("add", "b")
+    t.git("commit", "-q", "-m", "feat: b")
+    t.git("push", "-q", "origin", "melhoria/x")
+    t.git("switch", "-q", "develop")
+    # FECHAR-DRYRUN-HOMOLOG-VELHA (v048 E14.702): como num clone real, a origin/homolog local existe (o servidor daqui não a tem: a busca
+    # do 1c falha e avisa); quem testa a ausência a apaga (homolog_no_servidor, sem_homolog_local).
+    t.git("update-ref", "refs/remotes/origin/homolog", "develop")
+
+
 class AmbienteFechar:
     """Ambiente dos testes do forge-fechar (repositório temporário, `gh`, `git` e `forge-check` falsos), sem testes: as classes de outros
     arquivos o herdam junto com `unittest.TestCase`, e a mudança aqui vale para todas (contrato explícito, não cópia de métodos)."""
@@ -265,7 +318,7 @@ class AmbienteFechar:
         self.registro = self.tmp / "registro"
         self.registro.write_text("")
         for nome, texto in (("gh", GH_FALSO), ("check", CHECK_FALSO)):
-            (self.tmp / nome).write_text(texto, encoding="utf-8")
+            (self.tmp / nome).write_text(bash_direto(texto), encoding="utf-8")
             (self.tmp / nome).chmod(0o755)
         (self.tmp / "gitconfig").write_text("[user]\n\tname = T\n\temail = t@exemplo.test\n", encoding="utf-8")
         self.env = {k: v for k, v in os.environ.items() if not k.startswith("GIT_") and k != "CLAUDE_PROJECT_DIR"}
@@ -275,7 +328,7 @@ class AmbienteFechar:
                         FORGE_FECHAR_TESTE="1", FORGE_FECHAR_COPIA_LIVRE="1", FORGE_FECHAR_LOG_DIR=str(self.tmp / "logs"), CATRACA_REAL=str(RAIZ / "tests" / "catraca.py"),
                         FORGE_PROMOVER=promover_falso(self.tmp / "promover.py", "promover"))
         (self.tmp / "bin").mkdir()
-        (self.tmp / "bin" / "git").write_text(GIT_FALSO, encoding="utf-8")
+        (self.tmp / "bin" / "git").write_text(bash_direto(GIT_FALSO), encoding="utf-8")
         (self.tmp / "bin" / "git").chmod(0o755)
         # WORKTREE-REMOVE-LIMPAR-E-FECHAR: o `forge-copia limpar` do passo 7 relê o fim do item pelo `gh` do PATH; o falso diz MERGED e
         # anota a chamada (sem rede, R-CUSTO). Quem testa outro estado o troca.
@@ -284,25 +337,7 @@ class AmbienteFechar:
         self.env.update(REAL_GIT_FALSO=shutil.which("git"), FORGE_FECHAR_PAUSA="0", PATH=f"{self.tmp / 'bin'}:{os.environ['PATH']}")
         self.env = sem_manutencao(self.env)
         self.remoto, self.proj = self.tmp / "remoto.git", self.tmp / "proj"
-        self.git("init", "-q", "--bare", str(self.remoto), cwd=self.tmp)
-        remoto_sem_manutencao(self.remoto)
-        self.git("clone", "-q", str(self.remoto), str(self.proj), cwd=self.tmp)
-        (self.proj / "a").write_text("1\n")
-        (self.proj / ".claude-plugin").mkdir()
-        (self.proj / ".claude-plugin" / "plugin.json").write_text('{\n  "name": "forge"\n}\n')
-        self.git("add", "a", ".claude-plugin/plugin.json")
-        self.git("commit", "-q", "-m", "chore: inicio")
-        self.git("branch", "-M", "develop")
-        self.git("push", "-q", "origin", "develop")
-        self.git("switch", "-q", "-c", "melhoria/x")
-        (self.proj / "b").write_text("2\n")
-        self.git("add", "b")
-        self.git("commit", "-q", "-m", "feat: b")
-        self.git("push", "-q", "origin", "melhoria/x")
-        self.git("switch", "-q", "develop")
-        # FECHAR-DRYRUN-HOMOLOG-VELHA (v048 E14.702): como num clone real, a origin/homolog local existe (o servidor daqui não a tem: a busca
-        # do 1c falha e avisa); quem testa a ausência a apaga (homolog_no_servidor, sem_homolog_local).
-        self.git("update-ref", "refs/remotes/origin/homolog", "develop")
+        copiar_modelo("fechar", self, montar_repositorio)
         (self.estado / "checks").write_text("bateria\tpass\t1m\turl\nbateria (python 3.14)\tpass\t1m\turl\ncatraca\tpass\t5s\turl\n")
 
     def tearDown(self):
@@ -1279,6 +1314,18 @@ class Fechar(AmbienteFechar, unittest.TestCase):
                 self.assertNotEqual(r.returncode, 0)
                 self.assertIn(segredo, r.stderr)
                 self.assertNotIn(segredo, self.log_de(r).read_text())
+
+    def test_l2_mascara_o_token_do_github_solto_de_cada_prefixo(self):
+        """FECHAR-MASCARA-REGRA-GH-SEM-TESTE: sem `token=` antes, só a regra dos prefixos do GitHub o mascara."""
+        prefixos = [f"gh{letra}" + "_" for letra in "pousr"] + ["github" + "_pat_"]  # em partes: não parece segredo de verdade
+        valor = "Solto" + "_Valor7"  # maiúscula, `_` e dígito: a máscara que cobre só parte do valor deixa sobra no log
+        (self.estado / "checks").write_text("bateria\tfail\t1m\t" + " ".join(p + valor for p in prefixos) + "\n")
+        r = self.fechar("p1", "--ref", "melhoria/x")
+        self.assertNotEqual(r.returncode, 0)
+        log = self.log_de(r).read_text()
+        self.assertIn(" ".join(p + valor for p in prefixos), r.stderr)
+        self.assertNotIn(valor, log)
+        self.assertIn(" ".join(f"{p}***" for p in prefixos) + "\n", log)
 
     def test_l3_a_mascara_nao_troca_prosa_com_a_palavra_token(self):
         for linha in ("token inválido", "o token expirou", "o token foi lido"):

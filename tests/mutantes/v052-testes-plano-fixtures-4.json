@@ -1,0 +1,102 @@
+{
+  "pedido": "v052-testes-plano-fixtures",
+  "executor": "unittest",
+  "mutantes": [
+    {
+      "id": "M57",
+      "guarda": "padrao_do_caminho: a parte fixa não vira *",
+      "arquivo": "bin/forge-testes",
+      "de": "padrao_do_caminho(parte, nomes) or \"*\"",
+      "para": "False or \"*\"",
+      "testes": ["tests.test_testes_plano_fixtures.PlanoDaFixture.test_os_planos_locais_levam_quem_le_a_pasta_e_so_ele"]
+    },
+    {
+      "id": "M46",
+      "guarda": "leitores_das_fixtures: só o arquivo de exemplo de uma subpasta de tests/",
+      "arquivo": "bin/forge-testes",
+      "de": "if FIXTURE.fullmatch(c) and c not in LEITORES_FORA_DO_MAPA]",
+      "para": "if c not in LEITORES_FORA_DO_MAPA]",
+      "testes": ["tests.test_testes_plano_fixtures.PlanoDaFixture.test_o_que_tem_regra_propria_nao_passa_pela_leitura"]
+    },
+    {
+      "id": "M47",
+      "guarda": "leitores_das_fixtures: a que tem lista própria fica com ela",
+      "arquivo": "bin/forge-testes",
+      "de": "if FIXTURE.fullmatch(c) and c not in LEITORES_FORA_DO_MAPA]",
+      "para": "if FIXTURE.fullmatch(c)]",
+      "testes": ["tests.test_testes_plano_fixtures.PlanoDaFixture.test_o_que_tem_regra_propria_nao_passa_pela_leitura"]
+    },
+    {
+      "id": "M48",
+      "guarda": "leitores_das_fixtures: sem fixture no diff, não lê os testes",
+      "arquivo": "bin/forge-testes",
+      "de": "    if not fixtures:",
+      "para": "    if False:",
+      "testes": ["tests.test_testes_plano_fixtures.PlanoDaFixture.test_o_que_tem_regra_propria_nao_passa_pela_leitura"]
+    },
+    {
+      "id": "M49",
+      "guarda": "leitores_das_fixtures: a pasta com nome de módulo não é lida",
+      "arquivo": "bin/forge-testes",
+      "de": "    arquivos = [p for p in (raiz / \"tests\").glob(\"*.py\") if p.is_file()]",
+      "para": "    arquivos = [p for p in (raiz / \"tests\").glob(\"*.py\") if True]",
+      "testes": ["tests.test_testes_plano_fixtures.PlanoDaFixture.test_pasta_com_nome_de_modulo_nao_derruba_o_plano"]
+    },
+    {
+      "id": "M50",
+      "guarda": "leitores_das_fixtures: o módulo que o ast não lê entra",
+      "arquivo": "bin/forge-testes",
+      "de": "if montados is None or fixture in",
+      "para": "if False or fixture in",
+      "testes": ["tests.test_testes_plano_fixtures.PlanoDaFixture.test_modulo_que_o_ast_nao_le_entra"]
+    },
+    {
+      "id": "M51",
+      "guarda": "leitores_das_fixtures: o caminho que não diz a pasta não casa",
+      "arquivo": "bin/forge-testes",
+      "de": "            c.split(\"/\")[:2] == pasta and (",
+      "para": "            (",
+      "testes": ["tests.test_testes_plano_fixtures.PlanoDaFixture.test_quem_nao_le_a_fixture_fica_fora"]
+    },
+    {
+      "id": "M52",
+      "guarda": "leitores_das_fixtures: o glob casa com a fixture",
+      "arquivo": "bin/forge-testes",
+      "de": "(fnmatch.fnmatchcase(fixture, c) or fixture.startswith(c + \"/\"))",
+      "para": "fixture.startswith(c + \"/\")",
+      "testes": ["tests.test_testes_plano_fixtures.PlanoDaFixture.test_as_formas_de_montar_o_caminho"]
+    },
+    {
+      "id": "M53",
+      "guarda": "leitores_das_fixtures: a pasta acima da fixture conta",
+      "arquivo": "bin/forge-testes",
+      "de": "(fnmatch.fnmatchcase(fixture, c) or fixture.startswith(c + \"/\"))",
+      "para": "fnmatch.fnmatchcase(fixture, c)",
+      "testes": ["tests.test_testes_plano_fixtures.PlanoDaFixture.test_as_formas_de_montar_o_caminho"]
+    },
+    {
+      "id": "M54",
+      "guarda": "leitores_das_fixtures: o apoio que importa outro apoio também leva",
+      "arquivo": "bin/forge-testes",
+      "de": "        while apoios:",
+      "para": "        while False:",
+      "testes": ["tests.test_testes_plano_fixtures.PlanoDaFixture.test_apoio_que_le_leva_quem_o_importa_e_para_no_modulo_de_teste"]
+    },
+    {
+      "id": "M55",
+      "guarda": "leitores_das_fixtures: só quem importa o apoio entra",
+      "arquivo": "bin/forge-testes",
+      "de": " for m, texto in textos.items() if apoio_lido in importados(texto)}",
+      "para": " for m, texto in textos.items() if True}",
+      "testes": ["tests.test_testes_plano_fixtures.PlanoDaFixture.test_apoio_que_le_leva_quem_o_importa_e_para_no_modulo_de_teste"]
+    },
+    {
+      "id": "M56",
+      "guarda": "leitores_das_fixtures: o fecho para no módulo de teste",
+      "arquivo": "bin/forge-testes",
+      "de": "            apoios |= novos - set(testes)",
+      "para": "            apoios |= novos",
+      "testes": ["tests.test_testes_plano_fixtures.PlanoDaFixture.test_apoio_que_le_leva_quem_o_importa_e_para_no_modulo_de_teste"]
+    }
+  ]
+}

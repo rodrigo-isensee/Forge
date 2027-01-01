@@ -15,6 +15,7 @@ from pathlib import Path
 
 sys.path.insert(0, str(Path(__file__).resolve().parent))
 from apoio_jarvis import texto_do_jarvis  # noqa: E402
+from apoio_forge_check_rapido import comando_do_forge_check  # noqa: E402
 from test_forge import RAIZ, ambiente_limpo, git  # noqa: E402
 from guarda_git import setUpModule, tearDownModule  # noqa: E402,F401
 from ambiente_git import remoto_sem_manutencao  # noqa: E402
@@ -101,7 +102,7 @@ class Repositorio(unittest.TestCase):
                                encoding="utf-8")
 
     def check(self, *args, raiz=None):
-        r = subprocess.run([sys.executable, FORGE_CHECK, "--raiz", str(raiz or self.repo), *map(str, args)],
+        r = subprocess.run([*comando_do_forge_check(FORGE_CHECK), "--raiz", str(raiz or self.repo), *map(str, args)],
                            env=dict(ambiente_limpo(), HOME=str(self.home)), capture_output=True, text=True)
         return r.returncode, "".join(l for l in r.stdout.splitlines(keepends=True) if self.mostra_origem or not l.startswith("origem: "))  # informativa: o pedido mora fora do repositório
 

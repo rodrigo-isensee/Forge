@@ -1,0 +1,27 @@
+{
+  "pedido": "v052-catraca-le-a-lista",
+  "executor": "unittest",
+  "mutantes": [
+    {"id": "M57", "guarda": "a leitura de antes tira os comentários fechados", "arquivo": "tests/catraca.py",
+     "de": "re.sub(r\"<!--.*?-->\", \"\", corpo[:k], flags=re.S) + corpo[k:]", "para": "corpo",
+     "testes": ["tests.test_catraca_corpo_do_pr.Declaracao.test_o_que_a_leitura_de_antes_barra_segue_barrado"]},
+    {"id": "M58", "guarda": "a leitura de antes segue até o fim do corpo", "arquivo": "tests/catraca.py",
+     "de": "flags=re.S) + corpo[k:])", "para": "flags=re.S))",
+     "testes": ["tests.test_catraca_corpo_do_pr.Declaracao.test_o_que_a_leitura_de_antes_barra_segue_barrado"]},
+    {"id": "M59", "guarda": "a leitura de antes vê os dois-pontos largos", "arquivo": "tests/catraca.py",
+     "de": "antes = unicodedata.normalize(\"NFKC\", ", "para": "antes = unicodedata.normalize(\"NFC\", ",
+     "testes": ["tests.test_catraca_corpo_do_pr.Declaracao.test_o_que_a_leitura_de_antes_barra_segue_barrado"]},
+    {"id": "M60", "guarda": "a leitura de antes tira o caractere invisível", "arquivo": "tests/catraca.py",
+     "de": "antes = re.sub(r\"[\\u200b-\\u200d\\u2060\\ufeff]\", \"\", antes)", "para": "antes = str(antes)",
+     "testes": ["tests.test_catraca_corpo_do_pr.Declaracao.test_o_que_a_leitura_de_antes_barra_segue_barrado"]},
+    {"id": "M61", "guarda": "a linha que a leitura de antes barra segue barrada", "arquivo": "tests/catraca.py",
+     "de": "for t in (antes, texto))", "para": "for t in (texto,))",
+     "testes": ["tests.test_catraca_corpo_do_pr.Declaracao.test_o_que_a_leitura_de_antes_barra_segue_barrado"]},
+    {"id": "M62", "guarda": "a linha que só a leitura da página reconhece também barra", "arquivo": "tests/catraca.py",
+     "de": "for t in (antes, texto))", "para": "for t in (antes,))",
+     "testes": ["tests.test_catraca_corpo_do_pr.Declaracao.test_o_que_a_leitura_da_pagina_barra_nao_depende_da_sem_marcacao"]},
+    {"id": "M63", "guarda": "a crase antes do qualificador não faz a linha do modelo", "arquivo": "tests/catraca.py",
+     "de": "afrouxamento(?![*_\\s]+real", "para": "afrouxamento(?![*_~`\\s]+real",
+     "testes": ["tests.test_catraca_corpo_do_pr.Declaracao.test_o_que_a_leitura_de_antes_barra_segue_barrado"]}
+  ]
+}

@@ -15,6 +15,7 @@ sys.path.insert(0, str(Path(__file__).resolve().parent))
 from gh_falso import com_gh_falso  # noqa: E402  (o gerar --branch consulta o PR; teste sem rede)
 from ambiente_git import remoto_sem_manutencao, sem_manutencao  # noqa: E402
 from apoio_carregar import carregar  # noqa: E402
+from apoio_forge_check_rapido import comando_do_forge_check  # noqa: E402
 from guarda_git import setUpModule, tearDownModule  # noqa: E402,F401
 import test_estado_da_branch as eb  # noqa: E402  (B1: o repositório com origin e a volta)
 from trocar_texto import trocar  # noqa: E402
@@ -99,7 +100,7 @@ class Base(unittest.TestCase):
 
     def rodar(self, *args):
         env = com_gh_falso(dict(os.environ, HOME=str(self.tmp / "home")))
-        r = subprocess.run([sys.executable, str(FORGE_CHECK), "--raiz", str(self.tmp), *map(str, args)],
+        r = subprocess.run([*comando_do_forge_check(FORGE_CHECK), "--raiz", str(self.tmp), *map(str, args)],
                            capture_output=True, text=True, env=env, timeout=60)
         return r.returncode, r.stdout
 
@@ -439,7 +440,7 @@ class TabelaDePareceres(Repo):
     def test_qa_gera_com_aviso_do_review(self):
         self.entrega({"src/app.py": "v2\n"})
         self.git("add", "docs/pedidos/exemplo.md"); self.git("commit", "-q", "-m", "historico")
-        r = subprocess.run([sys.executable, str(FORGE_CHECK), "--raiz", str(self.tmp), "brief", "gerar", "--pedido", "exemplo",
+        r = subprocess.run([*comando_do_forge_check(FORGE_CHECK), "--raiz", str(self.tmp), "brief", "gerar", "--pedido", "exemplo",
                             "--destino", "forge:qa-exemplo", "--etapa", "qa", "--branch", "melhoria/x"],
                            capture_output=True, text=True, env=com_gh_falso(dict(os.environ, HOME=str(self.tmp / "home"))), timeout=60)
         self.assertEqual(r.returncode, 0, r.stdout)
@@ -645,8 +646,9 @@ class QuatroDefeitosDoScript(Repo):
         texto = (FORGE_CHECK.parent.parent / ".githooks" / "pre-push").read_text(encoding="utf-8")
         self.assertIn("docs/reviews/*|docs/security/*|docs/qa/*|docs/devops/*) ;;", texto)
         self.assertIn("*/_*|docs/security/ameacas/*|docs/security/aceites/*) return 1 ;;", texto)
-        self.assertEqual(set(fc.PASTAS_DO_SO_PARECER), {"docs/reviews/", "docs/security/", "docs/qa/", "docs/devops/"})
-        self.assertEqual(set(fc.PASTAS_RECUSADAS_DE_PARECER), {"docs/security/ameacas/", "docs/security/aceites/"})
+        lista = fc.modulo_do_bin("forge_pareceres")  # v052 E900.1551: o forge-check lê a lista de lá
+        self.assertEqual(set(lista.PASTAS_DE_PARECER), {"docs/reviews/", "docs/security/", "docs/qa/", "docs/devops/"})
+        self.assertEqual(set(lista.PASTAS_SEM_PARECER), {"docs/security/ameacas/", "docs/security/aceites/"})
 
     def test_na_etapa_codigo_o_commit_nao_se_confere_e_o_gerar_sem_etapa_escreve_preencher(self):
         """O brief de `codigo` é para quem ainda vai commitar: head só local não reprova. O `gerar` com `--cobre` e sem `--etapa`
@@ -810,7 +812,7 @@ class RecusaDoIdDoPedido(unittest.TestCase):
         return subprocess.run(["git", "-C", str(self.tmp), *args], check=True, capture_output=True, text=True, env=ambiente_do_git()).stdout.strip()
 
     def pr(self, argumento, *extra):
-        r = subprocess.run([sys.executable, str(FORGE_CHECK), "--raiz", str(self.tmp), "pr", argumento, *extra],
+        r = subprocess.run([*comando_do_forge_check(FORGE_CHECK), "--raiz", str(self.tmp), "pr", argumento, *extra],
                            capture_output=True, text=True, env=dict(os.environ, HOME=str(self.tmp)), timeout=60)
         return r.returncode, r.stdout
 
@@ -1043,7 +1045,7 @@ class GerarComCumpridas(Base):
         self.gravar("docs/pedidos/exemplo.md", PEDIDO_CUMPRIDAS)
 
     def rodar(self, *args):  # ambiente limpo e Python isolado
-        r = subprocess.run([sys.executable, "-I", str(FORGE_CHECK), "--raiz", str(self.tmp), *map(str, args)], capture_output=True,
+        r = subprocess.run([*comando_do_forge_check(FORGE_CHECK, isolado=True), "--raiz", str(self.tmp), *map(str, args)], capture_output=True,
                            text=True, timeout=60, env={"PATH": "/usr/bin:/bin", "HOME": str(self.tmp / "home"), "LANG": "C.UTF-8"})
         return r.returncode, r.stdout + r.stderr
 

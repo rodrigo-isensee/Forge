@@ -37,8 +37,8 @@
       "id": "FL-M13",
       "guarda": "a recusa do 1c no --dry-run diz a homolog lida e a busca que falta",
       "arquivo": "bin/forge-fechar",
-      "de": "antes de mesclar outra branch (R-FLUXO)${2:-}\"",
-      "para": "antes de mesclar outra branch (R-FLUXO)\"",
+      "de": "\n$4$2\"",
+      "para": "\n$4\"",
       "testes": [
         "tests.test_fechar.Fechar.test_1c_no_dry_run_que_recusa_para_com_1_e_diz_a_homolog_lida"
       ]

@@ -1,0 +1,86 @@
+{
+  "pedido": "v052-entrega-endereco-da-copia",
+  "executor": "unittest",
+  "mutantes": [
+    {
+      "id": "M17",
+      "guarda": "repositorio_da_url: a forma lida vira (host, dono, repo)",
+      "arquivo": "bin/forge_pareceres.py",
+      "de": "for x in m.groups()) if m else None",
+      "para": "for x in m.groups()) if False else None",
+      "testes": [
+        "tests.test_selo_e_entrega.Entrega.test_forge_por_ssh_segue_passando"
+      ]
+    },
+    {
+      "id": "M18",
+      "guarda": "desvio_do_origin: a variável GIT_* herdada não troca a cópia lida",
+      "arquivo": "bin/forge_pareceres.py",
+      "de": "trazer senha.\"\"\"\n    env = {k: v for k, v in os.environ.items() if not k.startswith(\"GIT_\")}",
+      "para": "trazer senha.\"\"\"\n    env = {k: v for k, v in os.environ.items() if True}",
+      "testes": [
+        "tests.test_selo_e_entrega.Entrega.test_config_que_nao_se_le_recusa_e_copias_sem_origin_sao_iguais"
+      ]
+    },
+    {
+      "id": "M19",
+      "guarda": "desvio_do_origin: no Forge vale o repositório do manifesto, não o da cópia principal",
+      "arquivo": "bin/forge_pareceres.py",
+      "de": "    if forge:\n        url = json",
+      "para": "    if False:\n        url = json",
+      "testes": [
+        "tests.test_selo_e_entrega.Entrega.test_forge_com_origin_de_outro_repositorio_nao_grava"
+      ]
+    },
+    {
+      "id": "M20",
+      "guarda": "desvio_do_origin: o ambiente que leva a outro repositório recusa",
+      "arquivo": "bin/forge_pareceres.py",
+      "de": "elif do_ambiente != certo:",
+      "para": "elif False:",
+      "testes": [
+        "tests.test_selo_e_entrega.Entrega.test_ambiente_que_leva_o_origin_a_outro_repositorio_nao_grava"
+      ]
+    },
+    {
+      "id": "M21",
+      "guarda": "desvio_do_origin: o ambiente que leva ao mesmo repositório passa",
+      "arquivo": "bin/forge_pareceres.py",
+      "de": "elif do_ambiente != certo:",
+      "para": "elif True:",
+      "testes": [
+        "tests.test_selo_e_entrega.Entrega.test_ambiente_que_leva_ao_mesmo_repositorio_segue_passando"
+      ]
+    },
+    {
+      "id": "M22",
+      "guarda": "endereco_com_o_ambiente: as GIT_CONFIG_* de quem chama entram na leitura",
+      "arquivo": "bin/forge_pareceres.py",
+      "de": "env=env | do_git | {\"GIT_CONFIG_GLOBAL\": os.devnull, \"GIT_CONFIG_NOSYSTEM\": \"1\"})\n    return comparavel",
+      "para": "env=env | {\"GIT_CONFIG_GLOBAL\": os.devnull, \"GIT_CONFIG_NOSYSTEM\": \"1\"})\n    return comparavel",
+      "testes": [
+        "tests.test_selo_e_entrega.Entrega.test_ambiente_que_leva_o_origin_a_outro_repositorio_nao_grava"
+      ]
+    },
+    {
+      "id": "M23",
+      "guarda": "endereco_com_o_ambiente: a config do usuário fica de fora",
+      "arquivo": "bin/forge_pareceres.py",
+      "de": "env=env | do_git | {\"GIT_CONFIG_GLOBAL\": os.devnull, \"GIT_CONFIG_NOSYSTEM\": \"1\"})\n    return comparavel",
+      "para": "env=env | do_git | {\"GIT_CONFIG_NOSYSTEM\": \"1\"})\n    return comparavel",
+      "testes": [
+        "tests.test_selo_e_entrega.Entrega.test_ambiente_que_leva_ao_mesmo_repositorio_segue_passando"
+      ]
+    },
+    {
+      "id": "M24",
+      "guarda": "config_do_ambiente: só as GIT_CONFIG_* entram; a GIT_DIR herdada não troca a cópia lida",
+      "arquivo": "bin/forge_pareceres.py",
+      "de": "if k.startswith(\"GIT_CONFIG_\")}",
+      "para": "if True}",
+      "testes": [
+        "tests.test_selo_e_entrega.Entrega.test_config_que_nao_se_le_recusa_e_copias_sem_origin_sao_iguais"
+      ]
+    }
+  ]
+}

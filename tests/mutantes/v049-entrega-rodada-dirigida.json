@@ -10,7 +10,7 @@
       "para": "    if False:",
       "testes": [
         "tests.test_forge_mutante_log_branch.LogPorBranch.test_base_num_commit_da_branch_deixa_o_sobrevivente_fora_e_a_entrega_recusa",
-        "tests.test_forge_mutante_log_branch.LogPorBranch.test_base_que_corta_o_teste_do_equivalente_sai_verde_e_a_entrega_recusa"
+        "tests.test_forge_mutante_log_branch.LogPorBranch.test_base_que_corta_o_teste_vermelho_sai_verde_e_a_entrega_recusa"
       ]
     }
   ]

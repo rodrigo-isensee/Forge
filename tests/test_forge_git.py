@@ -19,8 +19,10 @@ import forge_git  # noqa: E402
 
 sys.path.insert(0, str(RAIZ / "tests"))
 from ambiente_git import remoto_sem_manutencao, sem_manutencao  # noqa: E402
+from apoio_carregar import carregar  # noqa: E402
 
-NEUTRA_REAL = forge_git.PASTA_NEUTRA  # antes do patch de cada teste
+# Carga própria, com o HOME de agora: o `forge_git` do processo pode ter sido importado por outro teste, com HOME temporário.
+NEUTRA_REAL = carregar("forge_git_neutra_real", RAIZ / "bin" / "forge_git.py").PASTA_NEUTRA
 
 AMBIENTE_LIMPO = {"PATH": os.environ.get("PATH", "/usr/bin:/bin"), "LANG": "C", "TMPDIR": tempfile.gettempdir()}
 
@@ -349,6 +351,20 @@ class Legitimos(Base):
     def test_pasta_neutra_fora_do_tmpdir_do_agente(self):
         self.assertEqual(NEUTRA_REAL.parts[-3:], (".forge", "maquina", "neutro"))
         self.assertFalse(str(NEUTRA_REAL).startswith(tempfile.gettempdir()))
+
+
+class OrdemDosModulos(unittest.TestCase):
+    """v052 E900.1332: na suíte em partes, outro teste do mesmo processo pode importar o `forge_git` antes, com HOME temporário."""
+
+    def test_pasta_neutra_nao_depende_de_quem_importou_antes(self):
+        codigo = ("import os, sys, tempfile, unittest\nsys.path[:0] = sys.argv[1:3]\ncasa = os.environ['HOME']\n"
+                  "os.environ['HOME'] = tempfile.gettempdir()\nimport forge_git\nos.environ['HOME'] = casa\n"
+                  "assert str(forge_git.PASTA_NEUTRA).startswith(tempfile.gettempdir())\n"
+                  "unittest.main(None, argv=['x', 'test_forge_git.Legitimos.test_pasta_neutra_fora_do_tmpdir_do_agente'])\n")
+        r = subprocess.run([sys.executable, "-I", "-c", codigo, str(RAIZ / "bin"), str(RAIZ / "tests")], timeout=60,
+                           env={**AMBIENTE_LIMPO, "HOME": str(Path.home())}, capture_output=True, text=True)
+        self.assertEqual(r.returncode, 0, r.stderr)
+        self.assertIn("Ran 1 test", r.stderr)
 
 
 if __name__ == "__main__":

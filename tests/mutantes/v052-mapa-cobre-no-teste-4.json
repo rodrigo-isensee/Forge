@@ -66,8 +66,8 @@
       "id": "M29",
       "guarda": "o aviso diz qual dos dois cortes aconteceu",
       "arquivo": "bin/forge-testes",
-      "de": "roda = \"o plano sem o COBRE\" if so_o_cobre else",
-      "para": "roda = \"o plano sem o COBRE\" if True else",
+      "de": "sem os leitores da fixture\" if so_o_cobre else",
+      "para": "sem os leitores da fixture\" if True else",
       "testes": [
         "tests.test_mapa_calculado.CobreNoCorte.test_o_malformado_de_outro_modulo_nao_tira_quem_ja_rodava"
       ]

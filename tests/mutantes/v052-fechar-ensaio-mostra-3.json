@@ -1,0 +1,126 @@
+{
+  "pedido": "v052-fechar-ensaio-mostra-3",
+  "executor": "unittest",
+  "mutantes": [
+    {
+      "id": "EM-M33",
+      "guarda": "sem KANBAN.md o corpo não é lido e o ensaio diz",
+      "arquivo": "bin/forge-fechar",
+      "de": "  if [ ! -f \"$quadro/KANBAN.md\" ]; then echo \"cartões do corpo",
+      "para": "  if false; then echo \"cartões do corpo",
+      "testes": ["tests.test_fechar_ensaio_mostra.CartaoDoCorpo.test_sem_quadro_o_corpo_nao_e_lido_e_o_ensaio_diz"]
+    },
+    {
+      "id": "EM-M34",
+      "guarda": "a lista de PRs que não se lê para o ensaio",
+      "arquivo": "bin/forge-fechar",
+      "de": "  lista=\"$(ler_prs)\" || die \"parou no passo 3 do --dry-run",
+      "para": "  lista=\"$(ler_prs)\" || true \"parou no passo 3 do --dry-run",
+      "testes": ["tests.test_fechar_ensaio_mostra.CartaoDoCorpo.test_leitura_que_falha_para_o_ensaio"]
+    },
+    {
+      "id": "EM-M35",
+      "guarda": "só o PR aberto conta",
+      "arquivo": "bin/forge-fechar",
+      "de": "'$2 == \"OPEN\" && $3 == b && $5 == \"false\" {print $1; exit}'",
+      "para": "'$3 == b && $5 == \"false\" {print $1; exit}'",
+      "testes": ["tests.test_fechar_ensaio_mostra.CartaoDoCorpo.test_sem_pr_aberto_para_a_develop_o_ensaio_diz"]
+    },
+    {
+      "id": "EM-M36",
+      "guarda": "só o PR para a base do fechamento conta",
+      "arquivo": "bin/forge-fechar",
+      "de": "'$2 == \"OPEN\" && $3 == b && $5 == \"false\" {print $1; exit}'",
+      "para": "'$2 == \"OPEN\" && $5 == \"false\" {print $1; exit}'",
+      "testes": ["tests.test_fechar_ensaio_mostra.CartaoDoCorpo.test_sem_pr_aberto_para_a_develop_o_ensaio_diz"]
+    },
+    {
+      "id": "EM-M37",
+      "guarda": "o PR de fork não conta",
+      "arquivo": "bin/forge-fechar",
+      "de": "'$2 == \"OPEN\" && $3 == b && $5 == \"false\" {print $1; exit}'",
+      "para": "'$2 == \"OPEN\" && $3 == b {print $1; exit}'",
+      "testes": ["tests.test_fechar_ensaio_mostra.CartaoDoCorpo.test_pr_de_fork_nao_conta"]
+    },
+    {
+      "id": "EM-M38",
+      "guarda": "sem PR aberto o ensaio diz e segue",
+      "arquivo": "bin/forge-fechar",
+      "de": "  if [ -z \"$n\" ]; then echo \"cartões do corpo",
+      "para": "  if false; then echo \"cartões do corpo",
+      "testes": ["tests.test_fechar_ensaio_mostra.CartaoDoCorpo.test_sem_pr_aberto_para_a_develop_o_ensaio_diz"]
+    },
+    {
+      "id": "EM-M39",
+      "guarda": "o corpo que não se lê para o ensaio",
+      "arquivo": "bin/forge-fechar",
+      "de": "|| die \"parou no passo 5 do --dry-run",
+      "para": "|| true \"parou no passo 5 do --dry-run",
+      "testes": ["tests.test_fechar_ensaio_mostra.CartaoDoCorpo.test_leitura_que_falha_para_o_ensaio"]
+    },
+    {
+      "id": "EM-M40",
+      "guarda": "o ensaio lê os cartões do corpo antes de anunciar",
+      "arquivo": "bin/forge-fechar",
+      "de": "  ler_corpo_do_ensaio\n",
+      "para": "",
+      "testes": ["tests.test_fechar_ensaio_mostra.CartaoDoCorpo.test_o_ensaio_anuncia_os_cartoes_do_corpo_que_a_rodada_real_move"]
+    },
+    {
+      "id": "EM-M41",
+      "guarda": "o passo 7 do plano cita a faxina geral",
+      "arquivo": "bin/forge-fechar",
+      "de": "; e a faxina geral de ~/.forge-contrib/wt, que apaga também cópias de outras branches (depois do merge, --limpar --dry-run lista quais)",
+      "para": "",
+      "testes": ["tests.test_fechar_ensaio_mostra.CartaoDoCorpo.test_o_ensaio_anuncia_os_cartoes_do_corpo_que_a_rodada_real_move"]
+    },
+    {
+      "id": "EM-M42",
+      "guarda": "a pasta das cópias com algo dentro faz o ensaio julgar",
+      "arquivo": "bin/forge-fechar",
+      "de": "  ha_copia=\"$(find \"${HOME:-}/.forge-contrib/wt/\" -mindepth 1 -maxdepth 1 -print -quit 2>/dev/null || true)\"",
+      "para": "  ha_copia=\"\"",
+      "testes": ["tests.test_fechar_ensaio_mostra.LimparMostra.test_faxina_que_nao_alcanca_outra_branch_diz"]
+    },
+    {
+      "id": "EM-M43",
+      "guarda": "sem a pasta das cópias o ensaio não cai",
+      "arquivo": "bin/forge-fechar",
+      "de": "-maxdepth 1 -print -quit 2>/dev/null || true)\"",
+      "para": "-maxdepth 1 -print -quit 2>/dev/null)\"",
+      "testes": ["tests.test_fechar_ensaio_mostra.LimparMostra.test_sem_copia_nenhuma_nada_e_lido_do_gh"]
+    },
+    {
+      "id": "EM-M44",
+      "guarda": "a worktree fora da pasta das cópias também faz o ensaio julgar",
+      "arquivo": "bin/forge-fechar",
+      "de": ">/dev/null; then ha_copia=sim; fi",
+      "para": ">/dev/null; then :; fi",
+      "testes": ["tests.test_fechar_ensaio_mostra.LimparMostra.test_worktree_com_a_pasta_ja_apagada_fica_como_na_rodada_real"]
+    },
+    {
+      "id": "EM-M45",
+      "guarda": "o ensaio exige a prova do merge, e sem cópia nada se lê do gh",
+      "arquivo": "bin/forge-fechar",
+      "de": "  if [ -n \"$ha_copia\" ]; then prova_do_limpar; fi",
+      "para": "  prova_do_limpar",
+      "testes": ["tests.test_fechar_ensaio_mostra.LimparMostra.test_sem_copia_nenhuma_nada_e_lido_do_gh"]
+    },
+    {
+      "id": "EM-M46",
+      "guarda": "o ensaio roda a decisão da limpeza real",
+      "arquivo": "bin/forge-fechar",
+      "de": "  if [ -n \"$ha_copia\" ]; then limpar_entrega; else",
+      "para": "  if false; then limpar_entrega; else",
+      "testes": ["tests.test_fechar_ensaio_mostra.LimparMostra.test_faxina_que_nao_alcanca_outra_branch_diz"]
+    },
+    {
+      "id": "EM-M47",
+      "guarda": "a rodada real do --limpar segue exigindo a prova do merge",
+      "arquivo": "bin/forge-fechar",
+      "de": "  prova_do_limpar\n  motivo_cartao=",
+      "para": "  merged_heads=\"\"\n  motivo_cartao=",
+      "testes": ["tests.test_fechar_ensaio_mostra.LimparMostra.test_sem_prova_do_merge_o_ensaio_para_como_a_rodada_real"]
+    }
+  ]
+}

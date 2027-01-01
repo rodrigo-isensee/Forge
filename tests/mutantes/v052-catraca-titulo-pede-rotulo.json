@@ -1,0 +1,107 @@
+{
+  "pedido": "v052-catraca-titulo-pede-rotulo",
+  "executor": "unittest",
+  "mutantes": [
+    {
+      "id": "CTR1",
+      "guarda": "sem rótulo vigente do dono não há o que repor: a troca de título não muda nada",
+      "arquivo": "tests/catraca.py",
+      "de": "    rotulo = rotulo_do_dono(eventos, dono)\n    if not rotulo:\n        return False\n",
+      "para": "    rotulo = rotulo_do_dono(eventos, dono)\n    if False:\n        return False\n",
+      "testes": [
+        "tests.test_catraca_titulo_pede_rotulo.TituloPedeRotulo.test_sem_rotulo_a_troca_nao_muda_a_mensagem"
+      ]
+    },
+    {
+      "id": "CTR2",
+      "guarda": "só o evento de troca de título conta",
+      "arquivo": "tests/catraca.py",
+      "de": "any(e.get(\"event\") == \"renamed\" and instante(",
+      "para": "any(instante(",
+      "testes": [
+        "tests.test_catraca_titulo_pede_rotulo.TituloPedeRotulo.test_titulo_igual_segue_valendo"
+      ]
+    },
+    {
+      "id": "CTR3",
+      "guarda": "a troca anterior ao rótulo não o derruba",
+      "arquivo": "tests/catraca.py",
+      "de": "e.get(\"event\") == \"renamed\" and instante(e[\"created_at\"]) >= instante(rotulo[\"created_at\"]) for e in eventos)",
+      "para": "e.get(\"event\") == \"renamed\" for e in eventos)",
+      "testes": [
+        "tests.test_catraca_titulo_pede_rotulo.TituloPedeRotulo.test_titulo_mudado_antes_do_rotulo_segue_valendo"
+      ]
+    },
+    {
+      "id": "CTR4",
+      "guarda": "hora igual não prova a ordem: pede o rótulo de novo",
+      "arquivo": "tests/catraca.py",
+      "de": "e.get(\"event\") == \"renamed\" and instante(e[\"created_at\"]) >= instante(",
+      "para": "e.get(\"event\") == \"renamed\" and instante(e[\"created_at\"]) > instante(",
+      "testes": [
+        "tests.test_catraca_titulo_pede_rotulo.TituloPedeRotulo.test_hora_igual_pede_de_novo"
+      ]
+    },
+    {
+      "id": "CTR5",
+      "guarda": "eventos que não vieram não quebram a conta: a recusa diz por quê",
+      "arquivo": "tests/catraca.py",
+      "de": "    if eventos is None:\n        return False\n",
+      "para": "    if False:\n        return False\n",
+      "testes": [
+        "tests.test_catraca_titulo_pede_rotulo.TituloPedeRotulo.test_eventos_que_nao_vieram_recusam_e_dizem_por_que"
+      ]
+    },
+    {
+      "id": "CTR6",
+      "guarda": "sem a espera, a recusa diz que o título mudou",
+      "arquivo": "tests/catraca.py",
+      "de": "            if renomeado:\n",
+      "para": "            if False:\n",
+      "testes": [
+        "tests.test_catraca_titulo_pede_rotulo.TituloPedeRotulo.test_sem_a_espera_a_recusa_diz_a_causa"
+      ]
+    },
+    {
+      "id": "CTR7",
+      "guarda": "o rótulo anterior à troca de título não libera",
+      "arquivo": "tests/catraca.py",
+      "de": "if not custo and eventos is not None and not renomeado:",
+      "para": "if not custo and eventos is not None:",
+      "testes": [
+        "tests.test_catraca_titulo_pede_rotulo.TituloPedeRotulo.test_titulo_mudado_depois_pede_de_novo",
+        "tests.test_catraca_titulo_pede_rotulo.TituloPedeRotulo.test_pede_de_novo_tambem_quando_valeria_pelo_conteudo"
+      ]
+    },
+    {
+      "id": "CTR8",
+      "guarda": "a espera pela troca de título diz a causa certa",
+      "arquivo": "tests/catraca.py",
+      "de": "if not falhas and renomeado:",
+      "para": "if False:",
+      "testes": [
+        "tests.test_catraca_titulo_pede_rotulo.TituloPedeRotulo.test_titulo_mudado_depois_pede_de_novo"
+      ]
+    },
+    {
+      "id": "CTR9",
+      "guarda": "consulta que não respondeu fica vermelha, não espera",
+      "arquivo": "tests/catraca.py",
+      "de": "if not falhas and renomeado:",
+      "para": "if renomeado:",
+      "testes": [
+        "tests.test_catraca_titulo_pede_rotulo.TituloPedeRotulo.test_pr_que_nao_veio_fica_vermelho_e_nao_espera"
+      ]
+    },
+    {
+      "id": "CTR10",
+      "guarda": "sem troca de título, a espera segue com a mensagem de antes",
+      "arquivo": "tests/catraca.py",
+      "de": "if not falhas and renomeado:",
+      "para": "if not falhas:",
+      "testes": [
+        "tests.test_catraca_titulo_pede_rotulo.TituloPedeRotulo.test_sem_rotulo_a_troca_nao_muda_a_mensagem"
+      ]
+    }
+  ]
+}

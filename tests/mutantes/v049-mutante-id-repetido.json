@@ -46,8 +46,8 @@
       "id": "M5",
       "guarda": "a spec não se acusa a si mesma: só outra spec do pedido com o id conta",
       "arquivo": "bin/forge-mutante",
-      "de": "if n != spec]",
-      "para": "if n]",
+      "de": "if n != spec and (n in juntas",
+      "para": "if n and (n in juntas",
       "testes": [
         "tests.test_forge_mutante.ConferirIdRepetido.test_ataque_6_sem_repeticao_a_saida_fica_igual"
       ]

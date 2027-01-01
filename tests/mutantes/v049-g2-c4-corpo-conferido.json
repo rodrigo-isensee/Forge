@@ -77,8 +77,8 @@
       "id": "C4-M8",
       "guarda": "as pendências do texto do status vão à saída do pr",
       "arquivo": "bin/forge-check",
-      "de": "    return saida + ([f\"{rotulo} ({url})",
-      "para": "    return ([f\"{rotulo} ({url})",
+      "de": "    return recusa_do_contrato(rotulo, texto) + saida + ([f\"{rotulo} ({url})",
+      "para": "    return recusa_do_contrato(rotulo, texto) + ([f\"{rotulo} ({url})",
       "testes": [
         "tests.test_forge_pareceres.PrPeloStatus.test_p1_status_sem_criterio_reprova"
       ]

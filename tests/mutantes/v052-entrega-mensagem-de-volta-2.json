@@ -1,0 +1,156 @@
+{
+  "pedido": "v052-entrega-mensagem-de-volta-2",
+  "executor": "unittest",
+  "mutantes": [
+    {
+      "id": "M17",
+      "guarda": "parecer de volta: com a local atrasada vale a do servidor",
+      "arquivo": "bin/forge_parecer_de_volta.py",
+      "de": "if remoto and fc.e_ancestral(raiz, head, remoto):",
+      "para": "if False:",
+      "testes": [
+        "tests.test_parecer_de_volta.Selo.test_local_atrasada_vale_o_parecer_do_servidor"
+      ]
+    },
+    {
+      "id": "M19",
+      "guarda": "parecer de volta: sem a do servidor, só a local se lê",
+      "arquivo": "bin/forge_parecer_de_volta.py",
+      "de": "if remoto and fc.e_ancestral(raiz, head, remoto):",
+      "para": "if fc.e_ancestral(raiz, head, remoto):",
+      "testes": [
+        "tests.test_parecer_de_volta.Selo.test_t1_o_proprio_e_o_alheio_recusa_nas_tres_etapas"
+      ]
+    },
+    {
+      "id": "M20",
+      "guarda": "parecer de volta: divergentes, o selo segue pela local",
+      "arquivo": "bin/forge_parecer_de_volta.py",
+      "de": "if remoto and fc.e_ancestral(raiz, head, remoto):",
+      "para": "if remoto:",
+      "testes": [
+        "tests.test_parecer_de_volta.Selo.test_divergentes_segue_recusando"
+      ]
+    },
+    {
+      "id": "M21",
+      "guarda": "parecer de volta: o apagado no servidor não encobre o da local",
+      "arquivo": "bin/forge_parecer_de_volta.py",
+      "de": "return (remoto, head)",
+      "para": "return (remoto,)",
+      "testes": [
+        "tests.test_parecer_de_volta.Selo.test_servidor_sem_a_branch_do_parecer_nao_dispensa"
+      ]
+    },
+    {
+      "id": "M22",
+      "guarda": "parecer de volta: a do servidor vem primeiro",
+      "arquivo": "bin/forge_parecer_de_volta.py",
+      "de": "return (remoto, head)",
+      "para": "return (head, remoto)",
+      "testes": [
+        "tests.test_parecer_de_volta.Selo.test_local_atrasada_vale_o_parecer_do_servidor"
+      ]
+    },
+    {
+      "id": "M23",
+      "guarda": "causa da entrega: a causa vem do frontmatter do parecer no head",
+      "arquivo": "bin/forge_parecer_de_volta.py",
+      "de": "fc.frontmatter_do_parecer(raiz, intervalo[1], nome) or {}",
+      "para": "None or {}",
+      "testes": [
+        "tests.test_entrega_mensagem_de_volta.Causa.test_outra_branch"
+      ]
+    },
+    {
+      "id": "M24",
+      "guarda": "causa da entrega: o devops com o tipo do review conserta o tipo",
+      "arquivo": "bin/forge_parecer_de_volta.py",
+      "de": "(tipo, outro_tipo) == (\"revisao-devops\", \"review\")",
+      "para": "False",
+      "testes": [
+        "tests.test_entrega_mensagem_de_volta.Causa.test_devops_com_tipo_review_conserta_o_tipo"
+      ]
+    },
+    {
+      "id": "M25",
+      "guarda": "causa da entrega: a recusa do superado não indica o selo",
+      "arquivo": "bin/forge_parecer_de_volta.py",
+      "de": "elif ultima[0].startswith(FORA_DO_DECLARADO):",
+      "para": "elif True:",
+      "testes": [
+        "tests.test_entrega_mensagem_de_volta.SemCausa.test_parecer_superado_sem_selo"
+      ]
+    },
+    {
+      "id": "M26",
+      "guarda": "causa da entrega: sem causa, sem linha",
+      "arquivo": "bin/forge_parecer_de_volta.py",
+      "de": "{causa}\", False)] if causa else []",
+      "para": "{causa}\", False)] if True else []",
+      "testes": [
+        "tests.test_entrega_mensagem_de_volta.SemCausa.test_veredito_invalido_ou_outro_pedido"
+      ]
+    },
+    {
+      "id": "M27",
+      "guarda": "causa da entrega: a branch longa sai cortada",
+      "arquivo": "bin/forge_parecer_de_volta.py",
+      "de": "if len(nome) > TETO_DO_NOME else",
+      "para": "if len(nome) >= TETO_DO_NOME else",
+      "testes": [
+        "tests.test_entrega_mensagem_de_volta.Causa.test_branch_longa_sai_cortada"
+      ]
+    },
+    {
+      "id": "M28",
+      "guarda": "causa da entrega: o commit desconhecido não é de rodada anterior",
+      "arquivo": "bin/forge_parecer_de_volta.py",
+      "de": "if commit and any(novo != commit and fc.e_ancestral(raiz, commit, novo) for novo in selados):",
+      "para": "if any(novo != commit and fc.e_ancestral(raiz, commit, novo) for novo in selados):",
+      "testes": [
+        "tests.test_entrega_mensagem_de_volta.Causa.test_commit_que_nao_e_de_rodada_anterior"
+      ]
+    },
+    {
+      "id": "M29",
+      "guarda": "causa da entrega: o próprio commit selado não é código mais novo",
+      "arquivo": "bin/forge_parecer_de_volta.py",
+      "de": "if commit and any(novo != commit and fc.e_ancestral(raiz, commit, novo) for novo in selados):",
+      "para": "if commit and any(fc.e_ancestral(raiz, commit, novo) for novo in selados):",
+      "testes": [
+        "tests.test_entrega_mensagem_de_volta.Causa.test_commit_que_nao_e_de_rodada_anterior"
+      ]
+    },
+    {
+      "id": "M30",
+      "guarda": "causa da entrega: só o selado depois do commit é código mais novo",
+      "arquivo": "bin/forge_parecer_de_volta.py",
+      "de": "if commit and any(novo != commit and fc.e_ancestral(raiz, commit, novo) for novo in selados):",
+      "para": "if commit and any(novo != commit for novo in selados):",
+      "testes": [
+        "tests.test_entrega_mensagem_de_volta.Causa.test_commit_que_nao_e_de_rodada_anterior"
+      ]
+    },
+    {
+      "id": "M31",
+      "guarda": "causa da entrega: fora das etapas de código não procura o selo",
+      "arquivo": "bin/forge-check",
+      "de": "(branch, slug, reconhecidos() if de_portao else [])",
+      "para": "(branch, slug, reconhecidos() if True else [])",
+      "testes": [
+        "tests.test_entrega_mensagem_de_volta.SemCausa.test_etapa_que_nao_procura_o_selo"
+      ]
+    },
+    {
+      "id": "M32",
+      "guarda": "causa da entrega: a regra da própria entrega diz se só o selo falta",
+      "arquivo": "bin/forge_parecer_de_volta.py",
+      "de": "fc.parecer_de_portao_da_branch(raiz, *intervalo, nome, tipo, branch, p[0], slug, lambda _: {revisado})",
+      "para": "True",
+      "testes": [
+        "tests.test_entrega_mensagem_de_volta.SemCausa.test_veredito_trocado"
+      ]
+    }
+  ]
+}

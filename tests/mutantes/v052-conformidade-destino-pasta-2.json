@@ -1,0 +1,156 @@
+{
+  "pedido": "v052-conformidade-destino-pasta-2",
+  "executor": "unittest",
+  "mutantes": [
+    {
+      "id": "DP17",
+      "guarda": "a pasta depois do = é o destino",
+      "arquivo": "hooks/conformidade.py",
+      "de": "colada = opcao[1] or opcao[2]",
+      "para": "colada = opcao[1] or None",
+      "testes": [
+        "tests.test_conformidade_destino_pasta.DestinoQueEPasta.test_destinos_e_origens_de_cada_forma"
+      ]
+    },
+    {
+      "id": "DP18",
+      "guarda": "a opção sem pasta colada espera o destino",
+      "arquivo": "hooks/conformidade.py",
+      "de": "if colada else (\"destino\", \"\")]",
+      "para": "if True else (\"destino\", \"\")]",
+      "testes": [
+        "tests.test_conformidade_destino_pasta.DestinoQueEPasta.test_destinos_e_origens_de_cada_forma"
+      ]
+    },
+    {
+      "id": "DP19",
+      "guarda": "a opção que leva valor leva a palavra seguinte",
+      "arquivo": "hooks/conformidade.py",
+      "de": "elif re.fullmatch(leva_valor, a):",
+      "para": "elif False:",
+      "testes": [
+        "tests.test_conformidade_destino_pasta.DestinoQueEPasta.test_destinos_e_origens_de_cada_forma"
+      ]
+    },
+    {
+      "id": "DP20",
+      "guarda": "só a opção longa deixa dúvida",
+      "arquivo": "hooks/conformidade.py",
+      "de": "elif a[:2] == \"--\" and \"=\" not in a and not re",
+      "para": "elif \"=\" not in a and not re",
+      "testes": [
+        "tests.test_conformidade_destino_pasta.DestinoQueEPasta.test_destinos_e_origens_de_cada_forma"
+      ]
+    },
+    {
+      "id": "DP21",
+      "guarda": "a opção com = já traz o valor",
+      "arquivo": "hooks/conformidade.py",
+      "de": "elif a[:2] == \"--\" and \"=\" not in a and not re",
+      "para": "elif a[:2] == \"--\" and not re",
+      "testes": [
+        "tests.test_conformidade_destino_pasta.DestinoQueEPasta.test_destinos_e_origens_de_cada_forma"
+      ]
+    },
+    {
+      "id": "DP22",
+      "guarda": "a opção conhecida sem valor não deixa dúvida",
+      "arquivo": "hooks/conformidade.py",
+      "de": "\"=\" not in a and not re.fullmatch(LONGA_SEM_VALOR, a):",
+      "para": "\"=\" not in a:",
+      "testes": [
+        "tests.test_conformidade_destino_pasta.DestinoQueEPasta.test_destinos_e_origens_de_cada_forma"
+      ]
+    },
+    {
+      "id": "DP23",
+      "guarda": "a opção desconhecida também pode levar valor",
+      "arquivo": "hooks/conformidade.py",
+      "de": "seguem.append((\"valor\", destino))",
+      "para": "pass",
+      "testes": [
+        "tests.test_conformidade_destino_pasta.DestinoQueEPasta.test_destinos_e_origens_de_cada_forma"
+      ]
+    },
+    {
+      "id": "DP24",
+      "guarda": "leituras de última palavra diferente não se juntam",
+      "arquivo": "hooks/conformidade.py",
+      "de": "(vistas.bit_length(), vistas & (vistas - 1) == 0) if",
+      "para": "(0, vistas & (vistas - 1) == 0) if",
+      "testes": [
+        "tests.test_conformidade_destino_pasta.DestinoQueEPasta.test_destinos_e_origens_de_cada_forma"
+      ]
+    },
+    {
+      "id": "DP25",
+      "guarda": "a leitura de uma palavra só não some na de várias",
+      "arquivo": "hooks/conformidade.py",
+      "de": "(vistas.bit_length(), vistas & (vistas - 1) == 0) if",
+      "para": "(vistas.bit_length(), 0) if",
+      "testes": [
+        "tests.test_conformidade_destino_pasta.DestinoQueEPasta.test_destinos_e_origens_de_cada_forma"
+      ]
+    },
+    {
+      "id": "DP26",
+      "guarda": "com o destino na opção, a última palavra não separa leituras",
+      "arquivo": "hooks/conformidade.py",
+      "de": "if destino is None else None\n                leituras",
+      "para": "if True else None\n                leituras",
+      "testes": [
+        "tests.test_conformidade_destino_pasta.DestinoQueEPasta.test_destinos_e_origens_de_cada_forma"
+      ]
+    },
+    {
+      "id": "DP27",
+      "guarda": "a leitura juntada guarda as palavras das duas",
+      "arquivo": "hooks/conformidade.py",
+      "de": "leituras.get(chave, 0) | vistas",
+      "para": "leituras.get(chave, 0) or vistas",
+      "testes": [
+        "tests.test_conformidade_destino_pasta.DestinoQueEPasta.test_destinos_e_origens_de_cada_forma"
+      ]
+    },
+    {
+      "id": "DP28",
+      "guarda": "o destino da opção não é trocado pela última palavra",
+      "arquivo": "hooks/conformidade.py",
+      "de": "if destino is not None:\n            pares",
+      "para": "if False:\n            pares",
+      "testes": [
+        "tests.test_conformidade_destino_pasta.DestinoQueEPasta.test_destinos_e_origens_de_cada_forma"
+      ]
+    },
+    {
+      "id": "DP29",
+      "guarda": "a linha sem palavra não derruba o hook",
+      "arquivo": "hooks/conformidade.py",
+      "de": "elif palavras:\n            pares",
+      "para": "elif True:\n            pares",
+      "testes": [
+        "tests.test_conformidade_destino_pasta.DestinoQueEPasta.test_linha_sem_destino_nao_derruba_o_hook"
+      ]
+    },
+    {
+      "id": "DP30",
+      "guarda": "só o ln grava na pasta corrente",
+      "arquivo": "hooks/conformidade.py",
+      "de": "if prog == \"ln\" and len(palavras) == 1:",
+      "para": "if len(palavras) == 1:",
+      "testes": [
+        "tests.test_conformidade_destino_pasta.DestinoQueEPasta.test_destinos_e_origens_de_cada_forma"
+      ]
+    },
+    {
+      "id": "DP31",
+      "guarda": "o ln de duas palavras tem destino",
+      "arquivo": "hooks/conformidade.py",
+      "de": "if prog == \"ln\" and len(palavras) == 1:",
+      "para": "if prog == \"ln\":",
+      "testes": [
+        "tests.test_conformidade_destino_pasta.DestinoQueEPasta.test_destinos_e_origens_de_cada_forma"
+      ]
+    }
+  ]
+}

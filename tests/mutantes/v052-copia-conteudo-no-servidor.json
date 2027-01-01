@@ -1,0 +1,167 @@
+{
+  "pedido": "v052-copia-conteudo-no-servidor",
+  "executor": "unittest",
+  "mutantes": [
+    {
+      "id": "CN1",
+      "guarda": "a leitura dos commits que falha no meio não solta",
+      "arquivo": "bin/forge-copia",
+      "de": "iter([] if rc else saida",
+      "para": "iter([] if False else saida",
+      "testes": [
+        "tests.test_copia_conteudo_no_servidor.NoServidor.test_leitura_dos_commits_que_falha_segura"
+      ]
+    },
+    {
+      "id": "CN2",
+      "guarda": "o modo do arquivo conta",
+      "arquivo": "bin/forge-copia",
+      "de": ".add((campo, next(campos)))",
+      "para": ".add((campo[15:], next(campos)))",
+      "testes": [
+        "tests.test_copia_conteudo_no_servidor.NoServidor.test_mesmo_blob_noutro_caminho_ou_modo_fica"
+      ]
+    },
+    {
+      "id": "CN3",
+      "guarda": "commit que não muda arquivo nenhum segura, mesmo junto de um levado",
+      "arquivo": "bin/forge-copia",
+      "de": "    if len(delas) < len(locais):",
+      "para": "    if False:",
+      "testes": [
+        "tests.test_copia_conteudo_no_servidor.NoServidor.test_commit_vazio_fica",
+        "tests.test_copia_conteudo_no_servidor.NoServidor.test_commit_vazio_junto_de_um_levado_fica"
+      ]
+    },
+    {
+      "id": "CN4",
+      "guarda": "toda mudança do commit tem de estar num commit só do servidor",
+      "arquivo": "bin/forge-copia",
+      "de": "any(dela <= dele for dele in deles)",
+      "para": "any(dela & dele for dele in deles)",
+      "testes": [
+        "tests.test_copia_conteudo_no_servidor.NoServidor.test_combinacao_so_local_de_duas_branches_do_servidor_fica"
+      ]
+    },
+    {
+      "id": "CN5",
+      "guarda": "a config posta durante o gh não chega à rede",
+      "arquivo": "bin/forge-copia",
+      "de": "    if config_fora(g, real):\n        return []",
+      "para": "    if False:\n        return []",
+      "testes": [
+        "tests.test_forge_copia_varrer.ConfigDaCopia.test_config_posta_antes_da_busca_no_clone"
+      ]
+    },
+    {
+      "id": "CN6",
+      "guarda": "o servidor que falha não solta, mesmo com saída",
+      "arquivo": "bin/forge-copia",
+      "de": "teto=TETO_REDE_S)\n    if rc:\n        return []",
+      "para": "teto=TETO_REDE_S)\n    if False:\n        return []",
+      "testes": [
+        "tests.test_copia_conteudo_no_servidor.NoServidor.test_ls_remote_que_falha_depois_de_responder_fica"
+      ]
+    },
+    {
+      "id": "CN7",
+      "guarda": "a branch que a cópia não conhece é buscada",
+      "arquivo": "bin/forge-copia",
+      "de": "    if ler([*g, \"rev-list\", \"--no-walk\", *vivos])[0]:",
+      "para": "    if False:",
+      "testes": [
+        "tests.test_copia_conteudo_no_servidor.NoServidor.test_parecer_levado_por_cherry_pick_sai_em_todo_modo"
+      ]
+    },
+    {
+      "id": "CN8",
+      "guarda": "o conteúdo decide",
+      "arquivo": "bin/forge-copia",
+      "de": "return commits if mesmo_conteudo(g, commits, [*vivos, *do_pr]) else []",
+      "para": "return commits",
+      "testes": [
+        "tests.test_copia_conteudo_no_servidor.NoServidor.test_conteudo_que_nao_foi_ao_servidor_fica"
+      ]
+    },
+    {
+      "id": "CN9",
+      "guarda": "o head do PR mesclado conta como servidor",
+      "arquivo": "bin/forge-copia",
+      "de": "mesmo_conteudo(g, commits, [*vivos, *do_pr])",
+      "para": "mesmo_conteudo(g, commits, vivos)",
+      "testes": [
+        "tests.test_copia_conteudo_no_servidor.NoServidor.test_commit_emendado_com_o_mesmo_conteudo_do_pr_mesclado_sai"
+      ]
+    },
+    {
+      "id": "CN10",
+      "guarda": "sem rede, o servidor não é consultado",
+      "arquivo": "bin/forge-copia",
+      "de": "+ 1:]) if com_rede else []",
+      "para": "+ 1:]) if True else []",
+      "testes": [
+        "tests.test_copia_conteudo_no_servidor.NoServidor.test_sem_rede_o_conteudo_nao_e_consultado"
+      ]
+    },
+    {
+      "id": "CN11",
+      "guarda": "uma consulta do conteúdo só",
+      "arquivo": "bin/forge-copia",
+      "de": "consultou, com_rede = False, True, bool(pr)",
+      "para": "consultou, com_rede = False, True, True",
+      "testes": [
+        "tests.test_copia_conteudo_no_servidor.NoServidor.test_escrita_durante_a_consulta_ao_servidor_fica"
+      ]
+    },
+    {
+      "id": "CN12",
+      "guarda": "depois do PR, o conteúdo ainda é consultado",
+      "arquivo": "bin/forge-copia",
+      "de": "consultou, com_rede = False, True, bool(pr)",
+      "para": "consultou, com_rede = False, True, False",
+      "testes": [
+        "tests.test_copia_conteudo_no_servidor.NoServidor.test_commit_emendado_com_o_mesmo_conteudo_do_pr_mesclado_sai"
+      ]
+    },
+    {
+      "id": "CN13",
+      "guarda": "o que foi escrito durante a consulta segura",
+      "arquivo": "bin/forge-copia",
+      "de": "conferir += [conferir[0], ([*cmd, *na_origem], motivo)]",
+      "para": "pass",
+      "testes": [
+        "tests.test_copia_conteudo_no_servidor.NoServidor.test_escrita_durante_a_consulta_ao_servidor_fica"
+      ]
+    },
+    {
+      "id": "CN14",
+      "guarda": "no --enviadas, o conteúdo decide",
+      "arquivo": "bin/forge-copia",
+      "de": "    if mesmo_conteudo(g, fora.split(), vivos):",
+      "para": "    if True:",
+      "testes": [
+        "tests.test_forge_copia_varrer.Enviadas.test_ramo_remoto_velho_e_commit_so_no_reflog_ficam"
+      ]
+    },
+    {
+      "id": "CN15",
+      "guarda": "no --enviadas, o conteúdo num ramo vivo solta",
+      "arquivo": "bin/forge-copia",
+      "de": "    if mesmo_conteudo(g, fora.split(), vivos):",
+      "para": "    if False:",
+      "testes": [
+        "tests.test_copia_conteudo_no_servidor.NoServidor.test_parecer_levado_por_cherry_pick_sai_em_todo_modo"
+      ]
+    },
+    {
+      "id": "CN16",
+      "guarda": "no --apagar, a rede roda no principal, não na cópia (operando rede)",
+      "arquivo": "bin/forge-copia",
+      "de": "no_servidor(lido, real, rede or lido,",
+      "para": "no_servidor(lido, real, False or lido,",
+      "testes": [
+        "tests.test_copia_conteudo_no_servidor.NoServidor.test_parecer_levado_por_cherry_pick_sai_em_todo_modo"
+      ]
+    }
+  ]
+}

@@ -64,8 +64,9 @@ class CortePedido(unittest.TestCase):
         self.assertEqual(self.novo.read_text(encoding="utf-8"), dono)
 
     def test_script_que_falha_so_avisa(self):  # ataque 4: pasta de pedidos inexistente (o script sai com 2)
+        self.quadro = self.tmp / "sem-pedidos"  # tem o KANBAN.md, que o V4 conta, e não tem docs/pedidos
         self.fragmentos(2)
-        r = self.fechar("--corte", "--quadro", str(self.tmp / "sem-quadro"))
+        r = self.fechar("--corte", "--quadro", str(self.quadro))
         self.assertEqual(r.returncode, 0, r.stderr + r.stdout)
         self.assertIn("PR da marca em rascunho: https://github.com/o/r/pull/77", r.stdout)
         self.assertIn("aviso: pedido release-0.9.1 não aberto (abrir-pedido-release.py saiu com 2)", r.stderr)

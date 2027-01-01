@@ -8,6 +8,7 @@ from pathlib import Path
 
 sys.path.insert(0, str(Path(__file__).resolve().parent))  # tests/ no caminho também no modo `tests.<módulo>`
 import test_fechar as base  # noqa: E402  (o módulo, não a classe: a classe seria coletada de novo aqui)
+from apoio_locale import exigir_locale  # noqa: E402
 
 # O locale em que o `[0-9]` do bash casa dígito de outra escrita (en_US.UTF-8) e o C, em que não casa (E1.646).
 LOCALES = ("en_US.UTF-8", "C")
@@ -41,6 +42,7 @@ class FecharFaixas(unittest.TestCase):
 
     # ---- E1.646: a conferência de número não depende do locale (no en_US.UTF-8 o `[0-9]` do bash casa dígito de outra escrita) ----
     def recusado_em_cada_locale(self, valor):
+        exigir_locale(self, LOCALES[0])
         for loc in LOCALES:
             with self.subTest(locale=loc, valor=valor):
                 self.registro.write_text("")  # cada locale lê só as chamadas dele
