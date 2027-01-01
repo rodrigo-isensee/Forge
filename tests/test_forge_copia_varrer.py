@@ -18,6 +18,7 @@ from unittest import mock
 from pathlib import Path
 
 sys.path.insert(0, str(Path(__file__).resolve().parent))
+import apoio_forge_copia_rapido as rapido  # noqa: E402
 import proc_legivel  # noqa: E402
 import test_forge_copia  # noqa: E402
 from ambiente_git import remoto_sem_manutencao, sem_manutencao  # noqa: E402
@@ -39,6 +40,11 @@ class BaseVarrer(Base):
         self.wt = self.pasta / "wt"
         self.marca = self.home.parent / "pwned"  # o comando da config hostil a criaria se rodasse
         self.estados, self.mesclados = self.home.parent / "estados", self.home.parent / "mesclados"  # os do Limpar.mesclado
+
+    def copia(self, *a, cwd=None):
+        """O `Base.copia` sem recompilar o forge-copia a cada chamada (tests/apoio_forge_copia_rapido.py)."""
+        return subprocess.run([*rapido.programa(BIN, proc_legivel.CARGA), *a], cwd=cwd or self.origem, env=self.env,
+                              capture_output=True, text=True)
 
     def novo(self, nome, branch="melhoria/x"):
         d = self.wt / nome
