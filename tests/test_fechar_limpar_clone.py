@@ -26,10 +26,22 @@ if [ "$#" = 3 ] && [ "$1 $2 $3" = "ls-remote origin refs/*" ]; then echo "HTTP 5
 exec "$GIT_DE_BAIXO" "$@"
 '''
 
+# O git falso de `test_fechar` só anota chamadas e injeta falhas que este módulo não usa (as dele vêm por `embrulhar` e `git_que_falha`), e
+# cobrava um bash a cada chamada do git. O mesmo caminho do PATH passa a ser link para o git de verdade.
+def com_o_git_direto(montar):
+    def setUp(teste):
+        montar(teste)
+        falso = teste.tmp / "bin" / "git"
+        falso.unlink()
+        falso.symlink_to(teste.env["REAL_GIT_FALSO"])
+
+    return setUp
+
 
 class LimparCloneNaoListado(unittest.TestCase):
     L = ff.LimparClones
-    setUp, tearDown, git, fechar, resumo, clone, mesclado, limpar, fica = L.setUp, L.tearDown, L.git, L.fechar, L.resumo, L.clone, L.mesclado, L.limpar, L.fica
+    setUp = com_o_git_direto(L.setUp)
+    tearDown, git, fechar, resumo, clone, mesclado, limpar, fica = L.tearDown, L.git, L.fechar, L.resumo, L.clone, L.mesclado, L.limpar, L.fica
 
     def avancar_a_branch(self):  # outro commit na melhoria/x, enviado de outra cópia: o clone fica no head antigo
         self.git("switch", "-q", "melhoria/x")
@@ -818,7 +830,8 @@ class Isca:
 
 class ComandoSugeridoProtegido(Isca, unittest.TestCase):
     L = ff.LimparClones
-    setUp, tearDown, git, fechar, resumo, clone, mesclado, limpar = L.setUp, L.tearDown, L.git, L.fechar, L.resumo, L.clone, L.mesclado, L.limpar
+    setUp = com_o_git_direto(L.setUp)
+    tearDown, git, fechar, resumo, clone, mesclado, limpar = L.tearDown, L.git, L.fechar, L.resumo, L.clone, L.mesclado, L.limpar
 
     def pendente(self, *pastas):
         r = self.limpar()
@@ -923,7 +936,8 @@ class ComandoSugeridoProtegido(Isca, unittest.TestCase):
 class ComandoSugeridoSemMergeProtegido(Isca, unittest.TestCase):
     """O mesmo no fechamento sem merge (limpar_copias_sem_merge): a cópia que o `forge-copia limpar` recusa sai com o status sugerido."""
     S = ff.LimparSemMerge
-    setUp_f, setUp, tearDown, git, fechar, clone, limpar = S.setUp_f, S.setUp, S.tearDown, S.git, S.fechar, S.clone, S.limpar
+    setUp_f, setUp = S.setUp_f, com_o_git_direto(S.setUp)
+    tearDown, git, fechar, clone, limpar = S.tearDown, S.git, S.fechar, S.clone, S.limpar
 
     def pendente(self, d):
         r = self.limpar()
