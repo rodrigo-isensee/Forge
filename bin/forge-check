@@ -4826,17 +4826,16 @@ def linhas_de_entrega(raiz, pedido, branch, base, base_sha, etapa, desde, briefs
         isento = (ancorado or sem_peso) and autoria_do_parecer(raiz, registros, head, nome, tipo) or sobre_o_codigo
         if shas and tipo not in (None, "qa") and not isento and (nome not in ultimos or blob_de(raiz, head, nome) != blob_de(raiz, ultimos[nome], nome)):  # M2
             linhas.append((f"escopo: fora (parecer não conferido ou superado) {mostrado}", True))
-        elif tipo and not com_controle(nome) and autoria_do_parecer(raiz, registros, head, nome, tipo) \
-                and not modelo_de_ameacas(raiz, head, nome, ultimos):  # E900.1551: o registro não faz do modelo um parecer; o escopo decide
-            if p := parecer_trazido(raiz, ultimos, head, nome):  # S4: a remoção já foi lida na conferência do P
-                linhas.append((f"escopo: ok (parecer trazido {p[:7]} de {PAPEL_DO_PARECER[tipo]}) {mostrado}", False))
-            elif removidas != "0" and not reescrito_por_portao(raiz, pedido_id, branch, head, nome, tipo):  # A6; G6: o portão do -REV reescreve
-                papel = PAPEL_DO_PARECER[tipo]
-                linhas.append(escopo_resolvido(declarado, nome, mostrado) or
-                              (f"escopo: confira {mostrado} +{acrescidas} -{removidas} (anexo com remoção do parecer de {papel}: "
-                               f"reprova se fora do \"Entregar\" da entrega do {papel})", False))
-            else:
-                linhas.append((f"escopo: ok (parecer de {PAPEL_DO_PARECER[tipo]}) {mostrado}", False))
+        elif (registrado := tipo and not com_controle(nome) and autoria_do_parecer(raiz, registros, head, nome, tipo)) \
+                and (p := parecer_trazido(raiz, ultimos, head, nome)):  # S4: a remoção já foi lida na conferência do P
+            linhas.append((f"escopo: ok (parecer trazido {p[:7]} de {PAPEL_DO_PARECER[tipo]}) {mostrado}", False))
+        elif registrado and removidas != "0" and not reescrito_por_portao(raiz, pedido_id, branch, head, nome, tipo):  # A6; G6: o portão do -REV reescreve
+            papel = PAPEL_DO_PARECER[tipo]  # E900.1561: vale também para o que não é parecer, antes do ramo da merge-integracao
+            linhas.append(escopo_resolvido(declarado, nome, mostrado) or
+                          (f"escopo: confira {mostrado} +{acrescidas} -{removidas} (anexo com remoção do parecer de {papel}: "
+                           f"reprova se fora do \"Entregar\" da entrega do {papel})", False))
+        elif registrado and modulo_do_bin("forge_pareceres").e_parecer(nome):  # E900.1551: o registro não faz parecer do que não é; o escopo decide
+            linhas.append((f"escopo: ok (parecer de {PAPEL_DO_PARECER[tipo]}) {mostrado}", False))
         elif revisados and not violacoes and not nome.startswith(ACEITES_DO_USUARIO) and nome != "tests/config.json":  # E1: a branch inteira, com os pareceres aprovados no head; A1: o aceite e o config nunca são anexo
             linhas.append((f"escopo: ok (merge-integracao: branch com os pareceres aprovados no head) {mostrado}", False))
         elif rotulo := anexo_implicito(raiz, de, head, slug, nome, tipo, removidas, registros):

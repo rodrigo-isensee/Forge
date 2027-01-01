@@ -1229,7 +1229,7 @@ class ModeloDeAmeacasNaoEParecer(ComRegistro, base.Conferencia):
 
     def test_modelo_fora_do_brief_com_registro_nao_sai_como_parecer(self):
         """E900.1551: sem declaração e sem parecer conferido, o registro da segurança não faz do modelo um `parecer de seguranca`: ele
-        fica fora do declarado. O arquivo com linha `parecer:` na mesma pasta e com o mesmo registro não ganha isso: segue como parecer."""
+        fica fora do declarado. O arquivo com linha `parecer:` na mesma pasta e com o mesmo registro também (E900.1561)."""
         self.preparar("bin/app, docs/notas/")
         self.com_registro()
         com_linha = "docs/security/ameacas/p.md"
@@ -1240,9 +1240,9 @@ class ModeloDeAmeacasNaoEParecer(ComRegistro, base.Conferencia):
         self.commit("docs: modelo de ameaças")
         rc, saida = self.conferir()
         self.assertEqual(rc, 1, saida)
-        self.assertIn(f'escopo: fora do declarado no brief "{AMEACA}"', saida.splitlines())
-        self.assertNotIn(f'parecer de seguranca) "{AMEACA}"', saida)
-        self.assertIn(f'escopo: ok (parecer de seguranca) "{com_linha}"', saida.splitlines())
+        for nome in (AMEACA, com_linha):
+            self.assertIn(f'escopo: fora do declarado no brief "{nome}"', saida.splitlines())
+        self.assertNotIn("parecer de seguranca)", saida)
 
     def test_leitura_sem_escopo_declarado_segue_recusada(self):
         """A3: sem brief que declare (`declarado` None), a recusa não vira `confira`."""
@@ -1321,6 +1321,74 @@ class ModeloDeAmeacasNaoEParecer(ComRegistro, base.Conferencia):
         self.por(AMEACA, texto=reprovado)
         self.assert_cobrado(AMEACA)
         self.assertIn("escopo: fora (parecer reprovado de seguranca escondido:", self.conferir()[1])
+
+
+class VereditoPorEtapa(ComRegistro, base.Repositorio):
+    """E900.1561: o veredito de cada arquivo fora do brief nas seis etapas, a `merge-integracao` com os pareceres aprovados no head.
+    Só recusa a mais que a base (e7d3257): o que ela recusava (`BASE_RECUSAVA`) segue recusado em todas."""
+
+    ETAPAS = ("codigo", "review", "seguranca", "qa", "pr", "merge-integracao")
+    MODELO, PARECER = "# modelo\nlinha\n", "---\ntipo: revisao-seguranca\nparecer: aprovado\n---\n# parecer\n"
+    FORA, INTEGRADO = "fora do declarado no brief", "ok (merge-integracao: branch com os pareceres aprovados no head)"
+    DA_SEGURANCA = "ok (parecer de seguranca)"
+    GIT_FALHA = "docs/security/ameacas/git-falha.md"
+    # nome: (texto na base ou None, texto no head, modo, papel do registro ou None, nas cinco primeiras etapas, na merge-integracao)
+    CASOS = {
+        "docs/security/ameacas/novo.md": (None, MODELO, "100644", "seguranca", FORA, INTEGRADO),
+        "docs/security/ameacas/com-remocao.md": (MODELO, "# modelo\n", "100644", "seguranca", FORA, FORA),
+        "docs/security/ameacas/sem-registro.md": (MODELO, "# modelo\n", "100644", None, FORA, INTEGRADO),
+        "docs/security/ameacas/linha.md": (None, PARECER, "100644", "seguranca", FORA, INTEGRADO),
+        "docs/security/ameacas/linha-com-remocao.md": (PARECER + "x\n", PARECER, "100644", "seguranca", FORA, FORA),
+        "docs/security/ameacas/executavel.md": (None, MODELO, "100755", "seguranca", FORA, INTEGRADO),
+        "docs/security/Ameacas/m.md": (None, MODELO, "100644", "seguranca", FORA, INTEGRADO),
+        "docs/security/ameacas-x/m.md": (None, MODELO, "100644", "seguranca", FORA, INTEGRADO),
+        GIT_FALHA: (None, MODELO, "100644", "seguranca", FORA, INTEGRADO),
+        "docs/reviews/_modelo.md": (None, MODELO, "100644", "tech-lead", FORA, INTEGRADO),
+        "docs/security/v1.md": (None, PARECER, "100644", "seguranca", DA_SEGURANCA, DA_SEGURANCA),
+        "docs/security/v1-sem-registro.md": (None, PARECER, "100644", None, FORA, INTEGRADO),
+        "docs/security/v1-com-remocao.md": (PARECER + "x\n", PARECER, "100644", "seguranca", FORA, FORA),
+    }
+    BASE_RECUSAVA = ("docs/security/ameacas/com-remocao.md", "docs/security/ameacas/linha-com-remocao.md", "docs/security/v1-com-remocao.md")
+
+    def por(self, nome, texto, modo="100644"):
+        arq = self.gravar(nome, texto)
+        self.git("update-index", "--add", "--cacheinfo", f"{modo},{self.git('hash-object', '-w', str(arq))},{nome}")
+
+    def setUp(self):
+        super().setUp()
+        self.com_registro()
+        for nome, (antes, *_) in self.CASOS.items():
+            if antes is not None:
+                self.por(nome, antes)
+        self.commit("docs: já na base")
+        self.git("push", "-q", "origin", "HEAD:develop")
+        self.git("fetch", "-q", "origin")
+        self.base = self.head()
+        for nome, (_, texto, modo, papel, *_) in self.CASOS.items():
+            self.por(nome, texto, modo)
+            if papel:
+                self.registrar(nome, papel)
+        self.commit("docs: arquivos")
+
+    def vereditos(self, etapa):
+        """{nome: (texto do veredito, reprova)} de cada caso, com um brief que não declara nenhum."""
+        git_real = fc.git
+
+        def git_que_falha(raiz, *args, **kw):
+            return (128, "") if args[0] == "grep" and any(str(a).endswith(f":{self.GIT_FALHA}") for a in args) else git_real(raiz, *args, **kw)
+        with mock.patch.object(fc, "pareceres_da_integracao", return_value=[]), mock.patch.object(fc, "git", git_que_falha):
+            _, linhas = fc.linhas_de_entrega(self.proj, "exemplo", "melhoria/x", "develop", self.base, etapa, None, declarado=lambda nome: None)
+        return {nome: (linha.removeprefix("escopo: ").removesuffix(f' "{nome}"'), reprova) for linha, reprova in linhas
+                for nome in self.CASOS if linha.endswith(f' "{nome}"')}
+
+    def test_veredito_de_cada_caso_em_cada_etapa(self):
+        for etapa in self.ETAPAS:
+            vereditos = self.vereditos(etapa)
+            for nome, (*_, nas_outras, na_integracao) in self.CASOS.items():
+                with self.subTest(etapa=etapa, nome=nome):
+                    esperado = na_integracao if etapa == "merge-integracao" else nas_outras
+                    self.assertEqual(vereditos.get(nome), (esperado, esperado == self.FORA))
+            self.assertTrue(all(vereditos[nome][1] for nome in self.BASE_RECUSAVA), vereditos)
 
 
 if __name__ == "__main__":
