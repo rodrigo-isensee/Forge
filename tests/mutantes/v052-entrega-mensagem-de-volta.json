@@ -1,0 +1,136 @@
+{
+  "pedido": "v052-entrega-mensagem-de-volta",
+  "executor": "unittest",
+  "mutantes": [
+    {
+      "id": "M1",
+      "guarda": "causa da entrega: o arquivo aceito não ganha causa",
+      "arquivo": "bin/forge_parecer_de_volta.py",
+      "de": "if not (ultima[1] and tipo and e_parecer(nome)):",
+      "para": "if not (tipo and e_parecer(nome)):",
+      "testes": [
+        "tests.test_entrega_mensagem_de_volta.SemCausa.test_parecer_aceito_de_outra_rodada"
+      ]
+    },
+    {
+      "id": "M2",
+      "guarda": "causa da entrega: só a raiz de uma pasta de parecer",
+      "arquivo": "bin/forge_parecer_de_volta.py",
+      "de": "if not (ultima[1] and tipo and e_parecer(nome)):",
+      "para": "if not (ultima[1] and e_parecer(nome)):",
+      "testes": [
+        "tests.test_entrega_mensagem_de_volta.SemCausa.test_arquivo_que_nao_e_parecer"
+      ]
+    },
+    {
+      "id": "M3",
+      "guarda": "causa da entrega: o modelo não é parecer",
+      "arquivo": "bin/forge_parecer_de_volta.py",
+      "de": "if not (ultima[1] and tipo and e_parecer(nome)):",
+      "para": "if not (ultima[1] and tipo):",
+      "testes": [
+        "tests.test_entrega_mensagem_de_volta.SemCausa.test_arquivo_que_nao_e_parecer"
+      ]
+    },
+    {
+      "id": "M4",
+      "guarda": "causa da entrega: o arquivo sem frontmatter não quebra a conferência",
+      "arquivo": "bin/forge_parecer_de_volta.py",
+      "de": "campos = fc.frontmatter_do_parecer(raiz, head, nome) or {}",
+      "para": "campos = fc.frontmatter_do_parecer(raiz, head, nome)",
+      "testes": [
+        "tests.test_entrega_mensagem_de_volta.SemCausa.test_frontmatter_que_nao_diz_a_causa"
+      ]
+    },
+    {
+      "id": "M5",
+      "guarda": "causa da entrega: o campo que falta não quebra a conferência",
+      "arquivo": "bin/forge_parecer_de_volta.py",
+      "de": "(campos.get(c) or \"\" for c in",
+      "para": "(campos.get(c) for c in",
+      "testes": [
+        "tests.test_entrega_mensagem_de_volta.SemCausa.test_frontmatter_que_nao_diz_a_causa"
+      ]
+    },
+    {
+      "id": "M6",
+      "guarda": "causa da entrega: o parecer sem branch não é de outra",
+      "arquivo": "bin/forge_parecer_de_volta.py",
+      "de": "if outra and outra != branch:\n        causa",
+      "para": "if outra != branch:\n        causa",
+      "testes": [
+        "tests.test_entrega_mensagem_de_volta.SemCausa.test_frontmatter_que_nao_diz_a_causa"
+      ]
+    },
+    {
+      "id": "M7",
+      "guarda": "causa da entrega: o parecer da própria branch não é de outra",
+      "arquivo": "bin/forge_parecer_de_volta.py",
+      "de": "if outra and outra != branch:\n        causa",
+      "para": "if outra:\n        causa",
+      "testes": [
+        "tests.test_entrega_mensagem_de_volta.Causa.test_outro_portao"
+      ]
+    },
+    {
+      "id": "M8",
+      "guarda": "causa da entrega: o tipo da própria pasta não é de outro portão",
+      "arquivo": "bin/forge_parecer_de_volta.py",
+      "de": "elif outro_tipo != tipo and outro_tipo in fc.PASTA_E_REGRA:",
+      "para": "elif outro_tipo in fc.PASTA_E_REGRA:",
+      "testes": [
+        "tests.test_entrega_mensagem_de_volta.Causa.test_outra_rodada"
+      ]
+    },
+    {
+      "id": "M9",
+      "guarda": "causa da entrega: só o tipo de portão conhecido tem pasta a indicar",
+      "arquivo": "bin/forge_parecer_de_volta.py",
+      "de": "elif outro_tipo != tipo and outro_tipo in fc.PASTA_E_REGRA:",
+      "para": "elif outro_tipo != tipo:",
+      "testes": [
+        "tests.test_entrega_mensagem_de_volta.SemCausa.test_frontmatter_que_nao_diz_a_causa"
+      ]
+    },
+    {
+      "id": "M10",
+      "guarda": "causa da entrega: o commit que não é sha não vai ao git",
+      "arquivo": "bin/forge_parecer_de_volta.py",
+      "de": "elif fc.COMMIT.match(revisado) and (motivo := fc.fora_de_parecer(raiz, revisado, head)):",
+      "para": "elif (motivo := fc.fora_de_parecer(raiz, revisado, head)):",
+      "testes": [
+        "tests.test_entrega_mensagem_de_volta.SemCausa.test_frontmatter_que_nao_diz_a_causa"
+      ]
+    },
+    {
+      "id": "M11",
+      "guarda": "causa da entrega: o parecer sobre o código de agora não é de outra rodada",
+      "arquivo": "bin/forge_parecer_de_volta.py",
+      "de": "elif fc.COMMIT.match(revisado) and (motivo := fc.fora_de_parecer(raiz, revisado, head)):",
+      "para": "elif fc.COMMIT.match(revisado) and ((motivo := fc.fora_de_parecer(raiz, revisado, head)) or True):",
+      "testes": [
+        "tests.test_entrega_mensagem_de_volta.SemCausa.test_recusa_de_outro_motivo"
+      ]
+    },
+    {
+      "id": "M12",
+      "guarda": "causa da entrega: o nome da outra branch sai sem controle",
+      "arquivo": "bin/forge_parecer_de_volta.py",
+      "de": "(`branch: {fc.caminho_impresso(outra)}`)",
+      "para": "(`branch: {outra}`)",
+      "testes": [
+        "tests.test_entrega_mensagem_de_volta.Causa.test_o_texto_do_parecer_nao_forja_linha"
+      ]
+    },
+    {
+      "id": "M13",
+      "guarda": "causa da entrega: a conferência chama a regra",
+      "arquivo": "bin/forge-check",
+      "de": "linhas += volta.causa_da_recusa(",
+      "para": "volta.causa_da_recusa(",
+      "testes": [
+        "tests.test_entrega_mensagem_de_volta.Causa.test_outra_branch"
+      ]
+    }
+  ]
+}

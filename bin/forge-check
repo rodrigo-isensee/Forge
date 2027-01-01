@@ -4805,6 +4805,7 @@ def linhas_de_entrega(raiz, pedido, branch, base, base_sha, etapa, desde, briefs
         aceitos = {slug, pedido_id, *etapas_dos_briefs_da_branch(raiz, branch)} - {None}
         linhas += [(f"escopo: fora (parecer reprovado de {PAPEL_DO_PARECER[t]} escondido: {nome_seguro(rel)} {sha[:7]})", True)
                    for t in ORDEM_DOS_PARECERES for rel, sha in reprovados_escondidos(raiz, base_sha, head, t, branch, aceitos, registros)]
+    volta, da_volta = regra_do_parecer_de_volta()
     for nome in arquivos:
         acrescidas, removidas = contagens.get(nome, ("?", "?"))
         tipo = next((t for t, (pasta, _) in PASTA_E_REGRA.items() if nome.startswith(pasta + "/")), None)
@@ -4861,6 +4862,7 @@ def linhas_de_entrega(raiz, pedido, branch, base, base_sha, etapa, desde, briefs
             isencao, avisos = isencao_do_dono(raiz, pedido_id, texto, do_dono.get(nome), nome, base_sha, head, base_ref)
             linhas += avisos
             linhas.append(isencao or escopo_resolvido(declarado, nome, mostrado) or (f"escopo: confira {mostrado} +{acrescidas} -{removidas}", False))
+        linhas += volta.causa_da_recusa(linhas[-1], raiz, head, nome, branch, da_volta)  # E900.1607: a última linha é a deste arquivo
     if provas is not None:  # META85-ENTREGA-COM-MUTANTES: só a forma antiga (o PQ do autor); a conferência roda os PQ do brief
         linhas += provas_da_entrega(head, etapa, arquivos, provas, specs_da_branch(raiz, head, base_sha, base))
     if briefs:
@@ -4980,6 +4982,12 @@ def escopo_resolvido(declarado, nome, mostrado):
         return None
     rotulo = declarado(nome)
     return (f"escopo: ok (declarado no brief: {rotulo}) {mostrado}", False) if rotulo else (f"escopo: fora do declarado no brief {mostrado}", True)
+
+
+def regra_do_parecer_de_volta():
+    """O `forge_parecer_de_volta` e os nomes daqui que ele usa: a recusa no selo (E900.1574) e a causa na entrega (E900.1607)."""
+    volta = modulo_do_bin("forge_parecer_de_volta")
+    return volta, {nome: globals()[nome] for nome in volta.NOMES}
 
 
 def dentro_da_raiz(raiz, caminho, pastas):
@@ -11563,8 +11571,8 @@ def avaliar_brief(raiz, brief, conteudo, texto, caminho_pedido, pedido_txt, dest
     copias = {chave_da_decisao(COPIADA_DE.sub("", linha)) for _, linhas_da_fonte in cobradas["fontes"] for _, linha in linhas_da_fonte}
     codigo = repositorio_conferido(raiz, texto, caminho_pedido)[0]  # E1.2648 (A6): resolvido uma vez, o caminho real vai ao git
     linhas += conferir_citacoes(raiz, texto, secoes_por(texto, CABECALHO_BRIEF), ler_pedido_brief(pedido_txt), copias, pedido_id, sondas, codigo)
-    volta = modulo_do_bin("forge_parecer_de_volta")  # E900.1574; sem repositório lido (`codigo` None), a regra se cala
-    linhas += volta.recusas_do_selo(codigo, texto, pedido_txt, {nome: globals()[nome] for nome in volta.NOMES})
+    volta, da_volta = regra_do_parecer_de_volta()  # E900.1574; sem repositório lido (`codigo` None), a regra se cala
+    linhas += volta.recusas_do_selo(codigo, texto, pedido_txt, da_volta)
     linhas += [(a, not a.startswith("aviso:")) for a in avisos_do_historico(pedido_txt) + aviso_de_recibo(pedido_txt)]
     linhas += travas_dos_evals(texto, secoes_por(texto, CABECALHO_BRIEF), pedido_id, sondas)
     if re.search(r"^Volta-de:", texto, re.M):  # brief de volta (M7): o anterior, os blocos copiados e os achados dos pareceres

@@ -1,10 +1,10 @@
-"""Forge: a recusa, no selo, do brief de portão que manda revalidar o parecer de outra branch.
-ENTREGA-RECUSA-PARECER-DE-VOLTA (v052 E900.890). Só biblioteca padrão; só leitura, pelas funções que o `forge-check` passa.
+"""Forge: a recusa, no selo, do brief de portão que manda revalidar o parecer de outra branch, e a causa da recusa na entrega.
+ENTREGA-RECUSA-PARECER-DE-VOLTA (v052 E900.890 e E900.1607). Só biblioteca padrão; só leitura, pelas funções que o `forge-check` passa.
 
 A conferência da entrega só aceita como anexo do portão o parecer com `branch:` igual ao da branch conferida: o de outra branch,
 commitado antes da conferência, sai `fora do declarado` e trava a entrega. Aqui a recusa vem antes, na escrita do brief; a
 conferência não muda e segue sendo a barreira do que esta regra não vê (pasta inteira ou glob no `arquivos:`, o parecer editado
-sem o brief mandar, a branch ou o parecer que o git não lê).
+sem o brief mandar, a branch ou o parecer que o git não lê). Na entrega, `causa_da_recusa` só explica a recusa já decidida.
 
 `ctx` traz do `forge-check` os nomes de `NOMES`: uma fonte só para o selo e para a entrega.
 """
@@ -13,9 +13,10 @@ from types import SimpleNamespace
 
 from forge_pareceres import e_parecer
 
-NOMES = ("CABECALHO_BRIEF", "CABECALHO_DE_BRIEF_CAMPOS", "ETAPA_DO_CABECALHO", "PASTAS_DE_PARECER", "arquivos_do_brief",
-         "cabecalho_do_brief", "caminho_impresso", "entregas_conferidas", "fora_de_parecer", "frontmatter_do_parecer", "grupo",
-         "na_raiz", "ref_da_base", "secoes_por", "sha_do_commit", "trabalho_da_branch")
+NOMES = ("CABECALHO_BRIEF", "CABECALHO_DE_BRIEF_CAMPOS", "COMMIT", "ETAPA_DO_CABECALHO", "PASTAS_DE_PARECER", "PASTA_E_REGRA",
+         "arquivos_do_brief", "cabecalho_do_brief", "caminho_impresso", "entregas_conferidas", "fora_de_parecer",
+         "frontmatter_do_parecer", "grupo", "na_raiz", "ref_da_base", "secoes_por", "sha_do_commit", "tipo_da_pasta",
+         "trabalho_da_branch")
 ETAPAS_DE_PORTAO = ("review", "qa", "seguranca")
 BRANCH_NO_ENTREGAR = re.compile(r"\bbranch:\s*[`\"']?([^\s`\"']+)")  # o nome inteiro: `melhoria/x-outra` não é `melhoria/x`
 
@@ -40,6 +41,31 @@ def recusas_do_selo(raiz, texto, pedido_txt, ctx):
     return [(f"parecer: {fc.caminho_impresso(nome)} é parecer da branch {fc.caminho_impresso(outra)}, e a entrega da {esta} o recusa; "
              f"Corrigir: revalide só depois da entrega conferida ou, se ele passa a ser desta branch, escreva `branch: {esta}` no "
              "Entregar", True) for nome, outra in alheios]
+
+
+def causa_da_recusa(ultima, raiz, head, nome, branch, ctx):
+    """[(linha `causa:`, False)] quando a `ultima` linha da entrega, a do arquivo `nome`, o recusa e ele é parecer de outra branch, de
+    outro portão ou de outra rodada (o `commit:` que revisou não é o código de agora); senão []. Só explica: nunca muda o veredito."""
+    fc = SimpleNamespace(**ctx)
+    pasta = nome.rpartition("/")[0]
+    tipo = fc.tipo_da_pasta(pasta)
+    if not (ultima[1] and tipo and e_parecer(nome)):
+        return []
+    campos = fc.frontmatter_do_parecer(raiz, head, nome) or {}
+    outra, outro_tipo, revisado = (campos.get(c) or "" for c in ("branch", "tipo", "commit"))
+    esta = fc.caminho_impresso(branch)
+    if outra and outra != branch:
+        causa = (f"é parecer de outra branch (`branch: {fc.caminho_impresso(outra)}`), e esta entrega é da {esta}; Corrigir: tire o "
+                 f"arquivo da entrega (volte à versão da base) ou peça ao portão o parecer desta branch, com `branch: {esta}`")
+    elif outro_tipo != tipo and outro_tipo in fc.PASTA_E_REGRA:
+        causa = (f"é parecer de outro portão (`tipo: {outro_tipo}`); Corrigir: o lugar dele é {fc.PASTA_E_REGRA[outro_tipo][0]}/; em "
+                 f"{pasta}/, só o de `tipo: {tipo}`")
+    elif fc.COMMIT.match(revisado) and (motivo := fc.fora_de_parecer(raiz, revisado, head)):
+        causa = (f"é parecer de outra rodada (`commit: {revisado[:12]}`): {motivo}; Corrigir: peça ao portão que revalide o código de "
+                 "agora e grave o `commit:` dele")
+    else:
+        return []
+    return [(f"causa: {fc.caminho_impresso(nome)} {causa}", False)]
 
 
 def branches_no_entregar(texto, fc):
