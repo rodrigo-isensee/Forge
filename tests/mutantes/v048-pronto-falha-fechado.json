@@ -6,8 +6,8 @@
       "id": "M1",
       "guarda": "pronto rápido python: git diff que falha barra pelo set -e (falha fechado)",
       "arquivo": "stacks/python/pronto.md",
-      "de": "set -e; git -c core.quotePath=false diff --name-only \"$(git merge-base HEAD origin/develop 2>/dev/null || git hash-object -t tree /dev/null)\" HEAD >/dev/null; ",
-      "para": "set -e; ",
+      "de": "set -ef; readonly IFS=\"${IFS#??}\"; git -c core.quotePath=false diff --name-only \"$(git merge-base HEAD origin/develop 2>/dev/null || git hash-object -t tree /dev/null)\" HEAD >/dev/null; ",
+      "para": "set -ef; readonly IFS=\"${IFS#??}\"; ",
       "testes": [
         "tests.test_prepush_k152.ProntoFalhaFechado.test_git_diff_que_falha_barra_sem_rodar_ferramenta"
       ]
@@ -26,8 +26,8 @@
       "id": "M3",
       "guarda": "pronto rápido node-react: git diff que falha barra pelo set -e (falha fechado)",
       "arquivo": "stacks/node-react/pronto.md",
-      "de": "set -e; git -c core.quotePath=false diff --name-only \"$(git merge-base HEAD origin/develop 2>/dev/null || git hash-object -t tree /dev/null)\" HEAD >/dev/null; ",
-      "para": "set -e; ",
+      "de": "set -ef; readonly IFS=\"${IFS#??}\"; git -c core.quotePath=false diff --name-only \"$(git merge-base HEAD origin/develop 2>/dev/null || git hash-object -t tree /dev/null)\" HEAD >/dev/null; ",
+      "para": "set -ef; readonly IFS=\"${IFS#??}\"; ",
       "testes": [
         "tests.test_prepush_k152.ProntoFalhaFechado.test_git_diff_que_falha_barra_sem_rodar_ferramenta"
       ]
