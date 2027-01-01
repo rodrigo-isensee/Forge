@@ -16,8 +16,8 @@
       "id": "P2",
       "guarda": "metadados presos só se dizem com a worktree removida",
       "arquivo": "bin/forge-fechar",
-      "de": "if [ \"$arv_st\" = ok ] && [ -n \"${meta:-}\" ] && [ -d \"$meta\" ]; then",
-      "para": "if [ -n \"${meta:-}\" ] && [ -d \"$meta\" ]; then",
+      "de": "if [ \"$arv_st\" = ok ] && [ \"$seco\" = 0 ] && [ -n \"${meta:-}\" ] && [ -d \"$meta\" ]; then",
+      "para": "if [ \"$seco\" = 0 ] && [ -n \"${meta:-}\" ] && [ -d \"$meta\" ]; then",
       "testes": [
         "tests.test_fechar_prune_sandbox.Teste.test_worktree_que_fica_nao_fala_de_metadados_presos"
       ]

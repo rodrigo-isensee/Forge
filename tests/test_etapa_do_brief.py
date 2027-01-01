@@ -646,8 +646,9 @@ class QuatroDefeitosDoScript(Repo):
         texto = (FORGE_CHECK.parent.parent / ".githooks" / "pre-push").read_text(encoding="utf-8")
         self.assertIn("docs/reviews/*|docs/security/*|docs/qa/*|docs/devops/*) ;;", texto)
         self.assertIn("*/_*|docs/security/ameacas/*|docs/security/aceites/*) return 1 ;;", texto)
-        self.assertEqual(set(fc.PASTAS_DO_SO_PARECER), {"docs/reviews/", "docs/security/", "docs/qa/", "docs/devops/"})
-        self.assertEqual(set(fc.PASTAS_RECUSADAS_DE_PARECER), {"docs/security/ameacas/", "docs/security/aceites/"})
+        lista = fc.modulo_do_bin("forge_pareceres")  # v052 E900.1551: o forge-check lê a lista de lá
+        self.assertEqual(set(lista.PASTAS_DE_PARECER), {"docs/reviews/", "docs/security/", "docs/qa/", "docs/devops/"})
+        self.assertEqual(set(lista.PASTAS_SEM_PARECER), {"docs/security/ameacas/", "docs/security/aceites/"})
 
     def test_na_etapa_codigo_o_commit_nao_se_confere_e_o_gerar_sem_etapa_escreve_preencher(self):
         """O brief de `codigo` é para quem ainda vai commitar: head só local não reprova. O `gerar` com `--cobre` e sem `--etapa`

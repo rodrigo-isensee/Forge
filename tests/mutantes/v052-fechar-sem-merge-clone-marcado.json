@@ -66,8 +66,8 @@
       "id": "M7",
       "guarda": "a cópia apagada não entra na pendência",
       "arquivo": "bin/forge-fechar",
-      "de": "apagadas=$((apagadas + 1)); continue; fi",
-      "para": "apagadas=$((apagadas + 1)); fi",
+      "de": "diz sairia \"$d\" \"cópia de $ref, sem merge\"; continue\n",
+      "para": "diz sairia \"$d\" \"cópia de $ref, sem merge\"\n",
       "testes": [
         "tests.test_fechar_sem_merge_marcado.SemMergeCloneMarcado.test_clone_apagado_nao_entra_na_pendencia"
       ]

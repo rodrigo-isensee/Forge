@@ -209,6 +209,8 @@ CORRIGIR_PUBLICAR = "rode `forge-check parecer publicar <.forge/pareceres/<pedid
 # acorda a recusa do parecer de item nas pastas de parecer quando existe na `develop` do `origin`.
 MODULO_DE_PARECER = "forge_pareceres.py"
 LISTA_FECHADA = ".github/pareceres-lista-fechada.json"
+# Cópia da `PASTAS_DE_PARECER` do `forge_pareceres.py` (v052 E900.1551): carregá-lo soma passos a toda decisão do hook (+0,3% no
+# corpus, CORPUS-CUSTO-CONTADOR); `tests/test_parecer_lista_unica.py` falha se esta ou outra lista de parecer daqui divergir.
 PASTAS_DE_ITEM = ("reviews", "qa", "security", "devops")
 # ABRIR-PR-PORTOES (v049 E1.4225): a ferramenta que abre PR por um `gh` de dentro do processo, que o hook não vê
 FERRAMENTA_DE_PR = "forge-abrir-pr"
@@ -387,8 +389,8 @@ CONTORNO_DA_INTEGRACAO = ("faça o commit na branch de trabalho e mescle com `gi
                           "integração, `git merge --ff-only origin/<branch>`")
 # 0.45.3: parecer gravado pelo Bash (`>`, `>>`, `tee`, `cp`, `sed -i`...) não tem a autoria que o `forge-check pr` exige, e a
 # volta caía no PR; agora recusa na hora da escrita, para todo papel, com a forma certa. O `git` (checkout de parecer trazido) e
-# a remoção não são escrita de parecer.
-PASTAS_DE_PARECER = ("reviews", "qa", "security", "devops", "ux")
+# a remoção não são escrita de parecer. A UX entra de propósito: não é parecer de portão, mas também só se grava pelo Write.
+PASTAS_DE_PARECER = (*PASTAS_DE_ITEM, "ux")
 COMO_GRAVAR_PARECER = ("regrave com a ferramenta Write (o esqueleto sai de `forge-check parecer novo`); "
                        "parecer gravado pelo Bash fica sem autoria")
 # 0.45.3 (N1 resto): o alias do gh gravado antes da trava (`aliases:` do config.yml) troca o comando que o hook lê. O gh só
@@ -5249,7 +5251,7 @@ def autoria(hook, guarda, alvos):
         if guarda.so_clone and not clone:
             continue  # sessão do Forge: só o clone da área (PR-3b); a raiz e a worktree seguem sem registro
         rel = p.relative_to(raiz).as_posix() if raiz else ""
-        if rel.startswith(("docs/reviews/", "docs/qa/", "docs/devops/", "docs/security/")) or PARECER_A_PUBLICAR.fullmatch(rel):
+        if rel.startswith(CAMINHOS_DE_PARECER) or PARECER_A_PUBLICAR.fullmatch(rel):
             registro = {"caminho": rel, "sha256": sha,
                         "agente": hook.entrada.get("agent_type") or "", "papel": guarda.papel,
                         "quando": time.strftime("%Y-%m-%dT%H:%M:%S")}
@@ -5386,6 +5388,7 @@ ESTADO_NO_TEXTO = re.compile(r"\.git/forge(?![\w.-])|forge/run|forge/maquina|age
 # PARECER-PELO-PAPEL (v0478 E50.7, A3 de docs/security/v0479-entrega-parecer-mesclado.md): no clone do Forge, as recusas
 # das pastas de parecer valem também na `GuardaDaProva`, para todo papel, e também pela forma relativa ao topo da cópia
 # do Forge que contém o alvo (o clone ou `wt/*` com a raiz da sessão em outra cópia). O papel dono segue livre na pasta.
+# São as entradas da política: os aceites entram de propósito, com dono próprio (o usuário), embora não sejam parecer.
 CAMINHOS_DE_PARECER = ("docs/reviews/", "docs/qa/", "docs/devops/", "docs/security/aceites/", "docs/security/")
 # A5 e A6 da segurança: a pasta de parecer citada no texto da linha (a variável no alvo, `d=docs/qa; echo x > $d/n.md`);
 # `docs/security` cobre `docs/security/aceites`; a caixa não conta (`d=DOCS/QA; echo x > ${d,,}/n.md`).
