@@ -19,7 +19,7 @@
      "testes": ["tests.test_catraca_corpo_do_pr.Declaracao.test_o_que_a_leitura_de_antes_barra_segue_barrado"]},
     {"id": "M62", "guarda": "a linha que só a leitura da página reconhece também barra", "arquivo": "tests/catraca.py",
      "de": "for t in (antes, texto))", "para": "for t in (antes,))",
-     "testes": ["tests.test_catraca_corpo_do_pr.Declaracao.test_grafia_que_a_pagina_mostra_igual_conta"]},
+     "testes": ["tests.test_catraca_corpo_do_pr.Declaracao.test_o_que_a_leitura_da_pagina_barra_nao_depende_da_sem_marcacao"]},
     {"id": "M63", "guarda": "a crase antes do qualificador não faz a linha do modelo", "arquivo": "tests/catraca.py",
      "de": "afrouxamento(?![*_\\s]+real", "para": "afrouxamento(?![*_~`\\s]+real",
      "testes": ["tests.test_catraca_corpo_do_pr.Declaracao.test_o_que_a_leitura_de_antes_barra_segue_barrado"]}

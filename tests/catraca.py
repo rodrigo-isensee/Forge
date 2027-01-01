@@ -1639,7 +1639,8 @@ DINAMICOS = frozenset({"exec", "eval", "compile", "__import__", "__builtins__", 
                       | {"open", "read_text", "read_bytes", "read", "loads", "load"}  # leem arquivo (A9: a guarda em docs/, tests/)
                       | {"Popen", "run", "call", "check_call", "check_output", "getoutput", "getstatusoutput", "system", "popen",
                          "execv", "execve", "execl", "execle", "execlp", "execlpe", "execvp", "execvpe", "spawnv", "spawnve", "spawnl",
-                         "spawnle", "spawnlp", "spawnvp"}  # criam processo (A9: a guarda rodada de fora)
+                         "spawnle", "spawnlp", "spawnlpe", "spawnvp", "spawnvpe", "_execvpe", "_spawnvef",
+                         "_fork_exec", "fork_exec"}  # criam processo (A9: a guarda rodada de fora)
                       | {"getattr", "globals", "vars", "locals", "__dict__", "__getattribute__"}  # reflexão: chegam a exec sem o nome
                       | {"posix_spawn", "posix_spawnp", "fork", "forkpty", "startfile", "create_subprocess_exec",
                          "create_subprocess_shell", "exec_module", "load_module", "__globals__", "__subclasses__", "f_globals",
@@ -2216,7 +2217,7 @@ def fim_da_etiqueta(texto, a, em_bloco, estrito):
                    r"|<[A-Za-z][\w+.-]*[:@][^\s<>]*>").match(texto, a)
     if estrito:
         engole = re.compile(r"<(?:style|script|textarea|title|iframe|noscript|noembed|noframes|xmp|plaintext|template|pre|select|datalist"
-                            r"|object|audio|video|canvas|svg|math)\b", re.I).match(texto, a)
+                            r"|object|audio|video|canvas|svg|math|rp)\b", re.I).match(texto, a)
         duvida = engole or texto[a + 1] in "!?" or ("\n" in e[0] if e else em_bloco)
         fim = e.end() if e else a + 1
         return (None if duvida else fim), texto[a:fim]
@@ -2660,25 +2661,54 @@ def rotulos_do_evento():
         return set()
 
 
+def sem_marcacao(tela, largo=False):
+    """O texto de `tela` (`corpo_na_tela`) sem o que a página não mostra como letra: a caixa de tarefa, o link (também por
+    referência, com parêntese ou quebra de linha no endereço e colchete no texto), a ênfase no meio da palavra e todo caractere que
+    o Unicode manda ignorar; o que aparece em branco vira espaço (I2312-0535 e I2312-0542, v052 E900.1633 e E900.1664). O alvo do
+    link fica numa linha só (`par`) ou quebrado e sem espaço no endereço (`quebrado`): nenhuma linha de texto sai junto com ele. Com
+    `largo`, saem também a imagem, com o texto alternativo dela, e a referência em mais de uma linha: essa leitura pode levar uma
+    linha de texto, e por isso só se soma à outra (E900.1675)."""
+    import html  # como em `violacoes_do_rotulo_declarado`
+    sinais, marcas = "[]()", "\ue000\ue001\ue002\ue003"  # o sinal escapado não abre nem fecha link: vira marca e volta no fim
+    texto = re.sub(r"\[[ xX]\]", "", re.sub(f"[{marcas}]", "\ufffd", tela))
+    texto = re.sub(r"\\([!-/:-@\[-`{-~])", lambda m: m[1].translate(str.maketrans(sinais, marcas)), texto)
+    par = r"\([^()\n]*\)"
+    for _ in range(3):
+        par = rf"\((?:[^()\n]|{par})*\)"
+    quebrado = rf"""\(\s*(?:[^()\s]|{par})+(?:\s+(?:"[^"\n]*"|'[^'\n]*'))?\s*\)"""
+    for _ in range(4):  # de dentro para fora: colchete ou imagem no texto do link
+        if largo:
+            texto = re.sub(rf"!\[[^\[\]]*\](?:{quebrado}|{par})?|(?<=\])\[[^\[\]]*\]", "", texto)
+        texto = re.sub(rf"!?\[([^\[\]]*)\](?:{quebrado}|{par}|\[[^\[\]\n]*\])?", r"\1", texto)
+    texto = re.sub(r"[*~]", "", html.unescape(texto.translate(str.maketrans(marcas, sinais))))
+    texto = re.sub("[\u115f\u2800\u3164\uffa0]", " ", texto)
+    ignorados = "[\u034f\u1160\u17b4\u17b5\u180b-\u180f\u2065\ufe00-\ufe0f\ufff0-\ufff8\U000e0000-\U000e0fff]"
+    texto = "".join(c for c in re.sub(ignorados, "", texto) if unicodedata.category(c) != "Cf")
+    return unicodedata.normalize("NFKC", texto)  # por último: o caractere ignorado separa a letra do acento dela
+
+
 def violacoes_do_rotulo_declarado(raiz, base, head, corpo):
     """CATRACA-PR-TEXTO-ROTULO-VS-ARQUIVOS (v049 E1.589): `Rótulo: sem afrouxamento` sem o qualificador `real (catraca)` do modelo
     do PR não basta quando o diff muda arquivo protegido (`regra_protegidos`, fora do DIA_A_DIA, que segue o parecer de
     segurança) e o rótulo do dono falta no evento do PR: o corpo contradiz o check (defeito de texto, vermelho). A linha do
     modelo, com o qualificador, pede o rótulo ao dono e fica com a espera do passo de regras (amarelo; vermelho só por defeito,
     ordem do dono de 27/11). Quem pôs o rótulo, o passo de regras confere; fora do Actions (abrir o PR, `forge_pronto`), só o
-    aviso. O corpo entra em duas leituras, e a linha em qualquer uma delas barra: `antes`, só sem os comentários fechados, e `texto`,
-    como a página o mostra (`corpo_na_tela`), com a entidade, o escape e o texto do link lidos; as duas em NFKC e sem caractere
-    invisível. A linha aceita marcação (lista, também numerada, citação, título, negrito, código).
+    aviso. O corpo entra em quatro leituras, e a linha em qualquer uma delas barra: `antes`, só sem os comentários fechados, `texto`,
+    como a página o mostra (`corpo_na_tela`), com a entidade, o escape e o texto do link lidos, e as duas da `sem_marcacao`, que só
+    acrescentam recusa; todas em NFKC e sem caractere invisível. A linha aceita marcação (lista, também numerada, citação,
+    título, negrito, código).
     A linha fica sem constante no módulo: o hook `parecer` carrega a catraca e o corpus conta os passos da carga."""
     import html  # aqui, e não no módulo, pela mesma conta da carga
     k = corpo.rfind("-->") + 3  # depois do último fecho não há comentário fechado: sem o corte, a busca relê o corpo a cada `<!--`
     antes = unicodedata.normalize("NFKC", re.sub(r"<!--.*?-->", "", corpo[:k], flags=re.S) + corpo[k:])
     antes = re.sub(r"[\u200b-\u200d\u2060\ufeff]", "", antes)
-    texto = re.sub(r"!?\[([^\[\]\n]*)\]\([^()\n]*\)", r"\1", corpo_na_tela(corpo, estrito=False))
+    tela = corpo_na_tela(corpo, estrito=False)
+    texto = re.sub(r"!?\[([^\[\]\n]*)\]\([^()\n]*\)", r"\1", tela)
     texto = unicodedata.normalize("NFKC", html.unescape(re.sub(r"\\([!-/:-@\[-`{-~])", r"\1", texto)))
     texto = "".join(c for c in texto if unicodedata.category(c) != "Cf" and c not in "\u034f\u115f\u1160")
     linha = r"^(?:[^\S\n]|[>*_+~`#|-]|\d{1,9}[.)])*R[óo]tulo[*_~`]*\s*:[*_~`\s]*sem[*_~`\s]+afrouxamento(?![*_\s]+real\s*\(catraca\))"
-    if not any(re.search(linha, t, re.M | re.I) for t in (antes, texto)):
+    if not any(re.search(linha, t, re.M | re.I) for t in (antes, texto)) \
+            and not any(re.search(linha, sem_marcacao(tela, largo), re.M | re.I) for largo in (False, True)):
         return []
     arquivos = [a for a in map(arquivo_da_violacao, regra_protegidos(raiz, base_efetiva(raiz, base, head), head)) if a not in DIA_A_DIA]
     if not arquivos:
