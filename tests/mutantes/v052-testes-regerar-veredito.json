@@ -12,4 +12,6 @@
   {"id": "RV11", "guarda": "a mensagem usa o nome escapado", "arquivo": "bin/forge-testes", "de": "', '.join(map(visivel, fora))", "para": "', '.join(fora)", "testes": ["tests.test_testes_tocados.Regerar.test_nome_com_controle_sai_escapado_na_mensagem"]},
   {"id": "RV12", "guarda": "a mensagem manda conferir antes de desfazer", "arquivo": "bin/forge-testes", "de": "confira quem escreveu antes de desfazer", "para": "desfaça e confira o gerador", "testes": ["tests.test_testes_tocados.Regerar.test_mensagem_da_escrita_diz_as_causas_e_manda_conferir_antes"]},
   {"id": "RV13", "guarda": "a falha do rev-parse vira sem veredito", "arquivo": "bin/forge-testes", "de": "    except (OSError, RuntimeError) as erro:\n        print(f\"forge-testes: regerar sem veredito (", "para": "    except OSError as erro:\n        print(f\"forge-testes: regerar sem veredito (", "testes": ["tests.test_testes_tocados.Regerar.test_rev_parse_que_falha_sai_2"]}
+], "isentas": [
+  {"arquivo": "bin/forge-testes", "trecho": "not os.path.lexists(caminho)", "motivo": "a guarda virou o `except FileNotFoundError` do `lstat`, que não é condição: o ausente segue pulado (mutante RG3) e a falta de permissão deixa de passar por ausência (mutante RV6)"}
 ]}

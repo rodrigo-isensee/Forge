@@ -2812,7 +2812,8 @@ class Regerar(unittest.TestCase):
 
     def test_link_nos_hooks_do_git_nao_e_seguido(self):
         """O link dentro de `hooks/` vale pelo destino escrito nele: trocá-lo sai 2 mesmo com conteúdo igual; o que muda do
-        outro lado, em arquivo ou em pasta, não é lido. O próprio `hooks` sendo link é o teste seguinte."""
+        outro lado, em arquivo ou em pasta, não é lido. Com o próprio `hooks` sendo link, a pasta real é lida: escrever
+        nela ou tirar o link sai 2."""
         fora = Path(self._t.name).resolve() / "fora"
         fora.mkdir()
         for nome in ("a", "b"):
@@ -2825,6 +2826,12 @@ class Regerar(unittest.TestCase):
         self.assertEqual(r.returncode, 0, r.stdout + r.stderr)
         r = self.rodar_gerador(f"os.unlink('.git/hooks/arquivo'); os.symlink({str(fora / 'b')!r}, '.git/hooks/arquivo')")
         self.acusa(r, self.hooks / "arquivo")
+        shutil.rmtree(self.hooks)
+        self.hooks.symlink_to(fora)
+        r = self.rodar_gerador("")
+        self.assertEqual(r.returncode, 0, r.stdout + r.stderr)
+        self.acusa(self.rodar_gerador(escreve_fora), fora / "a")
+        self.acusa(self.rodar_gerador("os.unlink('.git/hooks')"), fora, fora / "a", fora / "b", self.hooks)
 
     def test_escrita_atraves_da_pasta_de_hooks_que_e_link_sai_2(self):
         """REGERAR-HOOKS-POR-LINK: o git roda os hooks da pasta real, então ela entra na fotografia junto com o link."""
