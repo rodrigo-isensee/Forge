@@ -146,6 +146,51 @@ class Selo(ComParecerDaVersao):
         self.git("branch", "-q", "-D", "melhoria/x")
         self.assert_recusa(self.recusas())
 
+    def no_servidor(self, texto, de=None, branch="melhoria/x"):
+        """A versão do parecer (None: apagado) só na `branch` do servidor, a partir de `de`; a local fica onde estava."""
+        local = self.git("rev-parse", "HEAD")
+        self.git("reset", "-q", "--hard", de or local)
+        if texto is None:
+            self.git("rm", "-q", "docs/qa/versao.md")
+            self.commit("docs: apaga o parecer")
+        else:
+            self.gravar_e_commitar(**{"docs/qa/versao.md": texto})
+        self.git("push", "-q", "-f", "origin", f"HEAD:refs/heads/{branch}")
+        self.git("fetch", "-q", "origin")
+        self.git("reset", "-q", "--hard", local)
+
+    def test_local_atrasada_vale_o_parecer_do_servidor(self):
+        """QA do PR 2069, A1: o parecer já reescrito no servidor sela com a local atrasada, e o que passou a ser alheio lá é recusado."""
+        self.no_servidor(parecer("melhoria/x", self.x))
+        self.assertEqual(self.recusas(), [])
+        self.gravar_e_commitar(**{"docs/qa/versao.md": parecer("melhoria/x", self.x)})
+        self.no_servidor(parecer("melhoria/versao", self.x))
+        self.assert_recusa(self.recusas())
+
+    def test_servidor_sem_a_branch_do_parecer_nao_dispensa(self):
+        for texto in (None, "# sem frontmatter\n", parecer("melhoria/versao", self.x, veredito="reprovado")):
+            with self.subTest(texto=texto):
+                self.no_servidor(texto)
+                self.assert_recusa(self.recusas())
+
+    def test_divergentes_segue_recusando(self):
+        """Nenhuma contém a outra: a reescrita do servidor não está na local, e o selo não escolhe por ela."""
+        self.gravar_e_commitar(**{"bin/app": "x\ny\nlocal\n"})
+        self.no_servidor(parecer("melhoria/x", self.x), de=self.x)
+        self.assert_recusa(self.recusas())
+
+    def test_local_adiante_vale_a_local(self):
+        self.no_servidor(parecer("melhoria/versao", self.x, veredito="reprovado"))
+        self.git("merge", "-q", "--ff-only", "origin/melhoria/x")
+        self.gravar_e_commitar(**{"docs/qa/versao.md": parecer("melhoria/x", self.x)})
+        self.assertEqual(self.recusas(), [])
+
+    def test_reescrita_so_em_outra_branch_recusa(self):
+        """O parecer com `branch: melhoria/x` que só existe no servidor de outra branch não dispensa."""
+        self.enviar()
+        self.no_servidor(parecer("melhoria/x", self.x), branch="melhoria/alheia")
+        self.assert_recusa(self.recusas())
+
     def test_o_que_nao_se_le_cala_a_regra(self):
         self.assertEqual(self.recusas(branch="melhoria/nenhuma"), [])
         self.assertEqual(self.recusas("docs/qa/nenhum.md"), [])

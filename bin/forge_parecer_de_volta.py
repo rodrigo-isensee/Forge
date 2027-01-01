@@ -14,9 +14,9 @@ from types import SimpleNamespace
 from forge_pareceres import e_parecer
 
 NOMES = ("CABECALHO_BRIEF", "CABECALHO_DE_BRIEF_CAMPOS", "COMMIT", "ETAPA_DO_CABECALHO", "PASTAS_DE_PARECER", "PASTA_E_REGRA",
-         "arquivos_do_brief", "cabecalho_do_brief", "caminho_impresso", "com_controle", "entregas_conferidas", "fora_de_parecer",
-         "frontmatter_do_parecer", "grupo", "na_raiz", "ref_da_base", "secoes_por", "sha_do_commit", "tipo_da_pasta",
-         "trabalho_da_branch")
+         "arquivos_do_brief", "cabecalho_do_brief", "caminho_impresso", "com_controle", "e_ancestral", "entregas_conferidas",
+         "fora_de_parecer", "frontmatter_do_parecer", "grupo", "na_raiz", "ref_da_base", "secoes_por", "sha_do_commit",
+         "tipo_da_pasta", "trabalho_da_branch")
 ETAPAS_DE_PORTAO = ("review", "qa", "seguranca")
 BRANCH_NO_ENTREGAR = re.compile(r"\bbranch:\s*[`\"']?([^\s`\"']+)")  # o nome inteiro: `melhoria/x-outra` não é `melhoria/x`
 
@@ -36,8 +36,8 @@ def recusas_do_selo(raiz, texto, pedido_txt, ctx):
                for nome in nomes if nome not in limpos]
     if not head:
         return recusas
-    citadas = branches_no_entregar(texto, fc)
-    alheios = [(nome, outra) for nome, outra in pareceres_de_outra_branch(raiz, head, limpos, branch, fc)
+    citadas, versoes = branches_no_entregar(texto, fc), versoes_do_parecer(raiz, head, branch, fc)
+    alheios = [(nome, outra) for nome, outra in pareceres_de_outra_branch(raiz, versoes, limpos, branch, fc)
                if branch not in citadas or outra in citadas]
     if not alheios or conferida_cobre(raiz, head, base_sha, fc.ref_da_base(raiz, base), pedido_txt, fc):
         return recusas
@@ -57,7 +57,7 @@ def causa_da_recusa(ultima, raiz, head, nome, branch, ctx):
     if not (ultima[1] and tipo and e_parecer(nome)):
         return []
     campos = fc.frontmatter_do_parecer(raiz, head, nome) or {}
-    outra, outro_tipo, revisado = (campos.get(c) or "" for c in ("branch", "tipo", "commit"))
+    outra, outro_tipo, revisado = (campos.get(c, "") for c in ("branch", "tipo", "commit"))
     esta = fc.caminho_impresso(branch)
     if outra and outra != branch:
         causa = (f"é parecer de outra branch (`branch: {fc.caminho_impresso(outra)}`), e esta entrega é da {esta}; Corrigir: tire o "
@@ -86,12 +86,22 @@ def pareceres_do_brief(texto, fc):
             if e_parecer(nome) and any(fc.na_raiz(nome, pasta) for pasta in fc.PASTAS_DE_PARECER)]
 
 
-def pareceres_de_outra_branch(raiz, head, nomes, branch, fc):
-    """[(arquivo, branch dele)] dos `nomes` que, no `head`, têm `branch:` de outra. O que não existe no head e o sem `branch:` ficam
-    de fora."""
+def versoes_do_parecer(raiz, head, branch, fc):
+    """Os commits da branch em que o parecer se lê, o mais novo primeiro: com a local (`head`) atrasada, a do servidor que a contém e ela.
+    Divergentes, ou com o git que falha, só o `head`."""
+    remoto = fc.sha_do_commit(raiz, f"refs/remotes/origin/{branch}")
+    if remoto and fc.e_ancestral(raiz, head, remoto):
+        return (remoto, head)
+    return (head,)
+
+
+def pareceres_de_outra_branch(raiz, versoes, nomes, branch, fc):
+    """[(arquivo, branch dele)] dos `nomes` com `branch:` de outra na primeira das `versoes` que a diz: o parecer apagado ou sem
+    `branch:` na mais nova não encobre o da local. O que nenhuma diz fica de fora."""
     achados = []
     for nome in nomes:
-        outra = (fc.frontmatter_do_parecer(raiz, head, nome) or {}).get("branch")
+        ditas = ((fc.frontmatter_do_parecer(raiz, versao, nome) or {}).get("branch") for versao in versoes)
+        outra = next(filter(None, ditas), None)
         if outra and outra != branch:
             achados.append((nome, outra))
     return achados

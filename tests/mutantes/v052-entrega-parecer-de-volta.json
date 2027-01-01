@@ -46,8 +46,8 @@
       "id": "M5",
       "guarda": "parecer de volta: a branch que só existe no origin é lida",
       "arquivo": "bin/forge_parecer_de_volta.py",
-      "de": "fc.sha_do_commit(raiz, f\"refs/remotes/origin/{branch}\")",
-      "para": "None",
+      "de": "or fc.sha_do_commit(raiz, f\"refs/remotes/origin/{branch}\")",
+      "para": "or None",
       "testes": [
         "tests.test_parecer_de_volta.Selo.test_branch_so_no_origin_e_lida"
       ]

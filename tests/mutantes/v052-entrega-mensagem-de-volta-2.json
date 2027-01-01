@@ -1,0 +1,56 @@
+{
+  "pedido": "v052-entrega-mensagem-de-volta-2",
+  "executor": "unittest",
+  "mutantes": [
+    {
+      "id": "M17",
+      "guarda": "parecer de volta: com a local atrasada vale a do servidor",
+      "arquivo": "bin/forge_parecer_de_volta.py",
+      "de": "if remoto and fc.e_ancestral(raiz, head, remoto):",
+      "para": "if False:",
+      "testes": [
+        "tests.test_parecer_de_volta.Selo.test_local_atrasada_vale_o_parecer_do_servidor"
+      ]
+    },
+    {
+      "id": "M19",
+      "guarda": "parecer de volta: sem a do servidor, só a local se lê",
+      "arquivo": "bin/forge_parecer_de_volta.py",
+      "de": "if remoto and fc.e_ancestral(raiz, head, remoto):",
+      "para": "if fc.e_ancestral(raiz, head, remoto):",
+      "testes": [
+        "tests.test_parecer_de_volta.Selo.test_t1_o_proprio_e_o_alheio_recusa_nas_tres_etapas"
+      ]
+    },
+    {
+      "id": "M20",
+      "guarda": "parecer de volta: divergentes, o selo segue pela local",
+      "arquivo": "bin/forge_parecer_de_volta.py",
+      "de": "if remoto and fc.e_ancestral(raiz, head, remoto):",
+      "para": "if remoto:",
+      "testes": [
+        "tests.test_parecer_de_volta.Selo.test_divergentes_segue_recusando"
+      ]
+    },
+    {
+      "id": "M21",
+      "guarda": "parecer de volta: o apagado no servidor não encobre o da local",
+      "arquivo": "bin/forge_parecer_de_volta.py",
+      "de": "return (remoto, head)",
+      "para": "return (remoto,)",
+      "testes": [
+        "tests.test_parecer_de_volta.Selo.test_servidor_sem_a_branch_do_parecer_nao_dispensa"
+      ]
+    },
+    {
+      "id": "M22",
+      "guarda": "parecer de volta: a do servidor vem primeiro",
+      "arquivo": "bin/forge_parecer_de_volta.py",
+      "de": "return (remoto, head)",
+      "para": "return (head, remoto)",
+      "testes": [
+        "tests.test_parecer_de_volta.Selo.test_local_atrasada_vale_o_parecer_do_servidor"
+      ]
+    }
+  ]
+}
