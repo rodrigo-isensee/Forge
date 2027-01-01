@@ -1431,6 +1431,12 @@ def filtrar(suite, filtros):
     return sorted(sem_par)
 
 
+def classe_pedida(modulo):
+    """`Classe` de `test_x.Classe` ou de `test_x.Classe.teste`; None para o módulo inteiro."""
+    achado = CLASSE_NO_FIM.search(modulo)
+    return achado.group().split(".")[1] if achado else None
+
+
 def arquivo_sem_par(registro):
     """Onde o executor deixa os filtros sem par, ao lado do registro dos testes."""
     return Path(f"{registro}.sem-par")
@@ -1683,6 +1689,13 @@ def vermelho(base_pedida, modulos_pedidos, prazo, filtros=()):
             vazios = [l for l in lados if not lados[l]]
             if filtros and vazios:
                 linhas.append(f"{modulo} · sem veredito (o filtro {filtros_visiveis(filtros)} não casa com teste nenhum em {','.join(vazios)})")
+                contagem["sem veredito"] = contagem.get("sem veredito", 0) + 1
+                sem_veredito = True
+                continue
+            classe = classe_pedida(modulo)
+            sem_classe = [ONDE[l] for l in lados if classe in lados[l]]  # o carregador põe o nome dela no lugar do teste
+            if sem_classe:
+                linhas.append(f"{modulo} · sem veredito (a classe {classe} não existe {' nem '.join(sem_classe)})")
                 contagem["sem veredito"] = contagem.get("sem veredito", 0) + 1
                 sem_veredito = True
                 continue

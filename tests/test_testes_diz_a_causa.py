@@ -162,5 +162,33 @@ class CargaQueFalha(Vermelho):  # T5, I2312-2206
                          "o módulo não carrega no HEAD: SyntaxError em novo.py")
 
 
+class ClasseAusente(Vermelho):  # T6, VERMELHO-CLASSE-AUSENTE-MENSAGEM
+    def test_classe_que_nao_existe_e_dita_pelo_nome(self):
+        self.salvar({"lib.py": "UM = 1\n"})
+        for pedido in ("test_lib.NaoExiste", "test_lib.NaoExiste.test_um"):
+            with self.subTest(pedido):
+                linhas = self.rodar(pedido, 2)
+                self.assertIn(f"{pedido} · sem veredito (a classe NaoExiste não existe no HEAD nem na base)", linhas)
+                self.assertIn("contagem: sem veredito=1", linhas)
+                self.assertNotIn("falha da entrega", "\n".join(linhas))
+
+    def test_classe_que_so_existe_com_a_producao_do_diff_e_dita_ausente_na_base(self):
+        self.salvar({"lib.py": "UM = 1\n", "tests/test_lib.py": "import unittest\nimport lib\n\n\nif lib.UM:\n"
+                                                              "    class Nova(unittest.TestCase):\n"
+                                                              "        def test_um(self):\n            pass\n"})
+        self.assertIn("test_lib.Nova · sem veredito (a classe Nova não existe na base)", self.rodar("test_lib.Nova", 2))
+
+    def test_classe_que_existe_segue_com_o_veredito_dela(self):
+        self.salvar({"lib.py": "UM = 1\n"})
+        for pedido in ("test_lib.T", "test_lib"):
+            with self.subTest(pedido):
+                self.assertIn("tests.test_lib.T.test_um · H=ok · B=falha · prova (asserção)", self.rodar(pedido, 0))
+
+    def test_modulo_que_nao_importa_nao_e_classe_ausente(self):
+        self.salvar({"tests/test_lib.py": "import unittest\nimport nao_ha\n\n\nclass T(unittest.TestCase):\n"
+                                          "    def test_um(self):\n        pass\n"})
+        self.assertNotIn("não existe", "\n".join(self.rodar("test_lib.T", 1)))
+
+
 if __name__ == "__main__":
     unittest.main()
