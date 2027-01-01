@@ -14,6 +14,7 @@
     "tool_use_id": "toolu_9"
   },
   "esperado": {
-    "codigo": 2
+    "codigo": 2,
+    "stderr": "escrita pelo Bash em pedido.md"
   }
 }
