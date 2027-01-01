@@ -43,8 +43,9 @@ def abre_rodada(registro, antes_do_fim):
     except UnicodeEncodeError:
         return True  # meio par substituto: só o texto já aceito como do dono chega a ser codificado
     if texto is None:
-        digitado = antes_do_fim and not blocos(registro, "tool_result") and digitado_pelo_dono(registro)
-        return digitado and (bool(blocos(registro, "image", "document")) or None)
+        if antes_do_fim and not blocos(registro, "tool_result") and digitado_pelo_dono(registro):
+            return bool(blocos(registro, "image", "document")) or None
+        return False
     return bool(texto.strip())
 
 
@@ -76,10 +77,10 @@ def rodada(transcrito):
                     continue
                 if not isinstance(registro, dict):
                     continue
-                abre = abre_rodada(registro, do_fim is not None)
-                if abre is None:
+                abertura = abre_rodada(registro, do_fim is not None)
+                if abertura is None:
                     return do_fim, False
-                if abre:
+                if abertura:
                     break
                 registros.append(registro)
     except (OSError, TypeError, ValueError):

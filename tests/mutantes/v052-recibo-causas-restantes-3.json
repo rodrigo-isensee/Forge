@@ -6,8 +6,8 @@
       "id": "M30",
       "guarda": "a entrada começada por < não encerra a rodada como fala do dono",
       "arquivo": "hooks/recibo.py",
-      "de": "\"document\")) or None)",
-      "para": "\"document\")) or True)",
+      "de": "\"document\")) or None",
+      "para": "\"document\")) or True",
       "testes": [
         "tests.test_recibo_le_a_fala_certa.RodadaMaiorQueALeitura.test_saida_de_comando_local_antes_da_leitura_volta"
       ]
@@ -16,8 +16,8 @@
       "id": "M31",
       "guarda": "a fala com imagem ou documento encerra a rodada",
       "arquivo": "hooks/recibo.py",
-      "de": "(bool(blocos(registro, \"image\", \"document\")) or None)",
-      "para": "None",
+      "de": "bool(blocos(registro, \"image\", \"document\"))",
+      "para": "False",
       "testes": [
         "tests.test_recibo_le_a_fala_certa.RodadaMaiorQueALeitura.test_fala_do_dono_que_o_filtro_nao_le_antes_da_leitura_encerra_a_rodada"
       ]
@@ -26,7 +26,7 @@
       "id": "M32",
       "guarda": "na dúvida sobre a entrada, a fala volta",
       "arquivo": "hooks/recibo.py",
-      "de": "if abre is None:",
+      "de": "if abertura is None:",
       "para": "if False:",
       "testes": [
         "tests.test_recibo_le_a_fala_certa.RodadaMaiorQueALeitura.test_saida_de_comando_local_antes_da_leitura_volta"
@@ -36,10 +36,20 @@
       "id": "M33",
       "guarda": "a rodada com entrada em dúvida não está inteira",
       "arquivo": "hooks/recibo.py",
-      "de": "return do_fim, False\n                if abre:",
-      "para": "return do_fim, True\n                if abre:",
+      "de": "return do_fim, False\n                if abertura:",
+      "para": "return do_fim, True\n                if abertura:",
       "testes": [
         "tests.test_recibo_le_a_fala_certa.RodadaMaiorQueALeitura.test_saida_de_comando_local_antes_da_leitura_volta"
+      ]
+    },
+    {
+      "id": "M34",
+      "guarda": "nas linhas do fim, a entrada em dúvida é pulada, sem encerrar a leitura",
+      "arquivo": "hooks/recibo.py",
+      "de": "abre_rodada(registro, do_fim is not None)",
+      "para": "abre_rodada(registro, True)",
+      "testes": [
+        "tests.test_recibo_le_a_fala_certa.RodadaMaiorQueALeitura.test_na_leitura_a_duvida_segue_como_antes"
       ]
     }
   ],
