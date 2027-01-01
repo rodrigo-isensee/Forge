@@ -205,12 +205,23 @@ class RodadaMaiorQueALeitura(unittest.TestCase):
     def test_fala_do_dono_que_o_filtro_nao_le_antes_da_leitura_encerra_a_rodada(self):
         imagem = {"type": "image", "source": {"type": "base64", "data": "x"}}
         falas = {"imagem e texto": [imagem, {"type": "text", "text": "e agora?"}], "só imagem": [imagem],
-                 "começa com <": "<b>e agora?</b>"}
+                 "só documento": [{**imagem, "type": "document"}]}
         for nome, fala in falas.items():
             with self.subTest(nome):
                 r = self.rodar(FINAL, [dono(), *contador(SAIDA_DO_CONTADOR), dono(fala), ENCHE, texto(FINAL)])
                 self.assertVolta(r, RODE)
                 self.assertCala(self.rodar(FINAL, [dono(fala), *contador(SAIDA_DO_CONTADOR), ENCHE, texto(FINAL)]))
+
+    def test_saida_de_comando_local_antes_da_leitura_volta(self):
+        novo = contador(SAIDA_DO_CONTADOR)
+        for nome, fala in {"saída": "<local-command-stdout>ok</local-command-stdout>", "dono": "<b>e agora?</b>"}.items():
+            for onde, antes in {"agente sem recibo antes dela": [agente(), dono(fala), *novo],
+                                "contador antes dela": [*novo, dono(fala)]}.items():
+                with self.subTest(nome, onde=onde):
+                    self.assertVolta(self.rodar(FINAL, [dono(), *antes, ENCHE, texto(FINAL)]), RODE)
+            with self.subTest(nome, onde="a dica"):
+                r = self.rodar(FINAL, [dono(), dono(fala), ENCHE, agente(), texto(FINAL)])
+                self.assertVolta(r, f"{self.PASSA}turno longo, lido só o fim).")
 
     def test_linha_ilegivel_antes_da_leitura_volta(self):
         fala = json.dumps(dono("e agora?")).encode()
@@ -277,6 +288,11 @@ class RodadaMaiorQueALeitura(unittest.TestCase):
             motivos, abertas, _ = self.conferir(transcrito)
         self.assertIn(RODE, motivos[0])
         self.assertLess(abertas, 30)  # de 55
+        transcrito = self.gravar(dono("e agora? " * 600), *contador(SAIDA_DO_CONTADOR), ENCHE, texto(FINAL))
+        self.assertEqual(self.conferir(transcrito)[0], [])
+        dentro_da_fala = Path(transcrito).stat().st_size - 2500  # a 1ª linha, a do dono, tem mais de 5 mil bytes
+        with mock.patch.object(hook_recibo, "TETO_DA_RODADA", dentro_da_fala):
+            self.assertIn(RODE, self.conferir(transcrito)[0][0])
 
     def test_teto_de_linhas_vencido_volta(self):
         nota = chamada("Bash", {"command": "true"}, "b1")

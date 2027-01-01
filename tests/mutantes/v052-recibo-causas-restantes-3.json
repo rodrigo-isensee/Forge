@@ -1,0 +1,53 @@
+{
+  "pedido": "v052-recibo-causas-restantes",
+  "executor": "unittest",
+  "mutantes": [
+    {
+      "id": "M30",
+      "guarda": "a entrada começada por < não encerra a rodada como fala do dono",
+      "arquivo": "hooks/recibo.py",
+      "de": "\"document\")) or None)",
+      "para": "\"document\")) or True)",
+      "testes": [
+        "tests.test_recibo_le_a_fala_certa.RodadaMaiorQueALeitura.test_saida_de_comando_local_antes_da_leitura_volta"
+      ]
+    },
+    {
+      "id": "M31",
+      "guarda": "a fala com imagem ou documento encerra a rodada",
+      "arquivo": "hooks/recibo.py",
+      "de": "(bool(blocos(registro, \"image\", \"document\")) or None)",
+      "para": "None",
+      "testes": [
+        "tests.test_recibo_le_a_fala_certa.RodadaMaiorQueALeitura.test_fala_do_dono_que_o_filtro_nao_le_antes_da_leitura_encerra_a_rodada"
+      ]
+    },
+    {
+      "id": "M32",
+      "guarda": "na dúvida sobre a entrada, a fala volta",
+      "arquivo": "hooks/recibo.py",
+      "de": "if abre is None:",
+      "para": "if False:",
+      "testes": [
+        "tests.test_recibo_le_a_fala_certa.RodadaMaiorQueALeitura.test_saida_de_comando_local_antes_da_leitura_volta"
+      ]
+    },
+    {
+      "id": "M33",
+      "guarda": "a rodada com entrada em dúvida não está inteira",
+      "arquivo": "hooks/recibo.py",
+      "de": "return do_fim, False\n                if abre:",
+      "para": "return do_fim, True\n                if abre:",
+      "testes": [
+        "tests.test_recibo_le_a_fala_certa.RodadaMaiorQueALeitura.test_saida_de_comando_local_antes_da_leitura_volta"
+      ]
+    }
+  ],
+  "isentas": [
+    {
+      "arquivo": "hooks/recibo.py",
+      "trecho": "(texto_do_dono(registro) or \"\").strip()",
+      "motivo": "a condição foi para abre_rodada, que lê o mesmo texto e o mesmo strip: cobrem-na o M29 (fala em branco) e o M2 da v048-recibo-contador-hook (a rodada para na fala do dono)"
+    }
+  ]
+}

@@ -36,22 +36,24 @@ SEM_CARTOES = "P (o quadro lido não tem cartões)"  # 0 abertos: quadro velho o
 
 def abre_rodada(registro, antes_do_fim):
     """Fala do dono: a rodada começa depois dela. `antes_do_fim` (fora dos LEITURA_MAXIMA bytes do fim): conta também a
-    que `texto_do_dono` não lê, com imagem colada ou começada por `<`; na dúvida, o contador de antes dela não vale."""
+    com imagem ou documento, que `texto_do_dono` não lê, e dá None na dúvida, a começada por `<`: pode ser dele ou a
+    saída de um comando local (v052 E900.1651)."""
     try:
         texto = texto_do_dono(registro)
     except UnicodeEncodeError:
         return True  # meio par substituto: só o texto já aceito como do dono chega a ser codificado
     if texto is None:
-        return antes_do_fim and not blocos(registro, "tool_result") and digitado_pelo_dono(registro)
+        digitado = antes_do_fim and not blocos(registro, "tool_result") and digitado_pelo_dono(registro)
+        return digitado and (bool(blocos(registro, "image", "document")) or None)
     return bool(texto.strip())
 
 
 def rodada(transcrito):
     """(registros, inteira): os registros do transcrito depois da última fala digitada pelo dono, na ordem em que vieram,
     e se nada da rodada ficou de fora. Lê para trás numa passada só: os LEITURA_MAXIMA bytes do fim e, sem o contador
-    neles, até essa fala (v052 E900.1627). Vencido um teto, ou achada antes do fim uma linha ilegível (pode ser essa
-    fala, partida), devolve só os do fim, e a fala volta. A linha só acaba em \\n, a quebra do JSONL: outro separador
-    Unicode dentro do texto não a parte."""
+    neles, até essa fala (v052 E900.1627). Vencido um teto, ou achada antes do fim uma linha em dúvida (ilegível ou
+    começada por `<`: pode ser essa fala), devolve só os do fim, e a fala volta. A linha só acaba em \\n, a quebra do
+    JSONL: outro separador Unicode dentro do texto não a parte."""
     registros, do_fim, linhas = [], None, 0
     try:
         with open(transcrito, "rb") as f, mmap.mmap(f.fileno(), 0, access=mmap.ACCESS_READ) as m:
@@ -74,7 +76,10 @@ def rodada(transcrito):
                     continue
                 if not isinstance(registro, dict):
                     continue
-                if abre_rodada(registro, do_fim is not None):
+                abre = abre_rodada(registro, do_fim is not None)
+                if abre is None:
+                    return do_fim, False
+                if abre:
                     break
                 registros.append(registro)
     except (OSError, TypeError, ValueError):

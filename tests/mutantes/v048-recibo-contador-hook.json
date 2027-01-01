@@ -16,8 +16,8 @@
       "id": "M2",
       "guarda": "a rodada para na última fala do dono",
       "arquivo": "hooks/recibo.py",
-      "de": "        if abre_rodada(registro, do_fim is not None):",
-      "para": "        if False:",
+      "de": "                if abre:",
+      "para": "                if False:",
       "testes": [
         "tests.test_hook_recibo.HookRecibo.test_contador_de_antes_da_fala_do_dono_nao_vale"
       ]
