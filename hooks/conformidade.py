@@ -579,14 +579,21 @@ PEDACO_ATE_O_FIM = r"\$(?:\(.*\)|\{.*\}|\w+)|`.*`|`.*|\{.*\}"
 # `--target-directory` abreviado: o grupo é a pasta colada.
 OPCAO_DO_DESTINO = r"-[^-Sgmo]*?t(.*)|--t[a-z-]*(?:=(.*))?"
 # A opção que leva a palavra seguinte como valor (`destinos_e_origens`), do `cp`, `mv`, `install` e `ln`, e do `rsync`: na
-# curta, a primeira letra que leva valor encerra o grupo. `LONGA_SEM_VALOR`: a longa que não leva a palavra seguinte em nenhum
-# deles. A longa fora das listas é dúvida: a palavra seguinte conta das duas formas.
-LEVA_VALOR = r"-[^-Sgmot]*[Sgmo]|--(?:su|mod|ow|gr)[a-z]*"
+# curta, a primeira letra que leva valor encerra o grupo. `LONGA_SEM_VALOR`: a longa que não leva a palavra seguinte, tirada do
+# `--help` dos cinco e lida depois das que levam. A longa fora das listas é dúvida: a palavra seguinte conta das duas formas.
+LEVA_VALOR = r"-[^-Sgmot]*[Sgmo]|--(?:su|sp|strip-p|mod|ow|gr|no-p)[a-z-]*"
 LEVA_VALOR_NO_RSYNC = (r"-[^-efTBM@]*[efTBM@]|--(?:exclude|include|filter|rsh|chmod|chown|suffix|info|debug|port|timeout|"
                        r"bwlimit|(?!no-|whole-)[a-z-]+-(?:from|dir|dest|file|path|format|size|level|option))")
-LONGA_SEM_VALOR = (r"--(?:archive|backup|checksum|compress|delete[a-z-]*|dry-run|force|human-readable|inplace|links?|"
-                   r"no-(?!p)[a-z-]+|parents|partial|preserve|progress|recursive|relative|stats|symbolic|symbolic-link|"
-                   r"update|verbose|whole-file)")
+LONGA_SEM_VALOR = (r"--(?:acls|append|append-verify|archive|atimes|attributes-only|backup|blocking-io|checksum|compare|compress|"
+                   r"context|copy-(?:contents|devices|dirlinks|links|unsafe-links)|crtimes|cvs-exclude|debug|del|delay-updates|"
+                   r"delete[a-z-]*|dereference|devices|directory|dirs|dry-run|exchange|executability|existing|fake-super|force|"
+                   r"from0|fsync|fuzzy|group|hard-links|human-readable|ignore-(?:errors|existing|missing-args|times)|inplace|"
+                   r"interactive|ipv[46]|itemize-changes|keep-(?:directory-symlink|dirlinks)|links?|list-only|logical|mkpath|"
+                   r"munge-links|no-[a-z-]+|numeric-ids|old-(?:args|dirs)|omit-(?:dir|link)-times|one-file-system|open-noatime|"
+                   r"owner|parents|partial|perms|physical|preallocate|preserve|preserve-(?:context|timestamps)|progress|"
+                   r"prune-empty-dirs|quiet|recursive|reflink|relative|remove-(?:destination|source-files)|safe-links|"
+                   r"secluded-args|size-only|sparse|specials|stats|strip|strip-trailing-slashes|super|symbolic|symbolic-link|"
+                   r"times|trust-sender|unprivileged|update|verbose|whole-file|write-devices|xattrs)")
 # PROFUNDIDADE-BASH-C (v0457 E17.1): acima do teto de aninhamento o hook não lê a linha; recusa em toda sessão e pasta,
 # também fora de projeto (a `GuardaDaProva` a deixa passar), e não só quando ela aponta para o Forge.
 PROFUNDIDADE_EXCEDIDA = ("R-CONFORMIDADE", f"comando aninhado (bash -c, eval, $(, crase, heredoc) em mais de {PROFUNDIDADE} "
@@ -1483,32 +1490,44 @@ def na_config(caminho, pastas):
 def destinos_e_origens(prog, args):
     """[(a palavra do destino, as das origens)] de `cp`, `mv`, `install`, `ln` e `rsync`, um par por leitura possível: o
     destino vem na opção (`OPCAO_DO_DESTINO`; no `rsync`, `-t` é a data) ou é a última palavra; o `ln` de uma palavra só grava
-    na pasta corrente. Depois do `--`, tudo é palavra. A palavra depois da opção longa desconhecida é `talvez`: valor dela ou
-    palavra da linha. Se ela começa por `-`, a linha dali em diante é `incerto`: qualquer palavra pode ser o destino."""
-    fila, soltas, destino, talvez, incerto = iter(args), [], None, False, False
-    for a in fila:
-        duvida, talvez = talvez or incerto, False
-        if a[:1] != "-":
-            soltas.append((a, not duvida))
-            continue
-        incerto = duvida
-        opcao = re.fullmatch(OPCAO_DO_DESTINO, a) if prog != "rsync" else None
-        if incerto:
-            soltas += [(colada, False) for colada in (opcao.groups() if opcao else ()) if colada]
-        elif a == "--":
-            soltas += [(palavra, True) for palavra in fila]
-        elif opcao:
-            destino = opcao[1] or opcao[2] or next(fila, "")
-        elif re.fullmatch(LEVA_VALOR_NO_RSYNC if prog == "rsync" else LEVA_VALOR, a):
-            next(fila, "")
-        else:
-            talvez = a[:2] == "--" and "=" not in a and not re.fullmatch(LONGA_SEM_VALOR, a)
-    palavras, certas = [palavra for palavra, _ in soltas], [i for i, (_, certa) in enumerate(soltas) if certa]
-    if destino is not None:
-        return [(destino, palavras)]
-    pares = [(palavras[i], palavras[:i] + (palavras[i + 1:] if incerto else []))
-             for i in range(max(certas, default=0), len(palavras))]
-    return [*pares, (".", palavras)] if prog == "ln" and len(certas) < 2 else pares
+    na pasta corrente. Só a opção longa desconhecida abre duas leituras: a palavra seguinte é valor dela ou segue na linha como
+    qualquer outra. As `leituras` que dali em diante não se distinguem viram uma, com as palavras das duas (um bit por palavra):
+    o número delas cresce com a linha, e não dobra a cada opção."""
+    leva_valor = LEVA_VALOR_NO_RSYNC if prog == "rsync" else LEVA_VALOR
+    leituras = {("opção", None, None): 0}  # (o que se espera, o destino da opção, a última palavra): as palavras vistas
+    for i, a in enumerate(args):
+        antes, leituras = leituras, {}
+        for (espera, destino, _), vistas in antes.items():
+            seguem = [(espera, destino)]
+            if espera == "valor":
+                seguem = [("opção", destino)]
+            elif espera == "destino":
+                seguem = [("opção", a)]
+            elif espera == "palavra" or a[:1] != "-":
+                vistas |= 1 << i
+            elif a == "--":
+                seguem = [("palavra", destino)]
+            elif prog != "rsync" and (opcao := re.fullmatch(OPCAO_DO_DESTINO, a)):
+                colada = opcao[1] or opcao[2]
+                seguem = [("opção", colada) if colada else ("destino", "")]
+            elif re.fullmatch(leva_valor, a):
+                seguem = [("valor", destino)]
+            elif a[:2] == "--" and "=" not in a and not re.fullmatch(LONGA_SEM_VALOR, a):
+                seguem.append(("valor", destino))
+            for espera, destino in seguem:
+                # sem destino na opção, a última palavra decide, e para o `ln` também se ela é a única
+                chave = espera, destino, (vistas.bit_length(), vistas & (vistas - 1) == 0) if destino is None else None
+                leituras[chave] = leituras.get(chave, 0) | vistas
+    pares = []
+    for destino, vistas in dict.fromkeys((destino, vistas) for (_, destino, _), vistas in leituras.items()):
+        palavras = [a for i, a in enumerate(args) if vistas >> i & 1]
+        if destino is not None:
+            pares.append((destino, palavras))
+        elif palavras:
+            pares.append((palavras[-1], palavras[:-1]))
+            if prog == "ln" and len(palavras) == 1:
+                pares.append((".", palavras))
+    return pares
 
 
 def casa(rel, caminho):

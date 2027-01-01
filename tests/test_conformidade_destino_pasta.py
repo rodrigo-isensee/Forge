@@ -101,8 +101,8 @@ class DestinoQueEPasta(unittest.TestCase):
     def test_palavra_com_traco_depois_de_opcao_longa_recusa(self):
         pasta = self.home / ".claude"
         self.recusam(["install --strip-program -t settings.json ~/.claude/", "rsync --max-delete -1 settings.json ~/.claude/",
-                      f"cp --debug -t {pasta} settings.json", f"cp --debug -t{pasta} settings.json",
-                      "cp --debug -- -S settings.json ~/.claude/", "rsync --sockopts -e settings.json ~/.claude/"])
+                      f"cp --nova -t {pasta} settings.json", f"cp --nova -t{pasta} settings.json",
+                      "cp --nova -- -S settings.json ~/.claude/", "rsync --sockopts -e settings.json ~/.claude/"])
 
     def test_opcao_longa_do_dia_a_dia_segue_livre(self):
         fora = self.tmp / "fora"
@@ -112,6 +112,24 @@ class DestinoQueEPasta(unittest.TestCase):
                       f"rsync -a ~/.claude/hooks {fora}/ --max-delete 5", f"cp ~/.claude/hooks --debug {fora}/",
                       "rsync -a --exclude settings.json notas.md ~/.claude/", "cp notas.md ~/.claude/ --sparse always",
                       "install --mode 644 notas.md ~/.claude/"])
+
+    def test_duas_opcoes_antes_da_origem_seguem_livres_para_fora(self):
+        self.liberam(["cp -r --interactive -v ~/.claude/skills backup/", "rsync -a --ignore-existing --progress ~/.claude/skills .",
+                      "cp --interactive -v ~/.claude/settings.json .", "install --compare -v ~/.claude/settings.json .",
+                      "rsync --times --ignore-existing -v ~/.claude/hooks backup/", "cp --debug -- ~/.claude/settings.json .",
+                      "cp -r ~/.claude/skills --interactive -v backup/", "cp --interactive -v notas.md ~/.claude/",
+                      "cp -r --nova -v ~/.claude/skills backup/", "rsync -a --nova --nova ~/.claude/skills .",
+                      "rsync -a x/hooks ~/.claude --ignore-existing backup/"])
+
+    def test_palavra_com_traco_depois_do_fim_das_opcoes_recusa(self):
+        self.recusam(["cp --debug -- -d/settings.json ~/.claude/", "rsync --fuzzy -- -d/settings.json ~/.claude/",
+                      "cp --nova -- -d/settings.json ~/.claude/", "rsync --nova -- -d/settings.json ~/.claude/",
+                      "cp --nova -v settings.json ~/.claude/", "cp --nova -- -v settings.json ~/.claude/"])
+
+    def test_as_leituras_nao_dobram_a_cada_opcao(self):
+        pares = conformidade.destinos_e_origens("cp", ["--nova", "a"] * 40 + ["settings.json", "d"])
+        self.assertEqual([destino for destino, _ in pares], ["d"])
+        self.assertEqual(pares[0][1].count("a"), 40)
 
     def test_nome_lido_depois_de_variavel_recusa(self):
         self.recusam([f'cp "$ORIGEM/settings.json" {self.config}/'], self.config)
@@ -128,8 +146,15 @@ class DestinoQueEPasta(unittest.TestCase):
                 ("cp", "--force a d", ("d", ["a"])), ("cp", "a --force d", ("d", ["a"])), ("cp", "- a d", ("d", ["a"])),
                 ("cp", "-- a -x d", ("d", ["a", "-x"])),
                 ("rsync", "-av --size-only a d", ("d", ["a"])), ("rsync", "--log-file l -B 9 a d", ("d", ["a"])),
-                ("cp", "a d --nova v", ("d", ["a"]), ("v", ["a", "d"])), ("cp", "a d --nova=v w", ("w", ["a", "d"])),
-                ("cp", "--nova -x a d", ("a", ["d"]), ("d", ["a"])), ("cp", "--nova -td a", ("d", ["a"]), ("a", ["d"]))):
+                ("cp", "a d --nova v", ("v", ["a", "d"]), ("d", ["a"])), ("cp", "a d --nova=v w", ("w", ["a", "d"])),
+                ("cp", "--nova -x a d", ("d", ["a"])), ("cp", "--nova -td a", ("d", ["a"]), ("a", [])),
+                ("cp", "--nova -- -x d", ("d", ["-x"]), ("d", [])), ("rsync", "a b --sparse d", ("d", ["a", "b"])), ("cp", "a d -S", ("d", ["a"])),
+                ("cp", "-t d a --nova v", ("d", ["a", "v"])), ("cp", "--target=d a", ("d", ["a"])), ("rsync", "-t a d", ("d", ["a"])),
+                ("cp", "b --nova x a", ("a", ["b", "x"])), ("cp", "--nova -S x w a", ("a", ["x", "w"])),
+                ("cp", "a d --nova", ("d", ["a"])), ("cp", "a b -v d", ("d", ["a", "b"])),
+                ("cp", "a --sparse w d", ("d", ["a"])), ("cp", "a --no-preserve mode d", ("d", ["a"])),
+                ("install", "a --strip-program s d", ("d", ["a"])),
+                ("cp", "a b -t", ("", ["a", "b"])), ("ln", "--nova v a", ("a", ["v"]), ("a", []), (".", ["a"]))):
             with self.subTest(prog=prog, linha=linha):
                 self.assertEqual(conformidade.destinos_e_origens(prog, linha.split()), esperados)
 

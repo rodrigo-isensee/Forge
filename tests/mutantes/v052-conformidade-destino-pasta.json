@@ -74,90 +74,90 @@
     },
     {
       "id": "DP8",
-      "guarda": "depois do -- tudo é palavra",
+      "guarda": "o rsync tem as próprias opções com valor",
       "arquivo": "hooks/conformidade.py",
-      "de": "        elif a == \"--\":\n            soltas +=",
-      "para": "        elif False:\n            soltas +=",
+      "de": "LEVA_VALOR_NO_RSYNC if prog == \"rsync\" else LEVA_VALOR",
+      "para": "LEVA_VALOR_NO_RSYNC if False else LEVA_VALOR",
       "testes": [
         "tests.test_conformidade_destino_pasta.DestinoQueEPasta.test_destinos_e_origens_de_cada_forma"
       ]
     },
     {
       "id": "DP9",
-      "guarda": "a opção não é palavra",
+      "guarda": "o valor da opção não é palavra",
       "arquivo": "hooks/conformidade.py",
-      "de": "        if a[:1] != \"-\":\n            soltas",
-      "para": "        if True:\n            soltas",
+      "de": "if espera == \"valor\":",
+      "para": "if False:",
       "testes": [
         "tests.test_conformidade_destino_pasta.DestinoQueEPasta.test_destinos_e_origens_de_cada_forma"
       ]
     },
     {
       "id": "DP10",
-      "guarda": "no rsync, -t é a data",
+      "guarda": "a palavra seguinte à opção do destino é o destino",
       "arquivo": "hooks/conformidade.py",
-      "de": "opcao = re.fullmatch(OPCAO_DO_DESTINO, a) if prog != \"rsync\" else None",
-      "para": "opcao = re.fullmatch(OPCAO_DO_DESTINO, a) if True else None",
-      "testes": [
-        "tests.test_conformidade_destino_pasta.DestinoQueEPasta.test_palavra_que_so_parece_o_destino_nao_o_esconde"
-      ]
-    },
-    {
-      "id": "DP11",
-      "guarda": "o destino vem na opção",
-      "arquivo": "hooks/conformidade.py",
-      "de": "opcao = re.fullmatch(OPCAO_DO_DESTINO, a) if prog != \"rsync\" else None",
-      "para": "opcao = re.fullmatch(OPCAO_DO_DESTINO, a) if False else None",
-      "testes": [
-        "tests.test_conformidade_destino_pasta.DestinoQueEPasta.test_o_destino_na_opcao_recusa"
-      ]
-    },
-    {
-      "id": "DP12",
-      "guarda": "o valor de outra opção não é palavra",
-      "arquivo": "hooks/conformidade.py",
-      "de": "elif re.fullmatch(LEVA_VALOR_NO_RSYNC if prog == \"rsync\" else LEVA_VALOR, a):",
+      "de": "elif espera == \"destino\":",
       "para": "elif False:",
       "testes": [
         "tests.test_conformidade_destino_pasta.DestinoQueEPasta.test_destinos_e_origens_de_cada_forma"
       ]
     },
     {
-      "id": "DP13",
-      "guarda": "o rsync tem as próprias opções com valor",
+      "id": "DP11",
+      "guarda": "depois do -- tudo é palavra",
       "arquivo": "hooks/conformidade.py",
-      "de": "elif re.fullmatch(LEVA_VALOR_NO_RSYNC if prog == \"rsync\" else LEVA_VALOR, a):",
-      "para": "elif re.fullmatch(LEVA_VALOR, a):",
+      "de": "elif espera == \"palavra\" or a[:1] != \"-\":",
+      "para": "elif a[:1] != \"-\":",
+      "testes": [
+        "tests.test_conformidade_destino_pasta.DestinoQueEPasta.test_destinos_e_origens_de_cada_forma"
+      ]
+    },
+    {
+      "id": "DP12",
+      "guarda": "a palavra sem traço é palavra",
+      "arquivo": "hooks/conformidade.py",
+      "de": "elif espera == \"palavra\" or a[:1] != \"-\":",
+      "para": "elif espera == \"palavra\":",
+      "testes": [
+        "tests.test_conformidade_destino_pasta.DestinoQueEPasta.test_destinos_e_origens_de_cada_forma"
+      ]
+    },
+    {
+      "id": "DP13",
+      "guarda": "o -- encerra as opções",
+      "arquivo": "hooks/conformidade.py",
+      "de": "elif a == \"--\":\n                seguem",
+      "para": "elif False:\n                seguem",
       "testes": [
         "tests.test_conformidade_destino_pasta.DestinoQueEPasta.test_destinos_e_origens_de_cada_forma"
       ]
     },
     {
       "id": "DP14",
-      "guarda": "o destino da opção não é trocado pela última palavra",
+      "guarda": "no rsync, -t é a data",
       "arquivo": "hooks/conformidade.py",
-      "de": "    if destino is not None:\n        return [(destino",
-      "para": "    if False:\n        return [(destino",
+      "de": "elif prog != \"rsync\" and (opcao :=",
+      "para": "elif True and (opcao :=",
       "testes": [
         "tests.test_conformidade_destino_pasta.DestinoQueEPasta.test_destinos_e_origens_de_cada_forma"
       ]
     },
     {
       "id": "DP15",
-      "guarda": "só o ln de uma palavra grava na pasta corrente",
+      "guarda": "o destino vem na opção",
       "arquivo": "hooks/conformidade.py",
-      "de": "if prog == \"ln\" and len(certas) < 2 else pares",
-      "para": "if len(certas) < 2 else pares",
+      "de": "(opcao := re.fullmatch(OPCAO_DO_DESTINO, a))",
+      "para": "(opcao := None)",
       "testes": [
         "tests.test_conformidade_destino_pasta.DestinoQueEPasta.test_destinos_e_origens_de_cada_forma"
       ]
     },
     {
       "id": "DP16",
-      "guarda": "o ln de duas palavras tem destino",
+      "guarda": "a pasta colada à opção curta é o destino",
       "arquivo": "hooks/conformidade.py",
-      "de": "if prog == \"ln\" and len(certas) < 2 else pares",
-      "para": "if prog == \"ln\" else pares",
+      "de": "colada = opcao[1] or opcao[2]",
+      "para": "colada = None or opcao[2]",
       "testes": [
         "tests.test_conformidade_destino_pasta.DestinoQueEPasta.test_destinos_e_origens_de_cada_forma"
       ]
