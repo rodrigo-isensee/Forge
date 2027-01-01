@@ -1,0 +1,134 @@
+{
+  "pedido": "v052",
+  "executor": "unittest",
+  "mutantes": [
+    {
+      "id": "APE1",
+      "guarda": "E900.1417 o cabeçalho seguinte, também o ###, fecha o Histórico",
+      "arquivo": "bin/forge_check_provas.py",
+      "de": "            if secao:\n                break\n",
+      "para": "            if False:\n                break\n",
+      "testes": ["tests.test_arquivar_historico.ArquivarProvas.test_so_as_provas_do_historico"]
+    },
+    {
+      "id": "APE2",
+      "guarda": "E900.1417 só o ## Histórico tem prova a mover",
+      "arquivo": "bin/forge_check_provas.py",
+      "de": "            secao = titulo.group(1) == \"Histórico\"",
+      "para": "            secao = True",
+      "testes": ["tests.test_arquivar_historico.ArquivarProvas.test_so_as_provas_do_historico"]
+    },
+    {
+      "id": "APE3",
+      "guarda": "E900.1417 a linha fora do Histórico não sai",
+      "arquivo": "bin/forge_check_provas.py",
+      "de": "        elif secao and tipo_da_prova(fc, linha):",
+      "para": "        elif tipo_da_prova(fc, linha):",
+      "testes": ["tests.test_arquivar_historico.ArquivarProvas.test_so_as_provas_do_historico"]
+    },
+    {
+      "id": "APE4",
+      "guarda": "E900.1417 a linha livre fica no pedido",
+      "arquivo": "bin/forge_check_provas.py",
+      "de": "        elif secao and tipo_da_prova(fc, linha):",
+      "para": "        elif secao:",
+      "testes": ["tests.test_arquivar_historico.ArquivarProvas.test_provas_mantem_sequencia_e_conjunto"]
+    },
+    {
+      "id": "APE5",
+      "guarda": "E900.1417 a prova da hora do --ate sai (inclusive)",
+      "arquivo": "bin/forge_check_provas.py",
+      "de": "            if data_da_prova(fc, linha) > ate or",
+      "para": "            if data_da_prova(fc, linha) >= ate or",
+      "testes": ["tests.test_arquivar_historico.ArquivarProvas.test_parte_no_limite"]
+    },
+    {
+      "id": "APE6",
+      "guarda": "E900.1417 a prova posterior ao --ate para o corte",
+      "arquivo": "bin/forge_check_provas.py",
+      "de": "            if data_da_prova(fc, linha) > ate or any(",
+      "para": "            if any(",
+      "testes": ["tests.test_arquivar_historico.ArquivarProvas.test_provas_mantem_sequencia_e_conjunto"]
+    },
+    {
+      "id": "APE7",
+      "guarda": "E900.1417 a decisão do dono não sai do pedido",
+      "arquivo": "bin/forge_check_provas.py",
+      "de": "for l in linha.splitlines()):",
+      "para": "for l in ()):",
+      "testes": ["tests.test_arquivar_historico.ArquivarProvas.test_decisao_do_dono_nao_sai"]
+    },
+    {
+      "id": "APE8",
+      "guarda": "E900.1417 a prova sem data conta como posterior",
+      "arquivo": "bin/forge_check_provas.py",
+      "de": " if marca else \"sem data\"",
+      "para": " if True else \"sem data\"",
+      "testes": ["tests.test_arquivar_historico.ArquivarProvas.test_prova_sem_data_conta_como_posterior"]
+    },
+    {
+      "id": "APE9",
+      "guarda": "E900.1417 o --ate sugerido não parte as provas do mesmo minuto",
+      "arquivo": "bin/forge_check_provas.py",
+      "de": "        if (data := data_da_prova(fc, linha)) > maior:",
+      "para": "        if (data := data_da_prova(fc, linha)) >= maior:",
+      "testes": ["tests.test_arquivar_historico.ArquivarProvas.test_parte_no_limite"]
+    },
+    {
+      "id": "APE10",
+      "guarda": "E900.1417 o --ate sugerido enche a parte até o teto exato",
+      "arquivo": "bin/forge_check_provas.py",
+      "de": "        if (folga := folga - len(linha.encode()) - 1) < 0:",
+      "para": "        if (folga := folga - len(linha.encode()) - 1) <= 0:",
+      "testes": ["tests.test_arquivar_historico.ArquivarProvas.test_parte_no_limite"]
+    },
+    {
+      "id": "APE11",
+      "guarda": "E900.1417 pasta arquivo/ por link recusa",
+      "arquivo": "bin/forge_check_provas.py",
+      "de": "(fd := fc.abrir_o_arquivo(temporario)) is None:",
+      "para": "(fd := fc.abrir_o_arquivo(temporario)) is False:",
+      "testes": ["tests.test_arquivar_historico.ArquivarProvas.test_pasta_ou_parte_por_link_recusa"]
+    },
+    {
+      "id": "APE12",
+      "guarda": "E900.1417 a sobra de uma queda não entra na parte",
+      "arquivo": "bin/forge_check_provas.py",
+      "de": "        arquivo.truncate(0)  # a sobra de uma queda\n",
+      "para": "",
+      "testes": ["tests.test_arquivar_historico.ArquivarProvas.test_sobra_do_temporario_nao_entra_na_parte"]
+    },
+    {
+      "id": "APE13",
+      "guarda": "E900.1417 a parte vai ao disco antes de ganhar o nome",
+      "arquivo": "bin/forge_check_provas.py",
+      "de": "        os.fsync(fd)\n    os.replace(temporario, destino)",
+      "para": "        pass\n    os.replace(temporario, destino)",
+      "testes": ["tests.test_arquivar_historico.ArquivarProvas.test_falha_em_cada_passo_deixa_o_pedido_igual"]
+    },
+    {
+      "id": "APE14",
+      "guarda": "E900.1417 sem prova a mover nada muda",
+      "arquivo": "bin/forge_check_provas.py",
+      "de": "    if not saem:\n        raise ValueError(",
+      "para": "    if False:\n        raise ValueError(",
+      "testes": ["tests.test_arquivar_historico.ArquivarProvas.test_so_as_provas_do_historico"]
+    },
+    {
+      "id": "APE15",
+      "guarda": "E900.1417 a parte no teto exato vale",
+      "arquivo": "bin/forge_check_provas.py",
+      "de": "    if (tamanho := len(dados)) > TETO_DA_PARTE:",
+      "para": "    if (tamanho := len(dados)) >= TETO_DA_PARTE:",
+      "testes": ["tests.test_arquivar_historico.ArquivarProvas.test_parte_no_limite"]
+    },
+    {
+      "id": "APE16",
+      "guarda": "E900.1417 a parte acima do teto recusa",
+      "arquivo": "bin/forge_check_provas.py",
+      "de": "    if (tamanho := len(dados)) > TETO_DA_PARTE:",
+      "para": "    if (tamanho := len(dados)) < 0:",
+      "testes": ["tests.test_arquivar_historico.ArquivarProvas.test_parte_no_limite"]
+    }
+  ]
+}
