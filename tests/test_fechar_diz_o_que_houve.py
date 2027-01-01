@@ -5,6 +5,7 @@ Reaproveita os ambientes de `test_fechar_2b_head_rotulo`, `test_fechar_corte` e 
 `forge-check` falsos), sem herdar os testes deles.
 """
 import os
+import re
 import shlex
 import shutil
 import subprocess
@@ -16,8 +17,10 @@ from pathlib import Path
 sys.path.insert(0, str(Path(__file__).resolve().parent))  # tests/ no caminho também no modo `tests.<módulo>`
 import test_fechar as base  # noqa: E402  (os módulos, não as classes: elas seriam coletadas de novo aqui)
 import test_fechar_2b_head_rotulo as dois_b  # noqa: E402
+import test_fechar_base_andou as andou  # noqa: E402
 import test_fechar_corte as corte  # noqa: E402
 import test_fechar_trava_pr as trava_pr  # noqa: E402
+from apoio_forge_fechar_rapido import bash_direto  # noqa: E402
 
 COBRE = ("bin/forge-fechar",)
 
@@ -55,12 +58,27 @@ exec "$(dirname "$0")/gh-base" "$@"
 '''
 
 
+# Os arquivos de $ESTADO que armam os git falsos, lidos do texto deles (`falha_$f` vira o prefixo `falha_`).
+GIT_ARMAVEIS = tuple(sorted(set(re.findall(r"\$ESTADO/(\w+)", base.GIT_FALSO + andou.GIT_BASE_ANDOU))))
+
+
 class Ambiente(dois_b.Ambiente):
     def setUp(self):
         super().setUp()
         (self.tmp / "gh").rename(self.tmp / "gh-base")
-        (self.tmp / "gh").write_text(GH_JUNCAO, encoding="utf-8")
+        (self.tmp / "gh").write_text(bash_direto(GH_JUNCAO), encoding="utf-8")
         (self.tmp / "gh").chmod(0o755)
+
+    def fechar(self, *args, **extra):
+        """Sem arquivo que arme um git falso, o `git` da rodada é o real: dois bash a menos em cada chamada (S-SUITE-RAPIDA)."""
+        git = self.tmp / "bin" / "git"
+        falso = git.with_name("git-falso")
+        if not falso.exists():
+            git.rename(falso)
+        git.unlink(missing_ok=True)
+        armado = any(p.name.startswith(GIT_ARMAVEIS) for p in self.estado.iterdir())
+        git.symlink_to(falso if armado else self.env["REAL_GIT_FALSO"])
+        return super().fechar(*args, **extra)
 
     def marca(self, nome, texto=""):
         (self.estado / nome).write_text(texto)
