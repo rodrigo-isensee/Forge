@@ -1,14 +1,16 @@
 """R1076 (v052 E900.1680): na conferência da entrega, só o check do workflow da fábrica sai da conta; o homônimo de outro workflow,
 ou de workflow não lido, conta, e vermelho ou pendente segura a entrega."""
 import re
+import sys
 import unittest
 from pathlib import Path
 from unittest import mock
 
-from tests import catraca
+RAIZ = Path(__file__).resolve().parent.parent
+sys.path.insert(0, str(RAIZ / "tests"))  # tests/ no caminho também no modo `tests.<módulo>`
+import catraca  # noqa: E402
 
 fc = catraca.forge_check()
-RAIZ = Path(__file__).resolve().parent.parent
 HEAD = "a" * 40
 VERDES = [{"name": par.split("/", 1)[1].replace(" (*)", " (tests/mutantes/x.json)"), "bucket": "pass", "workflow": "CI"}
           for par in fc.JOBS_DO_AGREGADOR]
