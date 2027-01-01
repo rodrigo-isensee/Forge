@@ -1,0 +1,4 @@
+{"pedido": "v052-fechar-exigidos-ilegiveis", "executor": "unittest", "mutantes": [
+  {"id": "LX-M17", "guarda": "a parada pela trava diz que o PR já saiu do rascunho", "arquivo": "bin/forge-fechar", "de": "      saiu_do_rascunho=\"; o PR #$pr_n já saiu do rascunho\"\n", "para": "", "testes": ["tests.test_fechar_recusa_legivel.TravaAntesDaJuncao.test_a_parada_diz_quando_o_pr_ja_saiu_do_rascunho"]},
+  {"id": "LX-M18", "guarda": "a frase do rascunho só sai quando a rodada o tirou", "arquivo": "bin/forge-fechar", "de": "saiu_do_rascunho=\"\"  # o que", "para": "saiu_do_rascunho=\"; o PR #9 já saiu do rascunho\"  # o que", "testes": ["tests.test_fechar_recusa_legivel.TravaAntesDaJuncao.test_a_parada_diz_quando_o_pr_ja_saiu_do_rascunho"]}
+]}

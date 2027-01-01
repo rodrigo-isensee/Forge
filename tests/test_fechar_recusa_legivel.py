@@ -189,6 +189,17 @@ class TravaAntesDaJuncao(base.AmbienteFechar, unittest.TestCase):
                 if fica:
                     self.assertEqual(self.trava().read_text(), self.OUTRA, "a trava da outra sessão foi mexida")
 
+    def test_a_parada_diz_quando_o_pr_ja_saiu_do_rascunho(self):
+        for rascunho in ("true", "false"):
+            with self.subTest(rascunho=rascunho):
+                self.setUp()
+                (self.estado / "aberto").write_text("9 develop\n")
+                (self.estado / "pre").write_text(f"develop {rascunho}\n")
+                r, merges = self.fecha('printf %s "$OUTRA" > "$TRAVA"')
+                self.assert_parou(r, merges)
+                self.assertEqual("nada foi mesclado; o PR #9 já saiu do rascunho; confira" in r.stderr, rascunho == "true", r.stderr)
+                self.assertEqual("gh pr ready melhoria/x" in self.chamadas(), rascunho == "true")
+
     def test_recomeco_confere_a_trava_da_primeira_rodada(self):
         self.base_anda()
         r, merges = self.fecha(":")

@@ -167,6 +167,7 @@ if [ -n "${LC_ALL:-}" ]; then LANG="$LC_ALL"; unset "${!LC_@}"; export LANG; fi
 export LC_COLLATE=C
 
 pr_n="" mesclado_por=""  # o PR da rodada (o do passo 3; na repetição, o da 1.ª) e quem o juntou, se não foi ela: nascem vazios, nada do ambiente
+saiu_do_rascunho=""  # o que a parada pela trava diz depois do `gh pr ready` desta rodada (conferir_trava)
 # o_que_houve <frase da parada> (v052 E900.990): com o PR conhecido, ela não nega o PR que existe nem, relido o estado, a junção de outra sessão.
 o_que_houve() {
   local frase="$1" estado nega='nada foi ([a-z]+ nem )?mesclado'
@@ -3035,7 +3036,7 @@ travar_pr() {
 # trava a outra. Trocada, apagada ou ilegível, para; a de outra sessão fica (o fim() só apaga a própria).
 conferir_trava() {
   [ "$(cat "$trava" 2>/dev/null)" = "$trava_lida" ] \
-    || die "parou no passo 6: a trava de $ref não é mais a desta rodada (outra sessão a tomou, ou ela foi apagada): $trava; nada foi mesclado; confira o PR #$pr_n e, sem outra sessão fechando $ref, rode de novo"
+    || die "parou no passo 6: a trava de $ref não é mais a desta rodada (outra sessão a tomou, ou ela foi apagada): $trava; nada foi mesclado$saiu_do_rascunho; confira o PR #$pr_n e, sem outra sessão fechando $ref, rode de novo"
 }
 # marcar_mesclado: depois do merge provado, a trava vira `mesclado` (a releitura do fim() não a apaga; vence em 24 h ou no --limpar).
 marcar_mesclado() {
@@ -3671,6 +3672,7 @@ print(next(n.value.value for n in arvore.body if isinstance(n, ast.Assign) and i
       catraca_antes="${catraca_lida%% *}"
       echo "registro: o rascunho #$pr_n vira pronto (gh pr ready no head ${remoto_sha:0:12}, depois dos pareceres, checks e rótulo)"
       "$gh" pr ready "$ref" || reler_apos_ready
+      saiu_do_rascunho="; o PR #$pr_n já saiu do rascunho"
       [ -n "$mesclado_por" ] || esperar_catraca_do_pronto "${catraca_antes:-0}"
     fi
     # A espera do pronto e a do estado de merge vão até --espera cada: releio o PR (base, head, nome) e a base de $alvo depois delas, logo antes
