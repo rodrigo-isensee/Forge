@@ -67,7 +67,8 @@ class FecharExigidosDoDestino(unittest.TestCase):
                       "elif length > 99 then error(\"100 regras ou mais\") else .[] end | select(.type == \"required_status_checks\") | .parameters.required_status_checks[].context | "
                       "select((test(\"^$|\\\\p{Cc}\") | not) or error(\"contexto fora da forma\"))", chamadas)
 
-    def test_ruleset_ilegivel_para_mesmo_com_a_protecao_lida(self):  # E900.1625: ler o ruleset não pede administração; sem ele, não se mescla
+    def test_ruleset_ilegivel_nao_acrescenta_e_a_protecao_vale(self):
+        # E900.1625: antes seguia só com a proteção. Ler o ruleset não pede administração: sem ele, para, mesmo com a proteção lida e verde.
         (self.estado / "api_regras").unlink()
         (self.estado / "api_protecao").write_text("lint\n")
         self.leituras([*exig.OK, "lint\tpass\t1m\turl"])
