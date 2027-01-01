@@ -2878,6 +2878,16 @@ class Regerar(unittest.TestCase):
                 self.git("update-index", f"--no-{marca}", "tests/config.json")
                 self.git("checkout", "-q", "--", "tests/config.json")
 
+    def test_esconder_no_indice_arquivo_ja_alterado_sai_2(self):
+        """O gerador que marca um arquivo já alterado o tira do `git status` sem mudar o conteúdo: também é mudança."""
+        self.preparar_hooks()
+        for marca in ("assume-unchanged", "skip-worktree"):
+            with self.subTest(marca=marca):
+                self.escrever("tests/config.json", "{ }")
+                r = self.rodar_gerador(f"__import__('subprocess').run(['git', 'update-index', '--{marca}', 'tests/config.json'], check=True)")
+                self.git("update-index", f"--no-{marca}", "tests/config.json")
+                self.acusa(r, "tests/config.json")
+
     def test_nome_com_controle_sai_escapado_na_mensagem(self):
         """REGERAR-GIT-PONTOS-CEGOS: quebra de linha e ESC no nome não forjam linha nem cor no terminal; o acento fica."""
         self.preparar_hooks()
@@ -2910,6 +2920,8 @@ class Regerar(unittest.TestCase):
             with self.subTest(causa=causa):
                 quebrado.write_text(texto, encoding="utf-8")
                 self.sem_veredito(causa, COPIA_DO_GERADOR=quebrado)
+                self.sem_veredito(f"({quebrado} não carrega: ", COPIA_DO_GERADOR=quebrado)
+                self.sem_veredito("; conserte esse arquivo e rode de novo)", COPIA_DO_GERADOR=quebrado)
 
     def sem_permissao(self, caminho, *funcoes):
         """Cada função do `os` nega `caminho` (simulado: o root ignora o modo); o `regerar` no brinquedo sai sem veredito."""
