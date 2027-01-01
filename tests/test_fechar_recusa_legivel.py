@@ -16,6 +16,7 @@ import test_fechar as base  # noqa: E402  (os módulos, não as classes: a class
 import test_fechar_diz_o_que_houve as houve  # noqa: E402
 import test_fechar_move_cartao as cartao  # noqa: E402
 import test_fechar_recomeco_aviso as recomeco  # noqa: E402
+import test_fechar_trava_pr as trava_pr  # noqa: E402
 from test_pre_envio_brief import fc  # noqa: E402  (o bin/forge-check carregado como módulo)
 
 COBRE = ("bin/forge-fechar",)
@@ -152,6 +153,59 @@ class CorrecaoNaRaizPedida(base.AmbienteFechar, unittest.TestCase):
     def test_correcao_so_na_pasta_de_controle_nao_vale_para_a_pedida(self):
         r = self.roda("--raiz-pedidos", str(self.pedido_na_raiz(False)))
         self.assertIn(f"{self.AVISO} aqui nem em origin: {self.x}", r.stderr)
+
+
+# gh embrulhado: na última leitura antes da junção (o estado de merge), roda o $TROCA do teste com a trava em $TRAVA; o resto vai ao gh falso
+GH_QUE_TROCA = ('#!/usr/bin/env bash\ncase "$*" in *"--json mergeStateStatus,headRefOid"*) eval "$TROCA" ;; esac\nexec "$GH_REAL" "$@"\n')
+
+
+class TravaAntesDaJuncao(base.AmbienteFechar, unittest.TestCase):
+    """I2312-0211: a sessão relê a trava por PR logo antes da junção e para se ela não for mais a da rodada."""
+    trava, base_anda = trava_pr.TravaPorPr.trava, recomeco.RecomecoSemAviso.base_anda
+    OUTRA = "rodando 1 nova pid:[0] 1 melhoria/x\n"
+
+    def fecha(self, troca):
+        gh = self.tmp / "gh-que-troca"
+        gh.write_text(GH_QUE_TROCA, encoding="utf-8")
+        gh.chmod(0o755)
+        env = dict(self.env, FORGE_GH=str(gh), GH_REAL=self.env["FORGE_GH"], TROCA=troca, TRAVA=str(self.trava()), OUTRA=self.OUTRA)
+        r = subprocess.run(["bash", str(base.SCRIPT), "p1", "--ref", "melhoria/x"], cwd=self.proj, env=env, capture_output=True, text=True,
+                           timeout=60)
+        return r, [c for c in self.chamadas() if c.startswith("gh pr merge")]
+
+    def assert_parou(self, r, merges):
+        self.assertEqual(r.returncode, 1, r.stderr + r.stdout)
+        self.assertIn("parou no passo 6: a trava de melhoria/x não é mais a desta rodada", r.stderr)
+        self.assertEqual(merges, [])
+
+    def test_trava_de_outra_sessao_ou_apagada_para_sem_juntar(self):
+        for nome, troca, fica in (("outra sessão", 'printf %s "$OUTRA" > "$TRAVA"', True), ("apagada", 'mv "$TRAVA" "$TRAVA.fora"', False)):
+            with self.subTest(nome):
+                self.setUp()
+                self.assert_parou(*self.fecha(troca))
+                self.assertEqual(self.trava().exists(), fica)
+                if fica:
+                    self.assertEqual(self.trava().read_text(), self.OUTRA, "a trava da outra sessão foi mexida")
+
+    def test_recomeco_confere_a_trava_da_primeira_rodada(self):
+        self.base_anda()
+        r, merges = self.fecha(":")
+        self.assertEqual(r.returncode, 0, r.stderr + r.stdout)
+        self.assertIn("recomeço a cadeia no head novo", r.stdout)
+        self.assertEqual(len(merges), 1)
+
+    def test_recomeco_com_a_trava_de_outra_sessao_para_sem_juntar(self):
+        self.base_anda()
+        r, merges = self.fecha('printf %s "$OUTRA" > "$TRAVA"')
+        self.assertEqual(merges, [], r.stdout)
+        self.assertIn("não é mais a desta rodada", r.stderr)
+        self.assertEqual(self.trava().read_text(), self.OUTRA)
+
+    def test_pr_ja_juntado_por_outra_sessao_segue_para_a_limpeza(self):
+        r, merges = self.fecha('printf %s "$OUTRA" > "$TRAVA"; echo MERGED > "$ESTADO/estado"')
+        self.assertEqual(r.returncode, 0, r.stderr + r.stdout)
+        self.assertEqual(merges, [])
+        self.assertIn("já consta MERGED por outra sessão", r.stdout)
 
 
 if __name__ == "__main__":

@@ -30,7 +30,8 @@
 # ~/.forge-contrib/run/fechar-trava (sem HOME, no git-common-dir), vista por todos os clones da máquina, criada por `ln` atômico. Trava
 # `rodando` de processo vivo (pid com o mesmo início, campo 22 do /proc, no mesmo espaço de pids; de outro, até 6 h) para com 4; pid que não existe
 # ou foi reciclado (outro início) é trava morta, liberada. Depois do merge a trava vira `mesclado`: outra rodada normal em até 24 h
-# para com 4 e aponta o --limpar, que a apaga. O recomeço do 2b (--trazida) herda a do pai. Entre máquinas, a releitura do PR antes do merge.
+# para com 4 e aponta o --limpar, que a apaga. O recomeço do 2b (--trazida) herda a do pai. Logo antes do merge ela é
+# relida: trocada ou apagada, para com 1, sem mesclar (I2312-0211). Entre máquinas, a releitura do PR antes do merge.
 # FECHAR-TRAVA-ORFA-NO-FATAL (v049 E1.780): toda saída solta a própria trava, também por erro fatal ou por TERM, INT e HUP mandado só ao
 # pid do script com o passo 1 ou o recomeço do 2b em curso (em_fundo); só o KILL a deixa, e a rodada seguinte a libera pelo pid morto.
 # --limpar: roda só o passo 7, sem forge-check nem merge, e só com prova de PR MERGED na develop para a branch; cada parte é "se existe" (repete sem
@@ -345,6 +346,7 @@ raiz_pedidos="" raiz_check=()  # FECHAR-RAIZ-PEDIDOS: nascem vazias (nada herdad
 esperar_pareceres=0  # VEL-MERGE-AUTOMATICO
 automatico=0  # AUTOMATICO-ELEGIVEL: nasce 0, só a linha de comando o liga
 repetida=0 trava_de=""  # FECHAR-REPETE-2B: quantos recomeços pela base que andou na junção, e o pid da rodada que tem a trava
+trava_lida=""  # I2312-0211: a linha da trava que vale para esta rodada, a própria ou a da 1.ª rodada da cadeia
 trava="" trava_minha=""  # FECHAR-TRAVA-POR-PR: nascem vazias antes do trap; o fim() nunca apaga a trava pelo ambiente
 saida_em_fundo="" erro_em_fundo=""  # I2312-2228: só a chamada do em_fundo as define; do ambiente, mandariam a saída do filho a outro arquivo
 while [ $# -gt 0 ]; do
@@ -2962,6 +2964,7 @@ travar_pr() {
   trava="$pasta/$(python3 -I -c 'import hashlib, sys; print(hashlib.sha256(sys.argv[1].encode()).hexdigest())' "$(url_normal "$(git remote get-url origin)") $ref")"
   agora="$(date +%s)"
   trava_minha="rodando $$ $(inicio_do_pid $$) $(ns_pid) $agora $ref"
+  trava_lida="$trava_minha"
   printf '%s\n' "$trava_minha" > "$trava.$$"
   for _ in 1 2; do
     if ln "$trava.$$" "$trava" 2>/dev/null; then rm -f "$trava.$$"; return 0; fi
@@ -2973,7 +2976,7 @@ travar_pr() {
     case "$est" in
       rodando)
         if [ "$trazida$repetida" != 00 ] && [ "$pid" = "${FORGE_FECHAR_TRAVA_DE:-$PPID}" ] && [ "${FORGE_FECHAR_LOTE_PAI:-}" = "$PPID" ]; then
-          rm -f "$trava.$$"; trava_minha="" trava_de="$pid"; return 0  # o recomeço: a trava é da 1.ª rodada da cadeia, que a solta
+          rm -f "$trava.$$"; trava_minha="" trava_de="$pid" trava_lida="$linha"; return 0  # o recomeço: a trava é da 1.ª rodada da cadeia, que a solta
         fi
         if [ "$ns" = "$(ns_pid)" ]; then
           [ "$(inicio_do_pid "$pid")" != "$ini" ] || parar_trava "outra sessão (pid $pid, há ${idade}s) fecha $ref agora; espere o fim dela e confira o PR"
@@ -3000,6 +3003,12 @@ travar_pr() {
     echo "trava: liberei a trava morta de $ref: $motivo."
   done
   parar_trava "outra sessão tomou a trava de $ref enquanto eu liberava a morta"
+}
+# conferir_trava (I2312-0211): logo antes da junção, a trava ainda tem de ser a desta cadeia; com três sessões, a liberação da morta pode dar a
+# trava a outra. Trocada, apagada ou ilegível, para; a de outra sessão fica (o fim() só apaga a própria).
+conferir_trava() {
+  [ "$(cat "$trava" 2>/dev/null)" = "$trava_lida" ] \
+    || die "parou no passo 6: a trava de $ref não é mais a desta rodada (outra sessão a tomou, ou ela foi apagada): $trava; nada foi mesclado; confira o PR #$pr_n e, sem outra sessão fechando $ref, rode de novo"
 }
 # marcar_mesclado: depois do merge provado, a trava vira `mesclado` (a releitura do fim() não a apaga; vence em 24 h ou no --limpar).
 marcar_mesclado() {
@@ -3645,6 +3654,7 @@ print(next(n.value.value for n in arvore.body if isinstance(n, ast.Assign) and i
       conferir_base_no_merge
     fi
     if [ -z "$mesclado_por" ] && [ "$automatico" = 1 ]; then reler_no_merge; fi
+    [ -n "$mesclado_por" ] || conferir_trava
     # O merge muda o PR: não se repete sozinho. Se falhou, só se lê o estado: um 502 após o merge feito já deixou o PR MERGED.
     # FECHAR-SEM-AUTO-MERGE: merge direto, preso ao head, só depois de checks_do_head_verdes (nunca --admin; o hook o recusa).
     if [ -n "$mesclado_por" ]; then :
