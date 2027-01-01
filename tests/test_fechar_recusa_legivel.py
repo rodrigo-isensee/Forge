@@ -42,11 +42,13 @@ class RecusaNoRecomeco(base.AmbienteFechar, unittest.TestCase):
         return r.returncode, r.stderr.decode("utf-8", "replace")
 
     def test_recusa_com_nul_ou_byte_invalido_mostra_a_explicacao(self):
-        for nome, lixo in (("nul", b"antes\0depois\n"), ("byte invalido", b"antes\xffdepois\n")):
+        # o byte inválido só é binário para o grep num locale UTF-8, e ali só a linha dele some: a asserção do `depois` é a que o pega
+        for nome, lixo, ambiente in (("nul", b"antes\0depois\n", {}), ("byte invalido", b"antes\xffdepois\n", {"LC_ALL": "C.UTF-8"})):
             with self.subTest(nome):
                 self.setUp()
-                rc, erro = self.no_recomeco(lixo + f"{recomeco.AVISO}\n{MOTIVO}\n".encode(), 1)
+                rc, erro = self.no_recomeco(lixo + f"{recomeco.AVISO}\n{MOTIVO}\n".encode(), 1, **ambiente)
                 self.assertEqual(rc, 1, erro)
+                self.assertIn("depois\n", erro)
                 self.assertIn(f"{MOTIVO}\n", erro)
                 self.assertNotIn(recomeco.AVISO, erro)
                 self.assertEqual(erro.count(recomeco.HEAD_NOVO), 1, erro)
@@ -186,6 +188,17 @@ class TravaAntesDaJuncao(base.AmbienteFechar, unittest.TestCase):
                 self.assertEqual(self.trava().exists(), fica)
                 if fica:
                     self.assertEqual(self.trava().read_text(), self.OUTRA, "a trava da outra sessão foi mexida")
+
+    def test_a_parada_diz_quando_o_pr_ja_saiu_do_rascunho(self):
+        for rascunho in ("true", "false"):
+            with self.subTest(rascunho=rascunho):
+                self.setUp()
+                (self.estado / "aberto").write_text("9 develop\n")
+                (self.estado / "pre").write_text(f"develop {rascunho}\n")
+                r, merges = self.fecha('printf %s "$OUTRA" > "$TRAVA"')
+                self.assert_parou(r, merges)
+                self.assertEqual("nada foi mesclado; o PR #9 já saiu do rascunho; confira" in r.stderr, rascunho == "true", r.stderr)
+                self.assertEqual("gh pr ready melhoria/x" in self.chamadas(), rascunho == "true")
 
     def test_recomeco_confere_a_trava_da_primeira_rodada(self):
         self.base_anda()

@@ -24,7 +24,8 @@
 # se este arquivo difere do bin/forge-fechar dela (cópia velha); e o merge exige todo check-run do head verde, não só os obrigatórios.
 # Código de saída: 0 fechado e limpo; 1 parou; 3 fechado (o merge ocorreu) com limpeza pendente (o resumo "limpeza: ..." lista o comando de cada parte);
 # 4 outra sessão fecha (ou fechou) o mesmo PR: parou antes do passo 1, sem enviar, mesclar nem limpar nada (FECHAR-TRAVA-POR-PR);
-# 6 esperando o rótulo do dono (FECHAR-ESPERA-ROTULO-PARA, v049 E1.669): a catraca pede o rótulo afrouxa-regra e nada dela roda; a linha
+# 6 esperando o rótulo do dono (FECHAR-ESPERA-ROTULO-PARA, v049 E1.669): a catraca pede o rótulo afrouxa-regra e nada dela roda. Depende da opção
+# no passo 4, só com --esperar-rotulo (sem a opção, a mesma parada sai com 1); no passo 6 e no P6 do --promover, sai com 6 com ou sem ela. A linha
 # `esperando rótulo <head>` vai à saída, nada foi mesclado, e o mesmo comando, depois do rótulo, retoma do PR aberto (com o head igual).
 # FECHAR-TRAVA-POR-PR (v049 E1.158, cartão I-152): antes do passo 1 (e do --limpar), uma trava por PR (origin e branch) em
 # ~/.forge-contrib/run/fechar-trava (sem HOME, no git-common-dir), vista por todos os clones da máquina, criada por `ln` atômico. Trava
@@ -166,6 +167,7 @@ if [ -n "${LC_ALL:-}" ]; then LANG="$LC_ALL"; unset "${!LC_@}"; export LANG; fi
 export LC_COLLATE=C
 
 pr_n="" mesclado_por=""  # o PR da rodada (o do passo 3; na repetição, o da 1.ª) e quem o juntou, se não foi ela: nascem vazios, nada do ambiente
+saiu_do_rascunho=""  # o que a parada pela trava diz depois do `gh pr ready` desta rodada (conferir_trava)
 # o_que_houve <frase da parada> (v052 E900.990): com o PR conhecido, ela não nega o PR que existe nem, relido o estado, a junção de outra sessão.
 o_que_houve() {
   local frase="$1" estado nega='nada foi ([a-z]+ nem )?mesclado'
@@ -1002,13 +1004,55 @@ exigidos_ok() {
   done
 }
 msg_exigido() { echo "parou no passo 4: o check exigido $exigido_nome não passou (estado: $exigido_estado${1-}); os exigidos (${exigidos[*]}) só passam em pass"; }
+# ler_contextos <nome> <caminho da API> <jq> (I2312-0264, só para ler_exigidos_do_destino): acrescenta a `lidos` os contextos que a leitura traz.
+# A falha é julgada pela linha de erro inteira do gh, mensagem e código. Só a proteção clássica segue: calada, na branch sem proteção ou sem checks
+# exigidos; com aviso, nas respostas conhecidas de falta de permissão (ela pede acesso de administração). O resto (ruleset sem permissão, rede, 5xx,
+# 401, limite de uso em 403 com qualquer texto, resposta fora da forma) repete até 3 vezes e para. Do erro só sai à tela o ASCII imprimível.
+ler_contextos() {
+  local n=0 resp erro linha causa feito fazer codigo="" passo_api=4 classica="a proteção clássica: gh:"
+  [ "$alvo" != homolog ] || passo_api=P6
+  while :; do
+    resp="$({ erro="$("$gh" api "$2" --jq "$3" 2>&1 1>&3 3>&-)"; } 3>&1 || { printf '\037%s' "$erro"; exit 1; })" && { lidos+="$resp"$'\n'; return 0; }
+    erro="${resp##*$'\037'}"
+    linha="$(LC_ALL=C grep -a -m1 '^gh: ' <<<"$erro")" || linha=""
+    case "$1: $linha" in
+      "$classica Branch not protected (HTTP 404)") return 0 ;;
+      "$classica Required status checks not enabled (HTTP 404)") return 0 ;;
+      "$classica Not Found (HTTP 404)" | "$classica Must have admin rights to Repository. (HTTP 403)" | \
+        "$classica Resource not accessible by integration (HTTP 403)" | "$classica Resource not accessible by personal access token (HTTP 403)")
+        echo "aviso: a credencial do gh não pode ler $1 da $alvo (causa: $linha): o check que só ela traria não é cobrado aqui; seguem valendo os de CHECKS_EXIGIDOS (${CHECKS_EXIGIDOS[*]}) e os do ruleset. Só quem administra o repositório a lê: se ela exige outro check, peça a ele que o confira." >&2
+        return 0 ;;
+    esac
+    n=$((n + 1))
+    [ "$n" -lt 3 ] || break
+    dormir "$pausa"
+  done
+  causa="$(printf '%s' "$erro" | LC_ALL=C tr '\n' ' ' | LC_ALL=C tr -cd ' -~' | cut -c1-160)"
+  if [[ "$linha" =~ HTTP\ ([0-9]{3})\)?$ ]]; then codigo="${BASH_REMATCH[1]}"; fi
+  case "$codigo ${erro,,}" in
+    429* | 403*"rate limit"*) fazer="espere o limite de uso do GitHub voltar (gh api rate_limit)" ;;
+    404*"branch not found"*) fazer="confira se a $alvo existe no GitHub" ;;
+    403* | 404*) fazer="use no gh uma credencial que leia o repositório (gh auth status) ou, se for limite de uso, espere ele voltar (gh api rate_limit)" ;;
+    *"fora da forma"* | *"100 regras ou mais"*) fazer="confira a resposta com gh api '$2'" ;;
+    *) fazer="confira a rede e a credencial do gh (gh auth status)" ;;
+  esac
+  case "$("$gh" pr view "$pr_n" --json isDraft,state --jq '"\(.state) \(.isDraft)"' 2>/dev/null)" in
+    "OPEN false") feito="o PR #$pr_n está aberto, fora do rascunho" ;;
+    "OPEN true") feito="o PR #$pr_n está aberto, em rascunho" ;;
+    *) feito="o PR #$pr_n já existe" ;;
+  esac
+  die "parou no passo $passo_api: não li $1 da $alvo, que diz quais checks ela exige (causa: ${causa:-o gh falhou sem dizer o motivo}); nada foi mesclado; $feito; próximo passo: $fazer e repita o comando"
+}
 # ler_exigidos_do_destino (E3.45): acrescenta `*/<contexto>` (de qualquer workflow, como o GitHub os casa) por contexto exigido no ruleset ou na
-# proteção da branch de destino (`gh api`, só leitura, grátis). Os pares de CHECKS_EXIGIDOS ficam: no Forge são o piso (C-6) e o fallback da leitura
-# que falha (a saída de uma leitura que falha, como o corpo do 404, não conta). O destino é o `alvo` (só develop: a --base passa antes pela lista do fluxo).
+# proteção da branch de destino (`gh api`, só leitura, grátis). Os pares de CHECKS_EXIGIDOS ficam: no Forge são o piso (C-6), e valem sozinhos na
+# branch sem regra nem proteção. A leitura que falha para, salvo a proteção clássica sem permissão, que avisa (ler_contextos). Página cheia é leitura
+# incompleta; contexto vazio, com caractere de controle ou que não é texto é resposta fora da forma: param. O destino é o `alvo`: develop no
+# fechamento, homolog na promoção.
 ler_exigidos_do_destino() {
-  local ctx lidos="" saida
-  if saida="$("$gh" api "repos/{owner}/{repo}/rules/branches/$alvo" --jq '.[] | select(.type == "required_status_checks") | .parameters.required_status_checks[].context' 2>/dev/null)"; then lidos="$saida"$'\n'; fi
-  if saida="$("$gh" api "repos/{owner}/{repo}/branches/$alvo/protection/required_status_checks" --jq '.contexts[]' 2>/dev/null)"; then lidos="$lidos$saida"; fi
+  local ctx lidos="" forma='select((test("^$|\\p{Cc}") | not) or error("contexto fora da forma"))'
+  ler_contextos "o ruleset" "repos/{owner}/{repo}/rules/branches/$alvo?per_page=100" \
+    'if type != "array" then error("regras fora da forma") elif length > 99 then error("100 regras ou mais") else .[] end | select(.type == "required_status_checks") | .parameters.required_status_checks[].context | '"$forma"
+  ler_contextos "a proteção clássica" "repos/{owner}/{repo}/branches/$alvo/protection/required_status_checks" '.contexts[] | '"$forma"
   while IFS= read -r ctx; do
     exigidos+=("*/$ctx")
   done < <(printf '%s\n' "$lidos" | grep -v '^$' | LC_ALL=C sort -u)
@@ -3008,7 +3052,7 @@ travar_pr() {
 # trava a outra. Trocada, apagada ou ilegível, para; a de outra sessão fica (o fim() só apaga a própria).
 conferir_trava() {
   [ "$(cat "$trava" 2>/dev/null)" = "$trava_lida" ] \
-    || die "parou no passo 6: a trava de $ref não é mais a desta rodada (outra sessão a tomou, ou ela foi apagada): $trava; nada foi mesclado; confira o PR #$pr_n e, sem outra sessão fechando $ref, rode de novo"
+    || die "parou no passo 6: a trava de $ref não é mais a desta rodada (outra sessão a tomou, ou ela foi apagada): $trava; nada foi mesclado$saiu_do_rascunho; confira o PR #$pr_n e, sem outra sessão fechando $ref, rode de novo"
 }
 # marcar_mesclado: depois do merge provado, a trava vira `mesclado` (a releitura do fim() não a apaga; vence em 24 h ou no --limpar).
 marcar_mesclado() {
@@ -3644,6 +3688,7 @@ print(next(n.value.value for n in arvore.body if isinstance(n, ast.Assign) and i
       catraca_antes="${catraca_lida%% *}"
       echo "registro: o rascunho #$pr_n vira pronto (gh pr ready no head ${remoto_sha:0:12}, depois dos pareceres, checks e rótulo)"
       "$gh" pr ready "$ref" || reler_apos_ready
+      saiu_do_rascunho="; o PR #$pr_n já saiu do rascunho"
       [ -n "$mesclado_por" ] || esperar_catraca_do_pronto "${catraca_antes:-0}"
     fi
     # A espera do pronto e a do estado de merge vão até --espera cada: releio o PR (base, head, nome) e a base de $alvo depois delas, logo antes
