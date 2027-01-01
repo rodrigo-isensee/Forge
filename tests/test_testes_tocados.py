@@ -20,6 +20,7 @@ from unittest import mock
 sys.path.insert(0, str(Path(__file__).resolve().parent))  # tests/ no caminho também no modo `tests.<módulo>`
 from ambiente_git import ligar_git_neutro, remoto_sem_manutencao, sem_manutencao  # noqa: E402
 from apoio_copia_forge_check import copiar_forge_check  # noqa: E402
+from apoio_forge_testes_rapido import rodar as rodar_em_fork  # noqa: E402  (E900.1695)
 from apoio_sandbox import exigir  # noqa: E402  (ENVIO-DO-SANDBOX: pula só no sandbox fora do CI)
 from guarda_git import setUpModule, tearDownModule  # noqa: E402,F401  (guarda do .git/config comum)
 
@@ -741,8 +742,7 @@ class Execucao(unittest.TestCase):
         git(self.dir, "switch", "-q", "-c", "melhoria/x")
 
     def rodar(self, *args):
-        return subprocess.run([sys.executable, str(FERRAMENTA), "--base", "develop", *args], cwd=self.dir,
-                              env=AMBIENTE, capture_output=True, text=True)
+        return rodar_em_fork(["--base", "develop", *args], self.dir, AMBIENTE)
 
     def log(self):
         return (self.dir / ".forge" / "run" / "testes.log").read_text(encoding="utf-8")
@@ -785,8 +785,7 @@ class Execucao(unittest.TestCase):
         self.assertIn("saida=1", self.log())
 
     def test_base_ilegivel_cai_na_completa(self):
-        r = subprocess.run([sys.executable, str(FERRAMENTA), "--base", "nao-existe"], cwd=self.dir, env=AMBIENTE,
-                           capture_output=True, text=True)
+        r = rodar_em_fork(["--base", "nao-existe"], self.dir, AMBIENTE)
         self.assertIn("suíte completa (não consegui ler o git", r.stdout)
 
     def test_arquivo_protegido_renomeado_cai_na_completa(self):
@@ -797,8 +796,7 @@ class Execucao(unittest.TestCase):
         git(self.dir, "switch", "-q", "-c", "melhoria/y")
         git(self.dir, "mv", "tests/config.json", "docs/config.json")
         git(self.dir, "commit", "-qm", "move")
-        r = subprocess.run([sys.executable, str(FERRAMENTA), "--base", "melhoria/x", "--listar"], cwd=self.dir,
-                           env=AMBIENTE, capture_output=True, text=True)
+        r = rodar_em_fork(["--base", "melhoria/x", "--listar"], self.dir, AMBIENTE)
         self.assertIn("suíte completa (tests/config.json altera o mapa ou a configuração)", r.stdout)
 
     def test_arquivo_mapeado_renomeado_inclui_os_modulos_do_caminho_antigo(self):
@@ -811,8 +809,7 @@ class Execucao(unittest.TestCase):
         git(self.dir, "commit", "-qm", "bin")
         git(self.dir, "switch", "-q", "-c", "melhoria/z")
         git(self.dir, "mv", "bin/forge-sugerir", "bin/forge-mutante")
-        r = subprocess.run([sys.executable, str(FERRAMENTA), "--base", "melhoria/x", "--listar"], cwd=self.dir,
-                           env=AMBIENTE, capture_output=True, text=True)
+        r = rodar_em_fork(["--base", "melhoria/x", "--listar"], self.dir, AMBIENTE)
         self.assertIn("dirigido (test_abrir_pr_create_sem_dica, test_cobertura_por_operando, test_diario_mutantes_prazo, test_ferramentas_git_neutro, test_forge, test_forge_abrir_pr, test_forge_mutante, test_forge_mutante_log_branch, test_forge_mutante_teto, test_mutante_vez_na_pasta, "
                       "test_placar_duracao, test_placar_recusa_folga, test_pre_push_patch, test_semaforo_carga, test_semaforo_rodada, test_sugerir, test_suite_partes)", r.stdout)  # test_sugerir vem do caminho antigo
 
@@ -820,8 +817,7 @@ class Execucao(unittest.TestCase):
     # caminho relativo, absoluto, com `..`, a partir de subpasta, vários, fora do repositório, junto de opção
     # incompatível e caminho começado por `-` (depois de `--`).
     def rodar_com(self, *args, cwd=None):
-        return subprocess.run([sys.executable, str(FERRAMENTA), *args], cwd=cwd or self.dir, env=AMBIENTE,
-                              capture_output=True, text=True)
+        return rodar_em_fork(args, cwd or self.dir, AMBIENTE)
 
     def test_caminhos_dirigem_o_plano_sem_olhar_o_git(self):
         r = self.rodar_com("--listar", "bin/forge-sugerir", "bin/forge-sugerir")
@@ -1492,8 +1488,7 @@ class Oraculos(unittest.TestCase):
         self.gravar("test_oraculo_a\x1b.py")
         git(self.dir, "add", "-A")
         git(self.dir, "commit", "-qm", "base")
-        r = subprocess.run([sys.executable, str(FERRAMENTA), "--base", "develop", "--listar"], cwd=self.dir, env=AMBIENTE,
-                           capture_output=True, text=True)
+        r = rodar_em_fork(["--base", "develop", "--listar"], self.dir, AMBIENTE)
         self.assertEqual(r.returncode, 2, r.stdout + r.stderr)
         self.assertIn("test_oraculo_a\\x1b.py", r.stderr)
         self.assertNotIn("\x1b", r.stderr)
@@ -1634,8 +1629,7 @@ class Vermelho(unittest.TestCase):
         return {**AMBIENTE, "TMPDIR": str(self.tmp), **extra}
 
     def rodar(self, *args, **extra):
-        return subprocess.run([sys.executable, str(FERRAMENTA), *args], cwd=self.dir, env=self.env(**extra),
-                              capture_output=True, text=True)
+        return rodar_em_fork(args, self.dir, self.env(**extra))
 
     def vermelho(self, *args, **extra):
         return self.rodar("--vermelho", "develop", *args, **extra)
@@ -2134,8 +2128,7 @@ class CaminhoFiltroEAviso(unittest.TestCase):
         (self.dir / "tests" / f"{modulo}.py").write_text(self.CORPO.format(leitura=leitura), encoding="utf-8")
 
     def rodar(self, *args):
-        return subprocess.run([sys.executable, str(FERRAMENTA), "--base", "develop", *args], cwd=self.dir,
-                              env=AMBIENTE, capture_output=True, text=True)
+        return rodar_em_fork(["--base", "develop", *args], self.dir, AMBIENTE)
 
     def test_caminho_de_modulo_de_teste_roda_so_esse_modulo_e_avisa(self):  # FORGE-TESTES-SEM-MAPA
         r = self.rodar("tests/test_novo.py")
