@@ -21,6 +21,7 @@ from pathlib import Path
 from unittest import mock
 
 sys.path.insert(0, str(Path(__file__).resolve().parent))
+import apoio_forge_copia_rapido as rapido  # noqa: E402
 import test_forge_copia as tfc  # noqa: E402
 from apoio_carregar import carregar  # noqa: E402
 
@@ -64,7 +65,7 @@ def id_da_casa(casa):
 
 class Modelo(tfc.Base):
     pacote = tfc.Instalar.pacote
-    roda = tfc.Instalar.roda
+    roda = rapido.roda
     arquivos = tfc.Subpasta.arquivos
 
     def setUp(self):
@@ -710,13 +711,14 @@ NODE_REACT = json.loads((tfc.BIN.parent.parent / "stacks" / "node-react" / "inst
 
 
 class Selar(tfc.Base):
-    pacote, roda, arquivos = tfc.Instalar.pacote, tfc.Instalar.roda, tfc.Subpasta.arquivos
+    pacote, roda, arquivos = tfc.Instalar.pacote, rapido.roda, tfc.Subpasta.arquivos
     escreve, chave, esperas, preparar, direto = Modelo.escreve, Modelo.chave, Modelo.esperas, Modelo.preparar, Modelo.direto
 
     def setUp(self):
         super().setUp()
         self.preparar_espera()
 
+    @rapido.uma_vez_por_classe
     def preparar_espera(self):
         self.preparar()
         self.env.pop("SANDBOX_RUNTIME", None)  # o deps --selar roda fora do sandbox; o (h) o põe de volta
@@ -728,7 +730,7 @@ class Selar(tfc.Base):
         self.registro = json.loads((self.e / "registro.json").read_text())
 
     def selar(self, *extra, cwd=None, **env):
-        return subprocess.run([sys.executable, "-I", str(self.bin), "deps", *(extra or ("--selar", "--seco"))], cwd=cwd or self.origem,
+        return subprocess.run([*rapido.programa(self.bin), "deps", *(extra or ("--selar", "--seco"))], cwd=cwd or self.origem,
                               env={**self.env, **env}, capture_output=True, text=True)
 
     def recusa(self, motivo, r=None, k=None):
@@ -1197,7 +1199,7 @@ json.dump({{"packages": instala}}, open("node_modules/.package-lock.json", "w"))
 
 class Promover(tfc.Base):
     """C7 (P2c): deps --selar sem --seco. Ataques P2.4, P2.7, P2.8 e P2.9 de docs/kanban/ataques-copia-leve-l6a-2112.md."""
-    pacote, roda, arquivos = tfc.Instalar.pacote, tfc.Instalar.roda, tfc.Subpasta.arquivos
+    pacote, roda, arquivos = tfc.Instalar.pacote, rapido.roda, tfc.Subpasta.arquivos
     escreve, chave, esperas, preparar, direto = Modelo.escreve, Modelo.chave, Modelo.esperas, Modelo.preparar, Modelo.direto
     selar, preparar_espera, fotografia = Selar.selar, Selar.preparar_espera, Selar.fotografia
 
@@ -1627,7 +1629,7 @@ class Promover(tfc.Base):
 class LimpaEspera(tfc.Base):
     """E1.3445 (P4.1, primeira fatia; docs/kanban/desenho-copia-estado-por-projeto-2212.md, §5): a espera recusada pelo conteúdo ou
     repetida sai na rodada; o resto fica como estava."""
-    pacote, roda, arquivos = tfc.Instalar.pacote, tfc.Instalar.roda, tfc.Subpasta.arquivos
+    pacote, roda, arquivos = tfc.Instalar.pacote, rapido.roda, tfc.Subpasta.arquivos
     escreve, chave, esperas, preparar, direto = Modelo.escreve, Modelo.chave, Modelo.esperas, Modelo.preparar, Modelo.direto
     selar, preparar_espera, fotografia = Selar.selar, Selar.preparar_espera, Selar.fotografia
     na_casa, gancho = Promover.na_casa, Promover.gancho
@@ -1865,7 +1867,7 @@ HORA, DIA = 3600, 86400
 class EsperaVencida(tfc.Base):
     """E1.3494 (P4.1, segunda fatia; docs/kanban/desenho-copia-estado-por-projeto-2212.md, §5): a espera que fica sai pela idade da
     `<espera>.vista`, na pasta das âncoras da casa: 1 h sem registro.json, 7 dias nos outros casos."""
-    pacote, roda, arquivos = tfc.Instalar.pacote, tfc.Instalar.roda, tfc.Subpasta.arquivos
+    pacote, roda, arquivos = tfc.Instalar.pacote, rapido.roda, tfc.Subpasta.arquivos
     escreve, chave, esperas, preparar, direto = Modelo.escreve, Modelo.chave, Modelo.esperas, Modelo.preparar, Modelo.direto
     selar, preparar_espera, fotografia = Selar.selar, Selar.preparar_espera, Selar.fotografia
     na_casa, gancho = Promover.na_casa, Promover.gancho
@@ -2051,7 +2053,7 @@ class EsperaVencida(tfc.Base):
 class CloneEmCurso(tfc.Base):
     """COPIA-ESPERA-APAGA (v052 E900.645): a rodada que apaga a espera vencida com o clone ainda a preenchê-la nunca deixa modelo
     incompleto. A corrida vai por barreira: o `cp` copia só `propria` e para; o `rmdir` da pasta já esvaziada o solta e o espera acabar."""
-    pacote, roda, arquivos = tfc.Instalar.pacote, tfc.Instalar.roda, tfc.Subpasta.arquivos
+    pacote, roda, arquivos = tfc.Instalar.pacote, rapido.roda, tfc.Subpasta.arquivos
     escreve, chave, esperas, preparar, direto = Modelo.escreve, Modelo.chave, Modelo.esperas, Modelo.preparar, Modelo.direto
     selar, preparar_espera, fotografia = Selar.selar, Selar.preparar_espera, Selar.fotografia
     na_casa, gancho = Promover.na_casa, Promover.gancho
@@ -2148,7 +2150,7 @@ class CloneEmCurso(tfc.Base):
 class AncoraOrfa(tfc.Base):
     """E1.3550 e E1.3743 (P2.7 e P4.5 de docs/kanban/ataques-copia-leve-l6a-2112.md): a âncora sem modelo dá lugar à da espera
     conferida só se as duas guardam a mesma árvore; senão a chave selada segue recusando, e a âncora fica."""
-    pacote, roda, arquivos = tfc.Instalar.pacote, tfc.Instalar.roda, tfc.Subpasta.arquivos
+    pacote, roda, arquivos = tfc.Instalar.pacote, rapido.roda, tfc.Subpasta.arquivos
     escreve, chave, esperas, preparar, direto = Modelo.escreve, Modelo.chave, Modelo.esperas, Modelo.preparar, Modelo.direto
     selar, preparar_espera, fotografia = Selar.selar, Selar.preparar_espera, Selar.fotografia
     na_casa, gancho, copia_nova = Promover.na_casa, Promover.gancho, Promover.copia_nova
@@ -2396,7 +2398,7 @@ class AncoraOrfa(tfc.Base):
 class PorProjeto(tfc.Base):
     """E1.3429 (docs/kanban/desenho-copia-estado-por-projeto-2212.md, linha 1 da §6): cada casa tem a própria pasta de âncoras."""
     pacote, arquivos = tfc.Instalar.pacote, tfc.Subpasta.arquivos
-    roda, escreve, chave, esperas = tfc.Instalar.roda, Modelo.escreve, Modelo.chave, Modelo.esperas
+    roda, escreve, chave, esperas = rapido.roda, Modelo.escreve, Modelo.chave, Modelo.esperas
     preparar, direto, selar, preparar_espera = Modelo.preparar, Modelo.direto, Selar.selar, Selar.preparar_espera
 
     def setUp(self):
@@ -2553,7 +2555,7 @@ class PorProjeto(tfc.Base):
 class EmSubpasta(tfc.Base):
     """E1.4186: a cópia em qualquer nível da pasta das cópias usa a casa (deps, deps-espera e âncoras) que o `deps --selar` lê."""
     pacote, arquivos = tfc.Instalar.pacote, tfc.Subpasta.arquivos
-    roda, escreve, chave, esperas = tfc.Instalar.roda, Modelo.escreve, Modelo.chave, Modelo.esperas
+    roda, escreve, chave, esperas = rapido.roda, Modelo.escreve, Modelo.chave, Modelo.esperas
     preparar, direto, selar, preparar_espera = Modelo.preparar, Modelo.direto, Selar.selar, Selar.preparar_espera
     projeto, copia_em, ancora = PorProjeto.projeto, PorProjeto.copia_em, PorProjeto.ancora
 

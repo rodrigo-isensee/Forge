@@ -10,9 +10,9 @@ Medida de 31/12/2026 nas anotações `forge-tempos` dos logs de duas rodadas ver
 | 4 | `test_testes_tocados` | 251 | processo filho (`forge-testes`) | a fazer |
 | 5 | `test_volta_por_delta` | 231 | processo filho: `forge-check` recompilado em cada chamada | feito neste PR |
 | 6 | `test_catraca` | 200 | processo filho (`catraca.py` e git) | a fazer |
-| 7 | `test_forge_copia_varrer` | 197 | processo filho (`python3 -I forge-copia`) | a fazer |
+| 7 | `test_forge_copia_varrer` | 197 | processo filho (`python3 -I forge-copia`) | feito no corte 3 |
 | 8 | `test_sempre_atual` | 192 | processo filho (git) e espera de relógio (`time.sleep`) | a fazer |
-| 9 | `test_forge_copia_deps` | 187 | processo filho (`python3 -I forge-copia`) | a fazer |
+| 9 | `test_forge_copia_deps` | 187 | processo filho (`python3 -I forge-copia`) | feito no corte 3 |
 | 10 | `test_hooks...test_donos_dos_heredocs_iguais_aos_da_base` | 186 | laço: mais de 4200 linhas contra o oráculo quadrático | a fazer |
 | 11 | `test_hooks...test_fixtures_fatia_1` | 173 | laço de fixtures em lote, processo filho | a fazer |
 | 12 | `test_promover_homolog` | 172 | processo filho (`promover-homolog.py`) | a fazer |
@@ -48,3 +48,6 @@ Processo mais lento de cada parte na rodada 52984781999:
 A folga do Diário contra o prazo de 1020 s é menor que a do PR: a máquina varia entre rodadas, e a soma da suíte dividida por 5 partes de 4 processos já passa de 620 s. Medido no CI, numa rodada só: a parte mais lenta foi de 682 s (PR 2046, run 52984781999) para 484 s (run 53009707997).
 
 O próximo corte é `test_catraca`, a maior unidade que resta (224 s na média, 260 s numa rodada), a 1 s do limite de 225 s.
+
+## Corte 3: os dois módulos do forge-copia
+O filho deixa de recompilar o `forge-copia` a cada chamada (`tests/apoio_forge_copia_rapido.py`: bytecode em pasta temporária, só para o script de bytes iguais) e o preparo da espera roda uma vez por classe, devolvido no mesmo caminho a cada teste. Mesmos testes e asserções. Antes, nas anotações do CI: 197 s (`test_forge_copia_varrer`) e 187 s (`test_forge_copia_deps`); o depois se lê nas anotações de tempo da rodada deste PR.
