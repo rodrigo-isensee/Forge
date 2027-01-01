@@ -1822,7 +1822,7 @@ GERADOR_UNICO = "scripts/gerar-derivados.py"
 COPIA_DO_GERADOR = Path(__file__).resolve().parent.parent / GERADOR_UNICO
 FONTES_DOS_DERIVADOS = (INDICE_DAS_PASTAS, re.compile(r"tests/hooks/.+"))  # índice do Forge; índice das fixtures
 LIMPO = "limpo"  # o caminho fora do `git status`
-SEM_ARQUIVO = (errno.ENOENT, errno.ENOTDIR, errno.ELOOP)  # não há o que ler; a falta de permissão não é ausência
+ERROS_DE_AUSENCIA = (errno.ENOENT, errno.ENOTDIR, errno.ELOOP)  # não há o que ler; a falta de permissão não é ausência
 SEM_BYTECODE = ":(exclude,glob)**/__pycache__/**"  # pathspec: o bytecode não entra na fotografia
 
 
@@ -1839,7 +1839,7 @@ def modo_do(ler, caminho):
     try:
         return ler(caminho).st_mode
     except OSError as erro:
-        if erro.errno not in SEM_ARQUIVO:
+        if erro.errno not in ERROS_DE_AUSENCIA:
             raise
         return 0
 

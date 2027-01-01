@@ -26,8 +26,8 @@
       "id": "RG3",
       "guarda": "hooks ou config ausente não derruba a fotografia",
       "arquivo": "bin/forge-testes",
-      "de": "SEM_ARQUIVO = (errno.ENOENT, ",
-      "para": "SEM_ARQUIVO = (",
+      "de": "ERROS_DE_AUSENCIA = (errno.ENOENT, ",
+      "para": "ERROS_DE_AUSENCIA = (",
       "testes": [
         "tests.test_testes_tocados.Regerar.test_link_nos_hooks_do_git_nao_e_seguido"
       ]
