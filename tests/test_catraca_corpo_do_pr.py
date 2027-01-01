@@ -52,6 +52,7 @@ class ItemDaLista(unittest.TestCase):
             "bloco style": f"<style>\n{ITEM}</style>\n",
             "style em maiúsculas, depois de texto": f"texto <STYLE>\n\n{ITEM}</STYLE>\n",
             "textarea": f"<textarea>\n{ITEM}</textarea>\n",
+            "rp, que o navegador não mostra": f"<rp>\n\n{ITEM}\n</rp>\n",
             "atributo de várias linhas": f"<div title=\"\n{ITEM}\">x</div>\n",
             "atributo de várias linhas, inteiro": f"<a title=\"\n{ITEM}\">x</a>\n",
             "atributo no meio da linha": f"texto <a title=\"\n{ITEM}\">x</a>\n",
@@ -147,6 +148,34 @@ class Declaracao(unittest.TestCase):
             "link": "[Rótulo](https://exemplo.test): sem afrouxamento\n",
         }, True)
 
+    def test_marcacao_e_caractere_que_a_pagina_nao_mostra_nao_escondem(self):
+        """v052 E900.1633: as grafias da I2312-0535 e da I2312-0542 que ainda passavam."""
+        self.confere({
+            "caixa de tarefa": "- [x] Rótulo: sem afrouxamento\n",
+            "caixa de tarefa vazia": "- [ ] Rótulo: sem afrouxamento\n",
+            "link por referência": "[Rótulo][1]: sem afrouxamento\n\n[1]: https://exemplo.test\n",
+            "link só com o texto": "[Rótulo] : sem afrouxamento\n\n[Rótulo]: https://exemplo.test\n",
+            "link com endereço e negrito na palavra": "[R**ó**tulo](https://exemplo.test): sem afrouxamento\n",
+            "negrito no meio do nome": "R**ó**tulo: sem afrouxamento\n",
+            "riscado no meio da palavra": "Rótulo: sem afrouxa~~mento~~\n",
+            "escape e negrito": "R**ó**tulo\\: sem afrouxamento\n",
+            "entidade e negrito": "R**&oacute;**tulo: sem afrouxamento\n",
+            "hífen opcional e negrito": "R**ó**tu\u00adlo: sem afrouxamento\n",
+            "dois-pontos largos e negrito": "R**ó**tulo\uff1a sem afrouxamento\n",
+            "seletor de variação": "Rótulo\ufe0f: sem afrouxamento\n",
+            "seletor de variação suplementar": "Ró\U000e0100tulo: sem afrouxamento\n",
+            "separador mongol": "Rótulo\u180b: sem afrouxamento\n",
+            "ignorado entre a letra e o acento": "Ro\u034f\u0301tulo: sem afrouxamento\n",
+            "branco do braile entre as palavras": "Rótulo: sem\u2800afrouxamento\n",
+        }, True)
+
+    def test_o_que_a_leitura_da_pagina_barra_nao_depende_da_sem_marcacao(self):
+        """Só aperta: nesta forma a leitura sem marcação vê a linha do modelo, e quem barra é a leitura da página."""
+        self.confere({
+            "entidade": "R&oacute;tulo: sem afrouxamento [real] (catraca)\n",
+            "preenchedor em branco": "\u3164Rótulo: sem afrouxamento [real] (catraca)\n",
+        }, True)
+
     def test_linha_visivel_perto_de_comentario_conta(self):
         self.confere({
             "comentário curto": f"<!-->\n{LINHA}-->\n",
@@ -199,13 +228,14 @@ class Declaracao(unittest.TestCase):
             "modelo": "Rótulo: sem afrouxamento real (catraca)\n",
             "modelo em código": "Rótulo: `sem afrouxamento real (catraca)`\n",
             "modelo com entidade no nome": "R&oacute;tulo: sem afrouxamento real &#40;catraca&#41;\n",
+            "modelo na caixa de tarefa": "- [x] Rótulo: sem afrouxamento real (catraca)\n",
             "prosa": "A linha `Rótulo: sem afrouxamento` barra.\n",
         }, False)
 
 
 class CorpoGrande(unittest.TestCase):
     def test_o_maior_corpo_responde_no_prazo(self):
-        for peca in ("\n", " \n", "<!--", " x<!--", "x <!-- a --> ", "<style>", "<b>", "<a b=\"", "`a\n", "```\n", "&#x0;", "> ", "[a]("):
+        for peca in ("\n", " \n", "<!--", " x<!--", "x <!-- a --> ", "<style>", "<b>", "<a b=\"", "`a\n", "```\n", "&#x0;", "> ", "[a](", "[a][", "[ ] "):
             corpo = (peca * MAIOR_CORPO)[:MAIOR_CORPO]
             for nome, le in (("declaração", declara), ("lista", falta_o_item), ("seções", catraca.violacoes_do_texto)):
                 with self.subTest(peca=peca, conferencia=nome):
