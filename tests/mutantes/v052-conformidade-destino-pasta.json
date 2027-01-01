@@ -1,0 +1,166 @@
+{
+  "pedido": "v052-conformidade-destino-pasta",
+  "executor": "unittest",
+  "mutantes": [
+    {
+      "id": "DP1",
+      "guarda": "os cinco programas conferem o nome que chega",
+      "arquivo": "hooks/conformidade.py",
+      "de": "        if prog in (\"cp\", \"mv\", \"install\", \"ln\", \"rsync\"):\n            self.nome_que_chega",
+      "para": "        if False:\n            self.nome_que_chega",
+      "testes": [
+        "tests.test_conformidade_destino_pasta.DestinoQueEPasta.test_varias_origens_recusam_se_uma_e_protegida"
+      ]
+    },
+    {
+      "id": "DP2",
+      "guarda": "o rsync também",
+      "arquivo": "hooks/conformidade.py",
+      "de": "        if prog in (\"cp\", \"mv\", \"install\", \"ln\", \"rsync\"):\n            self.nome_que_chega",
+      "para": "        if prog in (\"cp\", \"mv\", \"install\", \"ln\"):\n            self.nome_que_chega",
+      "testes": [
+        "tests.test_conformidade_destino_pasta.DestinoQueEPasta.test_varias_origens_recusam_se_uma_e_protegida"
+      ]
+    },
+    {
+      "id": "DP3",
+      "guarda": "só o destino na pasta de configuração soma o nome",
+      "arquivo": "hooks/conformidade.py",
+      "de": "            if configs.isdisjoint((destino, *destino.parents)):",
+      "para": "            if False:",
+      "testes": [
+        "tests.test_conformidade_destino_pasta.DestinoQueEPasta.test_so_a_pasta_de_configuracao_e_o_nome_lido_somam_conferencia"
+      ]
+    },
+    {
+      "id": "DP4",
+      "guarda": "a pasta de dentro da de configuração também",
+      "arquivo": "hooks/conformidade.py",
+      "de": "            if configs.isdisjoint((destino, *destino.parents)):",
+      "para": "            if configs.isdisjoint((destino,)):",
+      "testes": [
+        "tests.test_conformidade_destino_pasta.DestinoQueEPasta.test_pasta_protegida_e_arquivo_de_dentro_da_apontada_recusam"
+      ]
+    },
+    {
+      "id": "DP5",
+      "guarda": "a pasta de CLAUDE_CONFIG_DIR conta",
+      "arquivo": "hooks/conformidade.py",
+      "de": "(os.path.realpath(Path.home() / \".claude\"), *self.config)}",
+      "para": "(os.path.realpath(Path.home() / \".claude\"),)}",
+      "testes": [
+        "tests.test_conformidade_destino_pasta.DestinoQueEPasta.test_cada_programa_recusa_na_pasta_de_sempre_e_na_apontada"
+      ]
+    },
+    {
+      "id": "DP6",
+      "guarda": "a pasta de sempre conta",
+      "arquivo": "hooks/conformidade.py",
+      "de": "(os.path.realpath(Path.home() / \".claude\"), *self.config)}",
+      "para": "self.config}",
+      "testes": [
+        "tests.test_conformidade_destino_pasta.DestinoQueEPasta.test_cada_programa_recusa_na_pasta_de_sempre_e_na_apontada"
+      ]
+    },
+    {
+      "id": "DP7",
+      "guarda": "o nome com expansão fica com as outras regras",
+      "arquivo": "hooks/conformidade.py",
+      "de": "                if not OPACA_NA_PALAVRA.search(nome := Path(origem).name):",
+      "para": "                if (nome := Path(origem).name):",
+      "testes": [
+        "tests.test_conformidade_destino_pasta.DestinoQueEPasta.test_so_a_pasta_de_configuracao_e_o_nome_lido_somam_conferencia"
+      ]
+    },
+    {
+      "id": "DP8",
+      "guarda": "o rsync tem as próprias opções com valor",
+      "arquivo": "hooks/conformidade.py",
+      "de": "LEVA_VALOR_NO_RSYNC if prog == \"rsync\" else LEVA_VALOR",
+      "para": "LEVA_VALOR_NO_RSYNC if False else LEVA_VALOR",
+      "testes": [
+        "tests.test_conformidade_destino_pasta.DestinoQueEPasta.test_destinos_e_origens_de_cada_forma"
+      ]
+    },
+    {
+      "id": "DP9",
+      "guarda": "o valor da opção não é palavra",
+      "arquivo": "hooks/conformidade.py",
+      "de": "if espera == \"valor\":",
+      "para": "if False:",
+      "testes": [
+        "tests.test_conformidade_destino_pasta.DestinoQueEPasta.test_destinos_e_origens_de_cada_forma"
+      ]
+    },
+    {
+      "id": "DP10",
+      "guarda": "a palavra seguinte à opção do destino é o destino",
+      "arquivo": "hooks/conformidade.py",
+      "de": "elif espera == \"destino\":",
+      "para": "elif False:",
+      "testes": [
+        "tests.test_conformidade_destino_pasta.DestinoQueEPasta.test_destinos_e_origens_de_cada_forma"
+      ]
+    },
+    {
+      "id": "DP11",
+      "guarda": "depois do -- tudo é palavra",
+      "arquivo": "hooks/conformidade.py",
+      "de": "elif espera == \"palavra\" or a[:1] != \"-\":",
+      "para": "elif a[:1] != \"-\":",
+      "testes": [
+        "tests.test_conformidade_destino_pasta.DestinoQueEPasta.test_destinos_e_origens_de_cada_forma"
+      ]
+    },
+    {
+      "id": "DP12",
+      "guarda": "a palavra sem traço é palavra",
+      "arquivo": "hooks/conformidade.py",
+      "de": "elif espera == \"palavra\" or a[:1] != \"-\":",
+      "para": "elif espera == \"palavra\":",
+      "testes": [
+        "tests.test_conformidade_destino_pasta.DestinoQueEPasta.test_destinos_e_origens_de_cada_forma"
+      ]
+    },
+    {
+      "id": "DP13",
+      "guarda": "o -- encerra as opções",
+      "arquivo": "hooks/conformidade.py",
+      "de": "elif a == \"--\":\n                seguem",
+      "para": "elif False:\n                seguem",
+      "testes": [
+        "tests.test_conformidade_destino_pasta.DestinoQueEPasta.test_destinos_e_origens_de_cada_forma"
+      ]
+    },
+    {
+      "id": "DP14",
+      "guarda": "no rsync, -t é a data",
+      "arquivo": "hooks/conformidade.py",
+      "de": "elif prog != \"rsync\" and (opcao :=",
+      "para": "elif True and (opcao :=",
+      "testes": [
+        "tests.test_conformidade_destino_pasta.DestinoQueEPasta.test_destinos_e_origens_de_cada_forma"
+      ]
+    },
+    {
+      "id": "DP15",
+      "guarda": "o destino vem na opção",
+      "arquivo": "hooks/conformidade.py",
+      "de": "(opcao := re.fullmatch(do_destino, a))",
+      "para": "(opcao := None)",
+      "testes": [
+        "tests.test_conformidade_destino_pasta.DestinoQueEPasta.test_destinos_e_origens_de_cada_forma"
+      ]
+    },
+    {
+      "id": "DP16",
+      "guarda": "a pasta colada à opção curta é o destino",
+      "arquivo": "hooks/conformidade.py",
+      "de": "colada = opcao[1] or opcao[2]",
+      "para": "colada = None or opcao[2]",
+      "testes": [
+        "tests.test_conformidade_destino_pasta.DestinoQueEPasta.test_destinos_e_origens_de_cada_forma"
+      ]
+    }
+  ]
+}

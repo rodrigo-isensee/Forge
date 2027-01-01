@@ -1,0 +1,16 @@
+{
+  "pedido": "v052-orcamento-por-processador",
+  "executor": "unittest",
+  "mutantes": [
+    {
+      "id": "M1",
+      "guarda": "E900.1363: medido só pelo tempo de processador, o orçamento de 1 MB segue reprovando a leitura de custo quadrático no hook",
+      "arquivo": "hooks/conformidade.py",
+      "de": "    return (collections.Counter(linha for linha in texto.splitlines() if LINHA_DE_DECISAO.match(linha)) |\n",
+      "para": "    for i in range(0, len(texto), 32):\n        texto.count(\"\\n\", i)\n    return (collections.Counter(linha for linha in texto.splitlines() if LINHA_DE_DECISAO.match(linha)) |\n",
+      "testes": [
+        "tests.test_decisao_a_mao_recusada.MesmoPredicadoDoLeitor.test_orcamento_de_um_mega"
+      ]
+    }
+  ]
+}

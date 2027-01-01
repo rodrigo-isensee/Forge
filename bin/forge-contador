@@ -1,8 +1,9 @@
 #!/usr/bin/env python3
 """Forge: linha do contador da versão e visão do backlog para o aviso de marco. Lê a rede e pode buscar a develop do origin; erro sai com 2.
 REF: sem --ref, a develop do origin agora (ls-remote; fetch só se o commit faltar), nunca uma origin/develop local
-velha, e a linha diz de onde leu; sem remoto origin, a develop local. N: fragmentos changelog.d/*.md da REF sem o
-README; sem changelog.d/, PRs mesclados (merge ou squash #n) e junções do GitLab ("Merge branch 'x' into 'develop'", com dois pais)
+velha, e a linha diz de onde leu; sem remoto origin, a develop local. N com --quadro (ordem do dono de 30/12): entregas, os cartões
+da coluna Pronto fechados ("Na coluna desde") depois da marca em vigor; Fechado sem entrega não conta, e o stderr diz quantos ficaram de
+fora por falta de data legível. N sem --quadro: PRs, e o corte da versão não o usa: fragmentos changelog.d/*.md da REF sem o README; sem changelog.d/, PRs mesclados (merge ou squash #n) e junções do GitLab ("Merge branch 'x' into 'develop'", com dois pais)
 na primeira linha desde a última marca vX.Y.Z, ou "sem contagem" se não der para saber. Com --ref, o stderr diz a ref e o sha contados e avisa se a ref local está atrás da do origin
 que o repositório já conhece (sem rede; o stdout não muda); ref que não é nome de ramo (develop~0, develop^0) diz que não foi comparada. Próxima versão: patch + 1 até 9; depois de X.Y.9, X.(Y+1).0.
 Teto: teto_versao no config.json do .forge (padrão 20).
@@ -163,6 +164,64 @@ def entregues(raiz, ref):
 def fragmentos(raiz, ref):
     nomes = git(raiz, "ls-tree", "-z", "--name-only", ref, "changelog.d/").split("\0")
     return sum(1 for n in nomes if n.endswith(".md") and Path(n).name.lower() != "readme.md") if any(nomes) else None
+
+
+def momento_da_marca(raiz, ref):
+    """CONTADOR-CONTA-CARTOES (v052 E900.1117): quando a versão em vigor entrou na linha principal da REF (data do committer, com fuso). Vem do
+    commit que trouxe a versão ao plugin.json: a tag sai depois, na main, fora da história da develop. Sem plugin.json, a
+    última tag alcançável; sem ela, None (contam todos)."""
+    arquivo = ".claude-plugin/plugin.json"
+    if git(raiz, "ls-tree", "--full-tree", ref, "--", arquivo):
+        versao = re.escape(json.loads(git(raiz, "show", f"{ref}:{arquivo}"))["version"])
+        quando = git(raiz, "log", "-1", "--first-parent", "-m", "--no-textconv", "--format=%cI", "--pickaxe-regex",
+                     "-S", f'"version"[[:space:]]*:[[:space:]]*"{versao}"', ref, "--", f":(top){arquivo}").strip()
+        if not quando:
+            raise Erro(f"não achei na {ref} o commit que trouxe a versão em vigor ao {arquivo}")
+    else:
+        marca = ultima_marca(raiz, ref)
+        if not marca:
+            return None
+        quando = git(raiz, "log", "-1", "--format=%cI", marca).strip()
+    try:
+        return dt.datetime.fromisoformat(quando)
+    except ValueError as e:
+        raise Erro(f"data ilegível no commit da marca: {quando!r}") from e
+
+
+def depois_da_marca(texto, marca):
+    """True ou False; None sem data legível, ou só com o dia (sem hora e fuso) quando ele é o da marca."""
+    try:
+        quando = dt.datetime.fromisoformat(texto)
+    except ValueError:
+        return None
+    if marca is None:
+        return True
+    if quando.tzinfo:
+        return quando > marca
+    return None if quando.date() == marca.date() else quando.date() > marca.date()
+
+
+def entregas(texto, marca):
+    """Cartões da coluna Pronto fechados depois da marca; os que ficam de fora por falta de data saem no stderr."""
+    coluna, cabecalho, conta, fora = None, [], 0, 0
+    for linha in texto.splitlines():
+        if linha[:3] == "## ":
+            coluna, cabecalho = linha[3:].split(" (")[0].strip(), []
+        if coluna != "Pronto" or not linha.startswith("|"):
+            continue
+        celulas = [c.strip() for c in re.split(r"(?<!\\)\|", linha.strip())[1:-1]]
+        if celulas[:1] == ["ID"]:
+            cabecalho = celulas
+        elif "".join(celulas[:1]).strip("-:"):
+            # linha com célula a mais ou a menos que o cabeçalho: a data estaria em outra posição
+            data = dict(zip(cabecalho, celulas)).get("Na coluna desde", "") if len(celulas) == len(cabecalho) else ""
+            entrou = depois_da_marca(data, marca)
+            conta += entrou is True
+            fora += entrou is None
+    if fora:
+        print(f"forge-contador: aviso: {fora} cartão(ões) em Pronto sem data legível em \"Na coluna desde\" (ou só com o "
+              f"dia, igual ao da marca) ficaram fora da contagem", file=sys.stderr)
+    return conta
 
 
 def minutos_do_item(raiz, pais, t1):
@@ -347,7 +406,9 @@ def main(argv=None):
             print("\n".join(por_dia(a.raiz, ref, a.desde)) + (f" ({fonte})" if fonte else ""))
             return 0
         limite = teto(a.raiz)
-        linhas = [f"{versao_seguinte(a.raiz, ref)}: {entregues(a.raiz, ref)} de {limite}"
+        proxima = versao_seguinte(a.raiz, ref)
+        n = entregas(ler(a.quadro), momento_da_marca(a.raiz, ref)) if a.quadro else entregues(a.raiz, ref)
+        linhas = [f"{proxima}: {n} de {limite}"
                   + (f" ({fonte})" if fonte else "")]
         if a.quadro:
             colunas = abertos_por_coluna(ler(a.quadro))

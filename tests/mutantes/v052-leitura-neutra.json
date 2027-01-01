@@ -1,0 +1,134 @@
+{
+  "pedido": "v052-leitura-neutra",
+  "executor": "unittest",
+  "mutantes": [
+    {
+      "id": "LN-M1",
+      "guarda": "_pasta_comum: a worktree ligada guarda objetos e refs na pasta comum",
+      "arquivo": "bin/forge_git.py",
+      "de": " if comum.is_file() else pasta",
+      "para": " if False else pasta",
+      "testes": ["tests.test_leitura_neutra.CopiaComum.test_worktree_ligada_e_refs_empacotadas"]
+    },
+    {
+      "id": "LN-M2",
+      "guarda": "_e_pasta_git: sem HEAD não é repositório",
+      "arquivo": "bin/forge_git.py",
+      "de": "os.path.lexists(pasta / \"HEAD\") and ",
+      "para": "",
+      "testes": ["tests.test_leitura_neutra.CopiaComum.test_git_incompleto_na_subpasta_nao_e_repositorio"]
+    },
+    {
+      "id": "LN-M3",
+      "guarda": "_e_pasta_git: sem objects não é repositório",
+      "arquivo": "bin/forge_git.py",
+      "de": "(comum / \"objects\").is_dir() and ",
+      "para": "",
+      "testes": ["tests.test_leitura_neutra.CopiaComum.test_git_incompleto_na_subpasta_nao_e_repositorio"]
+    },
+    {
+      "id": "LN-M4",
+      "guarda": "_e_pasta_git: sem refs não é repositório",
+      "arquivo": "bin/forge_git.py",
+      "de": " and (comum / \"refs\").is_dir()",
+      "para": "",
+      "testes": ["tests.test_leitura_neutra.CopiaComum.test_git_incompleto_na_subpasta_nao_e_repositorio"]
+    },
+    {
+      "id": "LN-M5",
+      "guarda": "pastas_do_git: a .git que é arquivo aponta para a pasta verdadeira",
+      "arquivo": "bin/forge_git.py",
+      "de": "        if pasta.is_file():\n",
+      "para": "        if False:\n",
+      "testes": ["tests.test_leitura_neutra.CopiaComum.test_worktree_ligada_e_refs_empacotadas"]
+    },
+    {
+      "id": "LN-M6",
+      "guarda": "pastas_do_git: a .git incompleta não conta e a busca sobe",
+      "arquivo": "bin/forge_git.py",
+      "de": "        if _e_pasta_git(pasta):\n",
+      "para": "        if pasta.is_dir():\n",
+      "testes": ["tests.test_leitura_neutra.CopiaComum.test_git_incompleto_na_subpasta_nao_e_repositorio"]
+    },
+    {
+      "id": "LN-M7",
+      "guarda": "pastas_do_git: dentro da pasta do git não há cópia de trabalho",
+      "arquivo": "bin/forge_git.py",
+      "de": "        if _e_pasta_git(topo):\n",
+      "para": "        if False:\n",
+      "testes": ["tests.test_leitura_neutra.RecusasDoGit.test_dentro_da_pasta_do_git"]
+    },
+    {
+      "id": "LN-M8",
+      "guarda": "_onde_criar: só a falta de permissão leva à pasta temporária; outro erro sobe",
+      "arquivo": "bin/forge_git.py",
+      "de": "        if erro.errno not in (errno.EROFS, errno.EACCES, errno.EPERM):\n",
+      "para": "        if False:\n",
+      "testes": ["tests.test_leitura_neutra.PastaNeutra.test_sem_poder_gravar_usa_a_temporaria_e_outro_erro_sobe"]
+    },
+    {
+      "id": "LN-M9",
+      "guarda": "_onde_criar: pasta que existe e não se grava leva à temporária",
+      "arquivo": "bin/forge_git.py",
+      "de": "os.access(PASTA_NEUTRA, os.W_OK)",
+      "para": "True",
+      "testes": ["tests.test_leitura_neutra.PastaNeutra.test_sem_poder_gravar_usa_a_temporaria_e_outro_erro_sobe"]
+    },
+    {
+      "id": "LN-M10",
+      "guarda": "Espelho.opcoes: formato que não cabe no espelho não roda o git",
+      "arquivo": "bin/forge_git.py",
+      "de": " if self.variaveis else None",
+      "para": " if True else None",
+      "testes": ["tests.test_leitura_neutra.RecusasNovas.test_sha256"]
+    },
+    {
+      "id": "LN-M11",
+      "guarda": "Espelho.variaveis: sem a config da cópia lida, o git confere o dono e o formato",
+      "arquivo": "bin/forge_git.py",
+      "de": "not LIDA.search(self.config) or ",
+      "para": "",
+      "testes": ["tests.test_leitura_neutra.RecusasDoGit.test_pasta_de_outro_dono"]
+    },
+    {
+      "id": "LN-M12",
+      "guarda": "Espelho.variaveis: a cópia marcada como nua é conferida",
+      "arquivo": "bin/forge_git.py",
+      "de": " or TALVEZ_NU.search(self.config)",
+      "para": "",
+      "testes": ["tests.test_leitura_neutra.RecusasDoGit.test_copia_marcada_como_nua"]
+    },
+    {
+      "id": "LN-M13",
+      "guarda": "Espelho.variaveis: o que o git recusa segue recusado",
+      "arquivo": "bin/forge_git.py",
+      "de": "            if r.returncode:\n",
+      "para": "            if False:\n",
+      "testes": ["tests.test_leitura_neutra.RecusasDoGit.test_formato_desconhecido"]
+    },
+    {
+      "id": "LN-M14",
+      "guarda": "Espelho.variaveis: repositório nu não tem espelho",
+      "arquivo": "bin/forge_git.py",
+      "de": "None if nu else",
+      "para": "None if False else",
+      "testes": ["tests.test_leitura_neutra.RecusasDoGit.test_copia_marcada_como_nua"]
+    },
+    {
+      "id": "LN-M15",
+      "guarda": "Espelho.variaveis: sem cópia de trabalho, recusa com a correção",
+      "arquivo": "bin/forge_git.py",
+      "de": "        if pastas is None:\n",
+      "para": "        if False:\n",
+      "testes": ["tests.test_leitura_neutra.RecusasNovas.test_repositorio_nu"]
+    },
+    {
+      "id": "LN-M16",
+      "guarda": "Espelho.variaveis: outro formato é recusado com a correção",
+      "arquivo": "bin/forge_git.py",
+      "de": "        if OUTRO_FORMATO.search(self.config):\n",
+      "para": "        if False:\n",
+      "testes": ["tests.test_leitura_neutra.RecusasNovas.test_sha256"]
+    }
+  ]
+}

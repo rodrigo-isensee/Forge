@@ -1,0 +1,62 @@
+{
+  "pedido": "v052-copia-parada",
+  "executor": "unittest",
+  "mutantes": [
+    {
+      "id": "PA15",
+      "guarda": "o registro que já é de outra worktree fica",
+      "arquivo": "bin/forge-copia",
+      "de": "if mesma(self.registro, \".\", self.do_registro):",
+      "para": "if self.registro:",
+      "testes": ["tests.test_copia_parada.SobrasDaCriacao.test_o_registro_que_outra_worktree_tomou_fica"]
+    },
+    {
+      "id": "PA16",
+      "guarda": "a pasta de cima que esta chamada criou se anota para sair",
+      "arquivo": "bin/forge-copia",
+      "de": "                    self.de_cima.append((pasta, os.open(pasta, SEM_LINK)))",
+      "para": "                    pass",
+      "testes": ["tests.test_copia_parada.SobrasDaCriacao.test_as_pastas_de_cima_que_a_criacao_fez_saem"]
+    },
+    {
+      "id": "PA17",
+      "guarda": "a pasta de cima que já existia não se anota",
+      "arquivo": "bin/forge-copia",
+      "de": "                    os.mkdir(pasta)\n",
+      "para": "                    os.makedirs(pasta, exist_ok=True)\n",
+      "testes": ["tests.test_copia_parada.SobrasDaCriacao.test_as_pastas_de_cima_que_ja_existiam_ou_ganharam_algo_ficam"]
+    },
+    {
+      "id": "PA19",
+      "guarda": "as pastas de cima anotadas saem com a criação",
+      "arquivo": "bin/forge-copia",
+      "de": "                for pasta, fd in reversed(self.de_cima):",
+      "para": "                for pasta, fd in ():",
+      "testes": ["tests.test_copia_parada.SobrasDaCriacao.test_as_pastas_de_cima_que_a_criacao_fez_saem"]
+    },
+    {
+      "id": "PA20",
+      "guarda": "a pasta de cima que outro refez, ou alcançada por link, fica",
+      "arquivo": "bin/forge-copia",
+      "de": "                    if mesma(pasta, \".\", fd):",
+      "para": "                    if True:",
+      "testes": ["tests.test_copia_parada.SobrasDaCriacao.test_a_pasta_de_cima_que_outro_refez_fica"]
+    },
+    {
+      "id": "PA21",
+      "guarda": "a parada alcança o que o comando da versão abriu",
+      "arquivo": "bin/forge-copia",
+      "de": "text=True, **opcoes)  # sem ele: OSError",
+      "para": "text=True)  # sem ele: OSError",
+      "testes": ["tests.test_copia_parada.Espera.test_o_neto_do_comando_da_versao_tambem_para"]
+    },
+    {
+      "id": "PA18",
+      "guarda": "o neto do post-checkout para também com terminal",
+      "arquivo": "bin/forge-copia",
+      "de": "sha, \"1\"], True) == 0:",
+      "para": "sha, \"1\"]) == 0:",
+      "testes": ["tests.test_copia_parada.SobrasDaCriacao.test_com_terminal_o_neto_do_hook_nao_recria_o_destino"]
+    }
+  ]
+}

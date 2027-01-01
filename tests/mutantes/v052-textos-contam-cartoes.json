@@ -1,0 +1,30 @@
+{
+  "pedido": "v052-textos-contam-cartoes",
+  "executor": "unittest",
+  "mutantes": [
+    {
+      "id": "M1",
+      "guarda": "o modelo de projeto fecha a versão por cartões entregues",
+      "arquivo": "templates/projeto/CLAUDE.md",
+      "de": "soma 20 cartões entregues, sem versão por dia",
+      "para": "soma 20 itens integrados, sem versão por dia",
+      "testes": ["tests.test_contador_conta_cartoes.TextosContamCartoes.test_nenhum_texto_do_time_fecha_a_versao_por_itens"]
+    },
+    {
+      "id": "M2",
+      "guarda": "o Jarvis fecha a versão por cartões entregues",
+      "arquivo": "agents/jarvis.md",
+      "de": "a versão fecha com 20 cartões entregues (diretriz 34)",
+      "para": "a versão fecha com 20 PRs (diretriz 34)",
+      "testes": ["tests.test_contador_conta_cartoes.TextosContamCartoes.test_cada_texto_do_fechamento_diz_20_cartoes_entregues"]
+    },
+    {
+      "id": "M3",
+      "guarda": "o tech-lead marca a versão por cartões entregues",
+      "arquivo": "agents/tech-lead.md",
+      "de": "marcadas com 20 cartões entregues, sem versão por dia",
+      "para": "marcadas com 20 itens, sem versão por dia",
+      "testes": ["tests.test_contador_conta_cartoes.TextosContamCartoes.test_nenhum_texto_do_time_fecha_a_versao_por_itens"]
+    }
+  ]
+}

@@ -949,7 +949,7 @@ class AssercaoNoAjudante(Base):
         self.assertEqual(catraca.valores_para_conferir(self.repo.dir, "base"), ["tests/test_a.py::T.test_guarda"])
 
     def test_renomeado_sem_assercao_barra_e_com_ajudante_passa(self):
-        self.assertEqual(self.afrouxados(trocar(self.A, "def test_so_chama", "def test_so_chama2")),
+        self.assertEqual(self.afrouxados(trocar(self.A, "def test_so_chama(self):\n", "def test_so_chama2(self):\n        g()\n")),
                          ["R-CONFORMIDADE: o teste tests/test_a.py::T.test_so_chama foi apagado ou renomeado"])
         self.repo.git("reset", "-q", "--hard", "base")
         self.assertEqual(self.afrouxados(trocar(self.A, "def test_guarda", "def test_guarda2")), [])
@@ -5005,11 +5005,11 @@ class Workflows(unittest.TestCase):
         # Teto de tempo (ci-suite-no-teto; SUITE-NO-CI; CI-RAPIDO, v047; F6, v0481), na ordem do ci.yml: no push na develop (3.12), o job da
         # prova do PR (arvore-envio) 5 min, cada uma
         # das 5 partes 15 min (medida de 2:30 a 5:00, a proposta ci-rapido), o teto de pulados 5 min e o agregador de prova
-        # ("checagem rápida", SP4) 5 min; no PR: cobertura 45 min; o job prévio da árvore (M2) 5 min; cada parte da suíte (3.12) 20 min;
+        # ("checagem rápida", SP4) 5 min; no PR: cobertura 45 min; o job prévio da árvore (M2; E900.1132) 25 min, com até 20 de espera; cada parte da suíte (3.12) 20 min;
         # instalação no 3.14 15 min; o teto de pulados (T3, 0.43.2) 5 min; o agregador da bateria 5 min; passos da bateria 20 min;
         # pareceres (v047 E1.18, J9) 5 min; verificações longas (shellcheck, Provas, e2e; #493) 20 min; a lista das specs de mutação 5 min e a mutação
         # por spec 20 min (v049 E1.1907); o agregador do PR 5 min.
-        self.assertEqual(re.findall(r"timeout-minutes: (\d+)", ci), ["5", "15", "5", "5", "45", "5", "20", "15", "5", "5", "20", "5", "20", "5", "20", "5"])
+        self.assertEqual(re.findall(r"timeout-minutes: (\d+)", ci), ["5", "15", "5", "5", "45", "25", "20", "15", "5", "5", "20", "5", "20", "5", "20", "5"])
 
     def test_gate_do_ci_nao_deixa_codigo_escapar_nem_forjar_o_verde(self):
         """Review independente: renomeação, testes de pareceres, check forjado, cancelamento e promoção."""
@@ -6542,6 +6542,129 @@ class ListaFechadaSoDiminui(unittest.TestCase):
                 repo.escreve(self.LISTA, texto)
                 repo.commit()
                 self.assertEqual(self.regra(repo), [])
+
+
+class AceitePedeRotulo(Base):
+    """v052 E900.1383 (decisão 7a do dono): o PR que cria, muda ou apaga o aceite de risco só passa com o rótulo posto pela conta do
+    dono, e o rótulo fica preso ao texto do aceite. O PR aqui não muda outro arquivo protegido, salvo onde o caso diz."""
+
+    ACEITE = catraca.ACEITES[0] + "ped.md"
+
+    def commita(self, rel, texto):
+        self.repo.escreve(rel, texto)
+        self.repo.commit()
+        return self.repo.git("rev-parse", "HEAD").strip()
+
+    def roda(self, eventos=(), rotulado=None, push="2026-01-02T09:00:00Z"):
+        """A catraca de verdade sobre o head; com `rotulado`, o rótulo foi posto naquele commit e houve envio depois dele."""
+        execs = [execucao(rotulado, "2026-01-02T09:00:00Z"), execucao(rotulado, "2026-01-02T10:00:03Z")] if rotulado else []
+        with tempfile.TemporaryDirectory() as nome:
+            pasta = Path(nome)
+            for arq, dado in (("eventos", list(eventos)), ("execucoes", execs), ("mesclados", {"pr": {}})):
+                (pasta / arq).write_text(json.dumps(dado), encoding="utf-8")
+            fora = ("GITHUB_TOKEN", "GITHUB_STEP_SUMMARY", "GITHUB_ACTIONS", "HEAD_REF", "HEAD_SHA", "PR_TITULO", "PR_NUMBER")
+            env = {k: v for k, v in ambiente_de_git().items() if k not in fora}
+            return subprocess.run(["python3", "-I", str(AQUI / "catraca.py"), "--raiz", str(self.repo.dir), "--base", "base", "--ramo", "melhoria/ped",
+                                   "--pr", "7", "--eventos", str(pasta / "eventos"), "--execucoes", str(pasta / "execucoes"), "--mesclados",
+                                   str(pasta / "mesclados"), "--ultimo-push", push], capture_output=True, text=True, env=env, timeout=120)
+
+    def recusa(self, r, motivo="falta o rótulo do dono", caminho=ACEITE):
+        self.assertEqual(r.returncode, catraca.ESPERA, r.stdout + r.stderr)  # a espera deixa o check obrigatório pendente
+        self.assertIn(motivo, r.stdout)
+        self.assertIn(catraca.msg_protegido(caminho), r.stdout)
+
+    def liga(self, rel, destino):
+        """`rel` vira (ou passa a ser) link para `destino`; devolve o commit."""
+        link = self.repo.dir / rel
+        link.parent.mkdir(parents=True, exist_ok=True)
+        link.unlink(missing_ok=True)
+        link.symlink_to(destino)
+        self.repo.commit()
+        return self.repo.git("rev-parse", "HEAD").strip()
+
+    PASTAS = ("docs/security/aceites", "docs/security", "docs")  # a dos aceites e as de cima
+
+    def test_pasta_dos_aceites_ou_acima_como_link_sem_rotulo_recusa(self):
+        for caminho in self.PASTAS:
+            with self.subTest(caminho=caminho):
+                self.repo.git("reset", "-q", "--hard", "base")
+                self.liga(caminho, "outra")
+                self.recusa(self.roda(), caminho=caminho)
+
+    def test_pasta_dos_aceites_que_vira_link_depois_do_rotulo_recusa(self):
+        for caminho in self.PASTAS:
+            with self.subTest(caminho=caminho):
+                self.repo.git("reset", "-q", "--hard", "base")
+                rotulado = self.commita(".github/workflows/ci.yml", "name: mudou\n")
+                self.liga(caminho, "outra")
+                self.recusa(self.roda([rotulo()], rotulado, push="2026-01-02T11:00:00Z"), "é anterior ao último push", caminho)
+
+    def test_link_da_pasta_dos_aceites_que_troca_de_destino_depois_do_rotulo_recusa(self):
+        for caminho in self.PASTAS:
+            with self.subTest(caminho=caminho):
+                self.repo.git("reset", "-q", "--hard", "base")
+                rotulado = self.liga(caminho, "outra")
+                self.liga(caminho, "mais-outra")
+                self.recusa(self.roda([rotulo()], rotulado, push="2026-01-02T11:00:00Z"), "é anterior ao último push", caminho)
+
+    def test_link_de_nome_vizinho_da_pasta_dos_aceites_passa_sem_rotulo(self):
+        for caminho in ("docs/security/aceite", "docs/security/aceites-x"):
+            with self.subTest(caminho=caminho):
+                self.repo.git("reset", "-q", "--hard", "base")
+                self.liga(caminho, "outra")
+                r = self.roda()
+                self.assertEqual(r.returncode, 0, r.stdout + r.stderr)
+
+    def test_aceite_novo_sem_rotulo_recusa_e_diz_o_que_e(self):
+        self.commita(self.ACEITE, "aceite: sim\n")
+        r = self.roda()
+        self.recusa(r)
+        self.assertIn("aceite de risco", r.stdout)
+
+    def test_rotulo_de_outra_conta_recusa(self):
+        self.commita(self.ACEITE, "aceite: sim\n")
+        self.recusa(self.roda([rotulo("intrusa")]))
+
+    def test_rotulo_retirado_recusa(self):
+        self.commita(self.ACEITE, "aceite: sim\n")
+        self.recusa(self.roda([rotulo(), rotulo(quando="2026-01-02T10:01:00Z", tipo="unlabeled")]))
+
+    def test_aceite_que_entra_depois_do_rotulo_posto_por_outro_motivo_recusa(self):
+        rotulado = self.commita(".github/workflows/ci.yml", "name: mudou\n")
+        self.commita(self.ACEITE, "aceite: sim\n")
+        self.recusa(self.roda([rotulo()], rotulado, push="2026-01-02T11:00:00Z"), "é anterior ao último push")
+
+    def test_aceite_trocado_depois_do_rotulo_recusa(self):
+        rotulado = self.commita(self.ACEITE, "aceite: sim\nrisco: um\n")
+        self.commita(self.ACEITE, "aceite: sim\nrisco: outro\n")
+        self.recusa(self.roda([rotulo()], rotulado, push="2026-01-02T11:00:00Z"), "é anterior ao último push")
+
+    def test_mudar_ou_apagar_aceite_que_ja_esta_na_base_recusa(self):
+        self.commita(self.ACEITE, "aceite: sim\n")
+        self.repo.git("tag", "-f", "base")
+        self.commita(self.ACEITE, "aceite: sim\nrisco: outro\n")
+        self.recusa(self.roda())
+        self.repo.git("rm", "-q", self.ACEITE)
+        self.repo.commit()
+        self.recusa(self.roda())
+
+    def test_aceite_com_o_rotulo_do_dono_depois_do_ultimo_envio_passa(self):
+        self.commita(self.ACEITE, "aceite: sim\n")
+        r = self.roda([rotulo()])
+        self.assertEqual(r.returncode, 0, r.stdout + r.stderr)
+        self.assertIn("aplicado depois do último push", r.stdout)
+
+    def test_envio_que_nao_toca_o_aceite_mantem_o_rotulo(self):
+        rotulado = self.commita(self.ACEITE, "aceite: sim\n")
+        self.commita("docs/outro.md", "x\n")
+        r = self.roda([rotulo()], rotulado, push="2026-01-02T11:00:00Z")
+        self.assertEqual(r.returncode, 0, r.stdout + r.stderr)
+        self.assertIn("arquivos protegidos ou diff efetivo iguais", r.stdout)
+
+    def test_parecer_comum_sem_aceite_passa_sem_rotulo(self):
+        self.commita("docs/security/ped.md", "parecer\n")
+        r = self.roda()
+        self.assertEqual(r.returncode, 0, r.stdout + r.stderr)
 
 
 if __name__ == "__main__":

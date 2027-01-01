@@ -1,0 +1,166 @@
+{
+ "pedido": "v052-testes-plano-barato",
+ "executor": "unittest",
+ "mutantes": [
+  {
+   "id": "M1",
+   "guarda": "toca_invariante: o arquivo fora das chaves não leva a classe",
+   "arquivo": "bin/forge-testes",
+   "de": "return not {CONFIG_DOS_TESTES, *chaves}",
+   "para": "return {CONFIG_DOS_TESTES, *chaves}",
+   "testes": [
+    "tests.test_testes_plano_barato.CorteMantemOBarato.test_arquivo_com_invariante_ou_a_configuracao_leva_a_classe"
+   ]
+  },
+  {
+   "id": "M2",
+   "guarda": "toca_invariante: a própria configuração conta",
+   "arquivo": "bin/forge-testes",
+   "de": "{CONFIG_DOS_TESTES, *chaves}",
+   "para": "{*chaves}",
+   "testes": [
+    "tests.test_testes_plano_barato.CorteMantemOBarato.test_arquivo_com_invariante_ou_a_configuracao_leva_a_classe"
+   ]
+  },
+  {
+   "id": "M3",
+   "guarda": "toca_invariante: o arquivo com chave conta",
+   "arquivo": "bin/forge-testes",
+   "de": "{CONFIG_DOS_TESTES, *chaves}",
+   "para": "{CONFIG_DOS_TESTES}",
+   "testes": [
+    "tests.test_testes_plano_barato.CorteMantemOBarato.test_arquivo_com_invariante_ou_a_configuracao_leva_a_classe"
+   ]
+  },
+  {
+   "id": "M4",
+   "guarda": "toca_invariante: na dúvida, a classe entra",
+   "arquivo": "bin/forge-testes",
+   "de": "    except (KeyError, OSError, TypeError, ValueError):\n        return True\n",
+   "para": "    except (KeyError, OSError, TypeError, ValueError):\n        return False\n",
+   "testes": [
+    "tests.test_testes_plano_barato.CorteMantemOBarato.test_configuracao_ilegivel_leva_a_classe"
+   ]
+  },
+  {
+   "id": "M5",
+   "guarda": "toca_invariante: configuração ausente",
+   "arquivo": "bin/forge-testes",
+   "de": "    except (KeyError, OSError, TypeError, ValueError):\n        return True\n",
+   "para": "    except (KeyError, TypeError, ValueError):\n        return True\n",
+   "testes": [
+    "tests.test_testes_plano_barato.CorteMantemOBarato.test_configuracao_ilegivel_leva_a_classe"
+   ]
+  },
+  {
+   "id": "M6",
+   "guarda": "toca_invariante: configuração que não é JSON",
+   "arquivo": "bin/forge-testes",
+   "de": "    except (KeyError, OSError, TypeError, ValueError):\n        return True\n",
+   "para": "    except (KeyError, OSError, TypeError):\n        return True\n",
+   "testes": [
+    "tests.test_testes_plano_barato.CorteMantemOBarato.test_configuracao_ilegivel_leva_a_classe"
+   ]
+  },
+  {
+   "id": "M7",
+   "guarda": "toca_invariante: configuração sem invariantes",
+   "arquivo": "bin/forge-testes",
+   "de": "    except (KeyError, OSError, TypeError, ValueError):\n        return True\n",
+   "para": "    except (OSError, TypeError, ValueError):\n        return True\n",
+   "testes": [
+    "tests.test_testes_plano_barato.CorteMantemOBarato.test_configuracao_ilegivel_leva_a_classe"
+   ]
+  },
+  {
+   "id": "M8",
+   "guarda": "toca_invariante: configuração de outro tipo",
+   "arquivo": "bin/forge-testes",
+   "de": "    except (KeyError, OSError, TypeError, ValueError):\n        return True\n",
+   "para": "    except (KeyError, OSError, ValueError):\n        return True\n",
+   "testes": [
+    "tests.test_testes_plano_barato.CorteMantemOBarato.test_configuracao_ilegivel_leva_a_classe"
+   ]
+  },
+  {
+   "id": "M9",
+   "guarda": "classes_de_fonte: a classe dos invariantes só entra com o arquivo tocado",
+   "arquivo": "bin/forge-testes",
+   "de": "    if toca_invariante(caminhos, raiz):",
+   "para": "    if True:",
+   "testes": [
+    "tests.test_testes_plano_barato.CorteMantemOBarato.test_arquivo_com_invariante_ou_a_configuracao_leva_a_classe"
+   ]
+  },
+  {
+   "id": "M10",
+   "guarda": "classes_de_fonte: a classe dos invariantes entra no corte",
+   "arquivo": "bin/forge-testes",
+   "de": "    if toca_invariante(caminhos, raiz):",
+   "para": "    if False:",
+   "testes": [
+    "tests.test_testes_plano_barato.CorteMantemOBarato.test_na_arvore_real_os_dois_casos_do_cartao"
+   ]
+  },
+  {
+   "id": "M11",
+   "guarda": "corte_local: o teste do índice fica no corte",
+   "arquivo": "bin/forge-testes",
+   "de": "        plano |= teste_do_indice(caminho, raiz)\n",
+   "para": "        pass\n",
+   "testes": [
+    "tests.test_testes_plano_barato.CorteMantemOBarato.test_arquivo_das_tres_pastas_mantem_o_teste_do_indice"
+   ]
+  },
+  {
+   "id": "M12",
+   "guarda": "corte_local: todo caminho do diff conta, não só o primeiro",
+   "arquivo": "bin/forge-testes",
+   "de": "    for caminho in caminhos:  # v052 E900.1580",
+   "para": "    for caminho in caminhos[:1]:  # v052 E900.1580",
+   "testes": [
+    "tests.test_testes_plano_barato.CorteMantemOBarato.test_arquivo_das_tres_pastas_mantem_o_teste_do_indice"
+   ]
+  },
+  {
+   "id": "M13",
+   "guarda": "testes_das_classes: só `def test*` conta",
+   "arquivo": "bin/forge-testes",
+   "de": "                                   and no.name.startswith(\"test\")))\n",
+   "para": "                                   ))\n",
+   "testes": [
+    "tests.test_testes_plano_barato.CorteMantemOBarato.test_a_contagem_le_cada_texto_uma_vez"
+   ]
+  },
+  {
+   "id": "M14",
+   "guarda": "testes_das_classes: só função no corpo da classe conta",
+   "arquivo": "bin/forge-testes",
+   "de": "sum(1 for no in classe.body if isinstance(no, (ast.FunctionDef, ast.AsyncFunctionDef))\n",
+   "para": "sum(1 for no in classe.body if hasattr(no, \"name\")\n",
+   "testes": [
+    "tests.test_testes_plano_barato.CorteMantemOBarato.test_a_contagem_le_cada_texto_uma_vez"
+   ]
+  },
+  {
+   "id": "M15",
+   "guarda": "testes_das_classes: cada texto é lido uma vez",
+   "arquivo": "bin/forge-testes",
+   "de": "@functools.lru_cache(maxsize=None)  # v052 E900.1580",
+   "para": "@functools.lru_cache(maxsize=0)  # v052 E900.1580",
+   "testes": [
+    "tests.test_testes_plano_barato.CorteMantemOBarato.test_a_contagem_le_cada_texto_uma_vez"
+   ]
+  },
+  {
+   "id": "M16",
+   "guarda": "testes_das_classes: só classe conta",
+   "arquivo": "bin/forge-testes",
+   "de": "for classe in ast.walk(ast.parse(texto)) if isinstance(classe, ast.ClassDef))",
+   "para": "for classe in ast.walk(ast.parse(texto)) if hasattr(classe, \"name\") and hasattr(classe, \"body\"))",
+   "testes": [
+    "tests.test_testes_plano_barato.CorteMantemOBarato.test_a_contagem_le_cada_texto_uma_vez"
+   ]
+  }
+ ]
+}

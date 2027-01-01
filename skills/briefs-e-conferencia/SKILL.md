@@ -1,15 +1,15 @@
 ---
 name: briefs-e-conferencia
-description: Brief selado e entrega conferida pela ferramenta (R-BRIEF, R-PROVA), com o conferente opcional para dúvida de conteúdo. Use ao delegar a um agente, ao receber a entrega e ao montar o brief de volta.
+description: Brief selado e entrega conferida pela ferramenta (R-BRIEF, R-PROVA). Use ao delegar a um agente, receber a entrega e montar o brief de volta.
 ---
 
 # Brief selado e entrega conferida
 
-Texto do Jarvis (L51); a forma é da ferramenta.
+Texto do Jarvis (L51).
 
 ## Antes de delegar (`R-BRIEF`)
 1. `forge-check brief gerar --pedido <p> --destino forge:<nome> --branch <b> --gravar` monta o brief do pedido e do desenho: base, `Desde:`, etapa e decisões do dono por referência. Nunca parta de outro brief.
-2. Preencha só o que é da tarefa (Objetivo, Ler, Entregar, Pronto quando); até 10.000 caracteres, ou o selo reprova. Com gatilho de `R-SEGURANCA`, a `security-engineer` entrega os ataques que vai testar, até 3 linhas, e você os põe no brief antes do selo. PQ de teste: forma de `skills/qa-testing/comandos.md` ('Um módulo de teste'). Leia a skill `checagem-do-brief` para o que a ferramenta não sabe (remoto, credencial, efeito fora da worktree). A worktree de outra sessão é só leitura: crie a sua antes de delegar (ou o brief oferece `update-branch`). Se não gravável: clone local `git clone -q <repo> ~/.forge-contrib/wt/<nome>-c`, `origin` no GitHub, branch da `origin/develop`.
+2. Preencha só o que é da tarefa (Objetivo, Ler, Entregar, Pronto quando); até 10.000 caracteres, ou o selo reprova. Com gatilho de `R-SEGURANCA`, a `security-engineer` entrega os ataques que vai testar, até 3 linhas, e você os põe no brief antes do selo. PQ de teste: forma de `skills/qa-testing/comandos.md` ('Um módulo de teste'). Leia a skill `checagem-do-brief` para o que a ferramenta não sabe (remoto, credencial, efeito fora da worktree). A worktree de outra sessão é só leitura: crie a sua antes (ou o brief oferece `update-branch`). Se não gravável: clone local `git clone -q <repo> ~/.forge-contrib/wt/<nome>-c`, `origin` no GitHub, branch da `origin/develop`.
 3. `forge-check brief selar --arquivo <brief> --pedido <p>`: reprovado, corrija e repita; aprovado, grava o selo e dá o hash.
 4. Delegue com o caminho do brief e o hash. O hook `agentes` recusa brief sem selo ou com outro hash em agente que escreve (fora conferente e `Explore`). Uma delegação de escrita por branch (Z10); parecer em paralelo.
 
@@ -17,9 +17,9 @@ O `forge:conferente` é opcional, para dúvida que a ferramenta não decide, com
 
 ## Ao receber a entrega (`R-PROVA`)
 - `forge-check entrega --pedido <p> --branch <b> --etapa <etapa> --worktree <cópia>`: confere o estado, roda os PQ que sabe e grava a linha `entrega conferida <sha40>` no `## Histórico`. Nunca escreva essa linha à mão. Opções, D2, PR e rótulo: `conferencia-da-entrega.md` nesta skill.
-- Divergência do `Provas:` do relatório volta ao autor.
-- `forge-check classe` e os portões dela em paralelo, no mesmo head (`R-REVIEW`).
-- PR em rascunho: o `tech-lead` o abre após o push: `forge-abrir-pr <p> --titulo <t> --secoes <arq> --brief <brief>`.
+- Divergência do `Provas:` volta ao autor.
+- Só com `Revisão: pronto` do head no PR: `forge-check classe` e os portões dela em paralelo, no mesmo head (`R-REVIEW`).
+- PR em rascunho: o `tech-lead` o abre após o push: `forge-abrir-pr <p> --titulo <t> --secoes <arq> --brief <brief>`. No 1.º commit, `--primeiro-commit`; tudo conferido, `--revisao`.
 
 ## Brief de volta
 Os bloqueantes de review, segurança, QA, o recomendado da segurança e o CI vermelho viram **um** brief de volta. Vai ao autor da branch, retomado por `SendMessage` até o merge (H2; comando e detalhe em `autor-ate-o-merge.md` nesta skill), revalidação inclusa. Sem `gh run rerun` à toa (`R-CUSTO`).

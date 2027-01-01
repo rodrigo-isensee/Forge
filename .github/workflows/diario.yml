@@ -5,7 +5,15 @@ name: Diário
 # o job `cartao` abre (ou comenta, se já houver) uma issue. Só leitura do código; o único job com escrita é o `cartao`, e só em
 # issues. Não é check exigido nem entra em agregador. O `schedule` só roda a partir do arquivo na branch padrão; o
 # `workflow_dispatch` é para rodar à mão.
+# CI-PR-SO-PYTHON-312 (v052 E900.1439): só a suíte no 3.14 roda também a cada PR mesclado na develop (é assim que o commit chega
+# nela). O gatilho é o fechamento do PR e não o `push`: quem mescla o próximo espera todo run de `push` do topo da develop
+# (forge-fechar, `gh run list --event push`), e este não pode entrar nessa espera. Uma rodada de junção por vez (grupo `junta`):
+# a que espera é trocada pela mais nova, que testa o topo com as anteriores dentro. PR de fork não abre a issue (token só de
+# leitura); o vermelho dele aparece no run e na rodada do dia.
 on:
+  pull_request:
+    types: [closed]
+    branches: [develop]
   schedule:
     - cron: "17 5 * * *"
   workflow_dispatch:
@@ -14,12 +22,13 @@ permissions:
   contents: read
 
 concurrency:
-  group: diario
+  group: diario-${{ github.event.pull_request.merged && 'junta' || github.event.pull_request.number || 'dia' }}
   cancel-in-progress: false
 
 jobs:
   suite-quatorze:
     name: diário suíte (python 3.14, parte ${{ matrix.parte }}/5)
+    if: github.event_name != 'pull_request' || github.event.pull_request.merged
     runs-on: ubuntu-26.04
     timeout-minutes: 20
     strategy:
@@ -29,7 +38,7 @@ jobs:
     steps:
       - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4.4.0
         with:
-          ref: develop
+          ref: ${{ github.event.pull_request.merge_commit_sha || 'develop' }}
           fetch-depth: 0
           persist-credentials: false
       - uses: actions/setup-python@6d4fd22b20465ccc0f7354476588e8df7c9ca0e0 # v7.1.0
@@ -38,7 +47,8 @@ jobs:
       - name: env com -a (uutils-coreutils do apt; mesmo preparo da suíte do PR, CI-ENV-ARGV0)
         run: |
           set -euo pipefail
-          sudo apt-get update -qq
+          # só as fontes do Ubuntu no update, como no ci.yml: um repositório de terceiros do runner fora do ar não derruba a parte
+          sudo apt-get update -qq -o Dir::Etc::sourcelist=/etc/apt/sources.list.d/ubuntu.sources -o Dir::Etc::sourceparts=/dev/null
           sudo apt-get install -y --no-install-recommends rust-coreutils gnu-coreutils
           alvo=/usr/lib/cargo/bin/coreutils/env
           [ -x "$alvo" ] || { echo "faltou $alvo depois da instalação"; exit 1; }
@@ -64,6 +74,7 @@ jobs:
 
   instalacao-doze:
     name: diário instalação (python 3.12)
+    if: github.event_name != 'pull_request'
     runs-on: ubuntu-26.04
     timeout-minutes: 15
     steps:
@@ -87,6 +98,7 @@ jobs:
 
   mutantes:
     name: diário mutantes (fatia do dia, parte ${{ matrix.parte }}/4)
+    if: github.event_name != 'pull_request'
     runs-on: ubuntu-26.04
     timeout-minutes: 60
     strategy:
@@ -161,7 +173,7 @@ jobs:
   cartao:
     name: diário abre o cartão se algo quebrou
     needs: [suite-quatorze, instalacao-doze, mutantes]
-    if: always() && (needs.suite-quatorze.result != 'success' || needs.instalacao-doze.result != 'success' || needs.mutantes.result != 'success')
+    if: always() && (github.event_name != 'pull_request' || github.event.pull_request.merged) && (needs.suite-quatorze.result != 'success' || (github.event_name != 'pull_request' && (needs.instalacao-doze.result != 'success' || needs.mutantes.result != 'success')))
     runs-on: ubuntu-26.04
     timeout-minutes: 5
     permissions:
@@ -179,7 +191,8 @@ jobs:
         run: |
           titulo="CI diário quebrou na develop"
           corpo="Suíte 3.14: $SUITE; instalação 3.12: $INSTALACAO; mutantes: $MUTANTES. Execução: $RUN_URL"
-          aberta=$(gh issue list --repo "$REPO" --state open --search "\"$titulo\" in:title" --json number --jq '.[0].number // empty')
+          # --app: só a issue que o próprio fluxo abriu (o autor do github.token é o app github-actions)
+          aberta=$(gh issue list --repo "$REPO" --state open --app github-actions --search "\"$titulo\" in:title" --json number --jq '.[0].number // empty')
           if [ -n "$aberta" ]; then
             gh issue comment "$aberta" --repo "$REPO" --body "$corpo"
           else

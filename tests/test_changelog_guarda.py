@@ -290,7 +290,7 @@ class AtaquesAosCaminhos(Base):
 
     def test_link_no_lugar_da_pasta_ou_do_arquivo_e_guarda(self):
         for caminho in ("migrations", ".github", ".github/rulesets", ".claude", "templates/projeto/.devcontainer",
-                        "tests/neutralidade.py", ".github/pareceres-lista-fechada.json"):
+                        "tests/neutralidade.py", ".github/pareceres-lista-fechada.json", "docs/security/aceites", "docs/security"):
             with self.subTest(caminho=caminho):
                 self.assertEqual(self.tocados(lambda: self.ligar(caminho)), (1, f"{caminho}\n"))
 
@@ -300,7 +300,7 @@ class AtaquesAosCaminhos(Base):
         self.assertEqual(self.tocados(lambda: self.escrever(caminho, "b\n")), (1, f"{caminho}\n"))
 
     def test_todo_caminho_que_a_catraca_protege_e_guarda(self):
-        vigiados = sorted({f"{p}x" if p.endswith(("/", "_")) else p for p in catraca.VIGIADOS_DO_ROTULO})
+        vigiados = sorted({f"{p}x" if p.endswith(("/", "_")) else p for p in catraca.VIGIADOS_DO_ROTULO + catraca.ACEITES})
         self.assertGreaterEqual(len(vigiados), 20)
         for caminho in vigiados:
             with self.subTest(caminho=caminho):

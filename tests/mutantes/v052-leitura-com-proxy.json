@@ -1,0 +1,116 @@
+{
+  "pedido": "v052",
+  "executor": "unittest",
+  "mutantes": [
+    {
+      "id": "LCP-M1",
+      "guarda": "E900.1179: o proxy do ambiente chega à leitura",
+      "arquivo": "bin/forge_pareceres.py",
+      "de": "    pares += proxy_do_ambiente(raiz, env)",
+      "para": "    pares += []",
+      "testes": [
+        "tests.test_leitura_com_proxy.LeituraComProxy.test_le_com_o_metodo_do_proxy_no_ambiente"
+      ]
+    },
+    {
+      "id": "LCP-M2",
+      "guarda": "E900.1179: o proxy do ambiente vence o dos arquivos",
+      "arquivo": "bin/forge_pareceres.py",
+      "de": "    pares += proxy_do_ambiente(raiz, env)",
+      "para": "    pares[1:1] = proxy_do_ambiente(raiz, env)",
+      "testes": [
+        "tests.test_leitura_com_proxy.LeituraComProxy.test_le_com_o_endereco_do_proxy_no_ambiente_do_git"
+      ]
+    },
+    {
+      "id": "LCP-M3",
+      "guarda": "E900.1179: a chave que vem por GIT_CONFIG_COUNT vale",
+      "arquivo": "bin/forge_pareceres.py",
+      "de": "if k.startswith(\"GIT_CONFIG_\")}",
+      "para": "if k.startswith(\"GIT_CONFIG_PARAMETERS\")}",
+      "testes": [
+        "tests.test_leitura_com_proxy.LeituraComProxy.test_le_com_o_metodo_do_proxy_no_ambiente"
+      ]
+    },
+    {
+      "id": "LCP-M4",
+      "guarda": "E900.1179: a chave que vem por GIT_CONFIG_PARAMETERS vale",
+      "arquivo": "bin/forge_pareceres.py",
+      "de": "if k.startswith(\"GIT_CONFIG_\")}",
+      "para": "if k.startswith((\"GIT_CONFIG_COUNT\", \"GIT_CONFIG_KEY_\", \"GIT_CONFIG_VALUE_\"))}",
+      "testes": [
+        "tests.test_leitura_com_proxy.LeituraComProxy.test_le_com_o_metodo_do_proxy_no_ambiente"
+      ]
+    },
+    {
+      "id": "LCP-M5",
+      "guarda": "E900.1179: o método do proxy está na lista",
+      "arquivo": "bin/forge_pareceres.py",
+      "de": "PROXY_DO_AMBIENTE = r\"^http[.](.*[.])?proxy(authmethod)?$\"",
+      "para": "PROXY_DO_AMBIENTE = r\"^http[.](.*[.])?proxy$\"",
+      "testes": [
+        "tests.test_leitura_com_proxy.LeituraComProxy.test_le_com_o_metodo_do_proxy_no_ambiente"
+      ]
+    },
+    {
+      "id": "LCP-M6",
+      "guarda": "E900.1179: a lista é fechada no fim do nome",
+      "arquivo": "bin/forge_pareceres.py",
+      "de": "PROXY_DO_AMBIENTE = r\"^http[.](.*[.])?proxy(authmethod)?$\"",
+      "para": "PROXY_DO_AMBIENTE = r\"^http[.](.*[.])?proxy(authmethod)?\"",
+      "testes": [
+        "tests.test_leitura_com_proxy.LeituraComProxy.test_so_as_chaves_do_proxy_passam"
+      ]
+    },
+    {
+      "id": "LCP-M7",
+      "guarda": "E900.1179: a lista é fechada no começo do nome",
+      "arquivo": "bin/forge_pareceres.py",
+      "de": "PROXY_DO_AMBIENTE = r\"^http[.](.*[.])?proxy(authmethod)?$\"",
+      "para": "PROXY_DO_AMBIENTE = r\"http[.](.*[.])?proxy(authmethod)?$\"",
+      "testes": [
+        "tests.test_leitura_com_proxy.LeituraComProxy.test_so_as_chaves_do_proxy_passam"
+      ]
+    },
+    {
+      "id": "LCP-M8",
+      "guarda": "E900.1179: a chave de um endereço só está na lista",
+      "arquivo": "bin/forge_pareceres.py",
+      "de": "PROXY_DO_AMBIENTE = r\"^http[.](.*[.])?proxy(authmethod)?$\"",
+      "para": "PROXY_DO_AMBIENTE = r\"^http[.]proxy(authmethod)?$\"",
+      "testes": [
+        "tests.test_leitura_com_proxy.LeituraComProxy.test_so_as_chaves_do_proxy_passam"
+      ]
+    },
+    {
+      "id": "LCP-M9",
+      "guarda": "E900.1179: o include do ambiente não traz chave",
+      "arquivo": "bin/forge_pareceres.py",
+      "de": "\"config\", \"--no-includes\", \"-z\", \"--get-regexp\", PROXY_DO_AMBIENTE]",
+      "para": "\"config\", \"--includes\", \"-z\", \"--get-regexp\", PROXY_DO_AMBIENTE]",
+      "testes": [
+        "tests.test_leitura_com_proxy.LeituraComProxy.test_so_as_chaves_do_proxy_passam"
+      ]
+    },
+    {
+      "id": "LCP-M10",
+      "guarda": "E900.1179: os arquivos que o ambiente aponta não se leem",
+      "arquivo": "bin/forge_pareceres.py",
+      "de": "env=env | do_git | {\"GIT_CONFIG_GLOBAL\": os.devnull, \"GIT_CONFIG_NOSYSTEM\": \"1\"}).stdout",
+      "para": "env=env | do_git).stdout",
+      "testes": [
+        "tests.test_leitura_com_proxy.LeituraComProxy.test_a_config_da_copia_nao_passa_por_do_ambiente"
+      ]
+    },
+    {
+      "id": "LCP-M11",
+      "guarda": "E900.1179: a config da cópia não conta como do ambiente",
+      "arquivo": "bin/forge_pareceres.py",
+      "de": "[\"git\", f\"--git-dir={os.devnull}\", \"config\", \"--no-includes\"",
+      "para": "[\"git\", \"config\", \"--no-includes\"",
+      "testes": [
+        "tests.test_leitura_com_proxy.LeituraComProxy.test_a_config_da_copia_nao_passa_por_do_ambiente"
+      ]
+    }
+  ]
+}

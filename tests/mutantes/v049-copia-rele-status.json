@@ -46,8 +46,8 @@
       "id": "M5",
       "guarda": "COPIA-LEVE-DISCO (E1.4095): o status é lido de novo depois da consulta do PR",
       "arquivo": "bin/forge-copia",
-      "de": "conferir += [conferir[0], ([*cmd, pr], motivo)]",
-      "para": "conferir += [([*cmd, pr], motivo)]",
+      "de": "conferir += [conferir[0], ([*cmd, *na_origem], motivo)]",
+      "para": "conferir += [([*cmd, *na_origem], motivo)]",
       "testes": [
         "tests.test_forge_copia_rele_status.UltimaLeitura.test_limpar_clone",
         "tests.test_forge_copia_rele_status.UltimaLeitura.test_varrer_worktree"
@@ -57,7 +57,7 @@
       "id": "M6",
       "guarda": "COPIA-LEVE-DISCO (E1.4095): os commits são lidos de novo depois da consulta do PR",
       "arquivo": "bin/forge-copia",
-      "de": "conferir += [conferir[0], ([*cmd, pr], motivo)]",
+      "de": "conferir += [conferir[0], ([*cmd, *na_origem], motivo)]",
       "para": "conferir += [conferir[0]]",
       "testes": [
         "tests.test_forge_copia_rele_status.UltimaLeitura.test_commit_na_ultima_consulta_segura"

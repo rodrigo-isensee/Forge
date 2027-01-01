@@ -1,0 +1,117 @@
+{
+  "pedido": "v052",
+  "executor": "unittest",
+  "mutantes": [
+    {
+      "id": "APE47",
+      "guarda": "E900.1653 a troca que muda as bases da conferência recusa",
+      "arquivo": "bin/forge_check_provas.py",
+      "de": "    if fc.bases_do_pedido(textos[0]) != fc.bases_do_pedido(textos[1]):",
+      "para": "    if False:",
+      "testes": [
+        "tests.test_arquivar_historico.ArquivarProvas.test_bases_da_conferencia_mudariam_recusa",
+        "tests.test_arquivar_historico.ArquivarProvas.test_bases_trocadas_por_quem_montou_o_texto_recusa_nos_dois_sentidos"
+      ]
+    },
+    {
+      "id": "APE48",
+      "guarda": "E900.1653 a conferência antes de gravar não deixa parte solta",
+      "arquivo": "bin/forge_check_provas.py",
+      "de": "    conferir_troca(fc, arq, texto, juntas)  #",
+      "para": "    pass  #",
+      "testes": [
+        "tests.test_arquivar_historico.ArquivarProvas.test_bases_da_conferencia_mudariam_recusa"
+      ]
+    },
+    {
+      "id": "APE49",
+      "guarda": "E900.1653 a conferência de antes usa a ordem em que as provas ficariam",
+      "arquivo": "bin/forge_check_provas.py",
+      "de": "key=lambda i: saem[0] if i in fora else i",
+      "para": "key=lambda i: saem[0] if False else i",
+      "testes": [
+        "tests.test_arquivar_historico.ArquivarProvas.test_bases_da_conferencia_mudariam_recusa"
+      ]
+    },
+    {
+      "id": "APE50",
+      "guarda": "E900.1653 a conferência final vê o texto que vai ao pedido, ao mover e ao voltar",
+      "arquivo": "bin/forge_check_provas.py",
+      "de": "conferir_troca(fc, arq, texto, novo)",
+      "para": "conferir_troca(fc, arq, texto, texto)",
+      "testes": [
+        "tests.test_arquivar_historico.ArquivarProvas.test_bases_trocadas_por_quem_montou_o_texto_recusa_nos_dois_sentidos"
+      ]
+    },
+    {
+      "id": "APE51",
+      "guarda": "E900.1653 a decisão que o forge-check lê para o corte",
+      "arquivo": "bin/forge_check_provas.py",
+      "de": "fc.e_linha_de_decisao(l) or (m :=",
+      "para": "(m :=",
+      "testes": [
+        "tests.test_arquivar_historico.ArquivarProvas.test_decisao_em_forma_que_so_um_leitor_aceita_nao_sai"
+      ]
+    },
+    {
+      "id": "APE52",
+      "guarda": "E900.1653 a decisão que só o registro do dono lê para o corte",
+      "arquivo": "bin/forge_check_provas.py",
+      "de": " or (m := registro.match(l)) and m[\"frase\"] == fc.FRASE_DO_DONO for l",
+      "para": " for l",
+      "testes": [
+        "tests.test_arquivar_historico.ArquivarProvas.test_decisao_em_forma_que_so_um_leitor_aceita_nao_sai"
+      ]
+    },
+    {
+      "id": "APE53",
+      "guarda": "E900.1653 a pergunta ao dono não é decisão",
+      "arquivo": "bin/forge_check_provas.py",
+      "de": " and m[\"frase\"] == fc.FRASE_DO_DONO for l",
+      "para": " for l",
+      "testes": [
+        "tests.test_arquivar_historico.ArquivarProvas.test_prova_que_so_cita_a_frase_ou_abre_pergunta_sai"
+      ]
+    },
+    {
+      "id": "APE54",
+      "guarda": "E900.1653 a decisão depois de uma quebra Unicode para o corte",
+      "arquivo": "bin/forge_check_provas.py",
+      "de": "for l in linha.splitlines()):",
+      "para": "for l in [linha]):",
+      "testes": [
+        "tests.test_arquivar_historico.ArquivarProvas.test_decisao_em_forma_que_so_um_leitor_aceita_nao_sai"
+      ]
+    },
+    {
+      "id": "APE55",
+      "guarda": "E900.1653 o temporário com outro nome (link físico) recusa",
+      "arquivo": "bin/forge_check_provas.py",
+      "de": ".st_nlink > 1 or (fd",
+      "para": ".st_nlink > 2 or (fd",
+      "testes": [
+        "tests.test_arquivar_historico.ArquivarProvas.test_temporario_com_outro_nome_recusa"
+      ]
+    },
+    {
+      "id": "APE56",
+      "guarda": "E900.1653 a sobra com um nome só não recusa",
+      "arquivo": "bin/forge_check_provas.py",
+      "de": ".st_nlink > 1 or (fd",
+      "para": ".st_nlink > 0 or (fd",
+      "testes": [
+        "tests.test_arquivar_historico.ArquivarProvas.test_sobra_do_temporario_nao_entra_na_parte"
+      ]
+    },
+    {
+      "id": "APE57",
+      "guarda": "E900.1653 sem temporário, a parte é gravada",
+      "arquivo": "bin/forge_check_provas.py",
+      "de": "if os.path.lexists(temporario) and os.lstat(",
+      "para": "if os.lstat(",
+      "testes": [
+        "tests.test_arquivar_historico.ArquivarProvas.test_provas_mantem_sequencia_e_conjunto"
+      ]
+    }
+  ]
+}

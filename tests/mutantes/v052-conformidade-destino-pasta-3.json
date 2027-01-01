@@ -1,0 +1,156 @@
+{
+  "pedido": "v052-conformidade-destino-pasta-3",
+  "executor": "unittest",
+  "mutantes": [
+    {
+      "id": "DP32",
+      "guarda": "o valor do sparse não é palavra",
+      "arquivo": "hooks/conformidade.py",
+      "de": "(?:su|sp|strip-p|",
+      "para": "(?:su|strip-p|",
+      "testes": [
+        "tests.test_conformidade_destino_pasta.DestinoQueEPasta.test_destinos_e_origens_de_cada_forma"
+      ]
+    },
+    {
+      "id": "DP33",
+      "guarda": "o valor do strip-program não é palavra",
+      "arquivo": "hooks/conformidade.py",
+      "de": "(?:su|sp|strip-p|",
+      "para": "(?:su|sp|",
+      "testes": [
+        "tests.test_conformidade_destino_pasta.DestinoQueEPasta.test_destinos_e_origens_de_cada_forma"
+      ]
+    },
+    {
+      "id": "DP34",
+      "guarda": "o no-preserve não engole a palavra seguinte como certa",
+      "arquivo": "hooks/conformidade.py",
+      "de": "|mod|ow|gr)",
+      "para": "|mod|ow|gr|no-p)",
+      "testes": [
+        "tests.test_conformidade_destino_pasta.DestinoQueEPasta.test_opcao_que_muda_com_a_versao_do_programa_conta_das_duas_formas"
+      ]
+    },
+    {
+      "id": "DP40",
+      "guarda": "o no-preserve por inteiro é dúvida",
+      "arquivo": "hooks/conformidade.py",
+      "de": "no-(?!pr?$|pre)[a-z-]+",
+      "para": "no-(?!pr?$)[a-z-]+",
+      "testes": [
+        "tests.test_conformidade_destino_pasta.DestinoQueEPasta.test_opcao_que_muda_com_a_versao_do_programa_conta_das_duas_formas"
+      ]
+    },
+    {
+      "id": "DP41",
+      "guarda": "o no-preserve abreviado é dúvida",
+      "arquivo": "hooks/conformidade.py",
+      "de": "no-(?!pr?$|pre)[a-z-]+",
+      "para": "no-(?!pre)[a-z-]+",
+      "testes": [
+        "tests.test_conformidade_destino_pasta.DestinoQueEPasta.test_opcao_que_muda_com_a_versao_do_programa_conta_das_duas_formas"
+      ]
+    },
+    {
+      "id": "DP42",
+      "guarda": "o context é dúvida",
+      "arquivo": "hooks/conformidade.py",
+      "de": "r\"copy-(?:contents|",
+      "para": "r\"context|copy-(?:contents|",
+      "testes": [
+        "tests.test_conformidade_destino_pasta.DestinoQueEPasta.test_opcao_que_muda_com_a_versao_do_programa_conta_das_duas_formas"
+      ]
+    },
+    {
+      "id": "DP43",
+      "guarda": "cp, mv e ln não usam as letras do install",
+      "arquivo": "hooks/conformidade.py",
+      "de": "if prog in (\"cp\", \"mv\", \"ln\"):",
+      "para": "if False:",
+      "testes": [
+        "tests.test_conformidade_destino_pasta.DestinoQueEPasta.test_letra_que_so_leva_valor_no_install"
+      ]
+    },
+    {
+      "id": "DP44",
+      "guarda": "o install segue com as letras dele",
+      "arquivo": "hooks/conformidade.py",
+      "de": "if prog in (\"cp\", \"mv\", \"ln\"):",
+      "para": "if True:",
+      "testes": [
+        "tests.test_conformidade_destino_pasta.DestinoQueEPasta.test_letra_que_so_leva_valor_no_install"
+      ]
+    },
+    {
+      "id": "DP45",
+      "guarda": "a letra sem valor não engole a origem",
+      "arquivo": "hooks/conformidade.py",
+      "de": "leva_valor.replace(\"gmo\", \"\")",
+      "para": "leva_valor",
+      "testes": [
+        "tests.test_conformidade_destino_pasta.DestinoQueEPasta.test_letra_que_so_leva_valor_no_install"
+      ]
+    },
+    {
+      "id": "DP46",
+      "guarda": "a letra sem valor não esconde a opção do destino",
+      "arquivo": "hooks/conformidade.py",
+      "de": "do_destino.replace(\"gmo\", \"\")",
+      "para": "do_destino",
+      "testes": [
+        "tests.test_conformidade_destino_pasta.DestinoQueEPasta.test_letra_que_so_leva_valor_no_install"
+      ]
+    },
+    {
+      "id": "DP35",
+      "guarda": "a letra que leva valor encerra o grupo",
+      "arquivo": "hooks/conformidade.py",
+      "de": "r\"-[^-efTBM@]*[efTBM@]|",
+      "para": "r\"-[^-]*[efTBM@]|",
+      "testes": [
+        "tests.test_conformidade_destino_pasta.DestinoQueEPasta.test_opcao_seguida_da_origem_recusa"
+      ]
+    },
+    {
+      "id": "DP36",
+      "guarda": "a opção do arquivo inteiro não leva valor",
+      "arquivo": "hooks/conformidade.py",
+      "de": "(?!no-|whole-)",
+      "para": "(?!no-)",
+      "testes": [
+        "tests.test_conformidade_destino_pasta.DestinoQueEPasta.test_opcao_seguida_da_origem_recusa"
+      ]
+    },
+    {
+      "id": "DP37",
+      "guarda": "a negação não leva valor",
+      "arquivo": "hooks/conformidade.py",
+      "de": "(?!no-|whole-)",
+      "para": "(?!whole-)",
+      "testes": [
+        "tests.test_conformidade_destino_pasta.DestinoQueEPasta.test_opcao_seguida_da_origem_recusa"
+      ]
+    },
+    {
+      "id": "DP38",
+      "guarda": "cada leitura é conferida",
+      "arquivo": "hooks/conformidade.py",
+      "de": "in destinos_e_origens(prog, args):",
+      "para": "in destinos_e_origens(prog, args)[:1]:",
+      "testes": [
+        "tests.test_conformidade_destino_pasta.DestinoQueEPasta.test_palavra_com_traco_depois_de_opcao_longa_recusa"
+      ]
+    },
+    {
+      "id": "DP39",
+      "guarda": "só as palavras da leitura contam",
+      "arquivo": "hooks/conformidade.py",
+      "de": "if vistas >> i & 1]",
+      "para": "if True]",
+      "testes": [
+        "tests.test_conformidade_destino_pasta.DestinoQueEPasta.test_destinos_e_origens_de_cada_forma"
+      ]
+    }
+  ]
+}

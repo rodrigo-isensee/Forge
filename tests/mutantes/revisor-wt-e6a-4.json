@@ -36,8 +36,8 @@
       "id": "M4",
       "guarda": "o parecer trazido com remoção cai na A6 (sem o ramo do trazido)",
       "arquivo": "bin/forge-check",
-      "de": "if p := parecer_trazido(raiz, ultimos, head, nome):",
-      "para": "if p := None:",
+      "de": "and (p := parecer_trazido(raiz, ultimos, head, nome)):",
+      "para": "and (p := None):",
       "testes": [
         "tests.test_revisor_wt.ParecerTrazido.test_o_ultimo_p_trazido_com_remocao_e_ok_em_qualquer_etapa",
         "tests.test_revisor_wt.ParecerTrazido.test_trazido_nao_escapa_do_merge_nao_conferido_nem_do_aceite"

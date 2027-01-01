@@ -595,6 +595,7 @@ class ParecerCorrigido(base.AmbienteFechar, unittest.TestCase):
         self.pedido(corrigida=True)
         (self.tmp / "fab" / "bin").mkdir(parents=True)
         copia = shutil.copy(base.SCRIPT, self.tmp / "fab" / "bin" / "forge-fechar")
+        shutil.copy(base.SCRIPT.parent / "forge_check_provas.py", self.tmp / "fab" / "bin")  # só o forge-check falta (v052 E900.1209)
         self.assertIn(f"{self.AVISO} aqui nem em origin: {self.x}", self.roda(script=copia).stderr)
 
 

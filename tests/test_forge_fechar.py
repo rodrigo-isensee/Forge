@@ -1,8 +1,8 @@
 """E3.45 (v0474): o passo 4 do `bin/forge-fechar` soma aos pares de CHECKS_EXIGIDOS os checks que o ruleset ou a proteção da develop exigem.
 
 Reaproveita o ambiente de `test_fechar_checks_exigidos` (o `gh` falso com a sequência de leituras dos checks). O `gh api` falso devolve a
-saída já filtrada pelo `--jq` (sem rede, R-CUSTO): `api_regras` e `api_protecao` no estado, uma linha por contexto; sem o arquivo, sai com 1,
-como o 404 da branch sem regra.
+saída já filtrada pelo `--jq` (sem rede, R-CUSTO): `api_regras` (vazio no `setUp`: a branch sem regra) e `api_protecao` no estado, uma linha por
+contexto; sem o arquivo, sai com 1 e o 404 de quem não pode ler (as outras falhas: `test_fechar_exigidos_ilegiveis`).
 
 MP6 (v0474 E3.251): o --limpar também acha e apaga os clones da branch em ~/.forge-contrib/wt (classe LimparClones).
 """
@@ -21,11 +21,11 @@ API = '''# a chamada já foi registrada no começo do gh falso; a dos check-runs
 if [ "$1" = api ] && [[ "$2" != "repos/{owner}/{repo}/commits/"* && "$2" != "repos/{owner}/{repo}/actions/runs?"* && "$2" != "repos/{owner}/{repo}/pulls?"* ]]; then
   [ "$3" = --jq ] || exit 64
   case "$2" in
-    "repos/{owner}/{repo}/rules/branches/develop") f=api_regras ;;
+    "repos/{owner}/{repo}/rules/branches/develop?per_page=100") f=api_regras ;;
     "repos/{owner}/{repo}/branches/develop/protection/required_status_checks") f=api_protecao ;;
     *) exit 64 ;;
   esac
-  [ -f "$ESTADO/$f" ] || { echo '{"message":"Not Found"}'; exit 1; }
+  [ -f "$ESTADO/$f" ] || { echo '{"message":"Not Found","status":"404"}'; echo "gh: Not Found (HTTP 404)" >&2; exit 1; }
   cat "$ESTADO/$f"; exit 0
 fi
 '''
@@ -45,6 +45,7 @@ class FecharExigidosDoDestino(unittest.TestCase):
         texto = gh.read_text(encoding="utf-8")
         self.assertEqual(texto.count(CASO), 1)
         gh.write_text(texto.replace(CASO, API + CASO, 1), encoding="utf-8")
+        (self.estado / "api_regras").touch()
 
     def test_exigido_do_ruleset_ausente_para(self):
         (self.estado / "api_regras").write_text("lint\n")
@@ -62,18 +63,22 @@ class FecharExigidosDoDestino(unittest.TestCase):
         self.assertEqual(r.returncode, 0, r.stderr)
         self.assertIn("exigidos em pass: CI/bateria CI/bateria (python 3.14) Catraca/catraca */lint)", r.stdout)
         chamadas = [c for c in self.chamadas() if c.startswith("gh api")]
-        self.assertIn("gh api repos/{owner}/{repo}/rules/branches/develop --jq .[] | select(.type == \"required_status_checks\") | "
-                      ".parameters.required_status_checks[].context", chamadas)
+        self.assertIn("gh api repos/{owner}/{repo}/rules/branches/develop?per_page=100 --jq if type != \"array\" then error(\"regras fora da forma\") "
+                      "elif length > 99 then error(\"100 regras ou mais\") else .[] end | select(.type == \"required_status_checks\") | .parameters.required_status_checks[].context | "
+                      "select((test(\"^$|\\\\p{Cc}\") | not) or error(\"contexto fora da forma\"))", chamadas)
 
-    def test_ruleset_ilegivel_nao_acrescenta_e_a_protecao_vale(self):  # o corpo do 404 do ruleset não vira exigido
+    def test_ruleset_ilegivel_nao_acrescenta_e_a_protecao_vale(self):
+        # E900.1625: antes seguia só com a proteção. Ler o ruleset não pede administração: sem ele, para, mesmo com a proteção lida e verde.
+        (self.estado / "api_regras").unlink()
         (self.estado / "api_protecao").write_text("lint\n")
         self.leituras([*exig.OK, "lint\tpass\t1m\turl"])
         (self.estado / "check_runs").write_text(RUNS_COM_LINT)
         r = self.fechar("p1", "--ref", "melhoria/x", "--espera", "0")
-        self.assertEqual(r.returncode, 0, r.stderr)
-        self.assertIn("exigidos em pass: CI/bateria CI/bateria (python 3.14) Catraca/catraca */lint)", r.stdout)
+        self.assertEqual(r.returncode, 1, r.stdout)
+        self.assertIn("parou no passo 4: não li o ruleset da develop, que diz quais checks ela exige (causa: gh: Not Found (HTTP 404))", r.stderr)
+        self.assertTrue(self.sem_merge())
 
-    def test_sem_regra_legivel_os_pares_continuam(self):  # o fallback: a leitura que falha não tira nenhum par
+    def test_sem_regra_legivel_os_pares_continuam(self):  # o fallback: a proteção clássica que não se lê não tira nenhum par
         self.para(["bateria\tskipping\t0\turl", *exig.OK[1:]], "bateria", "skipping")
 
 
