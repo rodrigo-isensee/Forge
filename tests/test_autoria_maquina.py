@@ -241,6 +241,8 @@ class Autoria(unittest.TestCase):
         arquivos = [p for pasta in ("hooks", "bin") for p in (RAIZ / pasta).rglob("*")
                     if p.is_file() and "__pycache__" not in p.parts and p.name != "_autoria.py"]
         self.assertGreater(len(arquivos), 50)
+        for pasta in ("hooks", "bin"):
+            self.assertGreater(len([p for p in arquivos if p.is_relative_to(RAIZ / pasta)]), 10, pasta)
         nome = re.compile(rb"(?<!\w)_autoria(?!\w)")
         usos = {str(p.relative_to(RAIZ)): sorted(set(re.findall(rb"(?<!\w)_autoria\.(?!py\b)(\w+)", p.read_bytes())))
                 for p in arquivos if nome.search(p.read_bytes())}
