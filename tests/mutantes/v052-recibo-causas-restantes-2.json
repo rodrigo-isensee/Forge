@@ -1,0 +1,22 @@
+{
+  "pedido": "v052-recibo-causas-restantes",
+  "executor": "unittest",
+  "mutantes": [
+    {
+      "id": "M17",
+      "guarda": "a leitura para trás vai até o começo do transcrito",
+      "arquivo": "hooks/recibo.py",
+      "de": "            while fim > 0:",
+      "para": "            while fim > 4096:",
+      "testes": ["tests.test_recibo_le_a_fala_certa.RodadaMaiorQueALeitura.test_contador_da_rodada_antes_da_leitura_cala"]
+    },
+    {
+      "id": "M18",
+      "guarda": "a chamada achada antes da leitura é conferida",
+      "arquivo": "hooks/recibo.py",
+      "de": "if blocos(registro, \"tool_use\") else None",
+      "para": "if False else None",
+      "testes": ["tests.test_recibo_le_a_fala_certa.RodadaMaiorQueALeitura.test_contador_da_rodada_antes_da_leitura_cala"]
+    }
+  ]
+}

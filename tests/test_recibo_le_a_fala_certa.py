@@ -4,6 +4,7 @@ O cliente grava uma mensagem do assistente em vários registros, um por bloco, c
 registro do texto como fala final quando o seguinte era um aviso, começava o turno depois dele e perdia o recibo. Os
 transcritos são de mentira. O hook roda como no `test_hook_recibo` (subprocesso, ambiente limpo, Python `-I`).
 Mutantes: tests/mutantes/v052-recibo-le-a-fala-certa.json."""
+import json
 import sys
 import unittest
 from pathlib import Path
@@ -73,6 +74,70 @@ class ReciboNaMensagemPartida(unittest.TestCase):
         r = self.rodar(CORPO, [dono(), *contador(SAIDA_DO_CONTADOR), recibo, aviso_meta(), chamada])
         self.assertVolta(r, f"abra com a linha do contador: {LINHA}")
         self.assertNotIn(SEM_RECIBO, r.stderr)
+
+
+RODE = "rode forge-contador --quadro"
+ENCHE = resultado("x" * (4 * 1024 * 1024 + 1000), id_="grande")  # sozinho, passa dos 4 MB lidos do fim do transcrito
+
+
+class RodadaMaiorQueALeitura(unittest.TestCase):
+    """v052 E900.1608: o contador rodado na rodada vale mesmo fora dos 4 MB lidos do fim; o de antes do dono, não.
+    Mutantes: tests/mutantes/v052-recibo-causas-restantes.json."""
+    setUp = base.HookRecibo.setUp
+    rodar = base.HookRecibo.rodar
+    assertVolta = base.HookRecibo.assertVolta
+    assertCala = base.HookRecibo.assertCala
+
+    def test_contador_da_rodada_antes_da_leitura_cala(self):
+        self.assertCala(self.rodar(FINAL, [dono(), *contador(SAIDA_DO_CONTADOR), ENCHE, texto(FINAL)]))
+
+    def test_linha_errada_com_o_contador_antes_da_leitura_volta_com_a_certa(self):
+        r = self.rodar(CORPO, [dono(), *contador(SAIDA_DO_CONTADOR), ENCHE, texto(CORPO)])
+        self.assertVolta(r, f"abra com a linha do contador: {LINHA}")
+
+    def test_contador_de_antes_da_fala_do_dono_volta(self):
+        for nome, registros in {"dono antes da leitura": [dono(), ENCHE], "dono na leitura": [ENCHE, dono()]}.items():
+            with self.subTest(nome):
+                self.assertVolta(self.rodar(FINAL, [*contador(SAIDA_DO_CONTADOR), *registros, texto(FINAL)]), RODE)
+
+    def test_rodada_longa_sem_contador_volta(self):
+        self.assertVolta(self.rodar(FINAL, [dono(), ENCHE, texto(FINAL)]), RODE)
+
+    def test_contador_na_leitura_da_rodada_longa_cala(self):
+        self.assertCala(self.rodar(FINAL, [dono(), ENCHE, *contador(SAIDA_DO_CONTADOR), texto(FINAL)]))
+
+    def test_chamada_antes_da_leitura_com_a_saida_dentro_cala(self):
+        pedido, saida = contador(SAIDA_DO_CONTADOR)
+        self.assertCala(self.rodar(FINAL, [dono(), pedido, ENCHE, saida, texto(FINAL)]))
+
+    def test_saida_partida_pelo_corte_da_leitura_cala(self):
+        longa = SAIDA_DO_CONTADOR + "\n" + "x" * (4 * 1024 * 1024 + 1000)
+        self.assertCala(self.rodar(FINAL, [dono(), *contador(longa), texto(FINAL)]))
+
+    def test_registro_torto_e_dono_em_branco_antes_da_leitura_sao_pulados(self):
+        casos = {"fala em branco": json.dumps(dono("  ")), "não é objeto": '"forge-contador"', "partido": '{"type":"user"'}
+        for nome, torto in casos.items():
+            with self.subTest(nome):
+                antes, depois = [dono(), *contador(SAIDA_DO_CONTADOR)], [ENCHE, texto(FINAL)]
+                transcrito = self.tmp / "torto.jsonl"
+                transcrito.write_text("\n".join([*map(json.dumps, antes), torto, *map(json.dumps, depois)]) + "\n",
+                                      encoding="utf-8")
+                self.assertCala(self.rodar(FINAL, transcript_path=str(transcrito)))
+
+    def test_contador_sem_o_quadro_mais_novo_nao_esconde_o_bom(self):
+        cortado = contador(SAIDA_DO_CONTADOR.split("\n")[0], comando="forge-contador --quadro | head -1", id_="c2")
+        self.assertCala(self.rodar(FINAL, [dono(), *contador(SAIDA_DO_CONTADOR), *cortado, ENCHE, texto(FINAL)]))
+
+    def test_transcrito_que_nao_se_le_volta(self):
+        vazio = self.tmp / "vazio.jsonl"
+        vazio.touch()
+        for caminho in (str(self.tmp / "ausente.jsonl"), None, str(vazio)):
+            with self.subTest(caminho=caminho):
+                self.assertVolta(self.rodar(FINAL, transcript_path=caminho), RODE)
+
+    def test_a_recusa_do_recibo_diz_onde_faltou_e_a_forma_que_passa(self):
+        r = self.rodar(FINAL, [dono(), texto("Vou olhar."), *contador(SAIDA_DO_CONTADOR), agente(), texto(FINAL)])
+        self.assertVolta(r, f"{SEM_RECIBO}; recibo em texto antes da 1ª ferramenta (faltou até a 2ª); refaça a fala")
 
 
 if __name__ == "__main__":

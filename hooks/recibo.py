@@ -12,10 +12,12 @@ Stop da sessão do Jarvis (`sessao_do_jarvis` do `vigia`): lidos a rodada desde 
 Falha: saída 2, uma linha no stderr (ADR 0003, item 1). Silêncio com `stop_hook_active`, fora do Forge ou do Jarvis,
 sem fala final ou em erro interno (linha no erros.log, `executar`). Só disco, sem git, rede nem execução (item 2)."""
 import json
+import mmap
 import re
 
 from _comum import bloquear, executar
-from meta import fora_de_codigo_e_citacao, idioma_da_mensagem, idioma_do_dono, linhas_do_fim, mensagem_ao_dono
+from meta import (LEITURA_MAXIMA, fora_de_codigo_e_citacao, idioma_da_mensagem, idioma_do_dono, linhas_do_fim,
+                  mensagem_ao_dono)
 from ordens import IDIOMAS
 from vigia import sessao_do_jarvis, texto_do_dono
 
@@ -32,7 +34,8 @@ SEM_CARTOES = "P (o quadro lido não tem cartões)"  # 0 abertos: quadro velho o
 
 
 def rodada(transcrito):
-    """Os registros do transcrito depois da última fala digitada pelo dono, na ordem em que vieram."""
+    """(registros, inteira): os registros do fim do transcrito depois da última fala digitada pelo dono, na ordem em que
+    vieram, e se essa fala foi alcançada; sem ela, a rodada pode começar antes dos LEITURA_MAXIMA bytes lidos."""
     registros = []
     for linha in linhas_do_fim(transcrito):
         try:
@@ -42,9 +45,9 @@ def rodada(transcrito):
         if not isinstance(registro, dict):
             continue
         if (texto_do_dono(registro) or "").strip():
-            break
+            return registros[::-1], True
         registros.append(registro)
-    return registros[::-1]
+    return registros[::-1], False
 
 
 def blocos(registro, *tipos):
@@ -101,24 +104,59 @@ def linha_do_contador(registros):
     return esperada
 
 
+def linha_antes_da_janela(transcrito, registros):
+    """A `linha_do_contador` da rodada que começa antes dos LEITURA_MAXIMA bytes (v052 E900.1608): segue para trás até a
+    chamada do contador ou a fala do dono, que encerra sem linha. Só abre o JSON do que pode ser um dos dois."""
+    achados = registros[::-1]
+    try:
+        with open(transcrito, "rb") as f, mmap.mmap(f.fileno(), 0, access=mmap.ACCESS_READ) as m:
+            fim = m.find(b"\n", max(0, len(m) - LEITURA_MAXIMA))  # a linha que o corte partiu entra inteira
+            while fim > 0:
+                comeco = m.rfind(b"\n", 0, fim) + 1
+                linha, fim = m[comeco:fim], comeco - 1
+                if b'"user"' not in linha and b"forge-contador" not in linha:
+                    continue
+                try:
+                    registro = json.loads(linha)
+                except (ValueError, RecursionError):
+                    continue
+                fala = texto_do_dono(registro)
+                if fala and fala.strip():
+                    return None
+                if isinstance(registro, dict):
+                    achados.append(registro)
+                    esperada = linha_do_contador(achados[::-1]) if blocos(registro, "tool_use") else None
+                    if esperada is not None:
+                        return esperada
+    except (OSError, TypeError, ValueError):
+        pass  # não leu: segue sem linha, e a fala volta
+    return None
+
+
 def falhas(hook, raiz):
     """Os motivos da volta, na ordem do docstring; [] se a fala segue as ordens."""
     final = mensagem_ao_dono(hook)
     if not isinstance(final, str) or not final.strip():
         return []
-    registros, textos, recibo, motivos = rodada(hook.campo("transcript_path")), [final[:TETO_DA_LEITURA]], False, []
+    registros, inteira = rodada(hook.campo("transcript_path"))
+    textos, recibo, motivos, ferramentas = [final[:TETO_DA_LEITURA]], False, [], 0
+    faltou = 0  # a ordem, entre as ferramentas do turno, do agente sem recibo
     conversa = [i for i, r in enumerate(registros) if de_conversa(r)]
     com_ferramenta = {id_da_mensagem(r) for r in registros if blocos(r, "tool_use")} - {None}
     turno = registros[max((i + 1 for i, j in zip(conversa, conversa[1:])
                            if fecha_fala(registros[i], registros[j], com_ferramenta)), default=0):]
     for registro in (r for r in turno if r.get("type") == "assistant"):
         for bloco in blocos(registro, "text", "tool_use"):
+            ferramentas += bloco["type"] == "tool_use"
             if isinstance(bloco.get("text"), str):
                 textos.append(bloco["text"][:TETO_DA_LEITURA])
                 recibo = recibo or bool(LINHA.match(bloco["text"].lstrip()))
             elif bloco.get("name") in AGENTES and not recibo and not motivos:
                 motivos.append("recibo (texto que abre com a linha do contador) antes de acionar o agente")
+                faltou = ferramentas
     esperada, primeira = linha_do_contador(registros), final.strip().split("\n", 1)[0].strip()
+    if esperada is None and not inteira:
+        esperada = linha_antes_da_janela(hook.campo("transcript_path"), registros)
     if esperada is not None and esperada.endswith(SEM_CARTOES) and LINHA.fullmatch(primeira) \
             and primeira.startswith(esperada.removesuffix(SEM_CARTOES)):
         esperada = primeira  # quadro sem cartões: vale o P que a fala der
@@ -129,6 +167,8 @@ def falhas(hook, raiz):
     dono = idioma_do_dono(raiz)
     if dono and any(idioma_da_mensagem(fora_de_codigo_e_citacao(t)) not in (None, dono) for t in textos):
         motivos.append(f"escreva em {IDIOMAS.get(dono, dono)}")
+    if faltou:  # por último: é o que o teto da mensagem corta primeiro
+        motivos.append(f"recibo em texto antes da 1ª ferramenta (faltou até a {faltou}ª)")
     return motivos
 
 
