@@ -195,11 +195,13 @@ class AutoriaDoClone(AutoriaDeClone):
         self.assertEqual(len(self.registros()), 1, "controle: com a sessão que tem `origin`, o clone legítimo registra")
 
     def test_autoria_clone_sem_pasta_de_controle_nao_grava(self):
-        """AR-2 do B2: o clone legítimo, mas sem a pasta de controle da máquina: o hook não a cria nem grava em outro lugar."""
+        """AR-2 do B2: o clone legítimo, mas sem a pasta de controle da máquina: o hook não a cria nem grava um `autoria.jsonl` em
+        outro lugar; o registro da pasta da máquina não depende dela (v052 E900.1694)."""
         subprocess.run(["rm", "-rf", str(self.controle.parent)], check=True)
         self.hook(self.gravar(self.repo), cwd=self.repo)
         self.assertFalse(self.controle.parent.exists(), "o hook não cria a pasta de controle")
-        self.assertEqual(self.gravados_em_algum_lugar(), [])
+        self.assertEqual(self.regulares(), [])
+        self.assertEqual(len(self.gravados_em_algum_lugar()), 1, "só o registro da máquina")
 
 
 class PublicarDeClone(AutoriaDeClone):

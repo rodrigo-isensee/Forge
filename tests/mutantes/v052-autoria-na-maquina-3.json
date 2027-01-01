@@ -1,0 +1,96 @@
+{
+  "pedido": "v052-autoria-na-maquina",
+  "executor": "unittest",
+  "mutantes": [
+    {
+      "id": "ANM-M16",
+      "guarda": "E900.1694: a abertura do arquivo antigo não espera o FIFO",
+      "arquivo": "hooks/conformidade.py",
+      "de": " | getattr(os, \"O_NONBLOCK\", 0), 0o600, dir_fd=pasta)",
+      "para": ", 0o600, dir_fd=pasta)",
+      "testes": [
+        "tests.test_autoria_na_maquina.AutoriaNaMaquina.test_fifo_sem_leitor_nao_espera"
+      ]
+    },
+    {
+      "id": "ANM-M17",
+      "guarda": "E900.1694: só arquivo comum recebe o registro antigo",
+      "arquivo": "hooks/conformidade.py",
+      "de": "    if not stat.S_ISREG(os.fstat(fd).st_mode):\n        os.close(fd)\n        raise OSError(f\"{nome} não é arquivo comum\")",
+      "para": "    if False:\n        os.close(fd)\n        raise OSError(f\"{nome} não é arquivo comum\")",
+      "testes": [
+        "tests.test_autoria_na_maquina.AutoriaNaMaquina.test_fifo_com_leitor_nao_recebe_o_registro"
+      ]
+    },
+    {
+      "id": "ANM-M18",
+      "guarda": "E900.1694: a trava da cópia principal que é FIFO falha antes da espera",
+      "arquivo": "hooks/conformidade.py",
+      "de": "    with open(run / \".trava\", \"a\", encoding=\"utf-8\", opener=abrir_comum):\n",
+      "para": "    if run:\n",
+      "testes": [
+        "tests.test_autoria_na_maquina.AutoriaNaMaquina.test_fifo_sem_leitor_nao_espera"
+      ]
+    },
+    {
+      "id": "ANM-M19",
+      "guarda": "E900.1694: o arquivo antigo que não é UTF-8 não se lê e recusa",
+      "arquivo": "bin/forge-check",
+      "de": "        do_antigo = autorias(real, antigo)\n    except (OSError, ValueError):\n        do_antigo = None",
+      "para": "        do_antigo = autorias(real, antigo)\n    except (OSError, ValueError):\n        do_antigo = []",
+      "testes": [
+        "tests.test_autoria_na_maquina.AutoriaNaMaquina.test_arquivo_antigo_que_nao_se_le_recusa"
+      ]
+    },
+    {
+      "id": "ANM-M20",
+      "guarda": "E900.1694: o arquivo antigo lido não recusa o caminho bom",
+      "arquivo": "bin/forge-check",
+      "de": "    if do_antigo is None and os.path.lexists(antigo):",
+      "para": "    if os.path.lexists(antigo):",
+      "testes": [
+        "tests.test_autoria_na_maquina.AutoriaNaMaquina.test_cada_papel_publica_o_parecer_que_gravou"
+      ]
+    },
+    {
+      "id": "ANM-M21",
+      "guarda": "E900.1694: sem o arquivo antigo, o registro da máquina basta",
+      "arquivo": "bin/forge-check",
+      "de": "    if do_antigo is None and os.path.lexists(antigo):",
+      "para": "    if do_antigo is None:",
+      "testes": [
+        "tests.test_autoria_na_maquina.AutoriaNaMaquina.test_arquivo_antigo_que_nao_se_le_recusa"
+      ]
+    },
+    {
+      "id": "ANM-M22",
+      "guarda": "E900.1694: FIFO ou pasta no lugar do arquivo antigo recusa",
+      "arquivo": "bin/forge-check",
+      "de": "    if do_antigo is None and os.path.lexists(antigo):",
+      "para": "    if False:",
+      "testes": [
+        "tests.test_autoria_na_maquina.AutoriaNaMaquina.test_arquivo_antigo_que_nao_se_le_recusa"
+      ]
+    },
+    {
+      "id": "ANM-M23",
+      "guarda": "E900.1694: o último registro do arquivo antigo com outro texto derruba o da máquina",
+      "arquivo": "bin/forge-check",
+      "de": "    return [r for r in registros if antigos.get(str(r.get(\"caminho\")), novos[str(r.get(\"caminho\"))]) == novos[str(r.get(\"caminho\"))]]",
+      "para": "    return registros",
+      "testes": [
+        "tests.test_autoria_na_maquina.AutoriaNaMaquina.test_falha_na_maquina_nao_traz_de_volta_o_aprovado"
+      ]
+    },
+    {
+      "id": "ANM-M24",
+      "guarda": "E900.1694: o registro do clone leva a raiz dele; o da cópia principal, não",
+      "arquivo": "hooks/conformidade.py",
+      "de": "            if clone:\n                registro[\"raiz\"] = str(raiz)",
+      "para": "            if True:\n                registro[\"raiz\"] = str(raiz)",
+      "testes": [
+        "tests.test_autoria_na_maquina.AutoriaNaMaquina.test_o_hook_grava_nos_dois_registros_a_mesma_linha"
+      ]
+    }
+  ]
+}

@@ -5280,12 +5280,17 @@ def autoria(hook, guarda, alvos):
     """PostToolUse: grava quem escreveu cada parecer (caminho, hash do texto sem espaços nas pontas, agente, papel,
     hora) em autoria.jsonl; o `forge-check pr` e o `parecer publicar` conferem (ADR 0009, 6.4; M9.2 do G2). Vale também
     para parecer gravado em outra worktree do repositório: o caminho é relativo a ela e o registro vai para o `.forge/run/`
-    comum."""
+    comum. v052 E900.1694: o registro da máquina vem primeiro, e a falha dele recusa com a causa depois de gravar o antigo, que o
+    `parecer publicar` também confere; a falha do antigo não desfaz o novo e fica no erros.log."""
+    registros, sem_maquina, falhas = [], [], []
     for alvo in alvos:
         p = guarda.resolver(alvo, hook.cwd())
         if p.suffix != ".md" or not any(par in PASTAS_DE_AUTORIA for par in zip(p.parts, p.parts[1:])) or not p.is_file():
             continue  # só caminho de parecer dispara leitura
-        sha = hashlib.sha256(p.read_text(encoding="utf-8").strip().encode()).hexdigest()  # antes de qualquer outra leitura
+        try:  # antes de qualquer outra leitura; `replace`, como o publicar lê
+            sha = hashlib.sha256(p.read_text(encoding="utf-8", errors="replace").strip().encode()).hexdigest()
+        except OSError:
+            sha = ""  # o texto que não se lê também supera o anterior, e não casa com nenhum
         raiz, clone = raiz_do_parecer(hook, p)
         if guarda.so_clone and not clone:
             continue  # sessão do Forge: só o clone da área (PR-3b); a raiz e a worktree seguem sem registro
@@ -5295,28 +5300,71 @@ def autoria(hook, guarda, alvos):
                         "agente": hook.entrada.get("agent_type") or "", "papel": guarda.papel,
                         "quando": time.strftime("%Y-%m-%dT%H:%M:%S")}
             if clone:
-                gravar_no_controle(raiz, registro | {"raiz": str(raiz)})
-                continue
-            with hook.trava(), open(hook.run() / "autoria.jsonl", "a", encoding="utf-8") as f:
-                f.write(json.dumps(registro, ensure_ascii=False) + "\n")
-            gravar_na_maquina(hook.run(), registro)
+                registro["raiz"] = str(raiz)
+            if not gravar_na_maquina(base_do_clone(raiz) if clone else hook.copia_principal(), registro):
+                sem_maquina.append(f"{p.parent.name}/{p.name}")
+            registros.append((raiz if clone else None, registro))
+    for clone, registro in registros:
+        try:
+            if clone:
+                gravar_no_controle(clone, registro)
+            else:
+                gravar_na_principal(hook, registro)
+        except OSError as erro:
+            falhas.append(erro)
+    if sem_maquina:
+        bloquear("R-REVIEW", f"{sem_maquina[0]}: a autoria não foi gravada em ~/.forge/maquina; o parecer não vale. Corrigir: "
+                             "pasta só do usuário (0700), com espaço e sem trava presa; regrave pelo Write")
+    if falhas:
+        raise falhas[0]  # o `executar` a anota no erros.log e libera
 
 
-def gravar_na_maquina(run, registro):
-    """O registro que o `parecer publicar` lê (`_autoria`), com a base da pasta de controle `run`; o `autoria.jsonl` dela segue
-    para o `forge-check pr` e a `entrega`. Sem a pasta da máquina, nada gravado: o publicar recusa e diz a correção."""
+def gravar_na_maquina(base, registro):
+    """O registro que o `parecer publicar` lê (`_autoria`), com a pasta acima da de controle como base; o `autoria.jsonl` segue para
+    o `forge-check pr` e a `entrega`. False se não gravou, também com o prazo do hook vencido na espera da trava da máquina."""
+    try:
+        import fcntl  # noqa: F401 - sem ele (Windows nativo) não há registro da máquina nem publicar: não é falha
+    except ImportError:
+        return True
     import _autoria  # só aqui: só o parecer gravado o carrega
-    _autoria.gravar(run.parent.parent, registro)
+    try:
+        return _autoria.gravar(base, registro)
+    except PrazoVencido:
+        return False
+
+
+def abrir_comum(nome, flags, pasta=None):
+    """`opener` do `open`: não segue link, não espera FIFO e só aceita arquivo comum."""
+    fd = os.open(nome, flags | getattr(os, "O_NOFOLLOW", 0) | getattr(os, "O_NONBLOCK", 0), 0o600, dir_fd=pasta)
+    if not stat.S_ISREG(os.fstat(fd).st_mode):
+        os.close(fd)
+        raise OSError(f"{nome} não é arquivo comum")
+    return fd
+
+
+def gravar_na_principal(hook, registro):
+    """Acrescenta o registro ao `autoria.jsonl` da cópia principal, sob a `.trava` dela."""
+    run = hook.run()
+    with open(run / ".trava", "a", encoding="utf-8", opener=abrir_comum):
+        pass  # a `.trava` que não é arquivo comum falha aqui: o `hook.trava` esperaria o FIFO
+    with hook.trava(), open(run / "autoria.jsonl", "a", encoding="utf-8", opener=abrir_comum) as f:
+        f.write(json.dumps(registro, ensure_ascii=False) + "\n")
+
+
+def base_do_clone(real):
+    """A pasta acima da de controle do clone liberado, exista ou não a de controle: a base do registro da máquina."""
+    real = Path(os.path.realpath(real))
+    wt = [i for i in range(len(real.parts) - 1) if real.parts[i:i + 2] == (".forge", "wt")]
+    forge = tem_manifesto_do_forge(real) and not (real / ".forge" / "versao").exists()  # o `e_o_forge` dele (E1.1645, N8)
+    base = contrib() if real.is_relative_to(contrib()) or forge else Path(*real.parts[:wt[0]]) if wt else real
+    return base
 
 
 def pasta_de_controle_do_clone(real):
     """PR-3b: espelho de `forge_pareceres.pasta_de_controle` (paridade por teste, N8) para o clone liberado: no Forge,
     `contrib()/.forge/run`; no projeto, o `.forge/run` da cópia que contém `.forge/wt/`. `.forge` por link ou a pasta ausente: None
     (o `run` por link, o `O_NOFOLLOW` de `gravar_no_controle` recusa)."""
-    real = Path(os.path.realpath(real))
-    wt = [i for i in range(len(real.parts) - 1) if real.parts[i:i + 2] == (".forge", "wt")]
-    forge = tem_manifesto_do_forge(real) and not (real / ".forge" / "versao").exists()  # o `e_o_forge` dele (E1.1645, N8)
-    base = contrib() if real.is_relative_to(contrib()) or forge else Path(*real.parts[:wt[0]]) if wt else real
+    base = base_do_clone(real)
     run = base / ".forge" / "run"
     return None if (base / ".forge").is_symlink() or not run.is_dir() else run
 
@@ -5331,16 +5379,15 @@ def gravar_no_controle(raiz, registro):
     try:
         pasta = os.open(destino, os.O_RDONLY | os.O_DIRECTORY | os.O_NOFOLLOW)
         try:
-            with open(os.open(".trava", os.O_WRONLY | os.O_CREAT | os.O_NOFOLLOW, 0o600, dir_fd=pasta), "a") as trava:
+            with open(abrir_comum(".trava", os.O_WRONLY | os.O_CREAT, pasta), "a") as trava:
                 fcntl.flock(trava, fcntl.LOCK_EX)
-                fd = os.open("autoria.jsonl", os.O_WRONLY | os.O_APPEND | os.O_CREAT | os.O_NOFOLLOW, 0o600, dir_fd=pasta)
+                fd = abrir_comum("autoria.jsonl", os.O_WRONLY | os.O_APPEND | os.O_CREAT, pasta)
                 with open(fd, "a", encoding="utf-8") as f:
                     f.write(json.dumps(registro, ensure_ascii=False) + "\n")
         finally:
             os.close(pasta)
     except OSError:
-        return  # o arquivo por link (ELOOP) ou a pasta trocada: nada gravado
-    gravar_na_maquina(destino, registro)
+        return  # o arquivo por link (ELOOP), de outro tipo, ou a pasta trocada: nada gravado aqui; o da máquina já foi
 
 
 def alvos_de_escrita(comando):

@@ -61,8 +61,8 @@
       "id": "3B-M6",
       "guarda": "O_NOFOLLOW removido do registro da pasta de controle (C7)",
       "arquivo": "hooks/conformidade.py",
-      "de": "os.O_WRONLY | os.O_APPEND | os.O_CREAT | os.O_NOFOLLOW, 0o600, dir_fd=pasta)",
-      "para": "os.O_WRONLY | os.O_APPEND | os.O_CREAT, 0o600, dir_fd=pasta)",
+      "de": "flags | getattr(os, \"O_NOFOLLOW\", 0) | getattr(os, \"O_NONBLOCK\", 0), 0o600, dir_fd=pasta)",
+      "para": "flags | getattr(os, \"O_NONBLOCK\", 0), 0o600, dir_fd=pasta)",
       "testes": [
         "tests.test_autoria_clone.AutoriaNaSessaoDoForge.test_autoria_pasta_de_controle_por_link_nao_grava"
       ]

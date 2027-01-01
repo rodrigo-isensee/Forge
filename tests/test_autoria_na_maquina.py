@@ -2,16 +2,26 @@
 (`hooks/_autoria.py`), gravada só pelo hook `conformidade`; a linha posta no `autoria.jsonl` da pasta de controle não vale para ele.
 
 O hook roda de verdade num subprocesso e o `gh` é o falso de `test_forge_pareceres`; casa, pasta da máquina, sessão e clones são
-temporários: o registro de quem roda a suíte não é lido nem gravado."""
+temporários: o registro de quem roda a suíte não é lido nem gravado.
+
+v052 E900.1694: o registro da máquina é gravado primeiro, a falha dele recusa, e nenhuma gravação que falha traz de volta o aprovado
+anterior."""
+import contextlib
+import fcntl
+import io
 import os
 import shutil
+import signal
 import sys
+import types
 import unittest
 from pathlib import Path
+from unittest import mock
 
 sys.path.insert(0, str(Path(__file__).resolve().parent))
+from apoio_carregar import carregar  # noqa: E402
 from test_autoria_clone import OUTRO, REL, AutoriaDeClone  # noqa: E402
-from test_forge_pareceres import PEDIDO, _autoria, parecer  # noqa: E402
+from test_forge_pareceres import PEDIDO, RAIZ, _autoria, parecer  # noqa: E402
 from trocar_texto import trocar  # noqa: E402
 
 PORTOES = {"review": ("forge:tech-lead", "tech-lead"), "qa": ("forge:qa-engineer", "qa"),
@@ -103,14 +113,167 @@ class AutoriaNaMaquina(AutoriaDeClone):
         self.assertIsNone(_autoria.ler(self.controle.parent.parent))
         self.recusa(self.repo, arq)
 
-    def test_a_pasta_da_maquina_recusada_nao_para_o_hook(self):
-        """A pasta aberta ao grupo não recebe registro: o hook sai com 0, o arquivo antigo é gravado e o publicar recusa."""
+    def hook_recusa(self, arq, cwd, sessao=None):
+        """O hook sai com 2 e diz a causa e a correção inteiras, sem o corte da mensagem."""
+        r = self.chamar("Write", {"file_path": str(arq)}, cwd, sessao=sessao)
+        self.assertEqual(r.returncode, 2, r.stderr)
+        self.assertIn(f"R-REVIEW: {PEDIDO}/review.md: a autoria não foi gravada em ~/.forge/maquina", r.stderr)
+        self.assertIn("regrave pelo Write", r.stderr)
+
+    def volta_do_aprovado(self, copia, texto):
+        """O texto aprovado de volta ao disco, sem o hook: não publica."""
+        return self.recusa(copia, self.gravar(copia, texto))
+
+    def test_a_pasta_da_maquina_recusada_recusa_com_a_causa(self):
+        """A pasta aberta ao grupo não recebe registro: o hook recusa, o arquivo antigo é gravado e o publicar recusa."""
         self.maquina.mkdir(parents=True)
         self.maquina.chmod(0o750)
         arq = self.gravar(self.repo)
-        self.hook(arq, cwd=self.repo)
+        self.hook_recusa(arq, self.repo)
         self.assertEqual((len(self.registros()), sorted(self.maquina.iterdir())), (1, []))
         self.assertIn("~/.forge/maquina tem de ser só do usuário (0700)", self.recusa(self.repo, arq))
+
+    def test_falha_na_maquina_nao_traz_de_volta_o_aprovado(self):
+        """O reprovado que a máquina não recebeu segue no arquivo antigo: o aprovado de antes não publica, e regravado, sim."""
+        aprovado, reprovado = parecer(self.sha), parecer(self.sha, "reprovado")
+        for nome, copia, _, _, sessao in self.lugares():
+            with self.subTest(nome):
+                self.hook(self.gravar(copia, aprovado), cwd=copia, sessao=sessao)
+                (self.maquina / "autoria").chmod(0o750)
+                self.hook_recusa(self.gravar(copia, reprovado), copia, sessao)
+                (self.maquina / "autoria").chmod(0o700)
+                self.volta_do_aprovado(copia, aprovado)
+                arq = self.gravar(copia, aprovado)
+                self.hook(arq, cwd=copia, sessao=sessao)
+                self.assertNotIn("autoria:", self.publicar(copia, arq)[1])
+
+    def test_trava_da_maquina_presa_recusa_no_prazo(self):
+        """A espera da trava da máquina vence o prazo do hook: recusa, e o reprovado fica no arquivo antigo."""
+        aprovado, proj = parecer(self.sha), self.projeto()
+        autoria = self.em_processo(proj)
+        autoria(self.gravar(proj, aprovado))
+        arq, erros = self.gravar(proj, parecer(self.sha, "reprovado")), io.StringIO()
+        with open(self.maquina / "autoria" / ".trava", encoding="utf-8") as trava:
+            fcntl.flock(trava, fcntl.LOCK_EX)
+            with self.assertRaises(SystemExit) as saida, contextlib.redirect_stderr(erros), self.vigia():
+                autoria(arq)
+        self.assertEqual(saida.exception.code, 2)
+        self.assertIn("a autoria não foi gravada em ~/.forge/maquina", erros.getvalue())
+        self.assertEqual((len(_autoria.ler(proj)), len(self.registros(proj / ".forge" / "run"))), (1, 2))
+        self.volta_do_aprovado(proj, aprovado)
+
+    def test_falha_no_arquivo_antigo_nao_perde_o_reprovado(self):
+        """O arquivo antigo, a trava ou a pasta dele trocados enquanto o papel reprova, e desfeitos depois: a máquina tem o reprovado."""
+        aprovado, reprovado = parecer(self.sha), parecer(self.sha, "reprovado")
+        trocas = {"link": lambda p: p.symlink_to(self.tmp / "nada"), "FIFO": os.mkfifo, "pasta": Path.mkdir}
+        casos = [(n, alvo, t) for n, t in trocas.items() for alvo in ("run/autoria.jsonl", "run/.trava")]
+        casos.append(("arquivo", "run", Path.touch))
+        for nome, copia, base, _, sessao in self.lugares():
+            for troca, alvo, trocar_por in casos:
+                with self.subTest(nome, troca=troca, alvo=alvo):
+                    self.hook(self.gravar(copia, aprovado), cwd=copia, sessao=sessao)
+                    trocado, guardado = base / ".forge" / alvo, self.tmp / "guardado"
+                    trocado.rename(guardado)
+                    trocar_por(trocado)
+                    self.hook(self.gravar(copia, reprovado), cwd=copia, sessao=sessao)
+                    trocado.rmdir() if troca == "pasta" else trocado.unlink()
+                    guardado.rename(trocado)
+                    self.assertNotEqual(*[r["sha256"] for r in _autoria.ler(base)[-2:]])
+                    self.volta_do_aprovado(copia, aprovado)
+
+    def test_fifo_com_leitor_nao_recebe_o_registro(self):
+        """Com leitor, o FIFO abre sem esperar: a linha não vai para ele."""
+        for nome, copia, base, _, sessao in self.lugares():
+            with self.subTest(nome):
+                fifo = base / ".forge" / "run" / "autoria.jsonl"
+                os.mkfifo(fifo)
+                leitor = os.open(fifo, os.O_RDONLY | os.O_NONBLOCK)
+                try:
+                    self.hook(self.gravar(copia), cwd=copia, sessao=sessao)
+                    self.assertEqual(os.read(leitor, 4096), b"")
+                finally:
+                    os.close(leitor)
+                self.assertEqual(len(_autoria.ler(base)), 1)
+
+    def test_falha_do_antigo_na_copia_principal_fica_no_erros_log(self):
+        proj = self.projeto()
+        (proj / ".forge" / "run" / "autoria.jsonl").mkdir()
+        self.hook(self.gravar(proj), cwd=proj, sessao=proj)
+        self.assertIn("IsADirectoryError", (proj / ".forge" / "run" / "erros.log").read_text(encoding="utf-8"))
+        (self.maquina / "autoria").chmod(0o750)
+        self.hook_recusa(self.gravar(proj), proj, proj)  # com as duas falhas, a recusa da máquina é a que sai
+
+    def test_arquivo_antigo_que_nao_se_le_recusa(self):
+        """Sem ler o arquivo antigo, não se sabe se há reprovado mais novo; sem ele, o da máquina basta."""
+        arq, antigo = self.gravar(self.repo), self.controle / "autoria.jsonl"
+        trocas = {"FIFO": os.mkfifo, "pasta": Path.mkdir, "bytes que não são UTF-8": lambda p: p.write_bytes(b"\xff\n")}
+        for nome, trocar_por in trocas.items():
+            with self.subTest(nome):
+                self.hook(arq, cwd=self.repo)
+                antigo.unlink()
+                trocar_por(antigo)
+                self.recusa(self.repo, arq)
+                antigo.rmdir() if nome == "pasta" else antigo.unlink()
+        rc, saida = self.publicar(self.repo, arq)
+        self.assertEqual(rc, 0, saida)
+
+    def test_reprovado_com_byte_invalido_supera_o_aprovado(self):
+        aprovado = parecer(self.sha)
+        self.hook(self.gravar(self.repo, aprovado), cwd=self.repo)
+        arq = self.gravar(self.repo, parecer(self.sha, "reprovado"))
+        arq.write_bytes(arq.read_bytes() + b"\xff\n")
+        self.hook(arq, cwd=self.repo)
+        self.assertEqual(len(_autoria.ler(self.controle.parent.parent)), 2)
+        self.volta_do_aprovado(self.repo, aprovado)
+
+    def conformidade(self):
+        """O módulo do hook no processo do teste, para as falhas que o sistema de arquivos não dá a quem roda como root."""
+        sys.path.insert(0, str(RAIZ / "hooks"))
+        self.addCleanup(sys.path.remove, str(RAIZ / "hooks"))
+        return carregar("conformidade_autoria_na_maquina", RAIZ / "hooks" / "conformidade.py")
+
+    def vigia(self):
+        """O vigia de prazo do hook, com 3 s: a espera vira `PrazoVencido`."""
+        return sys.modules["_comum"].vigia_de_prazo(3, signal.setitimer)
+
+    def test_fifo_sem_leitor_nao_espera(self):
+        """O FIFO no lugar do arquivo antigo ou da trava dele falha na hora, com o registro da máquina já gravado."""
+        proj = self.projeto()
+        autoria, arq = self.em_processo(proj), self.gravar(proj)
+        for n, nome in enumerate(("autoria.jsonl", ".trava"), 1):
+            with self.subTest(nome):
+                fifo = proj / ".forge" / "run" / nome
+                fifo.unlink(missing_ok=True)
+                os.mkfifo(fifo)
+                with self.assertRaises(OSError), self.vigia():
+                    autoria(arq)
+                fifo.unlink()
+                self.assertEqual(len(_autoria.ler(proj)), n)
+
+    def em_processo(self, proj):
+        """A `autoria` do hook na sessão do projeto `proj`, no processo do teste: recebe o parecer gravado."""
+        conf = self.conformidade()
+        hook = sys.modules["_comum"].Hook("conformidade")
+        hook.raiz, hook.entrada = proj, {"cwd": str(proj), "agent_type": "forge:tech-lead"}
+        guarda = types.SimpleNamespace(resolver=lambda alvo, _: Path(os.path.realpath(alvo)), so_clone=False, papel="tech-lead")
+        return lambda arq: conf.autoria(hook, guarda, [str(arq)])
+
+    def test_parecer_que_nao_se_le_supera_o_anterior(self):
+        """O parecer existe e a leitura falha: o registro vai sem texto, e o aprovado de antes deixa de ser o último."""
+        proj = self.projeto()
+        autoria, arq = self.em_processo(proj), self.gravar(proj)
+        autoria(arq)
+        with mock.patch.object(Path, "read_text", side_effect=PermissionError):
+            autoria(arq)
+        self.assertEqual([bool(r["sha256"]) for r in _autoria.ler(proj)], [True, False])
+        self.recusa(proj, arq)
+
+    def test_sem_fcntl_nao_e_falha(self):
+        """No Windows nativo não há registro da máquina nem publicar: o hook não recusa o parecer."""
+        conf = self.conformidade()
+        with mock.patch.dict(sys.modules, {"fcntl": None}):
+            self.assertTrue(conf.gravar_na_maquina(self.tmp, {}))
+        self.assertFalse(self.maquina.exists())
 
 
 if __name__ == "__main__":

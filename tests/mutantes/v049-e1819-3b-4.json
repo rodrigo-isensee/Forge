@@ -26,8 +26,8 @@
       "id": "3B-M28",
       "guarda": "autorias sem registro devolve None ao publicar (T2)",
       "arquivo": "bin/forge-check",
-      "de": "    return _autoria.ler(run.parent.parent) or []",
-      "para": "    return _autoria.ler(run.parent.parent) or None",
+      "de": "    registros = _autoria.ler(run.parent.parent) or []",
+      "para": "    registros = _autoria.ler(run.parent.parent) or None",
       "testes": [
         "tests.test_autoria_clone.PublicarForaDaAreaOuRastreado.test_publicar_casa_trocada_no_ambiente_recusa"
       ]
