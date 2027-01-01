@@ -578,6 +578,23 @@ PEDACO_ATE_O_FIM = r"\$(?:\(.*\)|\{.*\}|\w+)|`.*`|`.*|\{.*\}"
 # O `-t` do `cp` e do `install`, junto de outras letras ou colado à pasta (menos depois da letra que leva valor), e o
 # `--target-directory` abreviado: o grupo é a pasta colada.
 OPCAO_DO_DESTINO = r"-[^-Sgmo]*?t(.*)|--t[a-z-]*(?:=(.*))?"
+# A opção que leva a palavra seguinte como valor (`destinos_e_origens`), do `cp`, `mv`, `install` e `ln`, e do `rsync`: na
+# curta, a primeira letra que leva valor encerra o grupo. `LONGA_SEM_VALOR`: a longa que não leva a palavra seguinte, tirada do
+# `--help` dos cinco e lida depois das que levam. A longa fora das listas é dúvida: a palavra seguinte conta das duas formas.
+# Fica fora das duas também a que leva ou não a palavra seguinte conforme a versão do programa: `--context` e `--no-preserve`.
+LEVA_VALOR = r"-[^-Sgmot]*[Sgmo]|--(?:su|sp|strip-p|mod|ow|gr)[a-z-]*"
+LEVA_VALOR_NO_RSYNC = (r"-[^-efTBM@]*[efTBM@]|--(?:exclude|include|filter|rsh|chmod|chown|suffix|info|debug|port|timeout|"
+                       r"bwlimit|(?!no-|whole-)[a-z-]+-(?:from|dir|dest|file|path|format|size|level|option))")
+LONGA_SEM_VALOR = (r"--(?:acls|append|append-verify|archive|atimes|attributes-only|backup|blocking-io|checksum|compare|compress|"
+                   r"copy-(?:contents|devices|dirlinks|links|unsafe-links)|crtimes|cvs-exclude|debug|del|delay-updates|"
+                   r"delete[a-z-]*|dereference|devices|directory|dirs|dry-run|exchange|executability|existing|fake-super|force|"
+                   r"from0|fsync|fuzzy|group|hard-links|human-readable|ignore-(?:errors|existing|missing-args|times)|inplace|"
+                   r"interactive|ipv[46]|itemize-changes|keep-(?:directory-symlink|dirlinks)|links?|list-only|logical|mkpath|"
+                   r"munge-links|no-(?!pr?$|pre)[a-z-]+|numeric-ids|old-(?:args|dirs)|omit-(?:dir|link)-times|one-file-system|"
+                   r"open-noatime|owner|parents|partial|perms|physical|preallocate|preserve|preserve-(?:context|timestamps)|progress|"
+                   r"prune-empty-dirs|quiet|recursive|reflink|relative|remove-(?:destination|source-files)|safe-links|"
+                   r"secluded-args|size-only|sparse|specials|stats|strip|strip-trailing-slashes|super|symbolic|symbolic-link|"
+                   r"times|trust-sender|unprivileged|update|verbose|whole-file|write-devices|xattrs)")
 # PROFUNDIDADE-BASH-C (v0457 E17.1): acima do teto de aninhamento o hook não lê a linha; recusa em toda sessão e pasta,
 # também fora de projeto (a `GuardaDaProva` a deixa passar), e não só quando ela aponta para o Forge.
 PROFUNDIDADE_EXCEDIDA = ("R-CONFORMIDADE", f"comando aninhado (bash -c, eval, $(, crase, heredoc) em mais de {PROFUNDIDADE} "
@@ -1469,6 +1486,51 @@ def na_config(caminho, pastas):
     if caminho == CONFIG_DO_HOME:
         return [f"{p}/{caminho[2:]}" for p in pastas]
     return [f"{p}/{caminho[len(CONFIG_DE_SEMPRE):]}" for p in pastas if caminho.startswith(CONFIG_DE_SEMPRE)]
+
+
+def destinos_e_origens(prog, args):
+    """[(a palavra do destino, as das origens)] de `cp`, `mv`, `install`, `ln` e `rsync`, um par por leitura possível: o
+    destino vem na opção (`OPCAO_DO_DESTINO`; no `rsync`, `-t` é a data) ou é a última palavra; o `ln` de uma palavra só grava
+    na pasta corrente. Só a opção longa desconhecida abre duas leituras: a palavra seguinte é valor dela ou segue na linha como
+    qualquer outra. As `leituras` que dali em diante não se distinguem viram uma, com as palavras das duas (um bit por palavra):
+    o número delas cresce com a linha, e não dobra a cada opção."""
+    leva_valor, do_destino = LEVA_VALOR_NO_RSYNC if prog == "rsync" else LEVA_VALOR, OPCAO_DO_DESTINO
+    if prog in ("cp", "mv", "ln"):  # `-g`, `-m` e `-o` só levam valor no `install`
+        leva_valor, do_destino = leva_valor.replace("gmo", ""), do_destino.replace("gmo", "")
+    leituras = {("opção", None, None): 0}  # (o que se espera, o destino da opção, a última palavra): as palavras vistas
+    for i, a in enumerate(args):
+        antes, leituras = leituras, {}
+        for (espera, destino, _), vistas in antes.items():
+            seguem = [(espera, destino)]
+            if espera == "valor":
+                seguem = [("opção", destino)]
+            elif espera == "destino":
+                seguem = [("opção", a)]
+            elif espera == "palavra" or a[:1] != "-":
+                vistas |= 1 << i
+            elif a == "--":
+                seguem = [("palavra", destino)]
+            elif prog != "rsync" and (opcao := re.fullmatch(do_destino, a)):
+                colada = opcao[1] or opcao[2]
+                seguem = [("opção", colada) if colada else ("destino", "")]
+            elif re.fullmatch(leva_valor, a):
+                seguem = [("valor", destino)]
+            elif a[:2] == "--" and "=" not in a and not re.fullmatch(LONGA_SEM_VALOR, a):
+                seguem.append(("valor", destino))
+            for espera, destino in seguem:
+                # sem destino na opção, a última palavra decide, e para o `ln` também se ela é a única
+                chave = espera, destino, (vistas.bit_length(), vistas & (vistas - 1) == 0) if destino is None else None
+                leituras[chave] = leituras.get(chave, 0) | vistas
+    pares = []
+    for destino, vistas in dict.fromkeys((destino, vistas) for (_, destino, _), vistas in leituras.items()):
+        palavras = [a for i, a in enumerate(args) if vistas >> i & 1]
+        if destino is not None:
+            pares.append((destino, palavras))
+        elif palavras:
+            pares.append((palavras[-1], palavras[:-1]))
+            if prog == "ln" and len(palavras) == 1:
+                pares.append((".", palavras))
+    return pares
 
 
 def casa(rel, caminho):
@@ -2746,6 +2808,19 @@ class Guarda:
             self.barrar("R-CONFORMIDADE", f"origem `{achado}` (nome do git ou de hook) para destino de $(…), crase ou "
                                           "variável que o hook não lê", "escreva o caminho literal do destino")
 
+    def nome_que_chega_na_config(self, prog, args, pasta):
+        """E900.1566: com o destino na pasta de configuração (`~/.claude` ou a de `CLAUDE_CONFIG_DIR`) ou abaixo dela, cada
+        origem é conferida com o nome que terá lá, como se a linha o escrevesse por inteiro. O nome com expansão o hook não
+        sabe: fica com as outras regras."""
+        configs = {Path(p) for p in (os.path.realpath(Path.home() / ".claude"), *self.config)}
+        for palavra, origens in destinos_e_origens(prog, args):
+            for destino in self.alvos_da_escrita(palavra, pasta):
+                if configs.isdisjoint((destino, *destino.parents)):
+                    continue
+                for origem in origens:
+                    if not OPACA_NA_PALAVRA.search(nome := Path(origem).name):
+                        self.checar_escrita(f"{destino}/{nome}", pasta)
+
     def corpo_positivo(self, palavra):
         """U3: a palavra é uma substituição só (direta ou pela única atribuição da variável na linha) cujo corpo está na
         lista positiva; a substituição sem aspas vale se todos os corpos da linha estiverem."""
@@ -3562,6 +3637,8 @@ class Guarda:
             self.pacote(prog, args)
         if prog in ("cp", "mv", "install", "ln"):  # A9, U3: depois das regras do destino e do link
             self.origem_do_git_no_opaco(args, pasta)
+        if prog in ("cp", "mv", "install", "ln", "rsync"):
+            self.nome_que_chega_na_config(prog, args, pasta)
         if prog == "sed":  # `w arquivo` no script escreve, com ou sem `-i`
             for a in args:
                 for destino in SED_ESCREVE.findall(script_do_sed(a)):
