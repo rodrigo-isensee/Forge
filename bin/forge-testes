@@ -1036,7 +1036,7 @@ def planejar_afetados(caminhos, raiz=Path("."), cobre=None):
         modulos |= achados
     ausentes = sorted(m for m in modulos if m not in textos)
     if ausentes:
-        notas.append(f"módulo do mapa sem arquivo (fica para o CI): {', '.join(ausentes)}")
+        notas.append(f"{SEM_ARQUIVO} (fica para o CI): {', '.join(ausentes)}")
     modulos -= set(ausentes)
     modulos |= varreduras(caminhos, modulos, raiz)
     if modulos:
@@ -1044,12 +1044,21 @@ def planejar_afetados(caminhos, raiz=Path("."), cobre=None):
     return sorted(modulos), notas
 
 
-def motivo_sem_teste(caminhos, base):
-    """Por que o `--afetados` não rodou teste nenhum (E1.563, PREPUSH-AFETADOS-NO-OP-SEM-AVISO): diff vazio (HEAD na base)
-    ou arquivos mudados que nenhum teste lê. Sem o motivo, o "nada a rodar" passava por verde de quem esperava teste."""
+SEM_ARQUIVO = "módulo do mapa sem arquivo"  # o começo da nota do planejar_afetados, que o motivo_sem_teste reconhece
+
+
+def motivo_sem_teste(caminhos, base, notas=(), cortados=()):
+    """Por que o `--afetados` não rodou teste nenhum (E1.563, PREPUSH-AFETADOS-NO-OP-SEM-AVISO): diff vazio (HEAD na base),
+    plano cortado inteiro pelo limite, módulo do mapa sem arquivo ou arquivos mudados que nenhum teste lê. Sem o motivo, o "nada a rodar" passava por verde de quem esperava teste."""
     if not caminhos:
         return f"nenhum arquivo mudou desde o ancestral comum com {base} (HEAD na base ou envio sem diff)"
-    return f"{len(caminhos)} arquivo(s) mudado(s) e nenhum teste os lê (notas acima)"
+    mudados = f"{len(caminhos)} arquivo(s) mudado(s)"
+    if cortados:
+        return f"{mudados} e o corte do limite local deixou todo o plano para o CI ({len(cortados)} módulos, aviso acima)"
+    if any(nota.startswith(SEM_ARQUIVO) for nota in notas):
+        resto = "; os outros, nenhum teste lê" if len(notas) > 1 else ""
+        return f"{mudados} e o módulo de teste que o mapa pede não tem arquivo{resto} (notas acima)"
+    return f"{mudados} e nenhum teste os lê (notas acima)"
 
 
 # E9.1 (v048, AFETADOS-CATRACA-E-CUSTO): o diff que toca hooks/, bin/, scripts/ ou um arquivo protegido da catraca
@@ -2129,7 +2138,7 @@ def main(argv=None):
     if modo == "dirigido" and sem_mapa:  # FORGE-TESTES-SEM-MAPA: avisa e roda só o que os outros caminhos pedidos acham
         print(f"forge-testes: sem teste no mapa: {', '.join(sem_mapa)}; roda só o que os outros caminhos pedidos acham."
               " O CI do PR roda a suíte inteira.", file=sys.stderr)
-    catraca, extra = False, ()
+    catraca, extra, cortados = False, (), []
     if modo == "dirigido":  # E9.1: a catraca e o teste de custo entram antes do "nada a rodar"
         extra, catraca = custo_e_catraca(caminhos)
         detalhe = sorted({*detalhe, *extra})
@@ -2149,7 +2158,7 @@ def main(argv=None):
               f" {', '.join(cortados)}. Quem declara o caminho em COBRE entra depois da regra do mapa, só enquanto cabe no"
               " limite.", file=sys.stderr)
     if modo == "dirigido" and not detalhe and not catraca:
-        print(f"forge-testes: nada a rodar (nenhum teste afetado): nenhum teste rodou; {motivo_sem_teste(caminhos, args.base)}."
+        print(f"forge-testes: nada a rodar (nenhum teste afetado): nenhum teste rodou; {motivo_sem_teste(caminhos, args.base, notas, cortados)}."
               " O CI do PR roda a suíte inteira." if args.afetados
               else "forge-testes: nada a rodar (nenhum teste para os caminhos pedidos)." if pedidos
               else "forge-testes: nada alterado; nada a rodar.")

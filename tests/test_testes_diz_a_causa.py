@@ -1,13 +1,16 @@
 """O plano do forge-testes não perde quem cita o arquivo, e a mensagem diz a causa de não haver prova (v052 E900.1621,
 FORGE-TESTES-MAPA-E-EQUIVALENTE)."""
+import contextlib
 import importlib.machinery
 import importlib.util
+import io
 import os
 import subprocess
 import sys
 import tempfile
 import unittest
 from pathlib import Path
+from unittest import mock
 
 sys.path.insert(0, str(Path(__file__).resolve().parent))  # tests/ no caminho também no modo `tests.<módulo>`
 from ambiente_git import sem_manutencao  # noqa: E402
@@ -188,6 +191,42 @@ class ClasseAusente(Vermelho):  # T6, VERMELHO-CLASSE-AUSENTE-MENSAGEM
         self.salvar({"tests/test_lib.py": "import unittest\nimport nao_ha\n\n\nclass T(unittest.TestCase):\n"
                                           "    def test_um(self):\n        pass\n"})
         self.assertNotIn("não existe", "\n".join(self.rodar("test_lib.T", 1)))
+
+
+class MotivoDoNadaARodar(ComPasta):  # T9, AFETADOS-MOTIVO-MAPA-SEM-ARQUIVO
+    def setUp(self):
+        super().setUp()
+        self.escrever({"tests/config.json": '{"invariantes": {}}'})
+
+    def motivo(self, *caminhos):
+        """O motivo na linha do `--afetados --listar`, na pasta de brinquedo."""
+        self.addCleanup(os.chdir, os.getcwd())
+        saida = io.StringIO()
+        with (mock.patch.object(self.f, "git", return_value=str(self.raiz)), contextlib.redirect_stdout(saida),
+              contextlib.redirect_stderr(io.StringIO())):
+            os.chdir(self.raiz)
+            self.assertEqual(self.f.main(["--afetados", "--listar", *caminhos]), 0)
+        linha = saida.getvalue().splitlines()[0]
+        self.assertTrue(linha.startswith("forge-testes: nada a rodar (nenhum teste afetado): "), linha)
+        return linha.split("nenhum teste rodou; ", 1)[1].removesuffix(". O CI do PR roda a suíte inteira.")
+
+    def test_modulo_do_mapa_sem_arquivo_nao_passa_por_arquivo_que_ninguem_le(self):
+        self.assertEqual(self.motivo("docs/guia.md"),
+                         "1 arquivo(s) mudado(s) e o módulo de teste que o mapa pede não tem arquivo (notas acima)")
+
+    def test_os_dois_motivos_juntos_saem_os_dois(self):
+        self.assertEqual(self.motivo("docs/guia.md", "solto.txt"),
+                         "2 arquivo(s) mudado(s) e o módulo de teste que o mapa pede não tem arquivo; os outros, nenhum teste lê "
+                         "(notas acima)")
+
+    def test_arquivo_que_ninguem_le_segue_com_o_motivo_de_antes(self):
+        self.assertEqual(self.motivo("solto.txt"), "1 arquivo(s) mudado(s) e nenhum teste os lê (notas acima)")
+
+    def test_plano_cortado_inteiro_diz_que_foi_o_corte(self):
+        testes = "    def test_x(self): pass\n" * (self.f.LIMITE_LOCAL + 1)
+        self.escrever({"tests/test_le.py": f"P = 'solto.txt'\nclass T:\n{testes}"})
+        self.assertEqual(self.motivo("solto.txt"), "1 arquivo(s) mudado(s) e o corte do limite local deixou todo o plano para "
+                                                   "o CI (1 módulos, aviso acima)")
 
 
 if __name__ == "__main__":
