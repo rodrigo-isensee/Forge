@@ -9,6 +9,7 @@ from pathlib import Path
 
 sys.path.insert(0, str(Path(__file__).resolve().parent))  # tests/ no caminho também no modo `tests.<módulo>`
 import test_fechar as base  # noqa: E402  (os módulos, não as classes: a classe seria coletada de novo aqui)
+import test_fechar_marca_sem_worktree as marca  # noqa: E402
 
 COBRE = ("bin/forge-fechar",)
 
@@ -55,6 +56,38 @@ class RecusaDoP2(base.AmbienteFechar, unittest.TestCase):
                 self.assertIn("parou no passo 1c: a árvore ", r.stderr)
                 self.assertIn("promova-a (scripts/promover-homolog.py) antes de mesclar outra branch (R-FLUXO)", r.stderr)
                 self.assertNotIn("P2", r.stderr)
+
+
+class GanchoDaMarca(unittest.TestCase):
+    """F6: a cópia da marca só conta o core.hooksPath dos arquivos que o git lê; o hook que vale na cópia de quem roda vale na da marca."""
+    M = marca.MarcaSemWorktree
+    setUp, tearDown, git, fechar, chamadas = M.setUp, M.tearDown, M.git, M.fechar, M.chamadas
+    versao, fragmentos, gancho_em = M.versao, M.fragmentos, M.gancho_em
+    sobras, gancho_roda_na_marca = M.sobras, M.gancho_roda_na_marca
+
+    def do_sistema(self, ganchos):
+        arquivo = self.tmp / "sistema.cfg"
+        arquivo.write_text(f"[core]\n\thooksPath = {ganchos}\n", encoding="utf-8")
+        self.env["GIT_CONFIG_SYSTEM"] = str(arquivo)
+
+    def test_arquivo_do_sistema_ignorado_nao_tira_o_gancho(self):
+        self.env["GIT_CONFIG_NOSYSTEM"] = "1"
+        self.do_sistema(self.tmp / "sem-ganchos")
+        self.gancho_em(self.proj / ".git" / "hooks")
+        self.gancho_roda_na_marca()
+
+    def test_arquivo_do_sistema_lido_vale_na_marca(self):
+        self.env["GIT_CONFIG_NOSYSTEM"] = "0"
+        self.do_sistema(self.gancho_em(self.tmp / "ganchos-sis"))
+        self.gancho_roda_na_marca()
+
+    def test_segundo_arquivo_global_vale_na_marca(self):  # o --global lê só o ~/.gitconfig; o git lê também o do XDG
+        (self.tmp / ".gitconfig").write_text(Path(self.env.pop("GIT_CONFIG_GLOBAL")).read_text(encoding="utf-8"), encoding="utf-8")
+        xdg = self.tmp / "xdg" / "git"
+        xdg.mkdir(parents=True)
+        (xdg / "config").write_text(f"[core]\n\thooksPath = {self.gancho_em(self.tmp / 'ganchos-xdg')}\n", encoding="utf-8")
+        self.env["XDG_CONFIG_HOME"] = str(xdg.parent)
+        self.gancho_roda_na_marca()
 
 
 if __name__ == "__main__":

@@ -33,6 +33,25 @@
       "de": "promovivel \"$sha_1c\" 1c \"$contexto_1c\"",
       "para": "promovivel \"$sha_1c\" P2 \"$contexto_p2\"",
       "testes": ["tests.test_fechar_para_no_passo.RecusaDoP2.test_recusa_do_item_segue_no_1c_com_o_texto_dele"]
+    },
+    {
+      "id": "PP-M5",
+      "guarda": "F6: o arquivo do sistema que o git não lê não tira o gancho da cópia da marca",
+      "arquivo": "bin/forge-fechar",
+      "de": "if git config --show-scope --get-all core.hooksPath | grep -E '^(global|system)[[:space:]]' >/dev/null; then",
+      "para": "if git config --global --get core.hooksPath >/dev/null || git config --system --get core.hooksPath >/dev/null; then",
+      "testes": [
+        "tests.test_fechar_para_no_passo.GanchoDaMarca.test_arquivo_do_sistema_ignorado_nao_tira_o_gancho",
+        "tests.test_fechar_para_no_passo.GanchoDaMarca.test_segundo_arquivo_global_vale_na_marca"
+      ]
+    },
+    {
+      "id": "PP-M6",
+      "guarda": "F6: o arquivo do sistema que o git lê vale na cópia da marca",
+      "arquivo": "bin/forge-fechar",
+      "de": "grep -E '^(global|system)[[:space:]]'",
+      "para": "grep -E '^(global)[[:space:]]'",
+      "testes": ["tests.test_fechar_para_no_passo.GanchoDaMarca.test_arquivo_do_sistema_lido_vale_na_marca"]
     }
   ]
 }
