@@ -152,7 +152,7 @@ class Declaracao(unittest.TestCase):
         """v052 E900.1633: as grafias da I2312-0535 e da I2312-0542 que ainda passavam."""
         self.confere({
             "caixa de tarefa": "- [x] Rótulo: sem afrouxamento\n",
-            "caixa de tarefa vazia": "- [ ] Rótulo: sem afrouxamento\n",
+            "caixa de tarefa vazia": "- [ ] rótulo: SEM afrouxamento\n",
             "link por referência": "[Rótulo][1]: sem afrouxamento\n\n[1]: https://exemplo.test\n",
             "link só com o texto": "[Rótulo] : sem afrouxamento\n\n[Rótulo]: https://exemplo.test\n",
             "link com endereço e negrito na palavra": "[R**ó**tulo](https://exemplo.test): sem afrouxamento\n",
@@ -174,6 +174,9 @@ class Declaracao(unittest.TestCase):
         self.confere({
             "entidade": "R&oacute;tulo: sem afrouxamento [real] (catraca)\n",
             "preenchedor em branco": "\u3164Rótulo: sem afrouxamento [real] (catraca)\n",
+            "entidade e dois-pontos largos": "R&oacute;tulo\uff1a sem afrouxamento [real] (catraca)\n",
+            "entidade e hífen opcional": "R&oacute;tu\u00adlo: sem afrouxamento [real] (catraca)\n",
+            "caixa da letra": "rótulo: SEM afrouxamento [real] (catraca)\n",
         }, True)
 
     def test_linha_visivel_perto_de_comentario_conta(self):

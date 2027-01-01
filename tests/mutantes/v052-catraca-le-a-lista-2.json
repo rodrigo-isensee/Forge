@@ -46,9 +46,9 @@
      "testes": ["tests.test_catraca_corpo_do_pr.Secoes.test_decisao_e_teto_escondidos_nao_contam"]},
     {"id": "M28", "guarda": "a entidade HTML é lida antes de procurar a declaração", "arquivo": "tests/catraca.py",
      "de": "html.unescape(re.sub(", "para": "str(re.sub(",
-     "testes": ["tests.test_catraca_corpo_do_pr.Declaracao.test_grafia_que_a_pagina_mostra_igual_conta"]},
+     "testes": ["tests.test_catraca_corpo_do_pr.Declaracao.test_o_que_a_leitura_da_pagina_barra_nao_depende_da_sem_marcacao"]},
     {"id": "M29", "guarda": "o caractere que a página mostra em branco não esconde a declaração", "arquivo": "tests/catraca.py",
      "de": " != \"Cf\" and c not in \"\\u034f\\u115f\\u1160\")", "para": " != \"Cf\")",
-     "testes": ["tests.test_catraca_corpo_do_pr.Declaracao.test_grafia_que_a_pagina_mostra_igual_conta"]}
+     "testes": ["tests.test_catraca_corpo_do_pr.Declaracao.test_o_que_a_leitura_da_pagina_barra_nao_depende_da_sem_marcacao"]}
   ]
 }
