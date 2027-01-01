@@ -2903,12 +2903,74 @@ class Regerar(unittest.TestCase):
         self.assertIn(causa, erro.getvalue())
 
     def test_gerador_unico_que_nao_carrega_sai_2_com_a_causa(self):
-        """I-139: erro de sintaxe, lista ausente ou fora do formato no gerador único da cópia."""
+        """I-139: erro de sintaxe, lista ausente ou fora do formato, ou `sys.exit` ao carregar, no gerador único da cópia."""
         quebrado = Path(self._t.name) / "gerar-derivados.py"
-        for texto, causa in (("def (\n", "SyntaxError"), ("X = 1\n", "GERADORES"), ("GERADORES = (1,)\n", "TypeError")):
+        for texto, causa in (("def (\n", "SyntaxError"), ("X = 1\n", "GERADORES"), ("GERADORES = (1,)\n", "TypeError"),
+                             ("import sys\nsys.exit(0)\n", "SystemExit: 0")):
             with self.subTest(causa=causa):
                 quebrado.write_text(texto, encoding="utf-8")
                 self.sem_veredito(causa, COPIA_DO_GERADOR=quebrado)
+
+    def sem_permissao(self, caminho, *funcoes):
+        """Cada função do `os` nega `caminho` (simulado: o root ignora o modo); o `regerar` no brinquedo sai sem veredito."""
+        def negar(real):
+            def negada(alvo=".", *args, **kw):
+                if alvo == caminho or str(alvo) == str(caminho):
+                    raise PermissionError(13, "negado", str(alvo))
+                return real(alvo, *args, **kw)
+            return negada
+        with contextlib.ExitStack() as pilha:
+            pilha.enter_context(mock.patch.dict(os.environ, self.env, clear=True))
+            pilha.enter_context(contextlib.chdir(self.dir))
+            pilha.enter_context(contextlib.redirect_stdout(io.StringIO()))
+            for nome in funcoes:
+                pilha.enter_context(mock.patch.object(os, nome, negar(getattr(os, nome))))
+            self.sem_veredito("negado")
+
+    def test_worktrees_sem_permissao_nao_passa_por_vazia(self):
+        """A pasta das worktrees que não se lista e a de uma worktree em que não se entra saem 2, nunca 0."""
+        self.git("worktree", "add", "-q", "--no-track", "-b", "melhoria/w", str(Path(self._t.name) / "copia"), "develop")
+        worktrees = self.dir.resolve() / ".git" / "worktrees"
+        for caso, caminho, funcoes in (("listar", worktrees, ("listdir", "scandir")),
+                                       ("entrar", worktrees / "copia" / "config.worktree", ("lstat", "stat"))):
+            with self.subTest(caso=caso):
+                self.sem_permissao(caminho, *funcoes)
+
+    def test_escondido_pelo_indice_em_pasta_sem_permissao_sai_2(self):
+        """O arquivo que o índice esconde e a que não se chega não vale como ausente: a escrita nele sumiria."""
+        self.git("update-index", "--skip-worktree", "tests/config.json")
+        self.sem_permissao("tests/config.json", "stat")
+
+    def test_o_que_nao_tem_arquivo_para_ler_nao_tira_o_veredito(self):
+        """Arquivo solto em `worktrees/`, link para pasta, link em círculo e link que passa por dentro de um arquivo."""
+        self.preparar_hooks()
+        worktrees = self.hooks.parent / "worktrees"
+        worktrees.mkdir()
+        (worktrees / "solto").write_text("x\n", encoding="utf-8")
+        for nome, destino in (("pasta", "regras"), ("circulo", "circulo"), ("dentro", "indice-forge.md/x")):
+            (self.dir / "docs" / nome).symlink_to(destino)
+        r = self.rodar_gerador("")
+        self.assertEqual(r.returncode, 0, r.stdout + r.stderr)
+        self.assertIn("forge-testes: regerar rc=0 (scripts/gerar-derivados.py)", r.stdout)
+
+    def test_nome_fora_de_utf8_nao_derruba(self):
+        """Versionado e limpo, sai 0; escrito pelo gerador, sai 2 com o byte escapado."""
+        self.preparar_hooks()
+        Path(os.fsdecode(os.fsencode(self.dir) + b"/docs/limpo-\xe9.md")).write_text("x\n", encoding="utf-8")
+        self.git("add", "docs")
+        self.git("commit", "-qm", "nome fora de UTF-8")
+        r = self.rodar_gerador("")
+        self.assertEqual(r.returncode, 0, r.stdout + r.stderr)
+        self.acusa(self.rodar_gerador("open(b'docs/novo-\\xe9.md', 'w').close()"), "docs/novo-\\udce9.md")
+
+    def test_nome_fora_de_utf8_sai_escapado_no_plano(self):
+        """Com `core.quotePath=false` o git dá o byte cru: o plano que imprime o nome no stdout não cai."""
+        self.git("config", "core.quotePath", "false")
+        Path(os.fsdecode(os.fsencode(self.dir) + b"/novo-\xe9.zzz")).write_text("x\n", encoding="utf-8")
+        r = subprocess.run([sys.executable, "-I", str(FERRAMENTA), "--listar", "--base", "develop"], cwd=self.dir,
+                           env=self.env, capture_output=True, text=True, timeout=60)
+        self.assertEqual(r.returncode, 0, r.stdout + r.stderr)
+        self.assertIn("novo-\\udce9.zzz sem mapa", r.stdout)
 
     def test_rev_parse_que_falha_sai_2(self):
         """Sem o diretório comum do git não há fotografia dos hooks: sem veredito, nunca 0."""

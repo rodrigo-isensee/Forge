@@ -16,8 +16,8 @@
       "id": "RG2",
       "guarda": "os hooks do diretório comum entram na fotografia",
       "arquivo": "bin/forge-testes",
-      "de": "config.worktree\"), hooks]",
-      "para": "config.worktree\")]",
+      "de": "for c in copias), hooks]",
+      "para": "for c in copias)]",
       "testes": [
         "tests.test_testes_tocados.Regerar.test_escrita_nos_hooks_ou_no_config_do_git_sai_2"
       ]
@@ -26,8 +26,8 @@
       "id": "RG3",
       "guarda": "hooks ou config ausente não derruba a fotografia",
       "arquivo": "bin/forge-testes",
-      "de": "except FileNotFoundError:  # só o ausente",
-      "para": "except NotADirectoryError:  # só o ausente",
+      "de": "SEM_ARQUIVO = (errno.ENOENT, ",
+      "para": "SEM_ARQUIVO = (",
       "testes": [
         "tests.test_testes_tocados.Regerar.test_link_nos_hooks_do_git_nao_e_seguido"
       ]
@@ -36,8 +36,8 @@
       "id": "RG4",
       "guarda": "o link vale pelo destino escrito, sem ser seguido",
       "arquivo": "bin/forge-testes",
-      "de": "modo = os.lstat(caminho).st_mode",
-      "para": "modo = os.stat(caminho).st_mode",
+      "de": "modo = modo_do(os.lstat, caminho)",
+      "para": "modo = modo_do(os.stat, caminho)",
       "testes": [
         "tests.test_testes_tocados.Regerar.test_link_nos_hooks_do_git_nao_e_seguido"
       ]

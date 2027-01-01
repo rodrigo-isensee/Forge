@@ -76,8 +76,8 @@
       "id": "G16",
       "guarda": "caminho apagado entra na fotografia sem ser lido",
       "arquivo": "bin/forge-testes",
-      "de": "Path(n).read_bytes() if Path(n).is_file() else None",
-      "para": "Path(n).read_bytes() if True else None",
+      "de": "if stat.S_ISREG(modo_do(os.stat, n)) else None",
+      "para": "if modo_do(os.stat, n) is not None else None",
       "testes": [
         "tests.test_testes_tocados.Regerar.test_nada_tocado_nada_a_regerar"
       ]
