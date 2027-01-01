@@ -46,8 +46,8 @@
       "id": "M5",
       "guarda": "parecer de volta: a branch que só existe no origin é lida",
       "arquivo": "bin/forge_parecer_de_volta.py",
-      "de": "fc.sha_do_commit(raiz, f\"refs/remotes/origin/{branch}\")",
-      "para": "None",
+      "de": "or fc.sha_do_commit(raiz, f\"refs/remotes/origin/{branch}\")",
+      "para": "or None",
       "testes": [
         "tests.test_parecer_de_volta.Selo.test_branch_so_no_origin_e_lida"
       ]
@@ -106,7 +106,7 @@
       "id": "M11",
       "guarda": "parecer de volta: a conferida que cobre o head dispensa",
       "arquivo": "bin/forge_parecer_de_volta.py",
-      "de": "if conferida_cobre(raiz, head, base_sha, fc.ref_da_base(raiz, base), pedido_txt, fc):",
+      "de": "if not alheios or conferida_cobre(raiz, head, base_sha, fc.ref_da_base(raiz, base), pedido_txt, fc):",
       "para": "if False:",
       "testes": [
         "tests.test_parecer_de_volta.Selo.test_t3_conferida_com_parecer_em_cima_ou_no_head_sela"
@@ -126,8 +126,8 @@
       "id": "M13",
       "guarda": "parecer de volta: a recusa reprova, não é aviso",
       "arquivo": "bin/forge_parecer_de_volta.py",
-      "de": "\"Entregar\", True) for nome",
-      "para": "\"Entregar\", False) for nome",
+      "de": "no Entregar\", True) for nome",
+      "para": "no Entregar\", False) for nome",
       "testes": [
         "tests.test_parecer_de_volta.Selo.test_t1_o_proprio_e_o_alheio_recusa_nas_tres_etapas"
       ]

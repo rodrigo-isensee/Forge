@@ -9,6 +9,7 @@ import json
 import sys
 import unittest
 from pathlib import Path
+from unittest import mock
 
 sys.path.insert(0, str(Path(__file__).resolve().parent))  # tests/ no caminho também no modo `tests.<módulo>`
 import test_selo_e_entrega as base  # noqa: E402
@@ -66,7 +67,7 @@ class Selo(ComParecerDaVersao):
         self.assertEqual(len(recusas), 1, recusas)
         linha, reprova = recusas[0]
         self.assertIs(reprova, True)
-        self.assertIn(f"parecer: {arquivo} é parecer da branch {outra}, ", linha)
+        self.assertIn(f"parecer: {arquivo} é parecer da branch {outra}, e a entrega da melhoria/x o recusa se ele seguir com essa `branch:`; ", linha)
         self.assertIn("Corrigir: revalide só depois da entrega conferida", linha)
         self.assertIn("escreva `branch: melhoria/x` no Entregar", linha)
 
@@ -86,6 +87,14 @@ class Selo(ComParecerDaVersao):
         self.assertEqual(self.recusas(conferidas=[self.x]), [])
         self.gravar_e_commitar(**{"docs/reviews/x.md": parecer("melhoria/x", self.x, "review")})
         self.assertEqual(self.recusas(conferidas=[self.x]), [])
+
+    def test_so_procura_a_conferida_com_parecer_de_outra_branch(self):
+        """Review do PR 2069, A2: a busca da entrega conferida custa de 9 a 12 processos do git, e sem parecer alheio não decide nada."""
+        with mock.patch.object(volta, "conferida_cobre", return_value=False) as busca:
+            self.assertEqual(self.recusas("docs/qa/x.md"), [])
+            busca.assert_not_called()
+            self.assert_recusa(self.recusas())
+            busca.assert_called_once()
 
     def test_t4_conferida_com_codigo_em_cima_recusa(self):
         self.gravar_e_commitar(**{"bin/app": "x\ny\nz\n"})
@@ -135,6 +144,51 @@ class Selo(ComParecerDaVersao):
         self.git("fetch", "-q", "origin")
         self.git("switch", "-q", "develop")
         self.git("branch", "-q", "-D", "melhoria/x")
+        self.assert_recusa(self.recusas())
+
+    def no_servidor(self, texto, de=None, branch="melhoria/x"):
+        """A versão do parecer (None: apagado) só na `branch` do servidor, a partir de `de`; a local fica onde estava."""
+        local = self.git("rev-parse", "HEAD")
+        self.git("reset", "-q", "--hard", de or local)
+        if texto is None:
+            self.git("rm", "-q", "docs/qa/versao.md")
+            self.commit("docs: apaga o parecer")
+        else:
+            self.gravar_e_commitar(**{"docs/qa/versao.md": texto})
+        self.git("push", "-q", "-f", "origin", f"HEAD:refs/heads/{branch}")
+        self.git("fetch", "-q", "origin")
+        self.git("reset", "-q", "--hard", local)
+
+    def test_local_atrasada_vale_o_parecer_do_servidor(self):
+        """QA do PR 2069, A1: o parecer já reescrito no servidor sela com a local atrasada, e o que passou a ser alheio lá é recusado."""
+        self.no_servidor(parecer("melhoria/x", self.x))
+        self.assertEqual(self.recusas(), [])
+        self.gravar_e_commitar(**{"docs/qa/versao.md": parecer("melhoria/x", self.x)})
+        self.no_servidor(parecer("melhoria/versao", self.x))
+        self.assert_recusa(self.recusas())
+
+    def test_servidor_sem_a_branch_do_parecer_nao_dispensa(self):
+        for texto in (None, "# sem frontmatter\n", parecer("melhoria/versao", self.x, veredito="reprovado")):
+            with self.subTest(texto=texto):
+                self.no_servidor(texto)
+                self.assert_recusa(self.recusas())
+
+    def test_divergentes_segue_recusando(self):
+        """Nenhuma contém a outra: a reescrita do servidor não está na local, e o selo não escolhe por ela."""
+        self.gravar_e_commitar(**{"bin/app": "x\ny\nlocal\n"})
+        self.no_servidor(parecer("melhoria/x", self.x), de=self.x)
+        self.assert_recusa(self.recusas())
+
+    def test_local_adiante_vale_a_local(self):
+        self.no_servidor(parecer("melhoria/versao", self.x, veredito="reprovado"))
+        self.git("merge", "-q", "--ff-only", "origin/melhoria/x")
+        self.gravar_e_commitar(**{"docs/qa/versao.md": parecer("melhoria/x", self.x)})
+        self.assertEqual(self.recusas(), [])
+
+    def test_reescrita_so_em_outra_branch_recusa(self):
+        """O parecer com `branch: melhoria/x` que só existe no servidor de outra branch não dispensa."""
+        self.enviar()
+        self.no_servidor(parecer("melhoria/x", self.x), branch="melhoria/alheia")
         self.assert_recusa(self.recusas())
 
     def test_o_que_nao_se_le_cala_a_regra(self):
@@ -254,7 +308,8 @@ class SeloLigado(ComParecerDaVersao):
     def test_parecer_de_outra_branch_nao_sela(self):
         rc, saida = self.selar_review("docs/reviews/x.md, docs/reviews/versao.md")
         self.assertEqual(rc, 1, saida)
-        self.assertIn("parecer: docs/reviews/versao.md é parecer da branch melhoria/versao, e a entrega da melhoria/x o recusa; ", saida)
+        self.assertIn("parecer: docs/reviews/versao.md é parecer da branch melhoria/versao, e a entrega da melhoria/x o recusa se ele seguir "
+                      "com essa `branch:`; ", saida)
         self.assertIn("resultado: reprovado (sem selo)", saida)
         self.assertNotIn("brief selado docs/briefs/exemplo-tech-lead-1.md", self.pedido())
 
@@ -279,6 +334,22 @@ class SeloLigado(ComParecerDaVersao):
         self.assertIn("resultado: reprovado (sem selo)", saida)
         self.assertNotIn("Traceback", saida)
         self.assertNotIn("é parecer da branch", saida)
+
+    def test_controle_no_caminho_nao_derruba_a_conferencia_avulsa(self):
+        """Segurança do PR 2069, A1: o caractere nulo num caminho do `arquivos:` saía como erro cru, sem as outras recusas."""
+        rc, saida = self.selar_review("docs/reviews/x.md, docs/reviews/versao.md")
+        self.assertEqual(rc, 1, saida)
+        arq = self.proj / "docs/briefs/exemplo-tech-lead-1.md"
+        for controle in ("\x00", "\x1b"):
+            with self.subTest(controle=controle):
+                texto = arq.read_text(encoding="utf-8")
+                arq.write_text(base.trocar(texto, "docs/reviews/x.md,", f"docs/reviews/x{controle}.md,"), encoding="utf-8")
+                rc, saida = self.rodar("brief", "docs/briefs/exemplo-tech-lead-1.md", "--pedido", "exemplo")
+                arq.write_text(texto, encoding="utf-8")
+                self.assertEqual(rc, 1, saida)
+                self.assertNotIn("Traceback", saida)
+                self.assertIn("parecer: docs/reviews/x .md tem caractere de controle no nome; Corrigir: ", saida)
+                self.assertIn("parecer: docs/reviews/versao.md é parecer da branch melhoria/versao, ", saida)
 
 
 if __name__ == "__main__":
