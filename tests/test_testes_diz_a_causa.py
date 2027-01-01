@@ -2,13 +2,41 @@
 FORGE-TESTES-MAPA-E-EQUIVALENTE)."""
 import importlib.machinery
 import importlib.util
+import os
+import subprocess
+import sys
 import tempfile
 import unittest
 from pathlib import Path
 
+sys.path.insert(0, str(Path(__file__).resolve().parent))  # tests/ no caminho também no modo `tests.<módulo>`
+from ambiente_git import sem_manutencao  # noqa: E402
+from guarda_git import setUpModule, tearDownModule  # noqa: E402,F401  (guarda do .git/config comum)
+
 RAIZ = Path(__file__).resolve().parent.parent
 FERRAMENTA = RAIZ / "bin" / "forge-testes"
 COBRE = ("bin/forge-testes",)
+# montados: escritos inteiros, poriam este módulo no plano de cada um
+COM_REGRA, DO_CARTAO = "bin/forge-" + "sugerir", "scripts/arvore-" + "testada.py"
+# sem o `GIT_*` herdado (um hook exporta `GIT_DIR`) e sem config global: o repositório de brinquedo é só dele
+AMBIENTE = sem_manutencao({**{k: v for k, v in os.environ.items() if not k.startswith("GIT_") and k != "GH_TOKEN"},
+                           "GIT_CONFIG_GLOBAL": "/dev/null", "GIT_CONFIG_SYSTEM": "/dev/null",
+                           "GIT_AUTHOR_NAME": "t", "GIT_AUTHOR_EMAIL": "t@t", "GIT_COMMITTER_NAME": "t",
+                           "GIT_COMMITTER_EMAIL": "t@t"})
+# lê o módulo de produção pelo arquivo, no topo: sem o arquivo, o módulo de teste nem carrega (e não é ImportError)
+POR_ARQUIVO = """import importlib.util
+import unittest
+from pathlib import Path
+
+spec = importlib.util.spec_from_file_location("novo", Path(__file__).resolve().parent.parent / "novo.py")
+novo = importlib.util.module_from_spec(spec)
+spec.loader.exec_module(novo)
+
+
+class T(unittest.TestCase):
+    def test_um(self):
+        self.assertEqual(novo.UM, 1)
+"""
 
 
 def carregar():
@@ -63,13 +91,75 @@ class ConvencaoNaoTiraQuemCita(ComPasta):  # T4, I2312-0776
 
     def test_caminho_com_regra_no_mapa_segue_so_com_ela(self):
         self.escrever({"tests/test_sugerir.py": "x = 1\n", "tests/test_forge_sugerir.py": "x = 1\n",
-                       "tests/test_cita.py": "P = 'bin/forge-sugerir'\n"})
-        self.assertEqual(self.plano("bin/forge-sugerir"), ("dirigido", ["test_forge", "test_sugerir"]))
+                       "tests/test_cita.py": f"P = '{COM_REGRA}'\n"})
+        self.assertEqual(self.plano(COM_REGRA), ("dirigido", ["test_forge", "test_sugerir"]))
 
     def test_na_arvore_real_o_caso_do_cartao(self):
-        modo, modulos = self.f.planejar(["scripts/arvore-testada.py"], RAIZ)
+        modo, modulos = self.f.planejar([DO_CARTAO], RAIZ)
         self.assertEqual(modo, "dirigido")
         self.assertLessEqual({"test_arvore_testada", "test_suite_partes", "test_ci_workflow", "test_catraca_promocao"}, set(modulos))
+
+
+class Vermelho(ComPasta):
+    """O `--vermelho` de verdade, num repositório de brinquedo com a base e um commit do diff."""
+
+    def setUp(self):
+        super().setUp()
+        self.fora, self.raiz = self.raiz / "tmp", self.raiz / "repo"
+        self.fora.mkdir()
+        self.raiz.mkdir()
+        self.git("init", "-q", "-b", "develop")
+        self.salvar({".gitignore": ".forge\n__pycache__\n", "lib.py": "UM = 0\n",
+                     "tests/test_lib.py": "import unittest\nimport lib\n\n\nclass T(unittest.TestCase):\n"
+                                          "    def test_um(self):\n        self.assertEqual(lib.UM, 1)\n"})
+
+    def git(self, *args):
+        subprocess.run(["git", *args], cwd=self.raiz, env=AMBIENTE, capture_output=True, check=True)
+
+    def salvar(self, arquivos):
+        self.escrever(arquivos)
+        self.git("add", "-A")
+        self.git("commit", "-qm", "x")
+
+    def rodar(self, modulos, codigo):
+        r = subprocess.run([sys.executable, "-I", str(FERRAMENTA), "--vermelho", "HEAD~1", "--modulos", modulos],
+                           cwd=self.raiz, env={**AMBIENTE, "TMPDIR": str(self.fora)}, capture_output=True, text=True)
+        self.assertEqual(r.returncode, codigo, r.stdout + r.stderr)
+        return r.stdout.splitlines()
+
+
+class CargaQueFalha(Vermelho):  # T5, I2312-2206
+    def test_modulo_novo_lido_pelo_arquivo_diz_que_a_base_nao_o_tem_e_nao_vira_prova(self):
+        self.salvar({"novo.py": "UM = 1\n", "tests/test_novo.py": POR_ARQUIVO})
+        linhas = self.rodar("test_novo", 2)
+        self.assertIn("test_novo · sem veredito (o módulo não carrega na base: FileNotFoundError em novo.py, arquivo novo do "
+                      "diff, que a base não tem)", linhas)
+        self.assertIn("contagem: sem veredito=1", linhas)
+
+    def test_arquivo_que_o_diff_nao_criou_sai_sem_a_frase_do_arquivo_novo(self):
+        self.salvar({"tests/test_novo.py": POR_ARQUIVO})
+        self.assertIn("test_novo · sem veredito (o módulo não carrega no HEAD: FileNotFoundError em novo.py; "
+                      "o módulo não carrega na base: FileNotFoundError em novo.py)", self.rodar("test_novo", 2))
+
+    def test_erro_sem_arquivo_diz_so_o_tipo(self):
+        self.salvar({"tests/test_novo.py": "raise ValueError('x')\n"})
+        self.assertIn("test_novo · sem veredito (o módulo não carrega no HEAD: ValueError; o módulo não carrega na base: "
+                      "ValueError)", self.rodar("test_novo", 2))
+
+    def test_executor_que_morre_segue_com_o_motivo_de_antes(self):
+        self.salvar({"tests/test_novo.py": "import os\nos._exit(3)\n"})
+        self.assertIn("test_novo · sem veredito (prazo, sinal ou executor sem registro em H,B)", self.rodar("test_novo", 2))
+
+    def test_uma_copia_sem_carga_e_a_outra_morta_dizem_as_duas_causas(self):
+        registros = {"H": self.raiz / "h", "B": self.raiz / "b"}
+        self.f.arquivo_da_causa(registros["B"]).write_text('["SyntaxError", "lib.py"]', encoding="utf-8")
+        self.assertEqual(self.f.por_que_sem_registro(registros, {"novo.py"}),
+                         "o módulo não carrega na base: SyntaxError em lib.py; prazo, sinal ou executor sem registro em H")
+
+    def test_arquivo_novo_que_falha_no_head_nao_e_dito_ausente_da_base(self):
+        self.f.arquivo_da_causa(self.raiz / "h").write_text('["SyntaxError", "novo.py"]', encoding="utf-8")
+        self.assertEqual(self.f.por_que_sem_registro({"H": self.raiz / "h"}, {"novo.py"}),
+                         "o módulo não carrega no HEAD: SyntaxError em novo.py")
 
 
 if __name__ == "__main__":

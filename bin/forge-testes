@@ -1340,6 +1340,7 @@ def anotar(modo, modulos, segundos, codigo, filtros=()):
 # Cada cópia é um clone local em $TMPDIR com `.git` próprio (os testes do Forge rodam `git ls-files` na raiz), feito do
 # commit e nunca da árvore de trabalho. O executor por teste é `executar`, chamado pelo caminho absoluto deste script.
 PROVA = ("prova (asserção)", "prova (API ausente)", "prova (exceção)")
+ONDE = {"H": "no HEAD", "B": "na base"}  # as duas cópias do `--vermelho`, na mensagem
 ENTREGA = "falha da entrega (regressão ou sem veredito)"
 HERDADA = "não prova (herdada da base)"  # teste que já existia: a falha de carga ou de setup da base não é dele
 ERROS_DE_API = {"ImportError", "AttributeError", "NameError"}
@@ -1435,12 +1436,23 @@ def arquivo_sem_par(registro):
     return Path(f"{registro}.sem-par")
 
 
+def arquivo_da_causa(registro):
+    """Onde o executor deixa o erro que impediu a carga do módulo, ao lado do registro dos testes."""
+    return Path(f"{registro}.causa")
+
+
 def executar(modulo, registro, filtros=()):
     """Roda `tests.<modulo>` no diretório atual e grava um registro por teste em `registro` (JSON, uma linha por teste).
-    Com `filtros`, só os testes que casam (`filtrar`)."""
+    Com `filtros`, só os testes que casam (`filtrar`). O módulo que não carrega fica sem registro e deixa a causa."""
     sys.path.insert(0, os.getcwd())
     resultado = Registro()
-    suite = unittest.defaultTestLoader.loadTestsFromName(f"tests.{modulo}")
+    try:
+        suite = unittest.defaultTestLoader.loadTestsFromName(f"tests.{modulo}")
+    except Exception as erro:
+        arquivo = getattr(erro, "filename", None)
+        arquivo = os.path.relpath(os.path.realpath(arquivo)) if isinstance(arquivo, str) else None
+        arquivo_da_causa(registro).write_text(json.dumps([type(erro).__name__, arquivo]), encoding="utf-8")
+        raise
     if filtros:
         arquivo_sem_par(registro).write_text(json.dumps(filtrar(suite, filtros)), encoding="utf-8")
     suite.run(resultado)
@@ -1472,6 +1484,23 @@ def rodar_modulo(copia, modulo, registro, prazo, filtros=()):
 
 def ler_registro(caminho):
     return {e["id"]: e for e in map(json.loads, Path(caminho).read_text(encoding="utf-8").splitlines())}
+
+
+def por_que_sem_registro(registros, novos):
+    """I2312-2206: a causa de cada cópia sem registro, `registros` = {lado: arquivo}. Só a mensagem: segue sem veredito.
+    `novos`: os arquivos de produção que o diff cria, que a cópia da base não tem."""
+    causas, mudos = [], []
+    for lado, registro in registros.items():
+        try:
+            tipo, arquivo = json.loads(arquivo_da_causa(registro).read_text(encoding="utf-8"))
+        except (OSError, ValueError):
+            mudos.append(lado)
+            continue
+        causa = f"o módulo não carrega {ONDE[lado]}: {tipo}" + (f" em {arquivo}" if arquivo else "")
+        causas.append(causa + (", arquivo novo do diff, que a base não tem" if lado == "B" and arquivo in novos else ""))
+    if mudos:
+        causas.append(f"prazo, sinal ou executor sem registro em {','.join(mudos)}")
+    return "; ".join(causas)
 
 
 def classificar(h, b, mudou, removidos):
@@ -1593,7 +1622,8 @@ def vermelho(base_pedida, modulos_pedidos, prazo, filtros=()):
     producao = [(s, c) for s, c in itens if not TESTE_DO_DIFF.fullmatch(c)]
     mantidos = [c for c in caminhos if TESTE_DO_DIFF.fullmatch(c)]
     modificados = {nome_do_modulo(c) for c in caminhos if nome_do_modulo(c)}
-    removidos = {Path(c).stem for s, c in producao if s == "A"}
+    novos = {c for s, c in producao if s == "A"}
+    removidos = {Path(c).stem for c in novos}
     todos = sorted(n for n in map(nome_do_modulo, (p.relative_to(raiz).as_posix() for p in (raiz / "tests").rglob("test_*.py"))) if n)
     if modulos_pedidos is not None:
         modulos, restrito = modulos_pedidos, " (restrito por --modulos)"
@@ -1645,8 +1675,8 @@ def vermelho(base_pedida, modulos_pedidos, prazo, filtros=()):
             progresso(f"[{numero}/{len(modulos)}] {modulo} H {segundos['H']:.1f} s, B {segundos['B']:.1f} s; "
                       f"{time.monotonic() - inicio:.0f} s no total")
             if lados["H"] is None or lados["B"] is None:
-                quem = ",".join(l for l in lados if lados[l] is None)
-                linhas.append(f"{modulo} · sem veredito (prazo, sinal ou executor sem registro em {quem})")
+                mudos = {l: trabalho / f"{l}-{modulo}.jsonl" for l in lados if lados[l] is None}
+                linhas.append(f"{modulo} · sem veredito ({por_que_sem_registro(mudos, novos)})")
                 contagem["sem veredito"] = contagem.get("sem veredito", 0) + 1
                 sem_veredito = True
                 continue
