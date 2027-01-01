@@ -149,7 +149,7 @@
       "de": "for p in pastas if os.path.lexists(p / f\"{pedido}.md\")]",
       "para": "for p in pastas if True]",
       "testes": [
-        "tests.test_conformidade_i227.OutroPedido.test_anotar_e_entrega_de_outro_pedido_seguem_livres"
+        "tests.test_conformidade_i227.OutroPedido.test_pedido_que_nao_existe_recusa"
       ]
     },
     {
