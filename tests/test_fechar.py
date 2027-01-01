@@ -1311,6 +1311,18 @@ class Fechar(AmbienteFechar, unittest.TestCase):
                 self.assertIn(segredo, r.stderr)
                 self.assertNotIn(segredo, self.log_de(r).read_text())
 
+    def test_l2_mascara_o_token_do_github_solto_de_cada_prefixo(self):
+        """FECHAR-MASCARA-REGRA-GH-SEM-TESTE: sem `token=` antes, só a regra dos prefixos do GitHub o mascara."""
+        prefixos = [f"gh{letra}" + "_" for letra in "pousr"] + ["github" + "_pat_"]  # em partes: não parece segredo de verdade
+        valor = "Solto" + "_Valor7"  # maiúscula, `_` e dígito: a máscara que cobre só parte do valor deixa sobra no log
+        (self.estado / "checks").write_text("bateria\tfail\t1m\t" + " ".join(p + valor for p in prefixos) + "\n")
+        r = self.fechar("p1", "--ref", "melhoria/x")
+        self.assertNotEqual(r.returncode, 0)
+        log = self.log_de(r).read_text()
+        self.assertIn(" ".join(p + valor for p in prefixos), r.stderr)
+        self.assertNotIn(valor, log)
+        self.assertIn(" ".join(f"{p}***" for p in prefixos) + "\n", log)
+
     def test_l3_a_mascara_nao_troca_prosa_com_a_palavra_token(self):
         for linha in ("token inválido", "o token expirou", "o token foi lido"):
             with self.subTest(linha=linha):
