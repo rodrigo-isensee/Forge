@@ -26,8 +26,8 @@ Uso: forge-testes [--base REF] [--listar] [--completa | --afetados] [-k PADRAO .
                 testes e quais módulos ficam para o CI do PR (E9.2, E1.170). Se só o COBRE passa do limite, roda o plano
                 sem ele. As VARREDURAS e, no corte, as classes que varrem a fonte (CLASSES_DA_FONTE, CLASSES_DO_MAPA), a
                 dos invariantes (arquivo com chave em `invariantes` de tests/config.json, ou ele mesmo) e o TESTE_DO_INDICE
-                (arquivo de bin/, hooks/ ou scripts/) não ocupam vaga no limite. Com a catraca, a última linha diz o desfecho: saída 1 =
-                teste vermelho, 3 = testes verdes e a catraca só pede o rótulo do dono (R-CONFORMIDADE), outra = a saída
+                (arquivo de bin/, hooks/ ou scripts/) não ocupam vaga no limite. Com a catraca, a última linha diz o
+                desfecho: saída 1 = teste vermelho, 3 = testes verdes e a catraca só pede o rótulo do dono (R-CONFORMIDADE), outra = a saída
                 da catraca vermelha
   --texto      o pré-envio de texto (PRE-ENVIO-RAPIDO, mp1311): o mapa de testes e os testes de tamanho de texto
                 (`TESTES_DE_TEXTO`), num `unittest` só, com o código de saída dele e uma linha de resumo; não combina com nada
