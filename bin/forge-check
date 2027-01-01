@@ -38,7 +38,7 @@ Uso: forge-check [--raiz DIR] [--raiz-pedidos DIR] docs [ARQUIVO...] | kanban [-
      forge-check decisoes [--pedido ID] [--sem-cartao [--desde AAAA-MM-DD]] | --abertas
      forge-check ordens [--pedido ID] [--desde AAAA-MM-DD]
      forge-check proximo <pedido> [--item E<n>] [--etapa E<n>.<m>]
-     forge-check arquivar-historico <pedido> --ate 'AAAA-MM-DD HH:MM'
+     forge-check arquivar-historico <pedido> [--provas] --ate 'AAAA-MM-DD HH:MM' | <pedido> --voltar
      forge-check esperas [--pedido ID [--kanban ARQUIVO]]
      forge-check afrouxamentos (--prs N,N... | --rotulados ARQUIVO.json) [--ref REF]
      forge-check escape registrar --pedido ID --parecer-final P --achado-por COMO --gravidade G --controle-que-faltou C --nota TEXTO
@@ -10403,9 +10403,12 @@ def arquivar_etapas_fechadas(raiz, caminho, protegidas=frozenset()):
     return len(ids), arquivo
 
 
-def cmd_arquivar_historico(raiz, pedido, ate):
+def cmd_arquivar_historico(raiz, pedido, ate, provas=False, voltar=False):
     """O `arquivar-historico` mora em bin/forge_check_provas.py, ao lado do leitor das partes (v052 E900.1473). (linhas, rc)."""
-    return modulo_do_bin("forge_check_provas").cmd_arquivar_historico(types.SimpleNamespace(**globals()), raiz, pedido, ate)
+    modulo, nomes = modulo_do_bin("forge_check_provas"), types.SimpleNamespace(**globals())
+    if provas or voltar:
+        return modulo.cmd_mover_provas(nomes, raiz, pedido, ate, voltar)
+    return modulo.cmd_arquivar_historico(nomes, raiz, pedido, ate)
 
 
 def branch_do_proximo(raiz, pedido):
@@ -13192,6 +13195,7 @@ def regravar_arquivo(arquivo, texto):
         try:
             f.write(texto)
             f.flush()
+            os.fsync(f.fileno())  # v052 E900.1417: a queda deixa o arquivo de antes ou o novo inteiro
             st = os.fstat(f.fileno())
         except BaseException:
             f.close()
@@ -14503,7 +14507,10 @@ def main():
     ah = sub.add_parser("arquivar-historico", parents=[comum], help="move as linhas do `## Histórico` até --ate, fora das protegidas "
                         "pelo hook, para docs/pedidos/arquivo/<id>-historico-<n>.md e deixa no pedido a referência (v051 E2.2)")
     ah.add_argument("pedido", help="id de docs/pedidos/<id>.md (caminho é recusado)")
-    ah.add_argument("--ate", required=True, metavar="'AAAA-MM-DD HH:MM'", help="a última marca do Histórico que sai, inclusive")
+    ah.add_argument("--ate", default="", metavar="'AAAA-MM-DD HH:MM'", help="a última marca do Histórico que sai, inclusive; só o --voltar o dispensa")
+    das_provas = ah.add_mutually_exclusive_group()
+    das_provas.add_argument("--provas", action="store_true", help="move as provas até --ate, de 3 dias ou mais; os leitores seguem a referência")
+    das_provas.add_argument("--voltar", action="store_true", help="traz de volta todas as provas arquivadas, juntas, na posição da referência; as partes ficam no disco")
     cf = sub.add_parser("conferencia", help="registro das conferências do conferente (S-18)")
     csub = cf.add_subparsers(dest="acao", required=True)
     rg = csub.add_parser("registrar", parents=[comum], help="acrescenta uma conferência em docs/kanban/conferencias.md, em formato fixo, com a hora real")
@@ -14743,7 +14750,7 @@ def executar(a, raiz):
     if a.cmd == "retro":
         return cmd_retro(raiz, a.pedido, a.dias)
     if a.cmd == "arquivar-historico":
-        linhas, rc = cmd_arquivar_historico(raiz, a.pedido, a.ate)
+        linhas, rc = cmd_arquivar_historico(raiz, a.pedido, a.ate, a.provas, a.voltar)
         print("\n".join(linhas))
         return rc
     if a.cmd == "anotar":
