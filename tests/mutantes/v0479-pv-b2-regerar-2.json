@@ -16,8 +16,8 @@
       "id": "G10",
       "guarda": "escrita fora da lista fechada sai 2",
       "arquivo": "bin/forge-testes",
-      "de": "    if fora:\n        print(f\"forge-testes: regerar escreveu",
-      "para": "    if False:\n        print(f\"forge-testes: regerar escreveu",
+      "de": "    if fora:\n        print(f\"forge-testes: regerar: mudança fora",
+      "para": "    if False:\n        print(f\"forge-testes: regerar: mudança fora",
       "testes": [
         "tests.test_testes_tocados.Regerar.test_escrita_fora_da_lista_fechada_sai_2"
       ]
@@ -76,8 +76,8 @@
       "id": "G16",
       "guarda": "caminho apagado entra na fotografia sem ser lido",
       "arquivo": "bin/forge-testes",
-      "de": "Path(n[3:]).read_bytes() if Path(n[3:]).is_file() else None",
-      "para": "Path(n[3:]).read_bytes() if True else None",
+      "de": "Path(n).read_bytes() if Path(n).is_file() else None",
+      "para": "Path(n).read_bytes() if True else None",
       "testes": [
         "tests.test_testes_tocados.Regerar.test_nada_tocado_nada_a_regerar"
       ]

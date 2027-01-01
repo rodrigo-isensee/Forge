@@ -42,8 +42,9 @@ Uso: forge-testes [--base REF] [--listar] [--completa | --afetados] [-k PADRAO .
                 diff toca a fonte de um derivado (bin/, hooks/, scripts/ ou tests/hooks/), chama o gerador único
                 (`scripts/gerar-derivados.py`), numa lista fechada (os derivados dele); os pesos da suíte
                 ficam fora (só a marca de versão os regera; escrevê-los aqui sai 2). Não segue link e nunca escreve arquivo de controle (a
-                escrita fora da lista, versionada, nova ou ignorada pelo git, ou no `hooks/` ou no `config` do diretório comum do git, sai 2; só o
-                __pycache__ fica de fora; em worktree, a de outro processo nesse diretório, durante o gerador, também conta); mostra
+                escrita fora da lista, versionada (também a marcada `assume-unchanged` ou `skip-worktree`), nova ou ignorada pelo git, ou no
+                `hooks/` (o link vale pela pasta real), no `config` ou num `config.worktree` do diretório comum do git, sai 2; só o
+                __pycache__ fica de fora; a de outro processo durante o gerador também conta: confira antes de desfazer); mostra
                 o diff para o autor commitar. Saída 0 = regerado ou nada a regerar, 1 = gerador vermelho, 2 = sem veredito,
                 link no derivado ou escrita fora da lista; não combina com nada além de --base
   --versoes    os afetados (PR-VERDE D1), rodado pelo autor antes da entrega com a árvore commitada: o plano do --afetados
@@ -1834,21 +1835,28 @@ def link_no_caminho(caminho):
 def fotografia():
     """{caminho: conteúdo ou None} de todo caminho que o `git status` mostra, inclusive o ignorado arquivo a arquivo
     (`.forge/`, `.claude/hooks`: o `matching` listaria só a pasta), fora o cache de bytecode, que o teste filho com
-    ambiente limpo regrava; o que não aparece vale `LIMPO`."""
+    ambiente limpo regrava; o que não aparece vale `LIMPO`. Entra também o que o índice esconde do `git status`
+    (`assume-unchanged`, `skip-worktree`): no `ls-files -v`, a marca que não é `H`."""
     nomes = git("status", "--porcelain", "-z", "--untracked-files=all", "--no-renames", "--ignored=traditional",
                 "--", SEM_BYTECODE).split("\0")[:-1]  # termina em \0
-    return {n[3:]: Path(n[3:]).read_bytes() if Path(n[3:]).is_file() else None for n in nomes}
+    escondidos = [n[2:] for n in git("ls-files", "-v", "-z").split("\0")[:-1] if n[0] != "H"]
+    return {n: Path(n).read_bytes() if Path(n).is_file() else None for n in [n[3:] for n in nomes] + escondidos}
 
 
 def fotografia_do_git(comum):
-    """{caminho: estado} do `config` e de tudo em `hooks/` no diretório comum do git, que o `git status` não mostra: modo e,
-    no arquivo, o conteúdo; no link, o destino escrito nele (não sigo link). Pasta ou arquivo ilegível, OSError."""
-    foto, pendentes = {}, [comum / "config", comum / "hooks"]
+    """{caminho: estado} do `config`, dos `config.worktree` e de tudo em `hooks/` no diretório comum do git, que o
+    `git status` não mostra: modo e, no arquivo, o conteúdo; no link, o destino escrito nele (não sigo link, salvo o próprio
+    `hooks`, de onde o git roda os hooks). Pasta ou arquivo ilegível, OSError."""
+    foto, hooks = {}, comum / "hooks"
+    pendentes = [comum / "config", comum / "config.worktree", *comum.glob("worktrees/*/config.worktree"), hooks]
+    if hooks.is_symlink():
+        pendentes.append(Path(os.path.realpath(hooks)))
     while pendentes:
         caminho = pendentes.pop()
-        if not os.path.lexists(caminho):
+        try:
+            modo = os.lstat(caminho).st_mode
+        except FileNotFoundError:  # só o ausente: sem permissão de entrar na pasta não é ausência
             continue
-        modo = caminho.lstat().st_mode
         conteudo = None
         if stat.S_ISLNK(modo):
             conteudo = os.readlink(caminho)
@@ -1861,11 +1869,22 @@ def fotografia_do_git(comum):
 
 
 def derivados():
-    """A lista fechada: o derivado de cada gerador do gerador único da cópia deste script; ausente, OSError."""
+    """A lista fechada: o derivado de cada gerador do gerador único da cópia deste script; ausente, OSError; que não carrega
+    ou sem `GERADORES` no formato, RuntimeError com a causa."""
     spec = importlib.util.spec_from_file_location("forge_gerar_derivados", COPIA_DO_GERADOR)
     modulo = importlib.util.module_from_spec(spec)
-    spec.loader.exec_module(modulo)
-    return tuple(Path(derivado) for _, _, derivado in modulo.GERADORES)
+    try:
+        spec.loader.exec_module(modulo)
+        return tuple(Path(derivado) for _, _, derivado in modulo.GERADORES)
+    except OSError:
+        raise
+    except Exception as erro:  # o código do gerador pode falhar de qualquer jeito
+        raise RuntimeError(f"{GERADOR_UNICO} não carrega: {type(erro).__name__}: {erro}") from erro
+
+
+def visivel(nome):
+    """O nome com quebra de linha, ESC e outro caractere de controle escapados: não forja linha nem cor no terminal."""
+    return "".join(c if c.isprintable() else c.encode("unicode_escape").decode() for c in nome)
 
 
 def regerar(base):
@@ -1895,8 +1914,8 @@ def regerar(base):
     mudados = (c for c in antes.keys() | depois.keys() if antes.get(c, LIMPO) != depois.get(c, LIMPO))
     fora = sorted(c for c in mudados if Path(c) not in lista)
     if fora:
-        print(f"forge-testes: regerar escreveu fora da lista fechada ({', '.join(fora)}); desfaça e confira o gerador",
-              file=sys.stderr)
+        print(f"forge-testes: regerar: mudança fora da lista fechada ({', '.join(map(visivel, fora))}); pode ter sido o gerador "
+              "ou outro processo (outra sessão, o editor, o git): confira quem escreveu antes de desfazer", file=sys.stderr)
         return 2
     for nome in vermelhos:
         print(f"forge-testes: gerador vermelho: {nome}", file=sys.stderr)
