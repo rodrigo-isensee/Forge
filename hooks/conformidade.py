@@ -578,10 +578,15 @@ PEDACO_ATE_O_FIM = r"\$(?:\(.*\)|\{.*\}|\w+)|`.*`|`.*|\{.*\}"
 # O `-t` do `cp` e do `install`, junto de outras letras ou colado à pasta (menos depois da letra que leva valor), e o
 # `--target-directory` abreviado: o grupo é a pasta colada.
 OPCAO_DO_DESTINO = r"-[^-Sgmo]*?t(.*)|--t[a-z-]*(?:=(.*))?"
-# A opção que leva a palavra seguinte como valor (`destino_e_origens`): do `cp`, `mv`, `install` e `ln`, e do `rsync`
+# A opção que leva a palavra seguinte como valor (`destinos_e_origens`), do `cp`, `mv`, `install` e `ln`, e do `rsync`: na
+# curta, a primeira letra que leva valor encerra o grupo. `LONGA_SEM_VALOR`: a longa que não leva a palavra seguinte em nenhum
+# deles. A longa fora das listas é dúvida: a palavra seguinte conta das duas formas.
 LEVA_VALOR = r"-[^-Sgmot]*[Sgmo]|--(?:su|mod|ow|gr)[a-z]*"
-LEVA_VALOR_NO_RSYNC = (r"-[^-]*[efTBM@]|--(?:exclude|include|filter|rsh|chmod|chown|suffix|info|debug|port|timeout|bwlimit|"
-                       r"[a-z-]+-(?:from|dir|dest|file|path|format|size|level|option))")
+LEVA_VALOR_NO_RSYNC = (r"-[^-efTBM@]*[efTBM@]|--(?:exclude|include|filter|rsh|chmod|chown|suffix|info|debug|port|timeout|"
+                       r"bwlimit|(?!no-|whole-)[a-z-]+-(?:from|dir|dest|file|path|format|size|level|option))")
+LONGA_SEM_VALOR = (r"--(?:archive|backup|checksum|compress|delete[a-z-]*|dry-run|force|human-readable|inplace|links?|"
+                   r"no-(?!p)[a-z-]+|parents|partial|preserve|progress|recursive|relative|stats|symbolic|symbolic-link|"
+                   r"update|verbose|whole-file)")
 # PROFUNDIDADE-BASH-C (v0457 E17.1): acima do teto de aninhamento o hook não lê a linha; recusa em toda sessão e pasta,
 # também fora de projeto (a `GuardaDaProva` a deixa passar), e não só quando ela aponta para o Forge.
 PROFUNDIDADE_EXCEDIDA = ("R-CONFORMIDADE", f"comando aninhado (bash -c, eval, $(, crase, heredoc) em mais de {PROFUNDIDADE} "
@@ -1475,23 +1480,35 @@ def na_config(caminho, pastas):
     return [f"{p}/{caminho[len(CONFIG_DE_SEMPRE):]}" for p in pastas if caminho.startswith(CONFIG_DE_SEMPRE)]
 
 
-def destino_e_origens(prog, args):
-    """(a palavra do destino, as das origens) de `cp`, `mv`, `install`, `ln` e `rsync`: o destino vem na opção
-    (`OPCAO_DO_DESTINO`; no `rsync`, `-t` é a data) ou é a última palavra; o `ln` de uma palavra só grava na pasta corrente.
-    O valor de outra opção não é nem um nem outro, e depois do `--` tudo é palavra."""
-    fila, soltas, destino = iter(args), [], None
+def destinos_e_origens(prog, args):
+    """[(a palavra do destino, as das origens)] de `cp`, `mv`, `install`, `ln` e `rsync`, um par por leitura possível: o
+    destino vem na opção (`OPCAO_DO_DESTINO`; no `rsync`, `-t` é a data) ou é a última palavra; o `ln` de uma palavra só grava
+    na pasta corrente. Depois do `--`, tudo é palavra. A palavra depois da opção longa desconhecida é `talvez`: valor dela ou
+    palavra da linha. Se ela começa por `-`, a linha dali em diante é `incerto`: qualquer palavra pode ser o destino."""
+    fila, soltas, destino, talvez, incerto = iter(args), [], None, False, False
     for a in fila:
-        if a == "--":
-            soltas += fila
-        elif a[:1] != "-":
-            soltas.append(a)
-        elif prog != "rsync" and (opcao := re.fullmatch(OPCAO_DO_DESTINO, a)):
+        duvida, talvez = talvez or incerto, False
+        if a[:1] != "-":
+            soltas.append((a, not duvida))
+            continue
+        incerto = duvida
+        opcao = re.fullmatch(OPCAO_DO_DESTINO, a) if prog != "rsync" else None
+        if incerto:
+            soltas += [(colada, False) for colada in (opcao.groups() if opcao else ()) if colada]
+        elif a == "--":
+            soltas += [(palavra, True) for palavra in fila]
+        elif opcao:
             destino = opcao[1] or opcao[2] or next(fila, "")
         elif re.fullmatch(LEVA_VALOR_NO_RSYNC if prog == "rsync" else LEVA_VALOR, a):
             next(fila, "")
-    if destino is None:
-        destino = "." if prog == "ln" and len(soltas) == 1 else soltas.pop() if soltas else ""
-    return destino, soltas
+        else:
+            talvez = a[:2] == "--" and "=" not in a and not re.fullmatch(LONGA_SEM_VALOR, a)
+    palavras, certas = [palavra for palavra, _ in soltas], [i for i, (_, certa) in enumerate(soltas) if certa]
+    if destino is not None:
+        return [(destino, palavras)]
+    pares = [(palavras[i], palavras[:i] + (palavras[i + 1:] if incerto else []))
+             for i in range(max(certas, default=0), len(palavras))]
+    return [*pares, (".", palavras)] if prog == "ln" and len(certas) < 2 else pares
 
 
 def casa(rel, caminho):
@@ -2773,14 +2790,14 @@ class Guarda:
         """E900.1566: com o destino na pasta de configuração (`~/.claude` ou a de `CLAUDE_CONFIG_DIR`) ou abaixo dela, cada
         origem é conferida com o nome que terá lá, como se a linha o escrevesse por inteiro. O nome com expansão o hook não
         sabe: fica com as outras regras."""
-        palavra, origens = destino_e_origens(prog, args)
         configs = {Path(p) for p in (os.path.realpath(Path.home() / ".claude"), *self.config)}
-        for destino in self.alvos_da_escrita(palavra, pasta):
-            if configs.isdisjoint((destino, *destino.parents)):
-                continue
-            for origem in origens:
-                if not OPACA_NA_PALAVRA.search(nome := Path(origem).name):
-                    self.checar_escrita(f"{destino}/{nome}", pasta)
+        for palavra, origens in destinos_e_origens(prog, args):
+            for destino in self.alvos_da_escrita(palavra, pasta):
+                if configs.isdisjoint((destino, *destino.parents)):
+                    continue
+                for origem in origens:
+                    if not OPACA_NA_PALAVRA.search(nome := Path(origem).name):
+                        self.checar_escrita(f"{destino}/{nome}", pasta)
 
     def corpo_positivo(self, palavra):
         """U3: a palavra é uma substituição só (direta ou pela única atribuição da variável na linha) cujo corpo está na

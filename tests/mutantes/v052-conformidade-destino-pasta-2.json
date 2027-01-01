@@ -36,10 +36,130 @@
       "id": "DP20",
       "guarda": "a linha sem palavra não derruba o hook",
       "arquivo": "hooks/conformidade.py",
-      "de": "else soltas.pop() if soltas else \"\"",
-      "para": "else soltas.pop() if True else \"\"",
+      "de": "max(certas, default=0)",
+      "para": "max(certas)",
       "testes": [
         "tests.test_conformidade_destino_pasta.DestinoQueEPasta.test_linha_sem_destino_nao_derruba_o_hook"
+      ]
+    },
+    {
+      "id": "DP21",
+      "guarda": "a palavra depois da opção desconhecida conta como valor",
+      "arquivo": "hooks/conformidade.py",
+      "de": "duvida, talvez = talvez or incerto, False",
+      "para": "duvida, talvez = False or incerto, False",
+      "testes": [
+        "tests.test_conformidade_destino_pasta.DestinoQueEPasta.test_opcao_longa_depois_do_destino_recusa"
+      ]
+    },
+    {
+      "id": "DP22",
+      "guarda": "a dúvida segue até o fim da linha",
+      "arquivo": "hooks/conformidade.py",
+      "de": "duvida, talvez = talvez or incerto, False",
+      "para": "duvida, talvez = talvez or False, False",
+      "testes": [
+        "tests.test_conformidade_destino_pasta.DestinoQueEPasta.test_palavra_com_traco_depois_de_opcao_longa_recusa"
+      ]
+    },
+    {
+      "id": "DP23",
+      "guarda": "a palavra em dúvida não é certa",
+      "arquivo": "hooks/conformidade.py",
+      "de": "soltas.append((a, not duvida))",
+      "para": "soltas.append((a, True))",
+      "testes": [
+        "tests.test_conformidade_destino_pasta.DestinoQueEPasta.test_opcao_longa_depois_do_destino_recusa"
+      ]
+    },
+    {
+      "id": "DP24",
+      "guarda": "a palavra em dúvida conta como arquivo",
+      "arquivo": "hooks/conformidade.py",
+      "de": "soltas.append((a, not duvida))",
+      "para": "soltas += [] if duvida else [(a, True)]",
+      "testes": [
+        "tests.test_conformidade_destino_pasta.DestinoQueEPasta.test_opcao_seguida_da_origem_recusa"
+      ]
+    },
+    {
+      "id": "DP25",
+      "guarda": "a palavra com traço em dúvida não é lida só como opção",
+      "arquivo": "hooks/conformidade.py",
+      "de": "        incerto = duvida\n",
+      "para": "        incerto = False\n",
+      "testes": [
+        "tests.test_conformidade_destino_pasta.DestinoQueEPasta.test_palavra_com_traco_depois_de_opcao_longa_recusa"
+      ]
+    },
+    {
+      "id": "DP26",
+      "guarda": "a linha incerta não perde palavra para a opção",
+      "arquivo": "hooks/conformidade.py",
+      "de": "        if incerto:\n            soltas",
+      "para": "        if False:\n            soltas",
+      "testes": [
+        "tests.test_conformidade_destino_pasta.DestinoQueEPasta.test_palavra_com_traco_depois_de_opcao_longa_recusa"
+      ]
+    },
+    {
+      "id": "DP27",
+      "guarda": "a pasta colada na linha incerta conta",
+      "arquivo": "hooks/conformidade.py",
+      "de": "(opcao.groups() if opcao else ())",
+      "para": "(opcao.groups() if False else ())",
+      "testes": [
+        "tests.test_conformidade_destino_pasta.DestinoQueEPasta.test_palavra_com_traco_depois_de_opcao_longa_recusa"
+      ]
+    },
+    {
+      "id": "DP28",
+      "guarda": "a opção comum na linha incerta não derruba o hook",
+      "arquivo": "hooks/conformidade.py",
+      "de": "(opcao.groups() if opcao else ())",
+      "para": "(opcao.groups() if True else ())",
+      "testes": [
+        "tests.test_conformidade_destino_pasta.DestinoQueEPasta.test_palavra_com_traco_depois_de_opcao_longa_recusa"
+      ]
+    },
+    {
+      "id": "DP29",
+      "guarda": "só a pasta colada que existe conta",
+      "arquivo": "hooks/conformidade.py",
+      "de": "else ()) if colada]",
+      "para": "else ()) if True]",
+      "testes": [
+        "tests.test_conformidade_destino_pasta.DestinoQueEPasta.test_destinos_e_origens_de_cada_forma"
+      ]
+    },
+    {
+      "id": "DP30",
+      "guarda": "a opção do destino leva o destino",
+      "arquivo": "hooks/conformidade.py",
+      "de": "        elif opcao:\n",
+      "para": "        elif False:\n",
+      "testes": [
+        "tests.test_conformidade_destino_pasta.DestinoQueEPasta.test_o_destino_na_opcao_recusa"
+      ]
+    },
+    {
+      "id": "DP31",
+      "guarda": "só a opção longa deixa dúvida",
+      "arquivo": "hooks/conformidade.py",
+      "de": "talvez = a[:2] == \"--\" and \"=\" not in a and not re.fullmatch(LONGA_SEM_VALOR, a)",
+      "para": "talvez = \"=\" not in a and not re.fullmatch(LONGA_SEM_VALOR, a)",
+      "testes": [
+        "tests.test_conformidade_destino_pasta.DestinoQueEPasta.test_destinos_e_origens_de_cada_forma"
+      ]
+    },
+    {
+      "id": "DP32",
+      "guarda": "a opção com = já traz o valor",
+      "arquivo": "hooks/conformidade.py",
+      "de": "talvez = a[:2] == \"--\" and \"=\" not in a and not re.fullmatch(LONGA_SEM_VALOR, a)",
+      "para": "talvez = a[:2] == \"--\" and not re.fullmatch(LONGA_SEM_VALOR, a)",
+      "testes": [
+        "tests.test_conformidade_destino_pasta.DestinoQueEPasta.test_destinos_e_origens_de_cada_forma"
       ]
     }
   ]

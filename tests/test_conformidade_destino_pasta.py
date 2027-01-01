@@ -88,23 +88,50 @@ class DestinoQueEPasta(unittest.TestCase):
         self.liberam(["cp settings.json ~/.claude/cache/", "cp agents/notas.md ~/.claude/"])
         self.liberam([f"cp notas.md {self.config}/"], self.config)
 
-    def test_origem_que_o_hook_nao_le_segue_a_regra_de_antes(self):
-        self.liberam([f'cp "$ORIGEM" {self.config}/', f'cp "x/$ORIGEM" {self.config}/'], self.config)
+    def test_opcao_longa_depois_do_destino_recusa(self):
+        self.recusam(["cp settings.json ~/.claude/ --sparse always", "install settings.json ~/.claude/ --mo 600",
+                      "rsync settings.json ~/.claude/ --max-delete 5", "cp --sparse always settings.json ~/.claude/",
+                      "cd ~/.claude && ln -s ../x/settings.json --su .b"])
+
+    def test_opcao_seguida_da_origem_recusa(self):
+        self.recusam(["rsync --whole-file settings.json ~/.claude/", "rsync --no-whole-file settings.json ~/.claude/",
+                      "rsync -f'P e' settings.json ~/.claude/", "rsync -e/x/rshe settings.json ~/.claude/",
+                      "rsync --fuzzy settings.json ~/.claude/"])
+
+    def test_palavra_com_traco_depois_de_opcao_longa_recusa(self):
+        pasta = self.home / ".claude"
+        self.recusam(["install --strip-program -t settings.json ~/.claude/", "rsync --max-delete -1 settings.json ~/.claude/",
+                      f"cp --debug -t {pasta} settings.json", f"cp --debug -t{pasta} settings.json",
+                      "cp --debug -- -S settings.json ~/.claude/", "rsync --sockopts -e settings.json ~/.claude/"])
+
+    def test_opcao_longa_do_dia_a_dia_segue_livre(self):
+        fora = self.tmp / "fora"
+        self.liberam([f"rsync -a --delete ~/.claude/hooks {fora}/", f"rsync -a ~/.claude/hooks {fora}/ --delete --stats",
+                      f"rsync -a settings.json ~/.claude --delete {fora}/", f"cp -r ~/.claude/hooks --verbose {fora}/",
+                      f"cp settings.json ~/.claude/hooks --no-clobber {fora}/", f"cp --sparse always settings.json {fora}/",
+                      f"rsync -a ~/.claude/hooks {fora}/ --max-delete 5", f"cp ~/.claude/hooks --debug {fora}/",
+                      "rsync -a --exclude settings.json notas.md ~/.claude/", "cp notas.md ~/.claude/ --sparse always",
+                      "install --mode 644 notas.md ~/.claude/"])
+
+    def test_nome_lido_depois_de_variavel_recusa(self):
         self.recusam([f'cp "$ORIGEM/settings.json" {self.config}/'], self.config)
 
     def test_linha_sem_destino_nao_derruba_o_hook(self):
         self.liberam(["cp", "cp -t", "cp -S", "ln", "rsync --exclude"])
-        self.assertEqual(conformidade.destino_e_origens("cp", []), ("", []))
+        self.assertEqual(conformidade.destinos_e_origens("cp", []), [])
 
-    def test_destino_e_origens_de_cada_forma(self):
-        for prog, linha, esperado in (("cp", "a", ("a", [])), ("ln", "a", (".", ["a"])), ("ln", "a b", ("b", ["a"])),
-                                      ("ln", "-t d a", ("d", ["a"])), ("cp", "-rt d a b", ("d", ["a", "b"])),
-                                      ("cp", "a b d", ("d", ["a", "b"])), ("cp", "--sparse=always a d", ("d", ["a"])),
-                                      ("cp", "--one-file-system a d", ("d", ["a"])),
-                                      ("rsync", "-av --size-only a d", ("d", ["a"])),
-                                      ("rsync", "--log-file l -B 9 a d", ("d", ["a"]))):
+    def test_destinos_e_origens_de_cada_forma(self):
+        for prog, linha, *esperados in (
+                ("cp", "a", ("a", [])), ("ln", "a", ("a", []), (".", ["a"])), ("ln", "a b", ("b", ["a"])),
+                ("ln", "-t d a", ("d", ["a"])), ("cp", "-rt d a b", ("d", ["a", "b"])), ("cp", "a b d", ("d", ["a", "b"])),
+                ("cp", "--sparse=always a d", ("d", ["a"])), ("cp", "a d --force", ("d", ["a"])),
+                ("cp", "--force a d", ("d", ["a"])), ("cp", "a --force d", ("d", ["a"])), ("cp", "- a d", ("d", ["a"])),
+                ("cp", "-- a -x d", ("d", ["a", "-x"])),
+                ("rsync", "-av --size-only a d", ("d", ["a"])), ("rsync", "--log-file l -B 9 a d", ("d", ["a"])),
+                ("cp", "a d --nova v", ("d", ["a"]), ("v", ["a", "d"])), ("cp", "a d --nova=v w", ("w", ["a", "d"])),
+                ("cp", "--nova -x a d", ("a", ["d"]), ("d", ["a"])), ("cp", "--nova -td a", ("d", ["a"]), ("a", ["d"]))):
             with self.subTest(prog=prog, linha=linha):
-                self.assertEqual(conformidade.destino_e_origens(prog, linha.split()), esperado)
+                self.assertEqual(conformidade.destinos_e_origens(prog, linha.split()), esperados)
 
     def test_so_a_pasta_de_configuracao_e_o_nome_lido_somam_conferencia(self):
         guarda = conformidade.Guarda(mock.Mock(raiz=self.proj, cwd=lambda: self.proj), conformidade.politica(), "dev")

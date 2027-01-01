@@ -1,0 +1,86 @@
+{
+  "pedido": "v052-conformidade-destino-pasta-3",
+  "executor": "unittest",
+  "mutantes": [
+    {
+      "id": "DP33",
+      "guarda": "a opção sem valor não deixa dúvida",
+      "arquivo": "hooks/conformidade.py",
+      "de": "talvez = a[:2] == \"--\" and \"=\" not in a and not re.fullmatch(LONGA_SEM_VALOR, a)",
+      "para": "talvez = a[:2] == \"--\" and \"=\" not in a",
+      "testes": [
+        "tests.test_conformidade_destino_pasta.DestinoQueEPasta.test_opcao_longa_do_dia_a_dia_segue_livre"
+      ]
+    },
+    {
+      "id": "DP34",
+      "guarda": "na linha incerta, a palavra depois do destino é origem",
+      "arquivo": "hooks/conformidade.py",
+      "de": "(palavras[i + 1:] if incerto else [])",
+      "para": "(palavras[i + 1:] if False else [])",
+      "testes": [
+        "tests.test_conformidade_destino_pasta.DestinoQueEPasta.test_destinos_e_origens_de_cada_forma"
+      ]
+    },
+    {
+      "id": "DP35",
+      "guarda": "fora dela, a palavra depois do destino é valor",
+      "arquivo": "hooks/conformidade.py",
+      "de": "(palavras[i + 1:] if incerto else [])",
+      "para": "(palavras[i + 1:] if True else [])",
+      "testes": [
+        "tests.test_conformidade_destino_pasta.DestinoQueEPasta.test_destinos_e_origens_de_cada_forma"
+      ]
+    },
+    {
+      "id": "DP36",
+      "guarda": "a letra que leva valor encerra o grupo",
+      "arquivo": "hooks/conformidade.py",
+      "de": "r\"-[^-efTBM@]*[efTBM@]|",
+      "para": "r\"-[^-]*[efTBM@]|",
+      "testes": [
+        "tests.test_conformidade_destino_pasta.DestinoQueEPasta.test_opcao_seguida_da_origem_recusa"
+      ]
+    },
+    {
+      "id": "DP37",
+      "guarda": "a opção do arquivo inteiro não leva valor",
+      "arquivo": "hooks/conformidade.py",
+      "de": "(?!no-|whole-)",
+      "para": "(?!no-)",
+      "testes": [
+        "tests.test_conformidade_destino_pasta.DestinoQueEPasta.test_opcao_seguida_da_origem_recusa"
+      ]
+    },
+    {
+      "id": "DP38",
+      "guarda": "a negação não leva valor",
+      "arquivo": "hooks/conformidade.py",
+      "de": "(?!no-|whole-)",
+      "para": "(?!whole-)",
+      "testes": [
+        "tests.test_conformidade_destino_pasta.DestinoQueEPasta.test_opcao_seguida_da_origem_recusa"
+      ]
+    },
+    {
+      "id": "DP39",
+      "guarda": "cada leitura é conferida",
+      "arquivo": "hooks/conformidade.py",
+      "de": "in destinos_e_origens(prog, args):",
+      "para": "in destinos_e_origens(prog, args)[:1]:",
+      "testes": [
+        "tests.test_conformidade_destino_pasta.DestinoQueEPasta.test_palavra_com_traco_depois_de_opcao_longa_recusa"
+      ]
+    },
+    {
+      "id": "DP40",
+      "guarda": "só a palavra certa fecha as leituras",
+      "arquivo": "hooks/conformidade.py",
+      "de": "enumerate(soltas) if certa]",
+      "para": "enumerate(soltas) if True]",
+      "testes": [
+        "tests.test_conformidade_destino_pasta.DestinoQueEPasta.test_destinos_e_origens_de_cada_forma"
+      ]
+    }
+  ]
+}
