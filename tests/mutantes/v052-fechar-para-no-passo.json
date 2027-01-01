@@ -52,6 +52,14 @@
       "de": "grep -E '^(global|system)[[:space:]]'",
       "para": "grep -E '^(global)[[:space:]]'",
       "testes": ["tests.test_fechar_para_no_passo.GanchoDaMarca.test_arquivo_do_sistema_lido_vale_na_marca"]
+    },
+    {
+      "id": "PP-M7",
+      "guarda": "F7: o pedido da --raiz-pedidos vence o da pasta de controle na busca dos pareceres",
+      "arquivo": "bin/forge-fechar",
+      "de": "  for d in ${raiz_pedidos:+\"$raiz_pedidos\"} ",
+      "para": "  for d in ",
+      "testes": ["tests.test_fechar_para_no_passo.PedidoNaRaizPedida.test_pedido_da_raiz_pedida_vence_o_da_pasta_de_controle"]
     }
   ]
 }

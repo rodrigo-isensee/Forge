@@ -9,6 +9,7 @@ from pathlib import Path
 
 sys.path.insert(0, str(Path(__file__).resolve().parent))  # tests/ no caminho também no modo `tests.<módulo>`
 import test_fechar as base  # noqa: E402  (os módulos, não as classes: a classe seria coletada de novo aqui)
+import test_fechar_busca_pareceres as busca  # noqa: E402
 import test_fechar_marca_sem_worktree as marca  # noqa: E402
 
 COBRE = ("bin/forge-fechar",)
@@ -88,6 +89,32 @@ class GanchoDaMarca(unittest.TestCase):
         (xdg / "config").write_text(f"[core]\n\thooksPath = {self.gancho_em(self.tmp / 'ganchos-xdg')}\n", encoding="utf-8")
         self.env["XDG_CONFIG_HOME"] = str(xdg.parent)
         self.gancho_roda_na_marca()
+
+
+class PedidoNaRaizPedida(unittest.TestCase):
+    """F7: a busca dos pareceres citados procura o pedido primeiro na pasta de --raiz-pedidos, na mesma ordem do forge-check."""
+    B = busca.FecharBuscaPareceres
+    setUp, tearDown, git, fechar, chamadas, pedido, le = B.setUp, B.tearDown, B.git, B.fechar, B.chamadas, B.pedido, B.le
+
+    def fechar_com_raiz(self, raiz):
+        r = self.fechar("p1", "--ref", "melhoria/x", "--raiz-pedidos", str(raiz))
+        self.assertEqual(r.returncode, 0, r.stderr + r.stdout)
+        return r
+
+    def test_pedido_da_raiz_pedida_vence_o_da_pasta_de_controle(self):
+        raiz = self.tmp / "pasta dos pedidos"
+        self.pedido(self.a, pasta=raiz)
+        self.pedido(busca.INEXISTENTE)
+        r = self.fechar_com_raiz(raiz)
+        self.assertTrue(self.le(self.a), r.stderr)
+        self.assertNotIn(busca.INEXISTENTE, r.stderr)
+
+    def test_raiz_sem_o_pedido_segue_na_pasta_de_controle(self):
+        raiz = self.tmp / "vazia"
+        raiz.mkdir()
+        self.pedido(self.a)
+        r = self.fechar_com_raiz(raiz)
+        self.assertTrue(self.le(self.a), r.stderr)
 
 
 if __name__ == "__main__":
