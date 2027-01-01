@@ -129,7 +129,7 @@ case "$1 $2" in
   "api repos/{owner}/{repo}/rules/branches/develop?per_page=100"|"api repos/{owner}/{repo}/rulesets/"*|"api repos/{owner}/{repo}/commits/"*"/check-runs?"*)
     # RB10 (v052 E900.1446): a proteção lida antes da junção automática; o --jq do script roda de verdade sobre regras.json, ruleset_<id>.json e
     # apps.json (sem o arquivo, a develop protegida e os três checks do aplicativo 15368). JSON vazio falha, como o 404. As outras leituras seguem abaixo.
-    if [[ "$2" != *"/check-runs?"* || "$*" == *".app.id"* ]]; then
+    if [[ "$2" == */rulesets/* || "$*" == *".app.id"* || "$*" == *".ruleset_id"* ]]; then
       [ "$3" = --jq ] || exit 64
       tres='["bateria","bateria (python 3.14)","catraca"]'
       case "$2" in
@@ -143,7 +143,8 @@ case "$1 $2" in
     fi ;;&
   "api repos/{owner}/{repo}/rules/branches/"*)
     # E114.5 (A3 da segurança): exigidos_<branch> traz os contextos que o ruleset da branch exige (a saída do --jq); sem ele, a branch não tem regra (`[]`)
-    cat "$ESTADO/exigidos_${2##*/}" 2>/dev/null
+    [[ "$2" == *"?per_page=100" ]] || exit 64
+    f="${2##*/}"; cat "$ESTADO/exigidos_${f%%\?*}" 2>/dev/null
     exit 0 ;;
   "api repos/{owner}/{repo}/branches/"*"/protection/required_status_checks")
     # I2312-0264: a branch sem proteção clássica, como o GitHub responde

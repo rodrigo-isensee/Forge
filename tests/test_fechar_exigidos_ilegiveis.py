@@ -1,8 +1,8 @@
-"""I2312-0264 (v052 E900.1604): o `bin/forge-fechar` não segue calado quando não lê os checks que a branch de destino exige.
+"""I2312-0264 (v052 E900.1604 e E900.1625): o `bin/forge-fechar` não segue calado quando não lê os checks que a branch de destino exige.
 
 Reaproveita os ambientes de `test_fechar` e `test_fechar_lote` (repositório temporário, `gh` e `forge-check` falsos). O `gh` daqui embrulha o
-falso e responde às duas leituras (o ruleset e a proteção clássica) com as linhas de erro medidas no GitHub; o corpo de sucesso passa pelo
-`--jq` do script, no jq de verdade.
+falso e responde às duas leituras (o ruleset e a proteção clássica) na forma do erro do `gh`; o corpo de sucesso passa pelo `--jq` do script, no
+jq de verdade. Medidos no GitHub: `Branch not protected`, `Branch not found`, `Not Found`. Os outros textos não foram provocados lá.
 """
 import json
 import sys
@@ -15,12 +15,14 @@ import test_fechar_lote as lote  # noqa: E402
 
 COBRE = ("bin/forge-fechar",)
 
-# $ESTADO/<leitura>.erro: o stderr da leitura que falha, nas primeiras $ESTADO/<leitura>.vezes (sem ele, sempre); $ESTADO/<leitura>.json: o corpo
+# $ESTADO/<leitura>.erro: o stderr da leitura que falha, nas primeiras $ESTADO/<leitura>.vezes (sem ele, sempre); $ESTADO/<leitura>.json: o corpo.
+# $ESTADO/pr.json: o PR que a parada relê (sem ele, a releitura falha). O ruleset sem a página cheia, e as outras chamadas, seguem para o falso.
 GH_DAS_REGRAS = r'''#!/usr/bin/env bash
-case "$1 $2" in
-  *"?"*) exec "$GH_REAL" "$@" ;;
-  "api repos/{owner}/{repo}/rules/branches/"*) n=regras ;;
-  "api repos/{owner}/{repo}/branches/"*"/protection/required_status_checks") n=protecao ;;
+case "$*" in
+  "api repos/{owner}/{repo}/rules/branches/"*"?per_page=100 --jq "*ruleset_id*) exec "$GH_REAL" "$@" ;;
+  "api repos/{owner}/{repo}/rules/branches/"*"?per_page=100 --jq "*) n=regras ;;
+  "api repos/{owner}/{repo}/branches/"*"/protection/required_status_checks --jq "*) n=protecao ;;
+  "pr view "*" --json isDraft,state --jq "*) [ -f "$ESTADO/pr.json" ] || exit 1; exec jq -r "$7" "$ESTADO/pr.json" ;;
   *) exec "$GH_REAL" "$@" ;;
 esac
 echo "leitura $n" >> "$REGISTRO"
@@ -35,8 +37,13 @@ exec jq -r "$4" "$ESTADO/$n.json"
 LEITURAS = {"regras": "o ruleset", "protecao": "a proteção clássica"}
 REDE = "error connecting to api.github.com\ncheck your internet connection or https://githubstatus.com\n"
 SEM_PERMISSAO = ("gh: Not Found (HTTP 404)\n", "gh: Must have admin rights to Repository. (HTTP 403)\n",
-                 "gh: Resource not accessible by integration (HTTP 403)\n")
+                 "gh: Resource not accessible by integration (HTTP 403)\n", "gh: Resource not accessible by personal access token (HTTP 403)\n")
+SEM_PROTECAO = ("gh: Branch not protected (HTTP 404)\n", "gh: Required status checks not enabled (HTTP 404)\n")
 AVISO = "aviso: a credencial do gh não pode ler"
+FAZER_REDE = "confira a rede e a credencial do gh (gh auth status)"
+FAZER_LIMITE = "espere o limite de uso do GitHub voltar (gh api rate_limit)"
+FAZER_CREDENCIAL = "use no gh uma credencial que leia o repositório (gh auth status) ou, se for limite de uso, espere ele voltar (gh api rate_limit)"
+FAZER_RESPOSTA = "confira a resposta com gh api 'repos/{owner}/{repo}/"
 
 
 def embrulhar_gh(t):
@@ -46,9 +53,10 @@ def embrulhar_gh(t):
     t.env.update(GH_REAL=t.env["FORGE_GH"], FORGE_GH=str(gh))
 
 
-def exige(contexto):
-    """O corpo do ruleset que exige um check."""
-    return json.dumps([{"type": "deletion"}, {"type": "required_status_checks", "parameters": {"required_status_checks": [{"context": contexto}]}}])
+def exige(contexto, outras=1):
+    """O corpo do ruleset que exige um check, depois de `outras` regras de outro tipo."""
+    return json.dumps([{"type": "deletion"}] * outras
+                      + [{"type": "required_status_checks", "parameters": {"required_status_checks": [{"context": contexto}]}}])
 
 
 class ExigidosIlegiveis(base.AmbienteFechar, unittest.TestCase):
@@ -68,39 +76,50 @@ class ExigidosIlegiveis(base.AmbienteFechar, unittest.TestCase):
     def lidas(self, leitura):
         return self.chamadas().count(f"leitura {leitura}")
 
-    def assert_parou(self, r, leitura, causa=""):
+    def assert_parou(self, r, leitura, causa="", fazer=FAZER_REDE):
         self.assertEqual(r.returncode, 1, r.stderr + r.stdout)
         self.assertIn(f"parou no passo 4: não li {LEITURAS[leitura]} da develop, que diz quais checks ela exige (causa: {causa}", r.stderr)
-        self.assertIn("nada foi mesclado; próximo passo: confira a rede e a credencial do gh (gh auth status) e repita o comando", r.stderr)
+        self.assertIn(f"nada foi mesclado; o PR #7 já existe; próximo passo: {fazer}", r.stderr)
+        self.assertIn(" e repita o comando", r.stderr)
         self.assertNotIn(AVISO, r.stderr)
         self.assertEqual(self.lidas(leitura), 3)
         self.assertEqual(self.merges(), [])
+
+    def assert_casos_param(self, casos):
+        for leitura, texto, fazer in casos:
+            with self.subTest(leitura=leitura, erro=texto):
+                self.setUp()
+                self.erro(leitura, texto)
+                self.assert_parou(self.roda(), leitura, texto.splitlines()[0], fazer)
 
     def assert_fechou(self, r):
         self.assertEqual(r.returncode, 0, r.stderr + r.stdout)
         self.assertEqual(len(self.merges()), 1)
 
     def test_falha_de_rede_ou_desconhecida_para_com_a_causa(self):
-        for leitura, texto in (("regras", REDE), ("protecao", REDE), ("regras", "gh: Bad credentials (HTTP 401)\n"), ("protecao", "gh: HTTP 502\n")):
-            with self.subTest(leitura=leitura, erro=texto):
-                self.setUp()
-                self.erro(leitura, texto)
-                self.assert_parou(self.roda(), leitura, texto.splitlines()[0])
+        self.assert_casos_param((("regras", REDE, FAZER_REDE), ("protecao", REDE, FAZER_REDE), ("protecao", "gh: HTTP 502\n", FAZER_REDE),
+                                 ("regras", "gh: Bad credentials (HTTP 401)\n", FAZER_REDE)))
 
     def test_falha_sem_texto_para_e_o_diz(self):
         self.erro("regras", "")
         self.assert_parou(self.roda(), "regras", "o gh falhou sem dizer o motivo)")
 
-    def test_limite_de_uso_em_403_nao_e_falta_de_permissao(self):
-        for texto in ("gh: API rate limit exceeded for user ID 1. (HTTP 403)\n", "gh: You have exceeded a secondary rate limit. (HTTP 403)\n"):
-            with self.subTest(texto):
-                self.setUp()
-                self.erro("protecao", texto)
-                self.assert_parou(self.roda(), "protecao", texto.strip())
+    def test_limite_de_uso_nao_e_falta_de_permissao(self):
+        self.assert_casos_param((("protecao", "gh: API rate limit exceeded for user ID 1. (HTTP 403)\n", FAZER_LIMITE),
+                                 ("protecao", "gh: You have exceeded a secondary RATE LIMIT. (HTTP 403)\n", FAZER_LIMITE),
+                                 ("regras", "gh: HTTP 429\n", FAZER_LIMITE),
+                                 ("protecao", "gh: You have triggered an abuse detection mechanism. (HTTP 403)\n", FAZER_CREDENCIAL)))
 
     def test_branch_que_nao_existe_para(self):
-        self.erro("protecao", "gh: Branch not found (HTTP 404)\n")
-        self.assert_parou(self.roda(), "protecao", "gh: Branch not found (HTTP 404)")
+        self.assert_casos_param((("protecao", "gh: Branch not found (HTTP 404)\n", "confira se a develop existe no GitHub"),))
+
+    def test_sem_permissao_no_ruleset_para(self):
+        self.assert_casos_param([("regras", texto, FAZER_CREDENCIAL) for texto in SEM_PERMISSAO])
+
+    def test_so_a_resposta_inteira_da_protecao_classica_segue(self):
+        self.assert_casos_param([("regras", texto, FAZER_CREDENCIAL) for texto in SEM_PROTECAO]
+                                + [("protecao", "gh: x " + texto[4:], FAZER_CREDENCIAL) for texto in (SEM_PROTECAO[0], SEM_PERMISSAO[0])]
+                                + [("protecao", f"{texto.strip()} (HTTP 500)\n", FAZER_REDE) for texto in (SEM_PROTECAO[0], SEM_PERMISSAO[0])])
 
     def test_falha_passageira_repete_e_segue_com_o_que_leu(self):
         self.erro("regras", "gh: HTTP 502\n", vezes=2)
@@ -111,33 +130,62 @@ class ExigidosIlegiveis(base.AmbienteFechar, unittest.TestCase):
         self.assertIn("Catraca/catraca */bateria)", r.stdout)
 
     def test_resposta_fora_da_forma_para(self):
-        casos = [("regras", "{}"), ("protecao", "{}"), ("protecao", '{"contexts": [7]}')]
+        casos = [("regras", "{}"), ("protecao", '{"contexts": [7]}'), ("protecao", '{"contexts": [""]}')]
         casos += [("regras", exige(c)) for c in ("", "li\x1b[31mnt", "li\x9bnt")]
         for leitura, corpo in casos:
             with self.subTest(leitura=leitura, corpo=corpo):
                 self.setUp()
                 (self.estado / f"{leitura}.json").write_text(corpo)
-                self.assert_parou(self.roda(), leitura)
+                r = self.roda()
+                self.assert_parou(r, leitura, fazer=FAZER_RESPOSTA if leitura == "regras" or '""' in corpo else "")
 
-    def test_branch_sem_protecao_segue_sem_aviso(self):
+    def test_pagina_cheia_do_ruleset_e_leitura_incompleta(self):
+        (self.estado / "regras.json").write_text(exige("bateria", outras=99))
+        r = self.roda()
+        self.assert_parou(r, "regras", fazer=FAZER_RESPOSTA + "rules/branches/develop?per_page=100'")
+        self.assertIn("100 regras ou mais", r.stderr)
+
+    def test_pagina_quase_cheia_vale(self):
+        (self.estado / "regras.json").write_text(exige("bateria", outras=98))
         r = self.roda()
         self.assert_fechou(r)
-        self.assertEqual((self.lidas("regras"), self.lidas("protecao")), (1, 1))
-        self.assertNotIn("proteção", r.stderr)
-        self.assertNotIn("ruleset", r.stderr)
+        self.assertIn("Catraca/catraca */bateria)", r.stdout)
 
-    def test_sem_permissao_segue_com_aviso_e_sem_repetir(self):
-        for leitura, texto in zip(("protecao", "protecao", "regras"), SEM_PERMISSAO, strict=True):
-            with self.subTest(leitura=leitura, erro=texto):
+    def test_a_parada_diz_como_o_pr_ficou(self):
+        for estado, rascunho, frase in (("OPEN", False, "está aberto, fora do rascunho"), ("OPEN", True, "está aberto, em rascunho"),
+                                        ("CLOSED", False, "já existe")):
+            with self.subTest(estado=estado, rascunho=rascunho):
                 self.setUp()
-                self.erro(leitura, texto)
+                self.erro("regras", REDE)
+                (self.estado / "pr.json").write_text(json.dumps({"state": estado, "isDraft": rascunho}))
+                r = self.roda()
+                self.assertEqual(r.returncode, 1, r.stderr + r.stdout)
+                self.assertIn(f"nada foi mesclado; o PR #7 {frase}; próximo passo: ", r.stderr)
+
+    def test_sem_protecao_ou_sem_checks_exigidos_segue_sem_aviso(self):
+        for texto in SEM_PROTECAO:
+            with self.subTest(texto):
+                self.setUp()
+                self.erro("protecao", texto)
                 r = self.roda()
                 self.assert_fechou(r)
-                self.assertEqual(r.stderr.count(f"{AVISO} {LEITURAS[leitura]} da develop"), 1, r.stderr)
-                self.assertIn("CHECKS_EXIGIDOS (CI/bateria CI/bateria (python 3.14) Catraca/catraca)", r.stderr)
-                self.assertEqual(self.lidas(leitura), 1)
+                self.assertEqual((self.lidas("regras"), self.lidas("protecao")), (1, 1))
+                self.assertNotIn("proteção", r.stderr)
+                self.assertNotIn("ruleset", r.stderr)
 
-    def test_sem_permissao_numa_leitura_a_outra_vale(self):
+    def test_sem_permissao_na_protecao_segue_com_aviso_e_sem_repetir(self):
+        for texto in SEM_PERMISSAO:
+            with self.subTest(texto):
+                self.setUp()
+                self.erro("protecao", texto)
+                r = self.roda()
+                self.assert_fechou(r)
+                self.assertEqual(r.stderr.count(f"{AVISO} a proteção clássica da develop (causa: {texto.strip()})"), 1, r.stderr)
+                self.assertIn("CHECKS_EXIGIDOS (CI/bateria CI/bateria (python 3.14) Catraca/catraca)", r.stderr)
+                self.assertIn("Só quem administra o repositório a lê", r.stderr)
+                self.assertEqual(self.lidas("protecao"), 1)
+
+    def test_sem_permissao_na_protecao_o_ruleset_vale(self):
         self.erro("protecao", SEM_PERMISSAO[0])
         (self.estado / "regras.json").write_text(exige("lint"))
         r = self.roda()
@@ -175,7 +223,7 @@ class ExigidosIlegiveisNaPromocao(unittest.TestCase):
         self.assertIn("parou no passo P6: não li o ruleset da homolog, que diz quais checks ela exige (causa: error connecting", r.stderr)
         self.assertEqual(self.p.merges(), [])
 
-    def test_sem_permissao_promove_com_aviso(self):
+    def test_sem_permissao_na_protecao_promove_com_aviso(self):
         (self.p.estado / "protecao.erro").write_text(SEM_PERMISSAO[0])
         r = self.p.promover()
         self.assertEqual(r.returncode, 0, r.stderr + r.stdout)
