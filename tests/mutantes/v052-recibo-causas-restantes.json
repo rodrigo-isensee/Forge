@@ -4,131 +4,163 @@
   "mutantes": [
     {
       "id": "M1",
-      "guarda": "sem a fala do dono na leitura, a rodada não está inteira",
-      "arquivo": "hooks/recibo.py",
-      "de": "    return registros[::-1], False",
-      "para": "    return registros[::-1], True",
-      "testes": ["tests.test_recibo_le_a_fala_certa.RodadaMaiorQueALeitura.test_contador_da_rodada_antes_da_leitura_cala"]
-    },
-    {
-      "id": "M2",
-      "guarda": "a fala do dono na leitura encerra a rodada",
-      "arquivo": "hooks/recibo.py",
-      "de": "            return registros[::-1], True",
-      "para": "            return registros[::-1], False",
-      "testes": ["tests.test_recibo_le_a_fala_certa.RodadaMaiorQueALeitura.test_contador_de_antes_da_fala_do_dono_volta"]
-    },
-    {
-      "id": "M3",
-      "guarda": "só lê para trás se a rodada não está inteira",
-      "arquivo": "hooks/recibo.py",
-      "de": "    if esperada is None and not inteira:",
-      "para": "    if esperada is None and True:",
-      "testes": ["tests.test_recibo_le_a_fala_certa.RodadaMaiorQueALeitura.test_contador_de_antes_da_fala_do_dono_volta"]
-    },
-    {
-      "id": "M4",
-      "guarda": "só lê para trás se ia cobrar o contador",
-      "arquivo": "hooks/recibo.py",
-      "de": "    if esperada is None and not inteira:",
-      "para": "    if not inteira:",
-      "testes": ["tests.test_recibo_le_a_fala_certa.RodadaMaiorQueALeitura.test_contador_na_leitura_da_rodada_longa_cala"]
-    },
-    {
-      "id": "M5",
-      "guarda": "o registro que pode ser a fala do dono não é pulado",
-      "arquivo": "hooks/recibo.py",
-      "de": "if b'\"user\"' not in linha and b\"forge-contador\" not in linha:",
-      "para": "if b\"forge-contador\" not in linha:",
-      "testes": ["tests.test_recibo_le_a_fala_certa.RodadaMaiorQueALeitura.test_contador_de_antes_da_fala_do_dono_volta"]
-    },
-    {
-      "id": "M6",
-      "guarda": "a chamada do contador não é pulada",
-      "arquivo": "hooks/recibo.py",
-      "de": "if b'\"user\"' not in linha and b\"forge-contador\" not in linha:",
-      "para": "if b'\"user\"' not in linha:",
-      "testes": ["tests.test_recibo_le_a_fala_certa.RodadaMaiorQueALeitura.test_contador_da_rodada_antes_da_leitura_cala"]
-    },
-    {
-      "id": "M7",
-      "guarda": "linha torta antes da leitura é pulada",
-      "arquivo": "hooks/recibo.py",
-      "de": "                except (ValueError, RecursionError):",
-      "para": "                except RecursionError:",
-      "testes": ["tests.test_recibo_le_a_fala_certa.RodadaMaiorQueALeitura.test_registro_torto_e_dono_em_branco_antes_da_leitura_sao_pulados"]
-    },
-    {
-      "id": "M8",
-      "guarda": "a fala do dono antes da leitura encerra sem linha",
-      "arquivo": "hooks/recibo.py",
-      "de": "                if fala and fala.strip():",
-      "para": "                if False:",
-      "testes": ["tests.test_recibo_le_a_fala_certa.RodadaMaiorQueALeitura.test_contador_de_antes_da_fala_do_dono_volta"]
-    },
-    {
-      "id": "M9",
-      "guarda": "registro que não é fala do dono não quebra a leitura",
-      "arquivo": "hooks/recibo.py",
-      "de": "                if fala and fala.strip():",
-      "para": "                if fala.strip():",
-      "testes": ["tests.test_recibo_le_a_fala_certa.RodadaMaiorQueALeitura.test_contador_da_rodada_antes_da_leitura_cala"]
-    },
-    {
-      "id": "M10",
-      "guarda": "fala em branco não é fala do dono",
-      "arquivo": "hooks/recibo.py",
-      "de": "                if fala and fala.strip():",
-      "para": "                if fala:",
-      "testes": ["tests.test_recibo_le_a_fala_certa.RodadaMaiorQueALeitura.test_registro_torto_e_dono_em_branco_antes_da_leitura_sao_pulados"]
-    },
-    {
-      "id": "M11",
-      "guarda": "registro que não é objeto é pulado",
-      "arquivo": "hooks/recibo.py",
-      "de": "                if isinstance(registro, dict):",
-      "para": "                if True:",
-      "testes": ["tests.test_recibo_le_a_fala_certa.RodadaMaiorQueALeitura.test_registro_torto_e_dono_em_branco_antes_da_leitura_sao_pulados"]
-    },
-    {
-      "id": "M12",
-      "guarda": "contador sem o quadro na saída não encerra a busca",
-      "arquivo": "hooks/recibo.py",
-      "de": "                    if esperada is not None:",
-      "para": "                    if True:",
-      "testes": ["tests.test_recibo_le_a_fala_certa.RodadaMaiorQueALeitura.test_contador_sem_o_quadro_mais_novo_nao_esconde_o_bom"]
-    },
-    {
-      "id": "M13",
-      "guarda": "transcrito que não se lê não cala a cobrança",
+      "guarda": "o transcrito que não se lê não cala a cobrança",
       "arquivo": "hooks/recibo.py",
       "de": "    except (OSError, TypeError, ValueError):",
       "para": "    except ZeroDivisionError:",
-      "testes": ["tests.test_recibo_le_a_fala_certa.RodadaMaiorQueALeitura.test_transcrito_que_nao_se_le_volta"]
+      "testes": [
+        "tests.test_recibo_le_a_fala_certa.RodadaMaiorQueALeitura.test_transcrito_que_nao_se_le_volta"
+      ]
     },
     {
-      "id": "M14",
-      "guarda": "a recusa do recibo conta só ferramentas",
+      "id": "M2",
+      "guarda": "só a quebra de linha do formato parte a linha",
+      "arquivo": "hooks/recibo.py",
+      "de": "linha, fim = m[comeco:fim], comeco - 1",
+      "para": "linha, fim = (m[comeco:fim].decode('utf-8', 'replace').splitlines() or [''])[-1].encode(), comeco - 1",
+      "testes": [
+        "tests.test_recibo_le_a_fala_certa.RodadaMaiorQueALeitura.test_fala_do_dono_com_separador_ou_byte_invalido_encerra_a_rodada"
+      ]
+    },
+    {
+      "id": "M3",
+      "guarda": "a linha com byte inválido também é lida",
+      "arquivo": "hooks/recibo.py",
+      "de": "linha.decode(\"utf-8\", errors=\"replace\")",
+      "para": "linha.decode(\"utf-8\")",
+      "testes": [
+        "tests.test_recibo_le_a_fala_certa.RodadaMaiorQueALeitura.test_fala_do_dono_com_separador_ou_byte_invalido_encerra_a_rodada"
+      ]
+    },
+    {
+      "id": "M4",
+      "guarda": "o limite das linhas do fim só se cruza uma vez",
+      "arquivo": "hooks/recibo.py",
+      "de": "if do_fim is None and comeco < tamanho - LEITURA_MAXIMA:",
+      "para": "if comeco < tamanho - LEITURA_MAXIMA:",
+      "testes": [
+        "tests.test_recibo_le_a_fala_certa.RodadaMaiorQueALeitura.test_trabalho_cresce_em_linha_reta_com_as_chamadas_que_citam_o_contador"
+      ]
+    },
+    {
+      "id": "M5",
+      "guarda": "o contador só se procura ao passar das linhas do fim",
+      "arquivo": "hooks/recibo.py",
+      "de": "if do_fim is None and comeco < tamanho - LEITURA_MAXIMA:",
+      "para": "if do_fim is None:",
+      "testes": [
+        "tests.test_recibo_le_a_fala_certa.RodadaMaiorQueALeitura.test_contador_ou_dono_na_leitura_nao_le_mais_nada"
+      ]
+    },
+    {
+      "id": "M6",
+      "guarda": "com o contador no fim, não lê mais",
+      "arquivo": "hooks/recibo.py",
+      "de": "if linha_do_contador(do_fim) is not None:",
+      "para": "if False:",
+      "testes": [
+        "tests.test_recibo_le_a_fala_certa.RodadaMaiorQueALeitura.test_contador_ou_dono_na_leitura_nao_le_mais_nada"
+      ]
+    },
+    {
+      "id": "M7",
+      "guarda": "sem o contador no fim, segue para trás",
+      "arquivo": "hooks/recibo.py",
+      "de": "if linha_do_contador(do_fim) is not None:",
+      "para": "if True:",
+      "testes": [
+        "tests.test_recibo_le_a_fala_certa.RodadaMaiorQueALeitura.test_contador_da_rodada_antes_da_leitura_cala"
+      ]
+    },
+    {
+      "id": "M8",
+      "guarda": "os tetos só valem na leitura maior",
+      "arquivo": "hooks/recibo.py",
+      "de": "if do_fim is not None and (comeco",
+      "para": "if (comeco",
+      "testes": [
+        "tests.test_recibo_le_a_fala_certa.RodadaMaiorQueALeitura.test_teto_de_linhas_nao_corta_as_linhas_do_fim"
+      ]
+    },
+    {
+      "id": "M9",
+      "guarda": "o teto de bytes encerra a leitura",
+      "arquivo": "hooks/recibo.py",
+      "de": "(comeco < tamanho - TETO_DA_RODADA or linhas > TETO_DE_LINHAS)",
+      "para": "(linhas > TETO_DE_LINHAS)",
+      "testes": [
+        "tests.test_recibo_le_a_fala_certa.RodadaMaiorQueALeitura.test_teto_de_bytes_vencido_volta"
+      ]
+    },
+    {
+      "id": "M10",
+      "guarda": "o teto de linhas encerra a leitura",
+      "arquivo": "hooks/recibo.py",
+      "de": "(comeco < tamanho - TETO_DA_RODADA or linhas > TETO_DE_LINHAS)",
+      "para": "(comeco < tamanho - TETO_DA_RODADA)",
+      "testes": [
+        "tests.test_recibo_le_a_fala_certa.RodadaMaiorQueALeitura.test_teto_de_linhas_vencido_volta"
+      ]
+    },
+    {
+      "id": "M11",
+      "guarda": "a leitura que para no fim não dá a ordem da ferramenta",
+      "arquivo": "hooks/recibo.py",
+      "de": "                        return do_fim, False",
+      "para": "                        return do_fim, True",
+      "testes": [
+        "tests.test_recibo_le_a_fala_certa.RodadaMaiorQueALeitura.test_turno_que_comeca_antes_da_leitura_nao_ganha_ordem_de_ferramenta"
+      ]
+    },
+    {
+      "id": "M12",
+      "guarda": "vencido o teto, a rodada não está inteira",
+      "arquivo": "hooks/recibo.py",
+      "de": "return do_fim, False\n                linha, fim",
+      "para": "return do_fim, True\n                linha, fim",
+      "testes": [
+        "tests.test_recibo_le_a_fala_certa.RodadaMaiorQueALeitura.test_teto_vencido_diz_que_so_o_fim_do_turno_foi_lido"
+      ]
+    },
+    {
+      "id": "M13",
+      "guarda": "a ordem do agente conta só ferramentas",
       "arquivo": "hooks/recibo.py",
       "de": "ferramentas += bloco[\"type\"] == \"tool_use\"",
       "para": "ferramentas += True",
-      "testes": ["tests.test_recibo_le_a_fala_certa.RodadaMaiorQueALeitura.test_a_recusa_do_recibo_diz_onde_faltou_e_a_forma_que_passa"]
+      "testes": [
+        "tests.test_recibo_le_a_fala_certa.RodadaMaiorQueALeitura.test_a_recusa_do_recibo_diz_onde_faltou_e_a_forma_que_passa"
+      ]
+    },
+    {
+      "id": "M14",
+      "guarda": "a rodada inteira dá a ordem da ferramenta",
+      "arquivo": "hooks/recibo.py",
+      "de": "if inteira or len(turno) < len(registros) \\",
+      "para": "if len(turno) < len(registros) \\",
+      "testes": [
+        "tests.test_recibo_le_a_fala_certa.RodadaMaiorQueALeitura.test_a_recusa_do_recibo_diz_onde_faltou_e_a_forma_que_passa"
+      ]
     },
     {
       "id": "M15",
-      "guarda": "a saída já lida entra na conta da chamada achada antes",
+      "guarda": "o turno que começa dentro da leitura dá a ordem da ferramenta",
       "arquivo": "hooks/recibo.py",
-      "de": "    achados = registros[::-1]",
-      "para": "    achados = []",
-      "testes": ["tests.test_recibo_le_a_fala_certa.RodadaMaiorQueALeitura.test_chamada_antes_da_leitura_com_a_saida_dentro_cala"]
+      "de": "if inteira or len(turno) < len(registros) \\",
+      "para": "if inteira \\",
+      "testes": [
+        "tests.test_recibo_le_a_fala_certa.RodadaMaiorQueALeitura.test_turno_que_comeca_antes_da_leitura_nao_ganha_ordem_de_ferramenta"
+      ]
     },
     {
       "id": "M16",
-      "guarda": "a forma que passa só sai quando faltou o recibo",
+      "guarda": "a forma que passa sai inteira, fora do teto da mensagem",
       "arquivo": "hooks/recibo.py",
-      "de": "    if faltou and dica:",
-      "para": "    if dica:",
-      "testes": ["tests.test_recibo_le_a_fala_certa.RodadaMaiorQueALeitura.test_contador_da_rodada_antes_da_leitura_cala"]
+      "de": "\"; refaça a fala\", dica)",
+      "para": "\"; refaça a fala\" + dica)",
+      "testes": [
+        "tests.test_recibo_le_a_fala_certa.RodadaMaiorQueALeitura.test_a_recusa_do_recibo_diz_onde_faltou_e_a_forma_que_passa"
+      ]
     }
   ]
 }

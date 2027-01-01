@@ -16,12 +16,13 @@ import mmap
 import re
 
 from _comum import bloquear, executar
-from meta import (LEITURA_MAXIMA, fora_de_codigo_e_citacao, idioma_da_mensagem, idioma_do_dono, linhas_do_fim,
-                  mensagem_ao_dono)
+from meta import LEITURA_MAXIMA, fora_de_codigo_e_citacao, idioma_da_mensagem, idioma_do_dono, mensagem_ao_dono
 from ordens import IDIOMAS
 from vigia import sessao_do_jarvis, texto_do_dono
 
 TETO_DA_LEITURA = 20000  # caracteres de cada texto, como o do `decisao`
+TETO_DA_RODADA = 32 * 1024 * 1024  # bytes lidos do fim quando a rodada não cabe em LEITURA_MAXIMA e o contador não está ali
+TETO_DE_LINHAS = 100_000  # nessa leitura maior; com o de bytes, mantém o hook longe do prazo dele no hooks.json
 AGENTES = ("Agent", "Task")  # o matcher do R-TETO no hooks.json
 N = r"(?:\d+|sem contagem)"  # o forge-contador diz "sem contagem" sem marca nem changelog.d/ (v049 E1.1054)
 LINHA = re.compile(rf"\d+\.\d+\.\d+: {N} de \d+ · para fazer: \d+")
@@ -34,20 +35,36 @@ SEM_CARTOES = "P (o quadro lido não tem cartões)"  # 0 abertos: quadro velho o
 
 
 def rodada(transcrito):
-    """(registros, inteira): os registros do fim do transcrito depois da última fala digitada pelo dono, na ordem em que
-    vieram, e se essa fala foi alcançada; sem ela, a rodada pode começar antes dos LEITURA_MAXIMA bytes lidos."""
-    registros = []
-    for linha in linhas_do_fim(transcrito):
-        try:
-            registro = json.loads(linha)
-        except (ValueError, RecursionError):
-            continue
-        if not isinstance(registro, dict):
-            continue
-        if (texto_do_dono(registro) or "").strip():
-            return registros[::-1], True
-        registros.append(registro)
-    return registros[::-1], False
+    """(registros, inteira): os registros do transcrito depois da última fala digitada pelo dono, na ordem em que vieram,
+    e se nada da rodada ficou de fora. Lê para trás numa passada só: os LEITURA_MAXIMA bytes do fim e, sem o contador
+    neles, até essa fala (v052 E900.1627). Vencido um teto, devolve só os do fim, e a fala volta. A linha só acaba em
+    \\n, a quebra do JSONL: outro separador Unicode dentro do texto não a parte."""
+    registros, do_fim, linhas = [], None, 0
+    try:
+        with open(transcrito, "rb") as f, mmap.mmap(f.fileno(), 0, access=mmap.ACCESS_READ) as m:
+            tamanho = fim = len(m)
+            while fim > 0:
+                comeco = m.rfind(b"\n", max(0, tamanho - TETO_DA_RODADA), fim) + 1
+                if do_fim is None and comeco < tamanho - LEITURA_MAXIMA:
+                    do_fim = registros[::-1]
+                    if linha_do_contador(do_fim) is not None:
+                        return do_fim, False
+                linhas += 1
+                if do_fim is not None and (comeco < tamanho - TETO_DA_RODADA or linhas > TETO_DE_LINHAS):
+                    return do_fim, False
+                linha, fim = m[comeco:fim], comeco - 1
+                try:
+                    registro = json.loads(linha.decode("utf-8", errors="replace"))
+                except (ValueError, RecursionError):
+                    continue
+                if not isinstance(registro, dict):
+                    continue
+                if (texto_do_dono(registro) or "").strip():
+                    break
+                registros.append(registro)
+    except (OSError, TypeError, ValueError):
+        return [], True  # não se lê, ou está vazio: a fala volta
+    return registros[::-1], True
 
 
 def blocos(registro, *tipos):
@@ -104,44 +121,19 @@ def linha_do_contador(registros):
     return esperada
 
 
-def linha_antes_da_janela(transcrito, registros):
-    """A `linha_do_contador` da rodada que começa antes dos LEITURA_MAXIMA bytes (v052 E900.1608): segue para trás até a
-    chamada do contador ou a fala do dono, que encerra sem linha. Só abre o JSON do que pode ser um dos dois."""
-    achados = registros[::-1]
-    try:
-        with open(transcrito, "rb") as f, mmap.mmap(f.fileno(), 0, access=mmap.ACCESS_READ) as m:
-            fim = m.find(b"\n", max(0, len(m) - LEITURA_MAXIMA))  # a linha que o corte partiu entra inteira
-            while fim > 0:
-                comeco = m.rfind(b"\n", 0, fim) + 1
-                linha, fim = m[comeco:fim], comeco - 1
-                if b'"user"' not in linha and b"forge-contador" not in linha:
-                    continue
-                try:
-                    registro = json.loads(linha)
-                except (ValueError, RecursionError):
-                    continue
-                fala = texto_do_dono(registro)
-                if fala and fala.strip():
-                    return None
-                if isinstance(registro, dict):
-                    achados.append(registro)
-                    esperada = linha_do_contador(achados[::-1]) if blocos(registro, "tool_use") else None
-                    if esperada is not None:
-                        return esperada
-    except (OSError, TypeError, ValueError):
-        pass  # não leu: segue sem linha, e a fala volta
-    return None
+def falhas(hook, raiz):
+    """Os motivos da volta, na ordem do docstring; [] se a fala segue as ordens."""
+    return conferir(hook, raiz)[0]
 
 
-def falhas(hook, raiz, dica=False):
-    """Os motivos da volta, na ordem do docstring; [] se a fala segue as ordens. Com `dica`, o recibo que faltou ganha no
-    fim a forma que passa e até qual ferramenta do turno ele faltou."""
+def conferir(hook, raiz):
+    """(motivos, dica): os das `falhas` e, se faltou o recibo, a frase com a forma que passa e o ponto em que faltou."""
     final = mensagem_ao_dono(hook)
     if not isinstance(final, str) or not final.strip():
-        return []
+        return [], ""
     registros, inteira = rodada(hook.campo("transcript_path"))
-    textos, recibo, motivos, ferramentas = [final[:TETO_DA_LEITURA]], False, [], 0
-    faltou = 0  # a ordem, entre as ferramentas do turno, do agente sem recibo
+    esperada, primeira = linha_do_contador(registros), final.strip().split("\n", 1)[0].strip()
+    textos, recibo, motivos, ferramentas, dica = [final[:TETO_DA_LEITURA]], False, [], 0, ""
     conversa = [i for i, r in enumerate(registros) if de_conversa(r)]
     com_ferramenta = {id_da_mensagem(r) for r in registros if blocos(r, "tool_use")} - {None}
     turno = registros[max((i + 1 for i, j in zip(conversa, conversa[1:])
@@ -154,10 +146,9 @@ def falhas(hook, raiz, dica=False):
                 recibo = recibo or bool(LINHA.match(bloco["text"].lstrip()))
             elif bloco.get("name") in AGENTES and not recibo and not motivos:
                 motivos.append("recibo (texto que abre com a linha do contador) antes de acionar o agente")
-                faltou = ferramentas
-    esperada, primeira = linha_do_contador(registros), final.strip().split("\n", 1)[0].strip()
-    if esperada is None and not inteira:
-        esperada = linha_antes_da_janela(hook.campo("transcript_path"), registros)
+                onde = f"que foi a {ferramentas}ª ferramenta do turno" if inteira or len(turno) < len(registros) \
+                    else "num turno longo, de que só o fim foi lido"
+                dica = f" Passa assim: recibo em texto antes da 1ª ferramenta do turno; faltou antes do agente, {onde}."
     if esperada is not None and esperada.endswith(SEM_CARTOES) and LINHA.fullmatch(primeira) \
             and primeira.startswith(esperada.removesuffix(SEM_CARTOES)):
         esperada = primeira  # quadro sem cartões: vale o P que a fala der
@@ -168,9 +159,7 @@ def falhas(hook, raiz, dica=False):
     dono = idioma_do_dono(raiz)
     if dono and any(idioma_da_mensagem(fora_de_codigo_e_citacao(t)) not in (None, dono) for t in textos):
         motivos.append(f"escreva em {IDIOMAS.get(dono, dono)}")
-    if faltou and dica:  # por último: é o que o teto da mensagem corta primeiro
-        motivos.append(f"recibo em texto antes da 1ª ferramenta (faltou até a {faltou}ª)")
-    return motivos
+    return motivos, dica
 
 
 def principal(hook):
@@ -179,9 +168,9 @@ def principal(hook):
     raiz = hook.projeto(hook.cwd(), clone_do_forge=True)
     if raiz is None or not sessao_do_jarvis(hook):
         return
-    motivos = falhas(hook, raiz, dica=True)
+    motivos, dica = conferir(hook, raiz)
     if motivos:
-        bloquear("R-CONFORMIDADE", "fala ao dono fora das ordens: " + "; ".join(motivos) + "; refaça a fala")
+        bloquear("R-CONFORMIDADE", "fala ao dono fora das ordens: " + "; ".join(motivos) + "; refaça a fala", dica)
 
 
 if __name__ == "__main__":

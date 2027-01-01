@@ -8,11 +8,17 @@ import json
 import sys
 import unittest
 from pathlib import Path
+from unittest import mock
 
 sys.path.insert(0, str(Path(__file__).resolve().parent))
 import test_hook_recibo as base  # noqa: E402
 from test_hook_recibo import (  # noqa: E402
-    CORPO, LINHA, SAIDA_DO_CONTADOR, agente, aviso, aviso_meta, contador, dono, fila, outra_sessao, resultado, texto)
+    CORPO, LINHA, SAIDA_DO_CONTADOR, agente, aviso, aviso_meta, chamada, contador, dono, fila, outra_sessao,
+    resultado, texto)
+
+sys.path.insert(0, str(base.HOOKS))
+import recibo as hook_recibo  # noqa: E402
+from _comum import Hook  # noqa: E402
 
 COBRE = ("hooks/recibo.py",)
 RECIBO = f"{LINHA}\nEntendi; passei ao time."
@@ -83,6 +89,7 @@ ENCHE = resultado("x" * (4 * 1024 * 1024 + 1000), id_="grande")  # sozinho, pass
 class RodadaMaiorQueALeitura(unittest.TestCase):
     """v052 E900.1608: o contador rodado na rodada vale mesmo fora dos 4 MB lidos do fim; o de antes do dono, não.
     Mutantes: tests/mutantes/v052-recibo-causas-restantes.json."""
+    PASSA = " Passa assim: recibo em texto antes da 1ª ferramenta do turno; faltou antes do agente, "
     setUp = base.HookRecibo.setUp
     rodar = base.HookRecibo.rodar
     assertVolta = base.HookRecibo.assertVolta
@@ -137,8 +144,129 @@ class RodadaMaiorQueALeitura(unittest.TestCase):
                 self.assertVolta(self.rodar(FINAL, transcript_path=caminho), RODE)
 
     def test_a_recusa_do_recibo_diz_onde_faltou_e_a_forma_que_passa(self):
-        r = self.rodar(FINAL, [dono(), texto("Vou olhar."), *contador(SAIDA_DO_CONTADOR), agente(), texto(FINAL)])
-        self.assertVolta(r, f"{SEM_RECIBO}; recibo em texto antes da 1ª ferramenta (faltou até a 2ª); refaça a fala")
+        registros = [dono(), texto("Vou olhar."), *contador(SAIDA_DO_CONTADOR), agente(), texto(FINAL)]
+        onde = f"{self.PASSA}que foi a 2ª ferramenta do turno.\n"
+        r = self.rodar(FINAL, registros)
+        self.assertVolta(r, f"{SEM_RECIBO}; refaça a fala{onde}")
+        for final in (CORPO, base.EM_INGLES):  # com outros motivos junto, a forma que passa sai inteira
+            with self.subTest(final=final):
+                r = self.rodar(final, registros)
+                self.assertVolta(r, "abra com a linha do contador", SEM_RECIBO)
+                self.assertTrue(r.stderr.endswith(onde), r.stderr)
+
+    def test_turno_que_comeca_antes_da_leitura_nao_ganha_ordem_de_ferramenta(self):
+        fim = [*contador(SAIDA_DO_CONTADOR), agente(), texto(FINAL)]
+        r = self.rodar(FINAL, [dono(), ENCHE, *fim])
+        self.assertVolta(r, f"{self.PASSA}num turno longo, de que só o fim foi lido.")
+        r = self.rodar(FINAL, [dono(), ENCHE, texto(FINAL), aviso(), *fim])  # o turno começa dentro da leitura
+        self.assertVolta(r, f"{self.PASSA}que foi a 2ª ferramenta do turno.")
+
+    def test_recusa_sem_falta_de_recibo_nao_ganha_a_forma_do_recibo(self):
+        self.assertNotIn("Passa assim", self.rodar(CORPO, [dono(), texto(CORPO)]).stderr)
+
+    # recibo antes da leitura, no mesmo turno (A3 das revisões do PR 2074)
+    def test_agente_sem_recibo_antes_da_leitura_volta(self):
+        for nome, antes in {"contador antes": [*contador(SAIDA_DO_CONTADOR), agente()],
+                            "contador depois": [agente(), *contador(SAIDA_DO_CONTADOR)]}.items():
+            with self.subTest(nome):
+                self.assertVolta(self.rodar(FINAL, [dono(), *antes, ENCHE, texto(FINAL)]), SEM_RECIBO)
+
+    def test_contador_ou_dono_na_leitura_nao_le_mais_nada(self):
+        antes = [dono(), agente(), *[chamada("Bash", {"command": "true"}, "b1")] * 50, ENCHE]
+        casos = {"contador na leitura": ([*antes, *contador(SAIDA_DO_CONTADOR)], [], 4),  # o recibo só se procura ali
+                 "dono na leitura": ([*antes, dono()], [RODE], 2), "nenhum dos dois": (antes, [RODE, SEM_RECIBO], 55)}
+        for nome, (registros, esperados, linhas) in casos.items():
+            with self.subTest(nome):
+                motivos, abertas, _ = self.conferir(self.gravar(*registros, texto(FINAL)))
+                self.assertEqual([m[:len(e)] for m, e in zip(motivos, esperados, strict=True)], esperados)
+                self.assertLessEqual(abertas, linhas)
+
+    def test_agente_com_recibo_antes_da_leitura_cala(self):
+        antes = [*contador(SAIDA_DO_CONTADOR), texto(RECIBO), agente()]
+        self.assertCala(self.rodar(FINAL, [dono(), *antes, ENCHE, texto(FINAL)]))
+
+    # as duas leituras partem e decodificam a linha do mesmo jeito (A2 e A4)
+    def gravar(self, *linhas):
+        transcrito = self.tmp / "bytes.jsonl"
+        transcrito.write_bytes(b"".join((x if isinstance(x, bytes) else json.dumps(x).encode()) + b"\n" for x in linhas))
+        return str(transcrito)
+
+    def test_fala_do_dono_com_separador_ou_byte_invalido_encerra_a_rodada(self):
+        antigo = contador(SAIDA_DO_CONTADOR)
+        for nome, colado in {"U+2028": "\u2028", "U+2029": "\u2029", "U+0085": "\x85", "DEL": "\x7f"}.items():
+            fala = json.dumps(dono(f"e{colado}agora?"), ensure_ascii=False).encode()
+            self.confere_a_fala(nome, antigo, fala)
+        self.confere_a_fala("byte inválido", antigo, json.dumps(dono("e@agora?")).encode().replace(b"@", b"\xff"))
+
+    def confere_a_fala(self, nome, antigo, fala):
+        for onde, registros in {"antes da leitura": [fala, ENCHE], "na leitura": [ENCHE, fala]}.items():
+            with self.subTest(nome, onde=onde):
+                self.assertVolta(self.rodar(FINAL, transcript_path=self.gravar(*antigo, *registros, texto(FINAL))), RODE)
+
+    def test_saida_do_contador_com_separador_ou_byte_invalido_vale_nas_duas_leituras(self):
+        pedido, saida = contador(SAIDA_DO_CONTADOR + "\n@")
+        for colado in ("\u2028".encode(), b"\xff"):
+            linha = json.dumps(saida).encode().replace(b"@", colado)
+            for onde, registros in {"antes": [pedido, linha, ENCHE], "na leitura": [ENCHE, pedido, linha]}.items():
+                with self.subTest(colado=colado, onde=onde):
+                    self.assertCala(self.rodar(FINAL, transcript_path=self.gravar(dono(), *registros, texto(FINAL))))
+
+    # o trabalho tem teto e cresce em linha reta (A1); conta trabalho, não relógio
+    def conferir(self, transcrito):
+        """(motivos, linhas abertas, registros percorridos) da conferência no próprio processo."""
+        hook = Hook("recibo")
+        hook.entrada = {"transcript_path": transcrito, "last_assistant_message": FINAL}
+        with mock.patch.object(hook_recibo, "texto_do_dono", wraps=hook_recibo.texto_do_dono) as abertas, \
+                mock.patch.object(hook_recibo, "blocos", wraps=hook_recibo.blocos) as percorridos:
+            return hook_recibo.falhas(hook, self.projeto), abertas.call_count, percorridos.call_count
+
+    def test_trabalho_cresce_em_linha_reta_com_as_chamadas_que_citam_o_contador(self):
+        medidas = []
+        for pares in (200, 400):
+            citam = [r for i in range(pares) for r in contador("ok", comando="cat bin/forge-contador", id_=f"n{i}")]
+            motivos, abertas, percorridos = self.conferir(self.gravar(dono(), *citam, ENCHE, texto(FINAL)))
+            self.assertIn(RODE, motivos[0])
+            self.assertGreaterEqual(abertas, 2 * pares)
+            medidas.append((abertas, percorridos))
+        for menor, maior in zip(*medidas):
+            self.assertLess(maior, 2.1 * menor)
+
+    def test_teto_de_bytes_vencido_volta(self):
+        longe = [chamada("Bash", {"command": "true"}, f"b{i}") for i in range(50)]
+        transcrito = self.gravar(dono(), *longe, *contador(SAIDA_DO_CONTADOR), ENCHE, texto(FINAL))
+        self.assertEqual(self.conferir(transcrito)[0], [])
+        with mock.patch.object(hook_recibo, "TETO_DA_RODADA", 4 * 1024 * 1024 + 3000):  # alcança o contador, não o dono
+            motivos, abertas, _ = self.conferir(transcrito)
+        self.assertIn(RODE, motivos[0])
+        self.assertLess(abertas, 30)  # de 55
+
+    def test_teto_de_linhas_vencido_volta(self):
+        nota = chamada("Bash", {"command": "true"}, "b1")
+        transcrito = self.gravar(dono(), nota, *contador(SAIDA_DO_CONTADOR), *[nota] * 50, ENCHE, texto(FINAL))
+        for teto, passa in ((57, True), (56, False), (20, False)):  # 56 linhas e a vazia do fim; em 56, só o dono fica de fora
+            with self.subTest(teto=teto), mock.patch.object(hook_recibo, "TETO_DE_LINHAS", teto):
+                motivos, abertas, _ = self.conferir(transcrito)
+                self.assertEqual(motivos == [], passa, motivos)
+                self.assertLessEqual(abertas, teto)
+
+    def test_teto_de_linhas_nao_corta_as_linhas_do_fim(self):
+        nota = chamada("Bash", {"command": "true"}, "b1")
+        transcrito = self.gravar(dono(), *contador(SAIDA_DO_CONTADOR), *[nota] * 50, texto(FINAL))
+        with mock.patch.object(hook_recibo, "TETO_DE_LINHAS", 5):
+            self.assertEqual(self.conferir(transcrito)[0], [])
+
+    def test_teto_vencido_diz_que_so_o_fim_do_turno_foi_lido(self):
+        transcrito = self.gravar(dono(), ENCHE, agente(), texto(FINAL))
+        for teto, onde in ((32 * 1024 * 1024, "que foi a 1ª ferramenta"), (4 * 1024 * 1024 + 300, "num turno longo")):
+            hook = Hook("recibo")
+            hook.entrada = {"transcript_path": transcrito, "last_assistant_message": FINAL}
+            with self.subTest(teto=teto), mock.patch.object(hook_recibo, "TETO_DA_RODADA", teto):
+                self.assertIn(onde, hook_recibo.conferir(hook, self.projeto)[1])
+
+    def test_tetos_da_leitura_sao_finitos_e_maiores_que_a_janela(self):
+        self.assertGreater(hook_recibo.TETO_DA_RODADA, hook_recibo.LEITURA_MAXIMA)
+        self.assertLessEqual(hook_recibo.TETO_DA_RODADA, 32 * 1024 * 1024)
+        self.assertLessEqual(hook_recibo.TETO_DE_LINHAS, 100_000)
 
 
 if __name__ == "__main__":
