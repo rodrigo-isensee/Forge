@@ -1002,13 +1002,39 @@ exigidos_ok() {
   done
 }
 msg_exigido() { echo "parou no passo 4: o check exigido $exigido_nome não passou (estado: $exigido_estado${1-}); os exigidos (${exigidos[*]}) só passam em pass"; }
+# ler_contextos <nome> <caminho da API> <jq> (I2312-0264, só para ler_exigidos_do_destino): acrescenta a `lidos` os contextos que a leitura traz.
+# A falha é julgada pela linha de erro do gh: o 404 `Branch not protected` é a branch sem proteção (segue calado); o outro 404 e o 403 são falta de
+# permissão (o GitHub responde `Not Found` a quem não pode ler a proteção): segue com aviso. O resto (rede, 5xx, 401, limite de uso, que também
+# vem em 403, branch que não existe, resposta fora da forma) repete até 3 vezes e para. Do erro só sai à tela o ASCII imprimível.
+ler_contextos() {
+  local n=0 resp erro causa passo_api=4
+  [ "$alvo" != homolog ] || passo_api=P6
+  while :; do
+    resp="$({ erro="$("$gh" api "$2" --jq "$3" 2>&1 1>&3 3>&-)"; } 3>&1 || { printf '\037%s' "$erro"; exit 1; })" && { lidos+="$resp"$'\n'; return 0; }
+    erro="${resp##*$'\037'}"
+    case "$erro" in
+      *"Branch not protected (HTTP 404)"*) return 0 ;;
+      *"Branch not found (HTTP 404)"* | *[Rr]"ate limit"*) ;;
+      *"(HTTP 403)"* | *"(HTTP 404)"*)
+        echo "aviso: a credencial do gh não pode ler $1 da $alvo (HTTP 403 ou 404): o check que só essa leitura traria não é cobrado aqui; seguem valendo os de CHECKS_EXIGIDOS (${CHECKS_EXIGIDOS[*]}) e os que a outra leitura trouxer." >&2
+        return 0 ;;
+    esac
+    n=$((n + 1))
+    [ "$n" -lt 3 ] || break
+    dormir "$pausa"
+  done
+  causa="$(printf '%s' "$erro" | LC_ALL=C tr '\n' ' ' | LC_ALL=C tr -cd ' -~' | cut -c1-160)"
+  die "parou no passo $passo_api: não li $1 da $alvo, que diz quais checks ela exige (causa: ${causa:-o gh falhou sem dizer o motivo}); nada foi mesclado; próximo passo: confira a rede e a credencial do gh (gh auth status) e repita o comando"
+}
 # ler_exigidos_do_destino (E3.45): acrescenta `*/<contexto>` (de qualquer workflow, como o GitHub os casa) por contexto exigido no ruleset ou na
-# proteção da branch de destino (`gh api`, só leitura, grátis). Os pares de CHECKS_EXIGIDOS ficam: no Forge são o piso (C-6) e o fallback da leitura
-# que falha (a saída de uma leitura que falha, como o corpo do 404, não conta). O destino é o `alvo` (só develop: a --base passa antes pela lista do fluxo).
+# proteção da branch de destino (`gh api`, só leitura, grátis). Os pares de CHECKS_EXIGIDOS ficam: no Forge são o piso (C-6), e valem sozinhos na
+# branch sem regra nem proteção. A leitura que falha para, salvo a falta de permissão, que avisa (ler_contextos). Contexto vazio, com caractere de
+# controle ou que não é texto é resposta fora da forma. O destino é o `alvo`: develop no fechamento, homolog na promoção.
 ler_exigidos_do_destino() {
-  local ctx lidos="" saida
-  if saida="$("$gh" api "repos/{owner}/{repo}/rules/branches/$alvo" --jq '.[] | select(.type == "required_status_checks") | .parameters.required_status_checks[].context' 2>/dev/null)"; then lidos="$saida"$'\n'; fi
-  if saida="$("$gh" api "repos/{owner}/{repo}/branches/$alvo/protection/required_status_checks" --jq '.contexts[]' 2>/dev/null)"; then lidos="$lidos$saida"; fi
+  local ctx lidos="" forma='select((test("^$|\\p{Cc}") | not) or error("contexto fora da forma"))'
+  ler_contextos "o ruleset" "repos/{owner}/{repo}/rules/branches/$alvo" \
+    'if type == "array" then .[] else error("regras fora da forma") end | select(.type == "required_status_checks") | .parameters.required_status_checks[].context | '"$forma"
+  ler_contextos "a proteção clássica" "repos/{owner}/{repo}/branches/$alvo/protection/required_status_checks" '.contexts[] | '"$forma"
   while IFS= read -r ctx; do
     exigidos+=("*/$ctx")
   done < <(printf '%s\n' "$lidos" | grep -v '^$' | LC_ALL=C sort -u)

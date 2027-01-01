@@ -1,8 +1,8 @@
 """E3.45 (v0474): o passo 4 do `bin/forge-fechar` soma aos pares de CHECKS_EXIGIDOS os checks que o ruleset ou a proteção da develop exigem.
 
 Reaproveita o ambiente de `test_fechar_checks_exigidos` (o `gh` falso com a sequência de leituras dos checks). O `gh api` falso devolve a
-saída já filtrada pelo `--jq` (sem rede, R-CUSTO): `api_regras` e `api_protecao` no estado, uma linha por contexto; sem o arquivo, sai com 1,
-como o 404 da branch sem regra.
+saída já filtrada pelo `--jq` (sem rede, R-CUSTO): `api_regras` e `api_protecao` no estado, uma linha por contexto; sem o arquivo, sai com 1
+e o 404 de quem não pode ler (as outras falhas: `test_fechar_exigidos_ilegiveis`).
 
 MP6 (v0474 E3.251): o --limpar também acha e apaga os clones da branch em ~/.forge-contrib/wt (classe LimparClones).
 """
@@ -25,7 +25,7 @@ if [ "$1" = api ] && [[ "$2" != "repos/{owner}/{repo}/commits/"* && "$2" != "rep
     "repos/{owner}/{repo}/branches/develop/protection/required_status_checks") f=api_protecao ;;
     *) exit 64 ;;
   esac
-  [ -f "$ESTADO/$f" ] || { echo '{"message":"Not Found"}'; exit 1; }
+  [ -f "$ESTADO/$f" ] || { echo '{"message":"Not Found","status":"404"}'; echo "gh: Not Found (HTTP 404)" >&2; exit 1; }
   cat "$ESTADO/$f"; exit 0
 fi
 '''
@@ -62,8 +62,9 @@ class FecharExigidosDoDestino(unittest.TestCase):
         self.assertEqual(r.returncode, 0, r.stderr)
         self.assertIn("exigidos em pass: CI/bateria CI/bateria (python 3.14) Catraca/catraca */lint)", r.stdout)
         chamadas = [c for c in self.chamadas() if c.startswith("gh api")]
-        self.assertIn("gh api repos/{owner}/{repo}/rules/branches/develop --jq .[] | select(.type == \"required_status_checks\") | "
-                      ".parameters.required_status_checks[].context", chamadas)
+        self.assertIn("gh api repos/{owner}/{repo}/rules/branches/develop --jq if type == \"array\" then .[] else error(\"regras fora da forma\") end"
+                      " | select(.type == \"required_status_checks\") | .parameters.required_status_checks[].context | "
+                      "select((test(\"^$|\\\\p{Cc}\") | not) or error(\"contexto fora da forma\"))", chamadas)
 
     def test_ruleset_ilegivel_nao_acrescenta_e_a_protecao_vale(self):  # o corpo do 404 do ruleset não vira exigido
         (self.estado / "api_protecao").write_text("lint\n")

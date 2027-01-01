@@ -142,9 +142,12 @@ case "$1 $2" in
       jq -r "$4" <<<"$dado"; exit $?
     fi ;;&
   "api repos/{owner}/{repo}/rules/branches/"*)
-    # E114.5 (A3 da segurança): exigidos_<branch> traz os contextos que o ruleset da branch exige (a saída do --jq); sem ele, a leitura falha (404)
-    cat "$ESTADO/exigidos_${2##*/}" 2>/dev/null || exit 1
+    # E114.5 (A3 da segurança): exigidos_<branch> traz os contextos que o ruleset da branch exige (a saída do --jq); sem ele, a branch não tem regra (`[]`)
+    cat "$ESTADO/exigidos_${2##*/}" 2>/dev/null
     exit 0 ;;
+  "api repos/{owner}/{repo}/branches/"*"/protection/required_status_checks")
+    # I2312-0264: a branch sem proteção clássica, como o GitHub responde
+    echo '{"message":"Branch not protected","status":"404"}'; echo "gh: Branch not protected (HTTP 404)" >&2; exit 1 ;;
   "api repos/{owner}/{repo}/compare/"*)
     # FECHAR-CI-TOPO: só a forma que o script pede (dois sha40 e o --jq .status); a saída é compare_<base>_<head>, sem ele a leitura falha (404)
     [[ "$2" =~ ^repos/\{owner\}/\{repo\}/compare/([0-9a-f]{40})\.\.\.([0-9a-f]{40})$ ]] || exit 64
