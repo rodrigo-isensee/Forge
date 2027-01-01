@@ -28,7 +28,7 @@
       "guarda": "E900.1653 a conferência de antes usa a ordem em que as provas ficariam",
       "arquivo": "bin/forge_check_provas.py",
       "de": "key=lambda i: saem[0] if i in fora else i",
-      "para": "key=lambda i: i",
+      "para": "key=lambda i: saem[0] if False else i",
       "testes": [
         "tests.test_arquivar_historico.ArquivarProvas.test_bases_da_conferencia_mudariam_recusa"
       ]
