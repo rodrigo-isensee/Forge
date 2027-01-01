@@ -1,2 +1,0 @@
-### Corrigido
-- o `forge-testes --regerar` passa a ver a escrita nos `config.worktree`, no arquivo que o índice esconde do `git status` e na pasta de hooks que é um link, não toma por vazio o que não teve permissão de ler (hooks, worktrees e arquivo escondido pelo índice), aceita nome de arquivo fora de UTF-8, e sai sem veredito, com a causa, quando o gerador não carrega ou chama `sys.exit` ao carregar; a mensagem da escrita fora da lista diz que pode ter sido outro processo, pede para conferir antes de desfazer e escapa o caractere de controle do nome (v052 E900.1634)

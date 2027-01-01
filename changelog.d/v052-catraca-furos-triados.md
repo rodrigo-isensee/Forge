@@ -1,2 +1,0 @@
-### Alterado
-- catraca: mais grafias da linha `Rótulo: sem afrouxamento` que a página mostra igual também barram (caixa de tarefa, link, ênfase no meio da palavra, caractere invisível), o item da lista da main dentro de `<rp>` deixa de contar e a dispensa do dia a dia conta mais nomes que criam processo, também os internos dos módulos. Só aperta (I-232, I2312-0535, I2312-0542 e I-118, v052 E900.1633, E900.1664 e E900.1675)

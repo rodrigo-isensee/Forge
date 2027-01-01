@@ -1,2 +1,0 @@
-### Alterado
-- o `pronto.md` das stacks python e node-react avisa: comando próprio do projeto vai em outra linha do `.githooks/pre-push.local`, nunca na linha `rapido`, que agora desliga o curinga do shell; juntado a ela, um comando com curinga pode deixar de conferir e sair com sucesso, sem avisar. Projeto já criado que juntou um: separe-o ao trocar a linha `rapido`. O texto sobre nome de arquivo que o git põe entre aspas diz só o que os testes cobrem (v052 E900.1610)
