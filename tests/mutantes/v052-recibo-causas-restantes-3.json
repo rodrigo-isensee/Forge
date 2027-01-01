@@ -1,0 +1,166 @@
+{
+  "pedido": "v052-recibo-causas-restantes",
+  "executor": "unittest",
+  "mutantes": [
+    {
+      "id": "M30",
+      "guarda": "a entrada começada por < não encerra a rodada como fala do dono",
+      "arquivo": "hooks/recibo.py",
+      "de": "\"document\")) or None",
+      "para": "\"document\")) or True",
+      "testes": [
+        "tests.test_recibo_le_a_fala_certa.RodadaMaiorQueALeitura.test_saida_de_comando_local_antes_da_leitura_volta"
+      ]
+    },
+    {
+      "id": "M31",
+      "guarda": "a fala com imagem ou documento encerra a rodada",
+      "arquivo": "hooks/recibo.py",
+      "de": "bool(blocos(registro, \"image\", \"document\"))",
+      "para": "False",
+      "testes": [
+        "tests.test_recibo_le_a_fala_certa.RodadaMaiorQueALeitura.test_fala_do_dono_que_o_filtro_nao_le_antes_da_leitura_encerra_a_rodada"
+      ]
+    },
+    {
+      "id": "M32",
+      "guarda": "na dúvida sobre a entrada, a fala volta",
+      "arquivo": "hooks/recibo.py",
+      "de": "if abertura is None:",
+      "para": "if False:",
+      "testes": [
+        "tests.test_recibo_le_a_fala_certa.RodadaMaiorQueALeitura.test_saida_de_comando_local_antes_da_leitura_volta"
+      ]
+    },
+    {
+      "id": "M33",
+      "guarda": "antes das linhas do fim, a dúvida encerra a leitura",
+      "arquivo": "hooks/recibo.py",
+      "de": "(registro or {}).get(\"type\") != \"attachment\"",
+      "para": "False",
+      "testes": [
+        "tests.test_recibo_le_a_fala_certa.RodadaMaiorQueALeitura.test_fala_nao_lida_nao_deixa_passar_o_contador_de_antes_dela"
+      ]
+    },
+    {
+      "id": "M34",
+      "guarda": "nas linhas do fim, a entrada em dúvida é pulada, sem encerrar a leitura",
+      "arquivo": "hooks/recibo.py",
+      "de": "abre_rodada(registro, do_fim is not None)",
+      "para": "abre_rodada(registro, True)",
+      "testes": [
+        "tests.test_recibo_le_a_fala_certa.RodadaMaiorQueALeitura.test_fala_nao_lida_nao_deixa_passar_o_contador_de_antes_dela"
+      ]
+    },
+    {
+      "id": "M35",
+      "guarda": "com dúvida nas linhas do fim, a leitura não segue para trás",
+      "arquivo": "hooks/recibo.py",
+      "de": "if duvida or linha",
+      "para": "if linha",
+      "testes": [
+        "tests.test_recibo_le_a_fala_certa.RodadaMaiorQueALeitura.test_fala_nao_lida_nao_deixa_passar_o_contador_de_antes_dela"
+      ]
+    },
+    {
+      "id": "M36",
+      "guarda": "a dúvida nas linhas do fim fica lembrada",
+      "arquivo": "hooks/recibo.py",
+      "de": "duvida = True",
+      "para": "duvida = False",
+      "testes": [
+        "tests.test_recibo_le_a_fala_certa.RodadaMaiorQueALeitura.test_fala_nao_lida_nao_deixa_passar_o_contador_de_antes_dela"
+      ]
+    },
+    {
+      "id": "M37",
+      "guarda": "a mensagem do meio do turno, com contador depois dela, não para a leitura",
+      "arquivo": "hooks/recibo.py",
+      "de": "(registro or {}).get(\"type\") != \"attachment\"",
+      "para": "True",
+      "testes": [
+        "tests.test_recibo_le_a_fala_certa.RodadaMaiorQueALeitura.test_fala_nao_lida_nao_deixa_passar_o_contador_de_antes_dela"
+      ]
+    },
+    {
+      "id": "M38",
+      "guarda": "a fala junto de um resultado é dúvida, não encerra a rodada",
+      "arquivo": "hooks/recibo.py",
+      "de": "antes_do_fim and not resultados and bool(",
+      "para": "antes_do_fim and bool(",
+      "testes": [
+        "tests.test_recibo_le_a_fala_certa.RodadaMaiorQueALeitura.test_fala_nao_lida_nao_deixa_passar_o_contador_de_antes_dela"
+      ]
+    },
+    {
+      "id": "M39",
+      "guarda": "o registro sem anexo não dá erro",
+      "arquivo": "hooks/recibo.py",
+      "de": "isinstance(anexo, dict) and anexo.get(\"commandMode\")",
+      "para": "anexo.get(\"commandMode\")",
+      "testes": [
+        "tests.test_recibo_le_a_fala_certa.RodadaMaiorQueALeitura.test_o_que_nao_e_fala_do_dono_no_fim_nao_impede_a_leitura_para_tras"
+      ]
+    },
+    {
+      "id": "M40",
+      "guarda": "na fila, só a mensagem digitada é do dono",
+      "arquivo": "hooks/recibo.py",
+      "de": "anexo.get(\"commandMode\") == \"prompt\"",
+      "para": "True",
+      "testes": [
+        "tests.test_recibo_le_a_fala_certa.RodadaMaiorQueALeitura.test_o_que_nao_e_fala_do_dono_no_fim_nao_impede_a_leitura_para_tras"
+      ]
+    },
+    {
+      "id": "M41",
+      "guarda": "a mensagem na fila passa pelo filtro do que o dono digita",
+      "arquivo": "hooks/recibo.py",
+      "de": "} if na_fila else registro)",
+      "para": "} if False else registro)",
+      "testes": [
+        "tests.test_recibo_le_a_fala_certa.RodadaMaiorQueALeitura.test_fala_nao_lida_nao_deixa_passar_o_contador_de_antes_dela"
+      ]
+    },
+    {
+      "id": "M43",
+      "guarda": "só objeto entra na rodada",
+      "arquivo": "hooks/recibo.py",
+      "de": "if isinstance(registro, dict):",
+      "para": "if True:",
+      "testes": [
+        "tests.test_recibo_le_a_fala_certa.RodadaMaiorQueALeitura.test_o_que_nao_e_fala_do_dono_no_fim_nao_impede_a_leitura_para_tras"
+      ]
+    },
+    {
+      "id": "M44",
+      "guarda": "a fala junto de um resultado não é só resultado",
+      "arquivo": "hooks/recibo.py",
+      "de": "if resultados and resultados == registro[\"message\"][\"content\"]:",
+      "para": "if resultados:",
+      "testes": [
+        "tests.test_recibo_le_a_fala_certa.RodadaMaiorQueALeitura.test_fala_nao_lida_nao_deixa_passar_o_contador_de_antes_dela"
+      ]
+    },
+    {
+      "id": "M42",
+      "guarda": "a linha ilegível não dá erro ao olhar o tipo",
+      "arquivo": "hooks/recibo.py",
+      "de": "(registro or {}).get(",
+      "para": "registro.get(",
+      "testes": [
+        "tests.test_recibo_le_a_fala_certa.RodadaMaiorQueALeitura.test_fala_nao_lida_nao_deixa_passar_o_contador_de_antes_dela"
+      ]
+    },
+    {
+      "id": "M45",
+      "guarda": "o contador de antes da mensagem do meio do turno não vale",
+      "arquivo": "hooks/recibo.py",
+      "de": "or not novo and linha_do_contador(registros[::-1]) is None:",
+      "para": "or False:",
+      "testes": [
+        "tests.test_recibo_le_a_fala_certa.RodadaMaiorQueALeitura.test_mensagem_do_meio_do_turno_nao_apaga_o_recibo_nem_a_cobranca_dele"
+      ]
+    }
+  ]
+}

@@ -6,8 +6,8 @@
       "id": "M1",
       "guarda": "registro fora da forma é pulado",
       "arquivo": "hooks/recibo.py",
-      "de": "        if not isinstance(registro, dict):",
-      "para": "        if False:",
+      "de": "isinstance(registro, dict) and abre_rodada(",
+      "para": "abre_rodada(",
       "testes": [
         "tests.test_hook_recibo.HookRecibo.test_registro_torto_no_transcrito_e_pulado"
       ]
@@ -16,8 +16,8 @@
       "id": "M2",
       "guarda": "a rodada para na última fala do dono",
       "arquivo": "hooks/recibo.py",
-      "de": "        if (texto_do_dono(registro) or \"\").strip():",
-      "para": "        if False:",
+      "de": "                if abertura:",
+      "para": "                if False:",
       "testes": [
         "tests.test_hook_recibo.HookRecibo.test_contador_de_antes_da_fala_do_dono_nao_vale"
       ]
