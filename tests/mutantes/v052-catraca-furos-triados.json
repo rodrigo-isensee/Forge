@@ -36,7 +36,7 @@
      "de": "for c in re.sub(ignorados, \"\", texto) if", "para": "for c in texto if",
      "testes": ["tests.test_catraca_corpo_do_pr.Declaracao.test_marcacao_e_caractere_que_a_pagina_nao_mostra_nao_escondem"]},
     {"id": "CFT12", "guarda": "o caractere de formato não esconde a declaração com ênfase", "arquivo": "tests/catraca.py",
-     "de": "re.sub(ignorados, \"\", texto) if unicodedata.category(c) != \"Cf\")", "para": "re.sub(ignorados, \"\", texto))",
+     "de": "re.sub(ignorados, \"\", texto) if unicodedata.category(c) != \"Cf\")", "para": "re.sub(ignorados, \"\", texto) if True)",
      "testes": ["tests.test_catraca_corpo_do_pr.Declaracao.test_marcacao_e_caractere_que_a_pagina_nao_mostra_nao_escondem"]},
     {"id": "CFT13", "guarda": "a leitura sem marcação junta a letra e o acento dela", "arquivo": "tests/catraca.py",
      "de": "    return unicodedata.normalize(\"NFKC\", texto)  # por último", "para": "    return texto  # por último",
