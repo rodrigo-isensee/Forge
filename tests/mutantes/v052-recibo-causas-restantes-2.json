@@ -11,6 +11,126 @@
       "testes": [
         "tests.test_recibo_le_a_fala_certa.RodadaMaiorQueALeitura.test_contador_da_rodada_antes_da_leitura_cala"
       ]
+    },
+    {
+      "id": "M18",
+      "guarda": "a fala com meio par substituto encerra a rodada, não a descarta",
+      "arquivo": "hooks/recibo.py",
+      "de": "except UnicodeEncodeError:",
+      "para": "except ZeroDivisionError:",
+      "testes": [
+        "tests.test_recibo_le_a_fala_certa.RodadaMaiorQueALeitura.test_fala_do_dono_com_meio_par_substituto_so_encerra_a_rodada"
+      ]
+    },
+    {
+      "id": "M19",
+      "guarda": "a fala com meio par substituto é do dono",
+      "arquivo": "hooks/recibo.py",
+      "de": "return True  # meio par",
+      "para": "return False  # meio par",
+      "testes": [
+        "tests.test_recibo_le_a_fala_certa.RodadaMaiorQueALeitura.test_fala_do_dono_com_meio_par_substituto_so_encerra_a_rodada"
+      ]
+    },
+    {
+      "id": "M20",
+      "guarda": "a fala que o filtro não lê encerra a rodada antes das linhas do fim",
+      "arquivo": "hooks/recibo.py",
+      "de": "return antes_do_fim and not blocos(",
+      "para": "return False and not blocos(",
+      "testes": [
+        "tests.test_recibo_le_a_fala_certa.RodadaMaiorQueALeitura.test_fala_do_dono_que_o_filtro_nao_le_antes_da_leitura_encerra_a_rodada"
+      ]
+    },
+    {
+      "id": "M21",
+      "guarda": "o registro sem fala do dono não dá erro",
+      "arquivo": "hooks/recibo.py",
+      "de": "    if texto is None:",
+      "para": "    if False:",
+      "testes": [
+        "tests.test_recibo_le_a_fala_certa.RodadaMaiorQueALeitura.test_contador_da_rodada_antes_da_leitura_cala"
+      ]
+    },
+    {
+      "id": "M22",
+      "guarda": "nas linhas do fim, a fala que o filtro não lê segue sem encerrar",
+      "arquivo": "hooks/recibo.py",
+      "de": "return antes_do_fim and not blocos(",
+      "para": "return True and not blocos(",
+      "testes": [
+        "tests.test_recibo_le_a_fala_certa.RodadaMaiorQueALeitura.test_na_leitura_a_duvida_segue_como_antes"
+      ]
+    },
+    {
+      "id": "M23",
+      "guarda": "só o que o dono digita encerra na dúvida",
+      "arquivo": "hooks/recibo.py",
+      "de": "and digitado_pelo_dono(registro)",
+      "para": "and True",
+      "testes": [
+        "tests.test_recibo_le_a_fala_certa.RodadaMaiorQueALeitura.test_contador_da_rodada_antes_da_leitura_cala"
+      ]
+    },
+    {
+      "id": "M24",
+      "guarda": "resultado de ferramenta não encerra na dúvida",
+      "arquivo": "hooks/recibo.py",
+      "de": "and not blocos(registro, \"tool_result\") and digitado",
+      "para": "and True and digitado",
+      "testes": [
+        "tests.test_recibo_le_a_fala_certa.RodadaMaiorQueALeitura.test_contador_da_rodada_antes_da_leitura_cala"
+      ]
+    },
+    {
+      "id": "M25",
+      "guarda": "linha ilegível antes das linhas do fim encerra a leitura",
+      "arquivo": "hooks/recibo.py",
+      "de": "if do_fim is not None and linha.strip():",
+      "para": "if False:",
+      "testes": [
+        "tests.test_recibo_le_a_fala_certa.RodadaMaiorQueALeitura.test_linha_ilegivel_antes_da_leitura_volta"
+      ]
+    },
+    {
+      "id": "M26",
+      "guarda": "nas linhas do fim, a linha ilegível é pulada",
+      "arquivo": "hooks/recibo.py",
+      "de": "if do_fim is not None and linha.strip():",
+      "para": "if linha.strip():",
+      "testes": [
+        "tests.test_recibo_le_a_fala_certa.RodadaMaiorQueALeitura.test_na_leitura_a_duvida_segue_como_antes"
+      ]
+    },
+    {
+      "id": "M27",
+      "guarda": "linha em branco não é ilegível",
+      "arquivo": "hooks/recibo.py",
+      "de": "if do_fim is not None and linha.strip():",
+      "para": "if do_fim is not None:",
+      "testes": [
+        "tests.test_recibo_le_a_fala_certa.RodadaMaiorQueALeitura.test_registro_torto_e_dono_em_branco_antes_da_leitura_sao_pulados"
+      ]
+    },
+    {
+      "id": "M28",
+      "guarda": "a rodada com linha ilegível não está inteira",
+      "arquivo": "hooks/recibo.py",
+      "de": "return do_fim, False\n                    continue",
+      "para": "return do_fim, True\n                    continue",
+      "testes": [
+        "tests.test_recibo_le_a_fala_certa.RodadaMaiorQueALeitura.test_linha_ilegivel_antes_da_leitura_volta"
+      ]
+    },
+    {
+      "id": "M29",
+      "guarda": "a fala em branco não abre rodada",
+      "arquivo": "hooks/recibo.py",
+      "de": "return bool(texto.strip())",
+      "para": "return bool(texto)",
+      "testes": [
+        "tests.test_recibo_le_a_fala_certa.RodadaMaiorQueALeitura.test_registro_torto_e_dono_em_branco_antes_da_leitura_sao_pulados"
+      ]
     }
   ]
 }

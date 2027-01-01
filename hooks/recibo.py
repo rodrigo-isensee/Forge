@@ -18,7 +18,7 @@ import re
 from _comum import bloquear, executar
 from meta import LEITURA_MAXIMA, fora_de_codigo_e_citacao, idioma_da_mensagem, idioma_do_dono, mensagem_ao_dono
 from ordens import IDIOMAS
-from vigia import sessao_do_jarvis, texto_do_dono
+from vigia import digitado_pelo_dono, sessao_do_jarvis, texto_do_dono
 
 TETO_DA_LEITURA = 20000  # caracteres de cada texto, como o do `decisao`
 TETO_DA_RODADA = 32 * 1024 * 1024  # bytes lidos do fim quando a rodada não cabe em LEITURA_MAXIMA e o contador não está ali
@@ -34,11 +34,24 @@ MARCA = re.compile(r"is[A-Z]")
 SEM_CARTOES = "P (o quadro lido não tem cartões)"  # 0 abertos: quadro velho ou errado, não dita o P
 
 
+def abre_rodada(registro, antes_do_fim):
+    """Fala do dono: a rodada começa depois dela. `antes_do_fim` (fora dos LEITURA_MAXIMA bytes do fim): conta também a
+    que `texto_do_dono` não lê, com imagem colada ou começada por `<`; na dúvida, o contador de antes dela não vale."""
+    try:
+        texto = texto_do_dono(registro)
+    except UnicodeEncodeError:
+        return True  # meio par substituto: só o texto já aceito como do dono chega a ser codificado
+    if texto is None:
+        return antes_do_fim and not blocos(registro, "tool_result") and digitado_pelo_dono(registro)
+    return bool(texto.strip())
+
+
 def rodada(transcrito):
     """(registros, inteira): os registros do transcrito depois da última fala digitada pelo dono, na ordem em que vieram,
     e se nada da rodada ficou de fora. Lê para trás numa passada só: os LEITURA_MAXIMA bytes do fim e, sem o contador
-    neles, até essa fala (v052 E900.1627). Vencido um teto, devolve só os do fim, e a fala volta. A linha só acaba em
-    \\n, a quebra do JSONL: outro separador Unicode dentro do texto não a parte."""
+    neles, até essa fala (v052 E900.1627). Vencido um teto, ou achada antes do fim uma linha ilegível (pode ser essa
+    fala, partida), devolve só os do fim, e a fala volta. A linha só acaba em \\n, a quebra do JSONL: outro separador
+    Unicode dentro do texto não a parte."""
     registros, do_fim, linhas = [], None, 0
     try:
         with open(transcrito, "rb") as f, mmap.mmap(f.fileno(), 0, access=mmap.ACCESS_READ) as m:
@@ -56,10 +69,12 @@ def rodada(transcrito):
                 try:
                     registro = json.loads(linha.decode("utf-8", errors="replace"))
                 except (ValueError, RecursionError):
+                    if do_fim is not None and linha.strip():
+                        return do_fim, False
                     continue
                 if not isinstance(registro, dict):
                     continue
-                if (texto_do_dono(registro) or "").strip():
+                if abre_rodada(registro, do_fim is not None):
                     break
                 registros.append(registro)
     except (OSError, TypeError, ValueError):
@@ -122,12 +137,8 @@ def linha_do_contador(registros):
 
 
 def falhas(hook, raiz):
-    """Os motivos da volta, na ordem do docstring; [] se a fala segue as ordens."""
-    return conferir(hook, raiz)[0]
-
-
-def conferir(hook, raiz):
-    """(motivos, dica): os das `falhas` e, se faltou o recibo, a frase com a forma que passa e o ponto em que faltou."""
+    """(motivos, dica): os motivos da volta, na ordem do docstring ([] se a fala segue as ordens), e, se faltou o recibo,
+    a frase com a forma que passa e o ponto em que ele faltou."""
     final = mensagem_ao_dono(hook)
     if not isinstance(final, str) or not final.strip():
         return [], ""
@@ -146,9 +157,9 @@ def conferir(hook, raiz):
                 recibo = recibo or bool(LINHA.match(bloco["text"].lstrip()))
             elif bloco.get("name") in AGENTES and not recibo and not motivos:
                 motivos.append("recibo (texto que abre com a linha do contador) antes de acionar o agente")
-                onde = f"que foi a {ferramentas}ª ferramenta do turno" if inteira or len(turno) < len(registros) \
-                    else "num turno longo, de que só o fim foi lido"
-                dica = f" Passa assim: recibo em texto antes da 1ª ferramenta do turno; faltou antes do agente, {onde}."
+                onde = f"o agente foi a {ferramentas}ª" if inteira or len(turno) < len(registros) \
+                    else "turno longo, lido só o fim"
+                dica = f". Passa assim: esse texto antes da 1ª ferramenta do turno ({onde})."
     if esperada is not None and esperada.endswith(SEM_CARTOES) and LINHA.fullmatch(primeira) \
             and primeira.startswith(esperada.removesuffix(SEM_CARTOES)):
         esperada = primeira  # quadro sem cartões: vale o P que a fala der
@@ -168,7 +179,7 @@ def principal(hook):
     raiz = hook.projeto(hook.cwd(), clone_do_forge=True)
     if raiz is None or not sessao_do_jarvis(hook):
         return
-    motivos, dica = conferir(hook, raiz)
+    motivos, dica = falhas(hook, raiz)
     if motivos:
         bloquear("R-CONFORMIDADE", "fala ao dono fora das ordens: " + "; ".join(motivos) + "; refaça a fala", dica)
 

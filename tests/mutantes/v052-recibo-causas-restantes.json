@@ -106,8 +106,8 @@
       "id": "M11",
       "guarda": "a leitura que para no fim não dá a ordem da ferramenta",
       "arquivo": "hooks/recibo.py",
-      "de": "                        return do_fim, False",
-      "para": "                        return do_fim, True",
+      "de": "if linha_do_contador(do_fim) is not None:\n                        return do_fim, False",
+      "para": "if linha_do_contador(do_fim) is not None:\n                        return do_fim, True",
       "testes": [
         "tests.test_recibo_le_a_fala_certa.RodadaMaiorQueALeitura.test_turno_que_comeca_antes_da_leitura_nao_ganha_ordem_de_ferramenta"
       ]
