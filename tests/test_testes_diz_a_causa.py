@@ -19,6 +19,7 @@ from guarda_git import setUpModule, tearDownModule  # noqa: E402,F401  (guarda d
 RAIZ = Path(__file__).resolve().parent.parent
 FERRAMENTA = RAIZ / "bin" / "forge-testes"
 COBRE = ("bin/forge-testes",)
+RITMO = "skills/trabalho-em-paralelo/ritmo-e-corte.md"
 # montados: escritos inteiros, poriam este módulo no plano de cada um
 COM_REGRA, DO_CARTAO = "bin/forge-" + "sugerir", "scripts/arvore-" + "testada.py"
 # sem o `GIT_*` herdado (um hook exporta `GIT_DIR`) e sem config global: o repositório de brinquedo é só dele
@@ -227,6 +228,13 @@ class MotivoDoNadaARodar(ComPasta):  # T9, AFETADOS-MOTIVO-MAPA-SEM-ARQUIVO
         self.escrever({"tests/test_le.py": f"P = 'solto.txt'\nclass T:\n{testes}"})
         self.assertEqual(self.motivo("solto.txt"), "1 arquivo(s) mudado(s) e o corte do limite local deixou todo o plano para "
                                                    "o CI (1 módulos, aviso acima)")
+
+
+class PesosRegerados(unittest.TestCase):  # T10, I2312-2115
+    def test_a_skill_manda_rodar_o_teste_do_teto_ao_regerar_os_pesos(self):
+        linhas = [x for x in (RAIZ / RITMO).read_text(encoding="utf-8").splitlines() if "scripts/pesos-do-ci.py --repo" in x]
+        self.assertEqual(len(linhas), 1)
+        self.assertRegex(linhas[0], r"pesos-do-ci\.py --repo .*`python3 -m unittest -q tests\.test_pesos_teto`.* o commita")
 
 
 if __name__ == "__main__":
