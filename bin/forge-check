@@ -6459,9 +6459,9 @@ def gerar_volta(raiz, caminho_pedido, pedido_txt, a):
         pronto.append(pq_de_merge(a.base).replace("PQ-N", f"PQ-{proximo + len(pronto)}"))
     pronto.append(f"- PQ-{proximo + len(pronto)} (cmd, do autor): `bin/forge-mutante --cobertura --base {sha_base}` · espera: rc=0")
     saida += acrescentar(sem_as_provas_retiradas(copiado("Pronto quando")), pronto)
-    if destino_sem_bash(destino):  # BRIEF-GERAR-PAPEL-CONTRA-O-HOOK (2a): o Relatório fica de fora, a conferência o exige byte a byte
-        corpo, titulo = sem_ordem_de_comando("".join(saida)).replace(LINHA_SEM_BASH + "\n", ""), "\n" + copiado("Ler")[0]
-        saida = [corpo.replace(titulo, f"{titulo}{LINHA_SEM_BASH}\n", 1).rstrip("\n"),
+    if destino_sem_bash(destino):  # BRIEF-GERAR-PAPEL-CONTRA-O-HOOK (2a): Objetivo e Relatório ficam de fora, a conferência os exige byte a byte
+        antes, titulo, corpo = "".join(saida).partition("\n" + copiado("Ler")[0])
+        saida = [f"{antes}{titulo}{LINHA_SEM_BASH}\n", sem_ordem_de_comando(corpo).replace(LINHA_SEM_BASH + "\n", "").rstrip("\n"),
                  f"\n- PQ-{proximo + len(pronto)} (arquivo): `test -e <caminho>` · {PREENCHER}\n\n"]
     saida += copiado("Relatório")
     return "".join(saida), 0, []
@@ -12563,20 +12563,29 @@ LINHA_SEM_BASH = ("- este papel não tem Bash: o que este brief pede de git, `fo
 
 
 def prova_de_quem_conduz(m):
-    """A prova que não é de arquivo, dita a quem conduz a sessão: o comando e a espera dela, sem as ordens ao autor."""
+    """A linha `PQ-N` que só o gerador escreve (a base a tirava do brief comum), dita a quem conduz a sessão: o comando e a espera, sem as
+    ordens ao autor. A prova numerada não passa aqui: sai inteira, só com o dono no rótulo (`DONO_DA_PROVA`)."""
     comando, *resto = m.group(2).split(" · ")
     return " · ".join([f"- prova de quem conduz a sessão, não deste papel ({m.group(1)}): {comando}", *(p for p in resto if p.startswith("espera:"))])
 
 
 # BRIEF-GERAR-PAPEL-CONTRA-O-HOOK, casos 2a e 2b (v052 E900.1883): (linha que pede comando, o que vai no lugar dela ao papel sem Bash).
 # O modelo a preencher (`<comando>`) não é prova: fica de fora daqui e sai pelo filtro do `montar_brief`
+# A prova numerada fica `PQ-n (<tipo>, ...)`, que a `conferir_provas` lê e cobra; `não do autor` mantém o verificador do `conferir_pq`
+DONO_DA_PROVA = ", de quem conduz a sessão"
+PROVA_NUMERADA = r"^([ \t]*(?:[-*][ \t]+)?(?:\*\*)?PQ-\d+[ \t*_`]*\((?!arquivo\b)"
+COMECO_PELO_PROXIMO = r"^- comece por `forge-check proximo [^`\n]*`(?: \(passo[^)\n]*\))?(?:; " + re.escape(LINHA_DO_PROXIMO) + ")?"
 LINHAS_DE_COMANDO = (
-    (r"^- comece por `forge-check proximo .*\n", ""),
+    (COMECO_PELO_PROXIMO + r"[ ;,.]*\n", ""),
+    (COMECO_PELO_PROXIMO + r"[ ;,.]*(?:e )?(\S.*)", r"- \1"),  # o que foi escrito à mão depois do comando fica
     (r"^(- cópia só sua[^`\n]*`[^`\n]+`).*", r"\1, que quem conduz a sessão cria e limpa; trabalhe nela; nunca a cópia de outro agente"),
     (r"^(- scratchpad: .*) e pgrep só pelo seu caminho", r"\1"),
     (r"^- grave a rodada de mutantes em ", "- quem conduz a sessão grava a rodada de mutantes em "),
     (r"^- logs do PQ da entrega: .*", "- os logs do PQ da entrega são de quem conduz a sessão"),
-    (r"^[ \t]*(?:[-*][ \t]+)?(?:\*\*)?PQ-(?:N|\d+)[ \t*_`]*\((?!arquivo\b)(?!.*`<comando>`)([^),\n]*)[^)\n]*\)[ \t*:]*(.*)", prova_de_quem_conduz),
+    (r"^- PQ-N \((?!arquivo\b)(?!.*`<comando>`)([^),\n]*)[^)\n]*\): (.*)", prova_de_quem_conduz),
+    (re.escape(PENDENTE_DO_CI), ""),  # a ordem ao autor que o gerador junta à prova numerada
+    (PROVA_NUMERADA + r"[^)\n]*), do autor", rf"\1{DONO_DA_PROVA}, não do autor"),
+    (PROVA_NUMERADA + rf"[^),\n]*)(?![^)\n]*{DONO_DA_PROVA})", rf"\1{DONO_DA_PROVA}"),
     (r"^Código de saída: .*\n", ""))
 
 
