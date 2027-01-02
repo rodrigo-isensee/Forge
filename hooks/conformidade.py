@@ -2048,6 +2048,14 @@ def linhas_de_decisao(texto):
             collections.Counter(linha for linha in LINHA_COM_A_FRASE.findall(texto) if decisao_do_registro(linha)))
 
 
+def decisoes_do_lf(texto):
+    """v052 E900.1844: o multiconjunto das linhas de decisão (`LINHA_DE_DECISAO`) na leitura do LF, com o CRLF valendo LF;
+    conta à parte da do `linhas_de_decisao`. O que não é str vale vazio, e a linha que falta recusa."""
+    if not isinstance(texto, str):
+        return collections.Counter()
+    return collections.Counter(filter(LINHA_DE_DECISAO.match, LINHA_COM_A_FRASE.findall(quebra_simples(texto))))
+
+
 def linhas_protegidas(texto):
     """O multiconjunto das linhas inteiras de `LINHA_PROTEGIDA` unido ao das de decisão pelo predicado do leitor (o maior
     dos dois por linha), pela `linhas_da_forma`; texto que não é str vale vazio (falha fechada)."""
@@ -2109,7 +2117,7 @@ def remove_linha_protegida(caminho, entrada, pasta):
     ordem ao arquivo de hoje. I-213 (v049 E1.113): o regex do pedido lê o caminho real (barra dupla, `./`, `../`, link
     de arquivo ou de pasta resolvidos pela pasta do hook, como no `checar_escrita`; A1 da segurança no PR 1171). O
     `LINHA_PROTEGIDA` leva junto as linhas em branco antes da decisão: tirar só elas, em toda leitura da
-    edição, é livre (`so_linhas_em_branco`)."""
+    edição, é livre (`so_linhas_em_branco`). A decisão conta também na leitura do LF, à parte (`decisoes_do_lf`)."""
     antes = texto_do_pedido(realpath_pela_pasta(os.path.join(str(pasta), os.path.expanduser(caminho))))
     protegidas = linhas_protegidas(antes)
     if not protegidas:
@@ -2122,9 +2130,12 @@ def remove_linha_protegida(caminho, entrada, pasta):
         leituras = ((False, False), (True, False), (True, True))
         pares = [(texto, depois) for texto in {antes, quebra_simples(antes)}
                  for depois in {edicoes_em_ordem(texto, entrada, aspas=a, quebra=q) for a, q in leituras}]
-        return (any(linhas_protegidas(texto) - linhas_protegidas(depois) for texto, depois in pares)
+        return ((any(decisoes_do_lf(texto) - decisoes_do_lf(depois) for texto, depois in pares)
+                 or any(linhas_protegidas(texto) - linhas_protegidas(depois) for texto, depois in pares))
                 and not all(so_linhas_em_branco(texto, depois) for texto, depois in pares))
     depois = entrada.get("content")
+    if decisoes_do_lf(antes) - decisoes_do_lf(depois):
+        return True
     return bool(protegidas - linhas_protegidas(depois)) and not so_linhas_em_branco(antes, depois)
 
 

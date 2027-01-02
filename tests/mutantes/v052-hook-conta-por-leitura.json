@@ -1,0 +1,106 @@
+{
+  "pedido": "v052",
+  "executor": "unittest",
+  "mutantes": [
+    {
+      "id": "M1844A",
+      "guarda": "E900.1844 o texto que não é str vale vazio",
+      "arquivo": "hooks/conformidade.py",
+      "de": "    if not isinstance(texto, str):\n        return collections.Counter()\n    return collections.Counter(filter(",
+      "para": "    if False:\n        return collections.Counter()\n    return collections.Counter(filter(",
+      "testes": [
+        "tests.test_hook_conta_por_leitura.ContaPorLeitura.test_citacao_da_frase_e_texto_ilegivel_nao_contam"
+      ]
+    },
+    {
+      "id": "M1844B",
+      "guarda": "E900.1844 o texto é lido",
+      "arquivo": "hooks/conformidade.py",
+      "de": "    if not isinstance(texto, str):\n        return collections.Counter()\n    return collections.Counter(filter(",
+      "para": "    if True:\n        return collections.Counter()\n    return collections.Counter(filter(",
+      "testes": [
+        "tests.test_hook_conta_por_leitura.ContaPorLeitura.test_a_decisao_conta_em_cada_leitura"
+      ]
+    },
+    {
+      "id": "M1844C",
+      "guarda": "E900.1844 a frase só conta no início da linha",
+      "arquivo": "hooks/conformidade.py",
+      "de": "collections.Counter(filter(LINHA_DE_DECISAO.match, LINHA_COM_A_FRASE.findall(quebra_simples(texto))))",
+      "para": "collections.Counter(filter(None, LINHA_COM_A_FRASE.findall(quebra_simples(texto))))",
+      "testes": [
+        "tests.test_hook_conta_por_leitura.ContaPorLeitura.test_citacao_da_frase_e_texto_ilegivel_nao_contam"
+      ]
+    },
+    {
+      "id": "M1844D",
+      "guarda": "E900.1844 o CRLF vale LF",
+      "arquivo": "hooks/conformidade.py",
+      "de": "collections.Counter(filter(LINHA_DE_DECISAO.match, LINHA_COM_A_FRASE.findall(quebra_simples(texto))))",
+      "para": "collections.Counter(filter(LINHA_DE_DECISAO.match, LINHA_COM_A_FRASE.findall(texto)))",
+      "testes": [
+        "tests.test_hook_conta_por_leitura.ContaPorLeitura.test_edicao_que_nao_muda_a_decisao_segue_livre"
+      ]
+    },
+    {
+      "id": "M1844E",
+      "guarda": "E900.1844 multiconjunto, não conjunto",
+      "arquivo": "hooks/conformidade.py",
+      "de": "collections.Counter(filter(LINHA_DE_DECISAO.match, LINHA_COM_A_FRASE.findall(quebra_simples(texto))))",
+      "para": "collections.Counter({*filter(LINHA_DE_DECISAO.match, LINHA_COM_A_FRASE.findall(quebra_simples(texto)))})",
+      "testes": [
+        "tests.test_hook_conta_por_leitura.ContaPorLeitura.test_a_decisao_repetida_conta_cada_vez"
+      ]
+    },
+    {
+      "id": "M1844F",
+      "guarda": "E900.1844 a leitura do LF conta no Edit e no MultiEdit",
+      "arquivo": "hooks/conformidade.py",
+      "de": "any(decisoes_do_lf(texto) - decisoes_do_lf(depois) for texto, depois in pares)",
+      "para": "False",
+      "testes": [
+        "tests.test_hook_conta_por_leitura.ContaPorLeitura.test_a_decisao_conta_em_cada_leitura"
+      ]
+    },
+    {
+      "id": "M1844G",
+      "guarda": "E900.1844 a edição que não tira decisão segue livre no Edit",
+      "arquivo": "hooks/conformidade.py",
+      "de": "any(decisoes_do_lf(texto) - decisoes_do_lf(depois) for texto, depois in pares)",
+      "para": "True",
+      "testes": [
+        "tests.test_hook_conta_por_leitura.ContaPorLeitura.test_edicao_que_nao_muda_a_decisao_segue_livre"
+      ]
+    },
+    {
+      "id": "M1844H",
+      "guarda": "E900.1844 as outras linhas protegidas seguem contadas no Edit",
+      "arquivo": "hooks/conformidade.py",
+      "de": "or any(linhas_protegidas(texto) - linhas_protegidas(depois) for texto, depois in pares))",
+      "para": "or False)",
+      "testes": [
+        "tests.test_historico_sem_remover_selo.HistoricoSemRemoverSelo.test_cada_caminho_de_escrita_que_tira_a_linha_recusa"
+      ]
+    },
+    {
+      "id": "M1844I",
+      "guarda": "E900.1844 a leitura do LF conta no Write",
+      "arquivo": "hooks/conformidade.py",
+      "de": "    if decisoes_do_lf(antes) - decisoes_do_lf(depois):\n",
+      "para": "    if False:\n",
+      "testes": [
+        "tests.test_hook_conta_por_leitura.ContaPorLeitura.test_a_decisao_conta_em_cada_leitura"
+      ]
+    },
+    {
+      "id": "M1844J",
+      "guarda": "E900.1844 o Write que não tira decisão segue livre",
+      "arquivo": "hooks/conformidade.py",
+      "de": "    if decisoes_do_lf(antes) - decisoes_do_lf(depois):\n",
+      "para": "    if True:\n",
+      "testes": [
+        "tests.test_hook_conta_por_leitura.ContaPorLeitura.test_edicao_que_nao_muda_a_decisao_segue_livre"
+      ]
+    }
+  ]
+}
