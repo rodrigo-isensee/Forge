@@ -6,7 +6,7 @@
       "id": "M1884A",
       "guarda": "E900.1884 o modelo de parecer não é parecer",
       "arquivo": "hooks/conformidade.py",
-      "de": "                if not self.modelo_de_parecer(alvo):",
+      "de": "                if not self.modelo_de_parecer(alvo, caminho, pasta):",
       "para": "                if True:",
       "testes": [
         "tests.test_hook_modelo_de_parecer.ModeloDeParecer.test_modelo_das_quatro_pastas_passa"
@@ -16,8 +16,8 @@
       "id": "M1884B",
       "guarda": "E900.1884 só o `_modelo.md` é modelo",
       "arquivo": "hooks/conformidade.py",
-      "de": "caminho.name == \"_modelo.md\" and caminho.parts[-5:-2]",
-      "para": "caminho.parts[-5:-2]",
+      "de": "alvo.name == \"_modelo.md\" and alvo.parts[-5:-2]",
+      "para": "alvo.parts[-5:-2]",
       "testes": [
         "tests.test_hook_modelo_de_parecer.ModeloDeParecer.test_outro_arquivo_na_pasta_do_modelo_recusa"
       ]
@@ -26,8 +26,8 @@
       "id": "M1884C",
       "guarda": "E900.1884 o modelo fica em templates/projeto/docs",
       "arquivo": "hooks/conformidade.py",
-      "de": "caminho.parts[-5:-2] == (\"templates\", \"projeto\", \"docs\")",
-      "para": "len(caminho.parts) > 5",
+      "de": "alvo.name == \"_modelo.md\" and alvo.parts[-5:-2] == (\"templates\", \"projeto\", \"docs\")",
+      "para": "alvo.name == \"_modelo.md\" and len(alvo.parts) > 5",
       "testes": [
         "tests.test_hook_modelo_de_parecer.ModeloDeParecer.test_parecer_e_nome_igual_fora_do_modelo_recusam",
         "tests.test_hook_modelo_de_parecer.ModeloDeParecer.test_maiuscula_recusa"
@@ -37,7 +37,7 @@
       "id": "M1884D",
       "guarda": "E900.1884 só as pastas de parecer de item têm modelo",
       "arquivo": "hooks/conformidade.py",
-      "de": "                and caminho.parts[-2] in PASTAS_DE_ITEM and self.raiz_git",
+      "de": "                and alvo.parts[-2] in PASTAS_DE_ITEM and self.raiz_git",
       "para": "                and self.raiz_git",
       "testes": [
         "tests.test_hook_modelo_de_parecer.ModeloDeParecer.test_outro_arquivo_na_pasta_do_modelo_recusa"
@@ -47,7 +47,7 @@
       "id": "M1884E",
       "guarda": "E900.1884 templates/projeto só na raiz da cópia",
       "arquivo": "hooks/conformidade.py",
-      "de": " and self.raiz_git(caminho.parent) == caminho.parents[4]\n",
+      "de": " and self.raiz_git(alvo.parent) == alvo.parents[4]\n",
       "para": "\n",
       "testes": [
         "tests.test_hook_modelo_de_parecer.ModeloDeParecer.test_parecer_e_nome_igual_fora_do_modelo_recusam"
@@ -57,8 +57,8 @@
       "id": "M1920A",
       "guarda": "E900.1920 o modelo existe no disco e é arquivo comum",
       "arquivo": "hooks/conformidade.py",
-      "de": "                and caminho.is_file() and caminho.stat()",
-      "para": "                and caminho.stat()",
+      "de": "                and alvo.is_file() and alvo.stat()",
+      "para": "                and alvo.stat()",
       "testes": [
         "tests.test_hook_modelo_de_parecer.ModeloDeParecer.test_modelo_ausente_recusa",
         "tests.test_hook_modelo_de_parecer.ModeloDeParecer.test_modelo_que_nao_e_arquivo_comum_recusa"
@@ -68,7 +68,7 @@
       "id": "M1920B",
       "guarda": "E900.1920 o modelo não tem outro nome no disco",
       "arquivo": "hooks/conformidade.py",
-      "de": " and caminho.stat().st_nlink == 1\n",
+      "de": " and alvo.stat().st_nlink == 1\n",
       "para": "\n",
       "testes": [
         "tests.test_hook_modelo_de_parecer.ModeloDeParecer.test_modelo_com_outro_nome_no_disco_recusa"
@@ -78,33 +78,25 @@
       "id": "M1920C",
       "guarda": "E900.1920 a linha só grava o modelo",
       "arquivo": "hooks/conformidade.py",
-      "de": "                and so_grava_o_destino(self.linha))",
-      "para": "                )",
+      "de": "        return (so_grava_o_destino(self.linha)\n                and alvo.name",
+      "para": "        return (alvo.name",
       "testes": [
         "tests.test_hook_modelo_de_parecer.ModeloDeParecer.test_outro_comando_na_linha_recusa",
         "tests.test_hook_modelo_de_parecer.ModeloDeParecer.test_link_no_comando_recusa",
         "tests.test_hook_modelo_de_parecer.ModeloDeParecer.test_troca_de_pasta_que_nao_vale_recusa",
-        "tests.test_hook_modelo_de_parecer.ModeloDeParecer.test_roteiro_que_faz_mais_que_trocar_texto_recusa"
+        "tests.test_hook_modelo_de_parecer.ModeloDeParecer.test_roteiro_que_faz_mais_que_trocar_texto_recusa",
+        "tests.test_hook_modelo_de_parecer.ModeloDeParecer.test_formas_que_sairam_recusam",
+        "tests.test_hook_modelo_de_parecer.ModeloDeParecer.test_arquivo_a_mais_recusa"
       ]
     },
     {
       "id": "M1920D",
       "guarda": "E900.1920 a linha inteira conta, não só o começo",
       "arquivo": "hooks/conformidade.py",
-      "de": "return bool(re.fullmatch(rf\"\\s*(?:cd ",
-      "para": "return bool(re.match(rf\"\\s*(?:cd ",
+      "de": "return bool(re.fullmatch(rf\"[ \\t\\n]*(?:cd ",
+      "para": "return bool(re.match(rf\"[ \\t\\n]*(?:cd ",
       "testes": [
         "tests.test_hook_modelo_de_parecer.ModeloDeParecer.test_outro_comando_na_linha_recusa"
-      ]
-    },
-    {
-      "id": "M1920E",
-      "guarda": "E900.1920 o modelo não é a origem do mv",
-      "arquivo": "hooks/conformidade.py",
-      "de": "(?![\"']?[^\"'\\n]*_modelo\\.md[\"']? ){arq} {arq}",
-      "para": "{arq} {arq}",
-      "testes": [
-        "tests.test_hook_modelo_de_parecer.ModeloDeParecer.test_modelo_levado_ou_copiado_para_outra_pasta_recusa"
       ]
     },
     {
