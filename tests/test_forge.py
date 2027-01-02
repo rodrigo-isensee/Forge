@@ -755,6 +755,7 @@ def ambiente_limpo():
 
 
 _RUN = subprocess.run
+_ESTOURO = subprocess.TimeoutExpired  # a exceção, sem cara de chamada para a leitura por `ast` de `herdeiras`
 _PRAZO = [0]  # segundos do alarme do filho em curso; 0 = fora de uma chamada com prazo
 
 
@@ -779,8 +780,14 @@ def forge_check(args, env, cwd=None, prazo=0):
     finally:
         _PRAZO[0] = 0
     if prazo and r.returncode == -signal.SIGALRM:
-        raise subprocess.TimeoutExpired(r.args, prazo, r.stdout, r.stderr)
+        raise _ESTOURO(r.args, prazo, r.stdout, r.stderr)
     return r
+
+
+def rodar_na_raiz(self, *args, home=None):
+    """E900.1803: o `Raiz.rodar` das classes com `SCRIPT_DIRETO = False`, pelo `forge_check`."""
+    r = forge_check(["--raiz", str(self.tmp), *args], dict(ambiente_limpo(), HOME=str(home or self.tmp / "home")))
+    return r.returncode, r.stdout.splitlines(), r.stderr
 
 
 def git(*args, cwd):
@@ -4263,8 +4270,7 @@ class ForgeCheck(unittest.TestCase):
         self.escrever(".forge/versao", "0.4.0\n")
 
         def stderr():
-            r = subprocess.run([*comando_do_forge_check(), "--raiz", str(self.tmp), "docs"], env=ambiente_limpo(),
-                               capture_output=True, text=True, timeout=60)
+            r = forge_check(["--raiz", str(self.tmp), "docs"], ambiente_limpo(), prazo=60)
             self.assertNotIn("Traceback", r.stderr)
             return r.stderr
         saida = stderr()
@@ -4893,8 +4899,7 @@ class Transcricoes(unittest.TestCase):
     """ADR 0007: verificador offline de sessões gravadas, sem IA e sem rede."""
 
     def rodar(self, *args):
-        r = subprocess.run([*comando_do_forge_check(), "transcricao", *args],
-                           env=ambiente_limpo(), capture_output=True, text=True)
+        r = forge_check(["transcricao", *args], ambiente_limpo())
         return r.returncode, r.stdout
 
     def caso(self, nome, *args):
@@ -5162,8 +5167,7 @@ class CustoDeTokens(unittest.TestCase):
     USO = RAIZ / "tests/transcricoes/uso"
 
     def rodar(self, *args):
-        r = subprocess.run([*comando_do_forge_check(), "transcricao", "custo", *args],
-                           env=ambiente_limpo(), capture_output=True, text=True)
+        r = forge_check(["transcricao", "custo", *args], ambiente_limpo())
         return r.returncode, r.stdout, r.stderr
 
     def test_tokens_por_sessao_com_subagentes_e_duplicata_de_streaming(self):
@@ -5281,8 +5285,7 @@ class MedirAlucinacao(unittest.TestCase):
         tmp = Path(tempfile.mkdtemp(prefix="forge-medida-"))
         self.addCleanup(shutil.rmtree, tmp, ignore_errors=True)
         (tmp / "s.jsonl").write_text("".join(json.dumps(o) + "\n" for o in linhas), encoding="utf-8")
-        r = subprocess.run([*comando_do_forge_check(), "transcricao", acao, str(tmp)],
-                           env=ambiente_limpo(), capture_output=True, text=True)
+        r = forge_check(["transcricao", acao, str(tmp)], ambiente_limpo())
         self.assertEqual(r.returncode, 0, r.stdout + r.stderr)
         return r.stdout, r.stderr
 
@@ -5458,7 +5461,7 @@ class MedirAlucinacao(unittest.TestCase):
 
     def test_caminho_inexistente_sai_com_1_e_o_caminho(self):  # F6, E5.2
         nada = Path(tempfile.gettempdir()) / "forge-medida-nao-existe-e52"
-        r = subprocess.run([*comando_do_forge_check(), "transcricao", "lastro", str(nada)], env=ambiente_limpo(), capture_output=True, text=True)
+        r = forge_check(["transcricao", "lastro", str(nada)], ambiente_limpo())
         self.assertEqual((r.returncode, r.stdout), (1, f"lastro: caminho inexistente: {nada}\n"))
 
     def test_copia_avulsa_sem_o_modulo_sai_com_2_nos_quatro(self):  # F6, E5.2: a lógica mora em bin/forge_transcricao.py
@@ -5491,8 +5494,8 @@ class ConferirBrief(unittest.TestCase):
             guardado.parent.mkdir(parents=True, exist_ok=True)
             shutil.copyfile(args[args.index("--pedido") + 1], guardado)
             args[args.index("--pedido") + 1] = str(guardado)
-        r = subprocess.run([*comando_do_forge_check(), "brief", *args], capture_output=True, text=True, cwd=cwd or RAIZ,
-                           env=dict(com_gh_falso(ambiente_limpo()), HOME=str(casa)))  # o gerar --branch não vai à rede (P5)
+        r = forge_check(["brief", *args], dict(com_gh_falso(ambiente_limpo()), HOME=str(casa)),  # o gerar --branch não vai à rede (P5)
+                        cwd=cwd or RAIZ)
         return r.returncode, r.stdout
 
     def conferir(self, nome, *extra, pedido=None):
@@ -5828,6 +5831,7 @@ def com_decisoes(*linhas, brief=BRIEF):
 class Cenario(Raiz):
     """Raiz sintética: pedido que cita o registro `r`, o registro, o terceiro e o brief que cobre tudo."""
     SCRIPT_DIRETO = False  # S-SUITE-RAPIDA: o forge-check pelo bytecode em cache (apoio_forge_check_rapido)
+    rodar = rodar_na_raiz
 
     PEDIDO_CITANDO = PEDIDO + CITA_R + "\n"
 
@@ -6484,6 +6488,7 @@ def rodar_fc(*args, raiz, home, cwd=None, env_extra=None, conferir=True):
 class SaidaSanitizada(Raiz):
     """E7 (FC-SAIDA-SANITIZADA): todo caminho impresso passa por `sem_controle` ou `nome_seguro`; C1, Cf, Zl e Zp também."""
     SCRIPT_DIRETO = False  # S-SUITE-RAPIDA: o forge-check pelo bytecode em cache (apoio_forge_check_rapido)
+    rodar = rodar_na_raiz
     CONTROLES = ("\x00", "\n", "\r", "\x7f", "\x85", "\u2028", "\u2029", "\u202e", "\u200b", "\u2066")
     LISTA = {"caminho", "arquivo", "real", "raiz", "rel", "rel_volta", "alvo", "onde", "filename", "token", "pedido_id", "name", "quais"}
     # f-strings com um nome da lista que NÃO vão à saída (argumento do git, índice de evento); cada uma com o motivo
@@ -6649,6 +6654,7 @@ class SaidaSanitizadaNoGit(unittest.TestCase):
 class DecisaoAncora(Raiz):
     """E6 (DECISAO-ANCORA): a frase do dono só conta quando abre a linha, ou depois de um prefixo `AAAA-MM-DD[ HH:MM]:`; uma função só; nada some em silêncio."""
     SCRIPT_DIRETO = False  # S-SUITE-RAPIDA: o forge-check pelo bytecode em cache (apoio_forge_check_rapido)
+    rodar = rodar_na_raiz
     MENCAO = "- 2026-10-20: ajuste conforme DECISÃO DO DONO acima"
 
     def pedido_com(self, extra):
@@ -6936,8 +6942,8 @@ class MensagemRecusaPorCampo(Cenario):
         args = {"--arquivo": ARQ, "--pedido": ID, "--destino": "forge:dev-exemplo", "--etapa": "E1.1"}
         args.update(troca)
         linha = ["brief", "mensagem"] + [x for par in args.items() for x in par if x is not None and par != ()]
-        r = subprocess.run([*comando_do_forge_check(), "--raiz", str(self.tmp), *[a for a in linha if a is not None]],
-                           capture_output=True, text=True, env=dict(ambiente_limpo(), HOME=str(self.tmp / "home")))
+        r = forge_check(["--raiz", str(self.tmp), *[a for a in linha if a is not None]],
+                        dict(ambiente_limpo(), HOME=str(self.tmp / "home")))
         return r.returncode, r.stdout
 
     def test_cada_campo_e_nomeado_com_o_caractere_e_sem_o_valor(self):
@@ -7781,6 +7787,7 @@ class CaminhoDoPedido(unittest.TestCase):
 
 class CustoPorPedido(Raiz):
     SCRIPT_DIRETO = False  # S-SUITE-RAPIDA: o forge-check pelo bytecode em cache (apoio_forge_check_rapido)
+    rodar = rodar_na_raiz
     """E8 (CUSTO-POR-PEDIDO): `transcricao custo` lê as pastas da raiz e das worktrees (não a do cwd), separa por janela e por pedido
     existente, e nunca sai texto de prompt nem caminho (M8.1 a M8.3, abuso 19)."""
 
@@ -9213,9 +9220,15 @@ class BugDoQaSemConferida(tse.Conferencia):
     ancestral dele e fora da base. Caso real: PR 1566 (melhoria/v049-decisao-fala-com-caminho)."""
 
     selar_portao = tse.ParecerDoPortao.selar_portao
+
     REL = "docs/qa/bugs/x-01-defeito.md"
     OK = ('escopo: ok (anexo do portão: registro de bug de qa, cada commit com o parecer sobre um Revisar-sha selado de qa) '
           '"docs/qa/bugs/x-01-defeito.md"')
+
+    def rodar(self, *args):  # E900.1803: o auxiliar herdado, num fork; sem as PYTHON*, que o `-I` dele ignorava
+        env = {k: v for k, v in self.env.items() if not k.startswith("PYTHON")}
+        r = forge_check(["--raiz", str(self.proj), *map(str, args)], env, prazo=300)
+        return r.returncode, r.stdout + r.stderr
 
     def setUp(self):
         super().setUp()
