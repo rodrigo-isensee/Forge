@@ -85,6 +85,11 @@ registros que o Forge grava em `.forge/run/`: `testes.log`, `erros.log`, `pesado
 ignorados e com o caminho exato. Perda aceita pelo dono (2026-12-26 12:53): o conteúdo deles some com a cópia, sem conferência.
 Nem o parecer já enviado: `.forge/pareceres/<pedido>/<tipo>.md` (review, revisao-seguranca, revisao-devops ou qa), arquivo comum de até
 1 MiB, sem link em nenhum nível, com os mesmos bytes de um arquivo da árvore do HEAD, que tem de estar na origem; na dúvida, segura.
+COPIA-LIMPA-DEPS (limpar e varrer, v052 E900.2058, decisão D1 do dono): também não segura a pasta de dependências que o --instalar pôs do
+modelo, na raiz ou numa subpasta direta: a marca .forge-deps dela diz uma chave com âncora, e cada item bate com a âncora em caminho, tipo,
+modo, tamanho e mtime (ou alvo do link), sem ler o conteúdo. A mais, só arquivo comum dentro de uma subpasta dos caches `.vite` e `.cache`
+da raiz dela. Item a mais, a menos ou mudado, outra pasta dessas ou qualquer falha de leitura segura, e o motivo diz o arquivo. Perda
+aceita: o que estiver na subpasta de um cache, e a edição que manteve o tamanho e teve o mtime reposto.
 A conferência lê o histórico real, sem o `git replace`, e a cópia com qualquer entrada em refs/replace, com enxerto (info/grafts ou o
 arquivo do GIT_GRAFT_FILE) ou com GIT_REPLACE_REF_BASE no ambiente, mesmo vazio, fica.
 O `git status` que escreve qualquer coisa na saída de erro segura a cópia, mesmo com rc 0: a pasta que ele não abre só aparece ali.
@@ -764,11 +769,11 @@ def chave_de(dados):
     return hashlib.sha256(json.dumps([dados[k] for k in ordem]).encode()).hexdigest()
 
 
-def manifesto(pasta, dir_fd=None, sobe=False):
+def manifesto(pasta, dir_fd=None, sobe=False, conteudos=True):
     """C6a: a lista ordenada [caminho, tipo, modo, tamanho, mtime_ns, sha256 ou alvo do link] da árvore, sem seguir link; a âncora
     guarda a mesma lista (o C7 a grava). P2.5: lida por fd, cada pasta aberta pelo fd da de cima sem seguir link e cada arquivo sem
     pendurar em FIFO; a raiz que é link ou não abre sobe OSError; a subpasta que não abre fica de fora, e a lista não bate;
-    com `sobe`, ela também sobe OSError (P4.1: o erro de sistema não é conteúdo que difere)."""
+    com `sobe`, ela também sobe OSError (P4.1: o erro de sistema não é conteúdo que difere). Sem `conteudos`, só o stat, com "" no sha256."""
     itens, pilha = [], []  # pilha de [fd, caminho relativo, nomes que faltam]: um fd por nível, sem recursão
 
     def abrir_pasta(nome, rel, dir_fd=None):
@@ -791,7 +796,7 @@ def manifesto(pasta, dir_fd=None, sobe=False):
                 with contextlib.suppress(*(() if sobe else (OSError,))):
                     abrir_pasta(nome, rel, fd)
             elif stat.S_ISREG(s.st_mode):
-                itens.append([rel, "f", stat.S_IMODE(s.st_mode), s.st_size, s.st_mtime_ns, resumo(nome, fd)])
+                itens.append([rel, "f", stat.S_IMODE(s.st_mode), s.st_size, s.st_mtime_ns, resumo(nome, fd) if conteudos else ""])
             else:
                 raise OSError(f"tipo de arquivo inesperado: {rel}")
     finally:
@@ -1852,6 +1857,62 @@ def publicado(g, real, entrada):
     return rc == 0 and any(e.startswith((f"100644 blob {sha}\t", f"100755 blob {sha}\t")) for e in arvore.split("\0"))
 
 
+MARCA_DAS_DEPS = ".forge-deps"
+CACHES_DAS_DEPS = (".vite", ".cache")  # D1: os dois que a decisão do dono nomeia, e só eles
+
+
+def sem_as_do_modelo(real, entradas):
+    """COPIA-LIMPA-DEPS: (as entradas do status que seguem segurando a cópia, o que dizer no motivo). A pasta do modelo só é conferida se
+    nada mais segura; uma só vale: a segunda, mesmo com marca, fica na sobra. O nome da pasta vem do instalar.json da stack."""
+    marcas = [e for e in entradas if e.endswith(f"/{MARCA_DAS_DEPS}")]
+    nomes = {spec["modelo"]["pasta"] for _, spec in stacks() if spec and "modelo" in spec} if marcas else ()
+    pastas = [os.path.dirname(e[3:]) for e in marcas]
+    pasta = next((p for p in pastas if os.path.basename(p) in nomes and p.count("/") < 2), None)
+    if pasta is None:
+        return entradas, ""
+    sobra = [e for e in entradas if not e.startswith(f"!! {pasta}/")]
+    if sobra:
+        return sobra, f": {sobra[0][3:]!r}"
+    motivo = fora_da_ancora(real, pasta)
+    return (entradas, f": {motivo}") if motivo else ([], "")
+
+
+def fora_da_ancora(real, pasta):
+    """COPIA-LIMPA-DEPS (D1): None se a `pasta` da cópia é a da âncora da chave da marca dela, pelo stat, mais os caches; senão o motivo,
+    com o arquivo. Tudo pelo fd, sem seguir link; o que não se lê ou vem fora da forma é motivo."""
+    try:
+        fd = abrir_sem_link([real, *pasta.split("/")])
+        try:
+            chave = ler_teto(MARCA_DAS_DEPS, fd, 64).decode()
+            if not re.fullmatch(r"[0-9a-f]{64}", chave):  # o nome da âncora sai dela: nunca um caminho
+                return f"a marca {MARCA_DAS_DEPS} não é uma chave em {pasta!r}"
+            tem = {i[0]: i[1:] for i in manifesto(".", fd, sobe=True, conteudos=False)}
+        finally:
+            os.close(fd)
+        del tem[MARCA_DAS_DEPS]
+        ancoras = abrir_sem_link(pasta_das_ancoras(os.path.join(*casa_das_deps())))
+        try:
+            lida = json.loads(ler_teto(f"{chave}.manifesto", ancoras, TETO_ARQUIVO))
+        finally:
+            os.close(ancoras)
+        era = {i[0]: [*i[1:5], "" if i[1] == "f" else i[5]] for i in lida}
+        for rel in sorted({*era, *tem}):
+            if rel not in era and not de_cache(rel, tem[rel][0]):
+                return f"{os.path.join(pasta, rel)!r} a mais"
+            if rel in era and tem.get(rel) != era[rel]:
+                return f"{os.path.join(pasta, rel)!r} {'mudou' if rel in tem else 'falta'}"
+    except (OSError, ValueError, TypeError, LookupError, RecursionError) as e:
+        return f"não conferi {pasta!r} com a âncora ({type(e).__name__}: {e})"
+    return None
+
+
+def de_cache(rel, tipo):
+    """COPIA-LIMPA-DEPS: o item a mais é de um dos caches: pasta, ou arquivo comum dentro de uma subpasta (a da ferramenta). O arquivo solto
+    na raiz do cache e o link não são."""
+    partes = rel.split("/")
+    return partes[0] in CACHES_DAS_DEPS and (tipo == "d" or tipo == "f" and len(partes) > 2)
+
+
 def historico_trocado(g, real):
     """COPIA-LIMPAR-PYCACHE: há entrada em refs/replace, solta ou empacotada (na worktree, as do principal), ou não deu para ler. A
     conferência lê o histórico real, e o objeto da troca pode só existir ali. A pasta é lida à parte: a ref quebrada e a pasta sem
@@ -1931,7 +1992,8 @@ def sujeira(g, real, worktree, branch, rede=None, pr_mesclado=True, sombra=False
                 return (f"a cópia {real} tem aviso do `git status`, que pode não ter lido tudo: {aviso.splitlines()[0]!r}; ela fica (corrija o "
                         "que o aviso aponta, como a permissão da pasta ou o padrão no .gitattributes, e repita a limpeza)")
             saida = "\0".join(e for e in saida.split("\0") if e and not gerado(e))
-            saida = "\0".join(e for e in saida.split("\0") if not publicado(g, real, e))
+            entradas, dito = sem_as_do_modelo(real, [e for e in saida.split("\0") if e and not publicado(g, real, e)])
+            saida, motivo = "\0".join(entradas), motivo + dito
         if not rc and saida.strip() and cmd[0] == "rev-list":
             pr = head_do_pr_mesclado(lido, real, branch, rede or lido) if branch and pr_mesclado else None  # o --detach não tem PR: vale a origem
             na_origem = [pr] if pr else no_servidor(lido, real, rede or lido, saida.split(), cmd[cmd.index("--remotes") + 1:]) if com_rede else []

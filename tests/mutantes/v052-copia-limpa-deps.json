@@ -1,0 +1,166 @@
+{
+  "pedido": "v052-copia-limpa-deps",
+  "executor": "unittest",
+  "mutantes": [
+    {
+      "id": "LD1",
+      "guarda": "a pasta do modelo mais fundo que a raiz ou a subpasta direta não vale",
+      "arquivo": "bin/forge-copia",
+      "de": " and p.count(\"/\") < 2)",
+      "para": ")",
+      "testes": [
+        "tests.test_copia_limpa_deps.Segura.test_pasta_do_modelo_mais_fundo_que_o_instalar_poe_segura"
+      ]
+    },
+    {
+      "id": "LD2",
+      "guarda": "só a pasta com o nome do modelo da stack vale",
+      "arquivo": "bin/forge-copia",
+      "de": "if os.path.basename(p) in nomes and ",
+      "para": "if ",
+      "testes": [
+        "tests.test_copia_limpa_deps.Segura.test_pasta_com_outro_nome_segura"
+      ]
+    },
+    {
+      "id": "LD3",
+      "guarda": "a entrada fora da pasta conferida segue segurando",
+      "arquivo": "bin/forge-copia",
+      "de": "    if sobra:\n        return sobra, f",
+      "para": "    if False:\n        return sobra, f",
+      "testes": [
+        "tests.test_copia_limpa_deps.Segura.test_outro_trabalho_ao_lado_segura_e_e_dito"
+      ]
+    },
+    {
+      "id": "LD4",
+      "guarda": "o prefixo é a pasta inteira, não o começo do nome",
+      "arquivo": "bin/forge-copia",
+      "de": "e.startswith(f\"!! {pasta}/\")",
+      "para": "e.startswith(f\"!! {pasta}\")",
+      "testes": [
+        "tests.test_copia_limpa_deps.Segura.test_outro_trabalho_ao_lado_segura_e_e_dito"
+      ]
+    },
+    {
+      "id": "LD5",
+      "guarda": "só a entrada ignorada sai da conta",
+      "arquivo": "bin/forge-copia",
+      "de": "if not e.startswith(f\"!! {pasta}/\")",
+      "para": "if not e[3:].startswith(f\"{pasta}/\")",
+      "testes": [
+        "tests.test_copia_limpa_deps.Segura.test_a_pasta_que_o_git_nao_ignora_segura"
+      ]
+    },
+    {
+      "id": "LD6",
+      "guarda": "o motivo da âncora segura a cópia",
+      "arquivo": "bin/forge-copia",
+      "de": "if motivo else ([], \"\")",
+      "para": "if False else ([], \"\")",
+      "testes": [
+        "tests.test_copia_limpa_deps.Segura.test_arquivo_a_mais_mudado_ou_a_menos"
+      ]
+    },
+    {
+      "id": "LD7",
+      "guarda": "a marca que não é chave não vira caminho",
+      "arquivo": "bin/forge-copia",
+      "de": "if not re.fullmatch(r\"[0-9a-f]{64}\", chave):",
+      "para": "if False:",
+      "testes": [
+        "tests.test_copia_limpa_deps.Segura.test_marca_forjada"
+      ]
+    },
+    {
+      "id": "LD8",
+      "guarda": "a subpasta que não abre é erro, nunca vazia",
+      "arquivo": "bin/forge-copia",
+      "de": "manifesto(\".\", fd, sobe=True, ",
+      "para": "manifesto(\".\", fd, sobe=False, ",
+      "testes": [
+        "tests.test_copia_limpa_deps.Segura.test_falha_de_leitura_segura"
+      ]
+    },
+    {
+      "id": "LD9",
+      "guarda": "a conferência não lê o conteúdo",
+      "arquivo": "bin/forge-copia",
+      "de": "resumo(nome, fd) if conteudos else",
+      "para": "resumo(nome, fd) if True else",
+      "testes": [
+        "tests.test_copia_limpa_deps.Segura.test_falha_de_leitura_segura"
+      ]
+    },
+    {
+      "id": "LD10",
+      "guarda": "o item a mais segura",
+      "arquivo": "bin/forge-copia",
+      "de": "if rel not in era and not de_cache(rel, tem[rel][0]):",
+      "para": "if False:",
+      "testes": [
+        "tests.test_copia_limpa_deps.Segura.test_arquivo_a_mais_mudado_ou_a_menos"
+      ]
+    },
+    {
+      "id": "LD11",
+      "guarda": "o cache não segura",
+      "arquivo": "bin/forge-copia",
+      "de": "if rel not in era and not de_cache(rel, tem[rel][0]):",
+      "para": "if rel not in era:",
+      "testes": [
+        "tests.test_copia_limpa_deps.Solta.test_os_dois_caches_de_ferramenta_nao_seguram"
+      ]
+    },
+    {
+      "id": "LD12",
+      "guarda": "o item da âncora não é item a mais",
+      "arquivo": "bin/forge-copia",
+      "de": "if rel not in era and not de_cache(rel, tem[rel][0]):",
+      "para": "if not de_cache(rel, tem[rel][0]):",
+      "testes": [
+        "tests.test_copia_limpa_deps.Solta.test_limpar_solta_a_copia_com_as_dependencias_do_modelo"
+      ]
+    },
+    {
+      "id": "LD13",
+      "guarda": "o item mudado segura",
+      "arquivo": "bin/forge-copia",
+      "de": "if rel in era and tem.get(rel) != era[rel]:",
+      "para": "if rel in era and rel not in tem:",
+      "testes": [
+        "tests.test_copia_limpa_deps.Segura.test_arquivo_a_mais_mudado_ou_a_menos"
+      ]
+    },
+    {
+      "id": "LD14",
+      "guarda": "o item que falta segura",
+      "arquivo": "bin/forge-copia",
+      "de": "if rel in era and tem.get(rel) != era[rel]:",
+      "para": "if rel in era and tem.get(rel, era[rel]) != era[rel]:",
+      "testes": [
+        "tests.test_copia_limpa_deps.Segura.test_arquivo_a_mais_mudado_ou_a_menos"
+      ]
+    },
+    {
+      "id": "LD15",
+      "guarda": "o item só da cópia não é comparado com a âncora",
+      "arquivo": "bin/forge-copia",
+      "de": "if rel in era and tem.get(rel) != era[rel]:",
+      "para": "if tem.get(rel) != era[rel]:",
+      "testes": [
+        "tests.test_copia_limpa_deps.Solta.test_os_dois_caches_de_ferramenta_nao_seguram"
+      ]
+    },
+    {
+      "id": "LD16",
+      "guarda": "a falha de leitura segura, com o motivo",
+      "arquivo": "bin/forge-copia",
+      "de": "except (OSError, ValueError, TypeError, LookupError, RecursionError) as e:\n        return f\"não conferi",
+      "para": "except (ValueError, TypeError, LookupError, RecursionError) as e:\n        return f\"não conferi",
+      "testes": [
+        "tests.test_copia_limpa_deps.Segura.test_ancora_ausente_ou_ilegivel"
+      ]
+    }
+  ]
+}

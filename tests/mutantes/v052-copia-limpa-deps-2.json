@@ -1,0 +1,86 @@
+{
+  "pedido": "v052-copia-limpa-deps-2",
+  "executor": "unittest",
+  "mutantes": [
+    {
+      "id": "LD17",
+      "guarda": "a âncora que não é JSON segura",
+      "arquivo": "bin/forge-copia",
+      "de": "except (OSError, ValueError, TypeError, LookupError, RecursionError) as e:\n        return f\"não conferi",
+      "para": "except (OSError, TypeError, LookupError, RecursionError) as e:\n        return f\"não conferi",
+      "testes": [
+        "tests.test_copia_limpa_deps.Segura.test_ancora_ausente_ou_ilegivel"
+      ]
+    },
+    {
+      "id": "LD18",
+      "guarda": "a âncora que não é lista segura",
+      "arquivo": "bin/forge-copia",
+      "de": "except (OSError, ValueError, TypeError, LookupError, RecursionError) as e:\n        return f\"não conferi",
+      "para": "except (OSError, ValueError, LookupError, RecursionError) as e:\n        return f\"não conferi",
+      "testes": [
+        "tests.test_copia_limpa_deps.Segura.test_ancora_ausente_ou_ilegivel"
+      ]
+    },
+    {
+      "id": "LD19",
+      "guarda": "a âncora de item curto segura",
+      "arquivo": "bin/forge-copia",
+      "de": "except (OSError, ValueError, TypeError, LookupError, RecursionError) as e:\n        return f\"não conferi",
+      "para": "except (OSError, ValueError, TypeError, RecursionError) as e:\n        return f\"não conferi",
+      "testes": [
+        "tests.test_copia_limpa_deps.Segura.test_ancora_ausente_ou_ilegivel"
+      ]
+    },
+    {
+      "id": "LD20",
+      "guarda": "a âncora funda demais segura",
+      "arquivo": "bin/forge-copia",
+      "de": "except (OSError, ValueError, TypeError, LookupError, RecursionError) as e:\n        return f\"não conferi",
+      "para": "except (OSError, ValueError, TypeError, LookupError) as e:\n        return f\"não conferi",
+      "testes": [
+        "tests.test_copia_limpa_deps.Segura.test_ancora_ausente_ou_ilegivel"
+      ]
+    },
+    {
+      "id": "LD21",
+      "guarda": "só os dois caches, na raiz da pasta",
+      "arquivo": "bin/forge-copia",
+      "de": "partes[0] in CACHES_DAS_DEPS and (",
+      "para": "set(partes) & set(CACHES_DAS_DEPS) and (",
+      "testes": [
+        "tests.test_copia_limpa_deps.Segura.test_trabalho_escondido_nos_caches"
+      ]
+    },
+    {
+      "id": "LD22",
+      "guarda": "só a pasta e o arquivo comum entram no cache, nunca o link",
+      "arquivo": "bin/forge-copia",
+      "de": "tipo == \"f\" and len(partes) > 2)",
+      "para": "len(partes) > 2)",
+      "testes": [
+        "tests.test_copia_limpa_deps.Segura.test_trabalho_escondido_nos_caches"
+      ]
+    },
+    {
+      "id": "LD23",
+      "guarda": "o arquivo solto na raiz do cache segura",
+      "arquivo": "bin/forge-copia",
+      "de": "tipo == \"f\" and len(partes) > 2)",
+      "para": "tipo == \"f\")",
+      "testes": [
+        "tests.test_copia_limpa_deps.Segura.test_trabalho_escondido_nos_caches"
+      ]
+    },
+    {
+      "id": "LD24",
+      "guarda": "a pasta dentro do cache não segura",
+      "arquivo": "bin/forge-copia",
+      "de": "(tipo == \"d\" or tipo == \"f\" and",
+      "para": "(tipo == \"f\" and",
+      "testes": [
+        "tests.test_copia_limpa_deps.Solta.test_os_dois_caches_de_ferramenta_nao_seguram"
+      ]
+    }
+  ]
+}
