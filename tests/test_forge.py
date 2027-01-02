@@ -14,6 +14,7 @@ import json
 import os
 import re
 import shutil
+import signal
 import subprocess
 import sys
 import tempfile
@@ -36,6 +37,7 @@ from apoio_copia_forge_check import copiar_forge_check  # noqa: E402
 from apoio_conferida import gravar_conferida  # noqa: E402  (E7: a conferida do head nos testes que não tratam dela)
 from modelo_git import copiar_modelo, pasta_temporaria  # noqa: E402  (S-SUITE-RAPIDA: repositório de partida montado uma vez)
 from apoio_forge_check_rapido import comando_do_forge_check  # noqa: E402  (S-SUITE-RAPIDA: o forge-check sem recompilar)
+from apoio_forge_check_fork import rodar_forge_check  # noqa: E402  (E900.1803: o forge-check sem partir um interpretador)
 from catraca import FORMA_COMPILADA  # noqa: E402  (NEUTRO-PYCACHE: a lista única do K10-CAT, sem cópia no teste)
 from trocar_texto import trocar  # noqa: E402  (TROCAR-QUE-FALHA: a variante cujo trecho não existe derruba o teste)
 
@@ -752,6 +754,42 @@ def ambiente_limpo():
     return sem_manutencao(env)  # sem manutenção automática do git (ver ambiente_git.py)
 
 
+_RUN = subprocess.run
+_ESTOURO = subprocess.TimeoutExpired  # a exceção, sem cara de chamada para a leitura por `ast` de `herdeiras`
+_PRAZO = [0]  # segundos do alarme do filho em curso; 0 = fora de uma chamada com prazo
+
+
+def _armar_o_prazo():
+    if _PRAZO[0]:  # no filho do fork: passado o prazo, o SIGALRM o mata, como o `timeout` do `subprocess.run`
+        signal.signal(signal.SIGALRM, signal.SIG_DFL)
+        signal.alarm(_PRAZO[0])
+
+
+os.register_at_fork(after_in_child=_armar_o_prazo)
+
+
+def forge_check(args, env, cwd=None, prazo=0):
+    """E900.1803: o `bin/forge-check args` com o ambiente `env`, num fork do teste. Com o `subprocess.run` trocado por quem espia
+    as chamadas, vai por subprocesso, para a espia continuar a vê-las."""
+    if subprocess.run is not _RUN:
+        return subprocess.run([*comando_do_forge_check(), *args], capture_output=True, text=True, env=env, cwd=cwd,
+                              timeout=prazo or None)
+    _PRAZO[0] = prazo
+    try:
+        r = rodar_forge_check(args, env, cwd)
+    finally:
+        _PRAZO[0] = 0
+    if prazo and r.returncode == -signal.SIGALRM:
+        raise _ESTOURO(r.args, prazo, r.stdout, r.stderr)
+    return r
+
+
+def rodar_na_raiz(self, *args, home=None):
+    """E900.1803: o `Raiz.rodar` das classes com `SCRIPT_DIRETO = False`, pelo `forge_check`."""
+    r = forge_check(["--raiz", str(self.tmp), *args], dict(ambiente_limpo(), HOME=str(home or self.tmp / "home")))
+    return r.returncode, r.stdout.splitlines(), r.stderr
+
+
 def git(*args, cwd):
     return subprocess.run(["git", "-C", str(cwd), *args], cwd=cwd, env=ambiente_limpo(),
                           check=True, capture_output=True, text=True)
@@ -760,6 +798,18 @@ def git(*args, cwd):
 def forge_init(*args, cwd, env=None):
     return subprocess.run(["bash", str(RAIZ / "bin/forge-init"), *args], cwd=cwd, env={**ambiente_limpo(), **(env or {})},
                           check=True, capture_output=True, text=True)
+
+
+def projeto_iniciado(destino, ramo, *args):
+    """E900.1803: o projeto de partida (`git init` no `ramo` e o `forge-init *args`) para os testes que não conferem o forge-init,
+    montado uma vez por processo e copiado para `destino`."""
+    def montar(pasta):
+        git("init", "-q", "-b", ramo, str(pasta), cwd=pasta)
+        for k, v in (("user.email", "t@t"), ("user.name", "t"), ("commit.gpgsign", "false")):
+            git("config", k, v, cwd=pasta)
+        forge_init(*args, str(pasta), cwd=pasta)
+
+    copiar_modelo(("forge-init", ramo, *args), destino, montar)
 
 
 class ForgeInit(unittest.TestCase):
@@ -1461,10 +1511,7 @@ class HookPrePush(unittest.TestCase):
         self.repo = self.tmp / "repo"
         git("init", "-q", "--bare", str(self.remoto), cwd=self.tmp)
         remoto_sem_manutencao(self.remoto)  # o receive-pack local não herda GIT_CONFIG_* (ver ambiente_git.py)
-        git("init", "-q", "-b", "main", str(self.repo), cwd=self.tmp)
-        for k, v in (("user.email", "t@t"), ("user.name", "t"), ("commit.gpgsign", "false")):
-            git("config", k, v, cwd=self.repo)
-        forge_init("--nome", "H", str(self.repo), cwd=self.repo)
+        projeto_iniciado(self.repo, "main", "--nome", "H")
         git("add", "-A", cwd=self.repo)
         git("commit", "-q", "-m", "inicio", cwd=self.repo)
         git("remote", "add", "origin", str(self.remoto), cwd=self.repo)
@@ -1596,7 +1643,8 @@ class PreEnvioDoModelo(unittest.TestCase):
 
     def projeto_existente(self, stack="python"):
         """Projeto criado antes da 0.47.1: sem o modelo de PR nem o pre-push.local."""
-        forge_init("--nome", "P", "--stack", stack, str(self.repo), cwd=self.repo)
+        self.repo = self.tmp / "iniciado"
+        projeto_iniciado(self.repo, "develop", "--nome", "P", "--stack", stack)
         for rel in (self.PR, self.LOCAL):
             (self.repo / rel).unlink(missing_ok=True)
         (self.repo / ".forge/versao").write_text("0.46.0\n", encoding="utf-8")
@@ -3831,8 +3879,7 @@ class ForgeCheck(unittest.TestCase):
             self.addCleanup(shutil.rmtree, casa, ignore_errors=True)
             gravar_conferida(casa, self.tmp, args[1], args[args.index("--ref") + 1] if "--ref" in args else "HEAD")
             env["HOME"] = str(casa)
-        r = subprocess.run([*comando_do_forge_check(), "--raiz", str(self.tmp), *args],
-                           env=env, capture_output=True, text=True)
+        r = forge_check(["--raiz", str(self.tmp), *args], env)
         return r.returncode, r.stdout
 
     def test_pastas_do_teste_fora_do_clone_e_apagadas_no_fim(self):
@@ -4233,8 +4280,7 @@ class ForgeCheck(unittest.TestCase):
         self.escrever(".forge/versao", "0.4.0\n")
 
         def stderr():
-            r = subprocess.run([*comando_do_forge_check(), "--raiz", str(self.tmp), "docs"], env=ambiente_limpo(),
-                               capture_output=True, text=True, timeout=60)
+            r = forge_check(["--raiz", str(self.tmp), "docs"], ambiente_limpo(), prazo=60)
             self.assertNotIn("Traceback", r.stderr)
             return r.stderr
         saida = stderr()
@@ -4863,8 +4909,7 @@ class Transcricoes(unittest.TestCase):
     """ADR 0007: verificador offline de sessões gravadas, sem IA e sem rede."""
 
     def rodar(self, *args):
-        r = subprocess.run([*comando_do_forge_check(), "transcricao", *args],
-                           env=ambiente_limpo(), capture_output=True, text=True)
+        r = forge_check(["transcricao", *args], ambiente_limpo())
         return r.returncode, r.stdout
 
     def caso(self, nome, *args):
@@ -5132,8 +5177,7 @@ class CustoDeTokens(unittest.TestCase):
     USO = RAIZ / "tests/transcricoes/uso"
 
     def rodar(self, *args):
-        r = subprocess.run([*comando_do_forge_check(), "transcricao", "custo", *args],
-                           env=ambiente_limpo(), capture_output=True, text=True)
+        r = forge_check(["transcricao", "custo", *args], ambiente_limpo())
         return r.returncode, r.stdout, r.stderr
 
     def test_tokens_por_sessao_com_subagentes_e_duplicata_de_streaming(self):
@@ -5251,8 +5295,7 @@ class MedirAlucinacao(unittest.TestCase):
         tmp = Path(tempfile.mkdtemp(prefix="forge-medida-"))
         self.addCleanup(shutil.rmtree, tmp, ignore_errors=True)
         (tmp / "s.jsonl").write_text("".join(json.dumps(o) + "\n" for o in linhas), encoding="utf-8")
-        r = subprocess.run([*comando_do_forge_check(), "transcricao", acao, str(tmp)],
-                           env=ambiente_limpo(), capture_output=True, text=True)
+        r = forge_check(["transcricao", acao, str(tmp)], ambiente_limpo())
         self.assertEqual(r.returncode, 0, r.stdout + r.stderr)
         return r.stdout, r.stderr
 
@@ -5428,7 +5471,7 @@ class MedirAlucinacao(unittest.TestCase):
 
     def test_caminho_inexistente_sai_com_1_e_o_caminho(self):  # F6, E5.2
         nada = Path(tempfile.gettempdir()) / "forge-medida-nao-existe-e52"
-        r = subprocess.run([*comando_do_forge_check(), "transcricao", "lastro", str(nada)], env=ambiente_limpo(), capture_output=True, text=True)
+        r = forge_check(["transcricao", "lastro", str(nada)], ambiente_limpo())
         self.assertEqual((r.returncode, r.stdout), (1, f"lastro: caminho inexistente: {nada}\n"))
 
     def test_copia_avulsa_sem_o_modulo_sai_com_2_nos_quatro(self):  # F6, E5.2: a lógica mora em bin/forge_transcricao.py
@@ -5461,8 +5504,8 @@ class ConferirBrief(unittest.TestCase):
             guardado.parent.mkdir(parents=True, exist_ok=True)
             shutil.copyfile(args[args.index("--pedido") + 1], guardado)
             args[args.index("--pedido") + 1] = str(guardado)
-        r = subprocess.run([*comando_do_forge_check(), "brief", *args], capture_output=True, text=True, cwd=cwd or RAIZ,
-                           env=dict(com_gh_falso(ambiente_limpo()), HOME=str(casa)))  # o gerar --branch não vai à rede (P5)
+        r = forge_check(["brief", *args], dict(com_gh_falso(ambiente_limpo()), HOME=str(casa)),  # o gerar --branch não vai à rede (P5)
+                        cwd=cwd or RAIZ)
         return r.returncode, r.stdout
 
     def conferir(self, nome, *extra, pedido=None):
@@ -5798,6 +5841,7 @@ def com_decisoes(*linhas, brief=BRIEF):
 class Cenario(Raiz):
     """Raiz sintética: pedido que cita o registro `r`, o registro, o terceiro e o brief que cobre tudo."""
     SCRIPT_DIRETO = False  # S-SUITE-RAPIDA: o forge-check pelo bytecode em cache (apoio_forge_check_rapido)
+    rodar = rodar_na_raiz
 
     PEDIDO_CITANDO = PEDIDO + CITA_R + "\n"
 
@@ -6448,13 +6492,13 @@ def rodar_fc(*args, raiz, home, cwd=None, env_extra=None, conferir=True):
     if conferir and args[:1] == ("pr",) and "--pr" not in args and len(args) > 1:
         gravar_conferida(home, raiz, args[1], args[args.index("--ref") + 1] if "--ref" in args else "HEAD")
     env = dict(ambiente_limpo(), HOME=str(home), **(env_extra or {}))
-    return subprocess.run([*comando_do_forge_check(), "--raiz", str(raiz), *args], capture_output=True, text=True, env=env,
-                          cwd=cwd, timeout=60)
+    return forge_check(["--raiz", str(raiz), *args], env, cwd, prazo=60)
 
 
 class SaidaSanitizada(Raiz):
     """E7 (FC-SAIDA-SANITIZADA): todo caminho impresso passa por `sem_controle` ou `nome_seguro`; C1, Cf, Zl e Zp também."""
     SCRIPT_DIRETO = False  # S-SUITE-RAPIDA: o forge-check pelo bytecode em cache (apoio_forge_check_rapido)
+    rodar = rodar_na_raiz
     CONTROLES = ("\x00", "\n", "\r", "\x7f", "\x85", "\u2028", "\u2029", "\u202e", "\u200b", "\u2066")
     LISTA = {"caminho", "arquivo", "real", "raiz", "rel", "rel_volta", "alvo", "onde", "filename", "token", "pedido_id", "name", "quais"}
     # f-strings com um nome da lista que NÃO vão à saída (argumento do git, índice de evento); cada uma com o motivo
@@ -6620,6 +6664,7 @@ class SaidaSanitizadaNoGit(unittest.TestCase):
 class DecisaoAncora(Raiz):
     """E6 (DECISAO-ANCORA): a frase do dono só conta quando abre a linha, ou depois de um prefixo `AAAA-MM-DD[ HH:MM]:`; uma função só; nada some em silêncio."""
     SCRIPT_DIRETO = False  # S-SUITE-RAPIDA: o forge-check pelo bytecode em cache (apoio_forge_check_rapido)
+    rodar = rodar_na_raiz
     MENCAO = "- 2026-10-20: ajuste conforme DECISÃO DO DONO acima"
 
     def pedido_com(self, extra):
@@ -6907,8 +6952,8 @@ class MensagemRecusaPorCampo(Cenario):
         args = {"--arquivo": ARQ, "--pedido": ID, "--destino": "forge:dev-exemplo", "--etapa": "E1.1"}
         args.update(troca)
         linha = ["brief", "mensagem"] + [x for par in args.items() for x in par if x is not None and par != ()]
-        r = subprocess.run([*comando_do_forge_check(), "--raiz", str(self.tmp), *[a for a in linha if a is not None]],
-                           capture_output=True, text=True, env=dict(ambiente_limpo(), HOME=str(self.tmp / "home")))
+        r = forge_check(["--raiz", str(self.tmp), *[a for a in linha if a is not None]],
+                        dict(ambiente_limpo(), HOME=str(self.tmp / "home")))
         return r.returncode, r.stdout
 
     def test_cada_campo_e_nomeado_com_o_caractere_e_sem_o_valor(self):
@@ -7752,6 +7797,7 @@ class CaminhoDoPedido(unittest.TestCase):
 
 class CustoPorPedido(Raiz):
     SCRIPT_DIRETO = False  # S-SUITE-RAPIDA: o forge-check pelo bytecode em cache (apoio_forge_check_rapido)
+    rodar = rodar_na_raiz
     """E8 (CUSTO-POR-PEDIDO): `transcricao custo` lê as pastas da raiz e das worktrees (não a do cwd), separa por janela e por pedido
     existente, e nunca sai texto de prompt nem caminho (M8.1 a M8.3, abuso 19)."""
 
@@ -9184,9 +9230,15 @@ class BugDoQaSemConferida(tse.Conferencia):
     ancestral dele e fora da base. Caso real: PR 1566 (melhoria/v049-decisao-fala-com-caminho)."""
 
     selar_portao = tse.ParecerDoPortao.selar_portao
+
     REL = "docs/qa/bugs/x-01-defeito.md"
     OK = ('escopo: ok (anexo do portão: registro de bug de qa, cada commit com o parecer sobre um Revisar-sha selado de qa) '
           '"docs/qa/bugs/x-01-defeito.md"')
+
+    def rodar(self, *args):  # E900.1803: o auxiliar herdado, num fork; sem as PYTHON*, que o `-I` dele ignorava
+        env = {k: v for k, v in self.env.items() if not k.startswith("PYTHON")}
+        r = forge_check(["--raiz", str(self.proj), *map(str, args)], env, prazo=300)
+        return r.returncode, r.stdout + r.stderr
 
     def setUp(self):
         super().setUp()

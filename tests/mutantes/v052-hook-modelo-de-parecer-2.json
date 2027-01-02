@@ -1,0 +1,126 @@
+{
+  "pedido": "v052",
+  "executor": "unittest",
+  "mutantes": [
+    {
+      "id": "M1932A",
+      "guarda": "E900.1932 o caminho escrito é o do modelo, não um link",
+      "arquivo": "hooks/conformidade.py",
+      "de": "\n                and Path(os.path.realpath(pasta), caminho) == alvo)",
+      "para": ")",
+      "testes": [
+        "tests.test_hook_modelo_de_parecer.ModeloDeParecer.test_link_que_leva_ao_modelo_recusa"
+      ]
+    },
+    {
+      "id": "M1932B",
+      "guarda": "E900.1932 a forma é decidida uma vez por linha",
+      "arquivo": "hooks/conformidade.py",
+      "de": "@lru_cache(maxsize=1)\ndef so_grava_o_destino",
+      "para": "def so_grava_o_destino",
+      "testes": [
+        "tests.test_hook_modelo_de_parecer.ModeloDeParecer.test_forma_decidida_uma_vez_por_linha"
+      ]
+    },
+    {
+      "id": "M1932C",
+      "guarda": "E900.1932 caminho não começa com hífen",
+      "arquivo": "hooks/conformidade.py",
+      "de": "    arq = r\"\"\"(?![\"']?-)",
+      "para": "    arq = r\"\"\"",
+      "testes": [
+        "tests.test_hook_modelo_de_parecer.ModeloDeParecer.test_opcao_recusa"
+      ]
+    },
+    {
+      "id": "M1932D",
+      "guarda": "E900.1932 texto do echo não começa com hífen",
+      "arquivo": "hooks/conformidade.py",
+      "de": "    dito = r\"\"\"(?![\"']?-)",
+      "para": "    dito = r\"\"\"",
+      "testes": [
+        "tests.test_hook_modelo_de_parecer.ModeloDeParecer.test_opcao_recusa"
+      ]
+    },
+    {
+      "id": "M1932E",
+      "guarda": "E900.1932 texto entre aspas duplas sem expansão",
+      "arquivo": "hooks/conformidade.py",
+      "de": "=%-]+|\"[^\"$`\\\\]*\"|",
+      "para": "=%-]+|\"[^\"`\\\\]*\"|",
+      "testes": [
+        "tests.test_hook_modelo_de_parecer.ModeloDeParecer.test_argumento_que_o_shell_avalia_recusa"
+      ]
+    },
+    {
+      "id": "M1932F",
+      "guarda": "E900.1932 roteiro do sed sem barra invertida",
+      "arquivo": "hooks/conformidade.py",
+      "de": "trecho = r\"[^/'\\\\\\n]*\"",
+      "para": "trecho = r\"[^/'\\n]*\"",
+      "testes": [
+        "tests.test_hook_modelo_de_parecer.ModeloDeParecer.test_roteiro_que_faz_mais_que_trocar_texto_recusa"
+      ]
+    },
+    {
+      "id": "M1932G",
+      "guarda": "E900.1932 roteiro do sed numa linha só",
+      "arquivo": "hooks/conformidade.py",
+      "de": "trecho = r\"[^/'\\\\\\n]*\"",
+      "para": "trecho = r\"[^/'\\\\]*\"",
+      "testes": [
+        "tests.test_hook_modelo_de_parecer.ModeloDeParecer.test_roteiro_que_faz_mais_que_trocar_texto_recusa"
+      ]
+    },
+    {
+      "id": "M1932H",
+      "guarda": "E900.1932 o heredoc fecha na primeira linha do marcador",
+      "arquivo": "hooks/conformidade.py",
+      "de": "(?:(?!(?P=fim)\\n).*\\n)*",
+      "para": "(?:.*\\n)*",
+      "testes": [
+        "tests.test_hook_modelo_de_parecer.ModeloDeParecer.test_comando_depois_do_heredoc_recusa"
+      ]
+    },
+    {
+      "id": "M1932I",
+      "guarda": "E900.1932 retorno de carro no fim não é espaço",
+      "arquivo": "hooks/conformidade.py",
+      "de": "{'|'.join(formas)})[ \\t\\n]*\"",
+      "para": "{'|'.join(formas)})\\s*\"",
+      "testes": [
+        "tests.test_hook_modelo_de_parecer.ModeloDeParecer.test_retorno_de_carro_recusa"
+      ]
+    },
+    {
+      "id": "M1932J",
+      "guarda": "E900.1932 retorno de carro no começo não é espaço",
+      "arquivo": "hooks/conformidade.py",
+      "de": "fullmatch(rf\"[ \\t\\n]*(?:cd ",
+      "para": "fullmatch(rf\"\\s*(?:cd ",
+      "testes": [
+        "tests.test_hook_modelo_de_parecer.ModeloDeParecer.test_retorno_de_carro_recusa"
+      ]
+    },
+    {
+      "id": "M1932K",
+      "guarda": "E900.1932 texto entre aspas duplas sem crase",
+      "arquivo": "hooks/conformidade.py",
+      "de": "=%-]+|\"[^\"$`\\\\]*\"|",
+      "para": "=%-]+|\"[^\"$\\\\]*\"|",
+      "testes": [
+        "tests.test_hook_modelo_de_parecer.ModeloDeParecer.test_aspas_duplas_sem_crase_nem_barra"
+      ]
+    },
+    {
+      "id": "M1932L",
+      "guarda": "E900.1932 texto entre aspas duplas sem barra invertida",
+      "arquivo": "hooks/conformidade.py",
+      "de": "=%-]+|\"[^\"$`\\\\]*\"|",
+      "para": "=%-]+|\"[^\"$`]*\"|",
+      "testes": [
+        "tests.test_hook_modelo_de_parecer.ModeloDeParecer.test_aspas_duplas_sem_crase_nem_barra"
+      ]
+    }
+  ]
+}

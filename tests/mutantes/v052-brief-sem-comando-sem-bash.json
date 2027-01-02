@@ -59,7 +59,7 @@
       "de": "*(p for p in resto if p.startswith(\"espera:\"))",
       "para": "*(p for p in resto if False)",
       "testes": [
-        "tests.test_brief_gerar_sem_bash.VoltaSemComando.test_volta_a_papel_sem_bash_no_forge"
+        "tests.test_brief_gerar_sem_bash.BriefComumSemComando.test_no_forge_a_prova_do_ci_fica_sem_a_ordem_ao_autor"
       ]
     },
     {
@@ -76,8 +76,8 @@
       "id": "SC-M8",
       "guarda": "BRIEF-GERAR-PAPEL-CONTRA-O-HOOK (E900.1883): a prova de arquivo fica com o papel",
       "arquivo": "bin/forge-check",
-      "de": "(?!arquivo\\b)(?!.*`<comando>`)",
-      "para": "(?!.*`<comando>`)",
+      "de": "PQ-\\d+[ \\t*_`]*\\((?!arquivo\\b)\"",
+      "para": "PQ-\\d+[ \\t*_`]*\\(\"",
       "testes": [
         "tests.test_brief_gerar_sem_bash.VoltaSemComando.test_o_aviso_e_a_prova_de_arquivo_do_anterior_nao_se_repetem"
       ]
@@ -96,10 +96,70 @@
       "id": "SC-M10",
       "guarda": "BRIEF-GERAR-PAPEL-CONTRA-O-HOOK (E900.1883): o aviso do brief anterior não se repete na volta",
       "arquivo": "bin/forge-check",
-      "de": ".replace(LINHA_SEM_BASH + \"\\n\", \"\"), \"\\n\" + copiado(\"Ler\")[0]",
-      "para": ", \"\\n\" + copiado(\"Ler\")[0]",
+      "de": ".replace(LINHA_SEM_BASH + \"\\n\", \"\").rstrip(\"\\n\"),",
+      "para": ".rstrip(\"\\n\"),",
       "testes": [
         "tests.test_brief_gerar_sem_bash.VoltaSemComando.test_o_aviso_e_a_prova_de_arquivo_do_anterior_nao_se_repetem"
+      ]
+    },
+    {
+      "id": "SC-M11",
+      "guarda": "BRIEF-GERAR-PAPEL-CONTRA-O-HOOK (E900.1933): a prova numerada continua PQ-n, lida pela conferência",
+      "arquivo": "bin/forge-check",
+      "de": "r\"^- PQ-N \\((?!arquivo\\b)(?!.*`<comando>`)",
+      "para": "r\"^- PQ-(?:N|\\d+) \\((?!arquivo\\b)(?!.*`<comando>`)",
+      "testes": [
+        "tests.test_brief_gerar_sem_bash.VoltaSemComando.test_a_conferencia_cobra_do_papel_sem_bash_o_que_cobra_do_papel_com_bash"
+      ]
+    },
+    {
+      "id": "SC-M12",
+      "guarda": "BRIEF-GERAR-PAPEL-CONTRA-O-HOOK (E900.1933): a prova do autor segue fora das que o conferente roda",
+      "arquivo": "bin/forge-check",
+      "de": "rf\"\\1{DONO_DA_PROVA}, não do autor\"",
+      "para": "rf\"\\1{DONO_DA_PROVA}\"",
+      "testes": [
+        "tests.test_brief_gerar_sem_bash.VoltaSemComando.test_volta_a_papel_sem_bash_no_forge"
+      ]
+    },
+    {
+      "id": "SC-M13",
+      "guarda": "BRIEF-GERAR-PAPEL-CONTRA-O-HOOK (E900.1933): a prova sem dono ganha o de quem conduz",
+      "arquivo": "bin/forge-check",
+      "de": "(?![^)\\n]*{DONO_DA_PROVA})\", rf\"\\1{DONO_DA_PROVA}\"",
+      "para": "(?![^)\\n]*{DONO_DA_PROVA})\", r\"\\1\"",
+      "testes": [
+        "tests.test_brief_gerar_sem_bash.VoltaSemComando.test_volta_a_papel_sem_bash_no_forge"
+      ]
+    },
+    {
+      "id": "SC-M14",
+      "guarda": "BRIEF-GERAR-PAPEL-CONTRA-O-HOOK (E900.1933): o dono não se repete na volta da volta",
+      "arquivo": "bin/forge-check",
+      "de": "[^),\\n]*)(?![^)\\n]*{DONO_DA_PROVA})\"",
+      "para": "[^),\\n]*)\"",
+      "testes": [
+        "tests.test_brief_gerar_sem_bash.VoltaSemComando.test_a_conferencia_cobra_do_papel_sem_bash_o_que_cobra_do_papel_com_bash"
+      ]
+    },
+    {
+      "id": "SC-M15",
+      "guarda": "BRIEF-GERAR-PAPEL-CONTRA-O-HOOK (E900.1933): o Objetivo sai byte a byte",
+      "arquivo": "bin/forge-check",
+      "de": "saida = [f\"{antes}{titulo}",
+      "para": "saida = [f\"{sem_ordem_de_comando(antes)}{titulo}",
+      "testes": [
+        "tests.test_brief_gerar_sem_bash.VoltaSemComando.test_o_escrito_a_mao_no_comece_por_e_o_objetivo_ficam"
+      ]
+    },
+    {
+      "id": "SC-M16",
+      "guarda": "BRIEF-GERAR-PAPEL-CONTRA-O-HOOK (E900.1933): o escrito à mão depois do `comece por` fica",
+      "arquivo": "bin/forge-check",
+      "de": "(\\S.*)\", r\"- \\1\")",
+      "para": "(\\S.*)\", \"\")",
+      "testes": [
+        "tests.test_brief_gerar_sem_bash.VoltaSemComando.test_o_escrito_a_mao_no_comece_por_e_o_objetivo_ficam"
       ]
     }
   ]
