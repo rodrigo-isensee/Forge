@@ -498,7 +498,7 @@ class Preenchido(Base):
         texto = self.gerar("--codigo-em", self.codigo, *extra)
         texto = "".join(l for l in texto.splitlines(True) if "PREENCHER" not in l and "## Marca de corte" not in l and not l.startswith("<!--"))
         texto = texto.replace("\n## Entregar", "\n## Objetivo\nRevisar o recurso X.\n\n## Entregar", 1)
-        texto = texto.replace("- aprova só", "- PQ-1 (cmd): `git log -1` · espera: rc=0\n- aprova só", 1)
+        texto = texto.replace("\n\n## Relatório", "\n- PQ-1 (cmd): `git log -1` · espera: rc=0\n\n## Relatório", 1)
         self.brief.write_text(texto, encoding="utf-8")
         return texto
 
