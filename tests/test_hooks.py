@@ -2762,12 +2762,17 @@ class Hooks(unittest.TestCase):
             if trechos is None:
                 inicios, fins = _comum.limites_logicos(self.resto)
                 return self.vestir(self.resto[inicios[lugar]:fins[lugar]] if lugar < len(fins) else "")
-            linhas = []
+            # E900.1929: cada lista de palavras é escrita uma vez por texto (o oráculo a reescrevia a cada heredoc). A
+            # chave é o conteúdo, do qual a linha só depende, e o guardado morre com o objeto: um por texto e por lado.
+            escritas, linhas = vars(self).setdefault("escritas_da_base", {}), []
             for partes, indice, dela in zip(self.lidas.partes, self.indices, trechos):
                 for palavras in (partes[j][0] for sub, ini, fim in dela for j in indice.mesmo[sub][ini:fim + 1]):
-                    for opaco in _comum.OPACO.values():
-                        palavras = [p.replace(opaco, "_") for p in palavras]
-                    linhas.append(" ".join(map(_comum.citar, palavras)))
+                    chave = tuple(palavras)
+                    if chave not in escritas:
+                        for opaco in _comum.OPACO.values():
+                            palavras = [p.replace(opaco, "_") for p in palavras]
+                        escritas[chave] = " ".join(map(_comum.citar, palavras))
+                    linhas.append(escritas[chave])
             return self.vestir(_comum.MARCAS.sub(" ", "\n".join(linhas)))
         with mock.patch.object(_comum.DonosDosHeredocs, "montar", montar):
             return Hooks._lidos(_comum, texto)
