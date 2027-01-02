@@ -6746,7 +6746,8 @@ SEM_QUADRO = "{cmd}: {raiz} não tem KANBAN.md; não crio docs/kanban/ numa past
 
 def acrescentar_ao_arquivo(arq, linha, cabecalho=""):
     """Acrescenta `linha` (com a quebra final) ao fim de `arq`: cria a pasta e, com o arquivo ausente ou vazio, escreve antes o
-    `cabecalho`; põe a quebra que faltar na última linha. Quem chama recusa antes o link simbólico (cada um com a sua mensagem)."""
+    `cabecalho`; põe a quebra que faltar na última linha. Quem chama recusa antes o link simbólico (cada um com a sua mensagem)
+    e a pasta de fora (`kanban_de_fora`)."""
     arq.parent.mkdir(parents=True, exist_ok=True)
     existe = arq.is_file() and arq.stat().st_size > 0
     falta_quebra = False
@@ -6760,6 +6761,11 @@ def acrescentar_ao_arquivo(arq, linha, cabecalho=""):
         elif falta_quebra:
             f.write("\n")
         f.write(linha)
+
+
+def kanban_de_fora(raiz):
+    """A conferência mora em bin/forge_check_quadro.py (v052 E900.2009)."""
+    return modulo_do_bin("forge_check_quadro").kanban_de_fora(raiz)
 
 
 FILA_LINHAS = 15  # teto de linhas da saída de `fila`, o resumo incluído
@@ -7582,6 +7588,8 @@ def cmd_conferencia_registrar(raiz, pedido, brief, modo, rodada, resultado, meri
         return ["conferencia: docs/kanban/conferencias.md é link simbólico; não escrevo através dele"]
     if veredito_ja_registrado(arq, pedido, brief, modo, int(rodada)):  # 0.43.3: EJ 72/78, a guarda em texto não foi usada
         return ["conferencia: já há veredito deste --pedido, --brief, --modo e --rodada no registro; a rodada nova usa --rodada seguinte"]
+    if fora := kanban_de_fora(raiz):  # A15
+        return [f"conferencia: {fora}"]
     hora = datetime.datetime.now().astimezone().strftime("%Y-%m-%d %H:%M")
     linha = f"| {hora} | {pedido} | {brief} | {modo} | {int(rodada)} | {resultado} | {merito} | {nota} | {classe} | {autor} |\n"
     acrescentar_ao_arquivo(arq, linha, CABECALHO_CONFERENCIAS)
@@ -8216,7 +8224,7 @@ def ctx_das_medidas():
     return {"git": git, "_hora": _hora, "_minutos": _minutos, "_numero": _numero, "_sem_acento": _sem_acento, "_ler_tabela": _ler_tabela,
             "_tabela_segura": _tabela_segura, "ISO8601": ISO8601, "HORA_DO_REGISTRO": HORA_DO_REGISTRO, "ID_DE_PEDIDO": ID_DE_PEDIDO,
             "SEM_QUADRO": SEM_QUADRO, "caminho_impresso": caminho_impresso, "acrescentar_ao_arquivo": acrescentar_ao_arquivo,
-            "tipo_da_espera": tipo_da_espera, "recusa_do_campo": recusa_do_campo, "ACHADO_POR": ACHADO_POR, "GRAVIDADES": GRAVIDADES,
+            "kanban_de_fora": kanban_de_fora, "tipo_da_espera": tipo_da_espera, "recusa_do_campo": recusa_do_campo, "ACHADO_POR": ACHADO_POR, "GRAVIDADES": GRAVIDADES,
             "CONTROLES_QUE_FALTARAM": CONTROLES_QUE_FALTARAM, "ORIGENS": ORIGENS, "SEM_ORIGEM": SEM_ORIGEM}
 
 

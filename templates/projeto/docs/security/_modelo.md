@@ -30,6 +30,10 @@ Gatilhos em uma linha: `Gatilhos: <itens da R-SEGURANCA tocados, separados por v
 
 Avisos (o pre-push e o `forge-check docs` barram): cite o ID da regra, sem copiar a frase dela; cada achado em até 300 caracteres de texto (conta o que vem depois do ` · `; o prefixo `A<n> (...) <arquivo>:<linha>` não conta). Onde um teste barra nome de stack em `docs/security/` e `docs/devops/` (é o caso do Forge), o parecer não cita nome de linguagem, gerenciador de pacotes nem ferramenta de stack: diga "a stack" ou "o gerenciador de pacotes".
 
+Linha do afrouxamento (no Forge, `R-CONTRIB`; fora dele, opcional): `sim` ou `não`, pela definição da `R-DECISAO`, e o motivo na mesma linha.
+
+afrouxamento real: <sim|não>. <motivo>
+
 ## Achados
 
 ## Sondas
