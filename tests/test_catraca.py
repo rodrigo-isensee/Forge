@@ -131,9 +131,19 @@ class AmbienteDeGitDasFixtures(unittest.TestCase):
 class Repo:
     """Repositório temporário com um commit `base` (tag) e a branch `pr` por cima."""
 
+    _modelo = None  # o preparo roda uma vez por processo; cada teste recebe a sua cópia
+
     def __init__(self):
         self.tmp = tempfile.TemporaryDirectory()
         self.dir = Path(self.tmp.name)
+        if Repo._modelo is None:
+            self._prepara()
+            Repo._modelo = tempfile.TemporaryDirectory()
+            shutil.copytree(self.dir, Repo._modelo.name, symlinks=True, dirs_exist_ok=True)
+        else:
+            shutil.copytree(Repo._modelo.name, self.dir, symlinks=True, dirs_exist_ok=True)
+
+    def _prepara(self):
         self.git("init", "-q", "-b", "develop")
         self.git("config", "user.email", "t@example.com")
         self.git("config", "user.name", "Teste")
