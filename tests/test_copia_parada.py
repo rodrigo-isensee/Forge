@@ -429,6 +429,52 @@ with m.parada():
 """)
         self.assertEqual(r.returncode, -signal.SIGTERM, r.stderr)
 
+    def test_o_com_teto_diz_o_rc_e_mata_no_teto_e_na_excecao(self):
+        """E900.1993: a espera que não passa pelo `wait(teto)` guarda o que ele dava: o rc do comando, o 124 e ninguém vivo."""
+        abertos, abrir = [], subprocess.Popen
+
+        def popen(*a, **mais):
+            abertos.append(abrir(*a, **mais))
+            return abertos[-1]
+        with mock.patch.object(MOD.subprocess, "Popen", popen):
+            self.assertEqual(MOD.com_teto(["/bin/sh", "-c", "exit 7"], 60), 7)
+            self.assertEqual((MOD.com_teto(["sleep", "20"], 0.2), abertos[-1].returncode), (124, -signal.SIGKILL))
+            with mock.patch.object(MOD.time, "sleep", side_effect=ZeroDivisionError), self.assertRaises(ZeroDivisionError):
+                MOD.com_teto(["sleep", "20"], 60)
+            self.assertEqual(abertos[-1].returncode, -signal.SIGKILL)
+
+    def test_o_sinal_com_a_trava_do_popen_tomada_ainda_encerra(self):
+        """E900.1993: o sinal entre o Popen tomar a trava da espera e entrar no `try` que a solta. A trava de mentira o manda nessa hora,
+        pelos dois jeitos de tomá-la; o alarme mata o roteiro que ficou preso, e a saída vira a dele."""
+        casos = [(["true"], 60, s) for s in SINAIS] + [(["sleep", "300"], 0.2, signal.SIGTERM)]
+        for cmd, teto, sinal in casos:
+            with self.subTest(cmd=cmd, sinal=sinal):
+                r = self.roteiro(f"""signal.alarm(20)
+abertos = []
+class Trava:
+    def __init__(self, trava):
+        self.trava, self.release = trava, trava.release
+    def acquire(self, *a):
+        tomou = self.trava.acquire(*a)
+        signal.raise_signal({int(sinal)})
+        return tomou
+    __enter__ = acquire
+    def __exit__(self, *_):
+        self.release()
+class Popen(subprocess.Popen):
+    def __init__(self, *a, **mais):
+        super().__init__(*a, **mais)
+        self._waitpid_lock = Trava(self._waitpid_lock)
+        abertos.append(self)
+subprocess.Popen = Popen
+with m.parada():
+    try:
+        m.com_teto({cmd!r}, {teto})
+    finally:
+        print(abertos[0].returncode is not None, flush=True)
+""")
+                self.assertEqual((r.returncode, r.stdout), (-sinal, "True\n"), r.stderr)
+
     def test_o_que_ja_foi_dito_nao_se_perde(self):
         r = self.roteiro("with m.parada():\n    print('apagada')\n    signal.raise_signal(signal.SIGINT)\n")
         self.assertEqual((r.returncode, r.stdout), (-signal.SIGINT, "apagada\n"), r.stderr)

@@ -2983,12 +2983,19 @@ def com_teto(cmd, teto):
             grupo.append(p.pid)
             if sinais:
                 matar()
-            try:
-                rc = p.wait(teto)
-            except BaseException as motivo:
+            fim, pausa, venceu = time.monotonic() + teto, 0.0005, False
+            try:  # sem o wait(teto): a Parada que sobe logo depois de ele tomar a trava do Popen a deixa presa, e o `with` espera para sempre
+                while not os.waitid(os.P_PID, p.pid, ESPIAR) and not (venceu := time.monotonic() >= fim):
+                    time.sleep(pausa)
+                    pausa = min(pausa * 2, 0.05)
+            except BaseException:
                 matar()
-                if not isinstance(motivo, subprocess.TimeoutExpired):
-                    raise
+                raise
+            if venceu:
+                matar()
+            with sem_sinal():  # o filho já saiu ou acaba de morrer: a parada adiada vem logo, com a trava solta
+                rc = p.wait()
+            if venceu:
                 rc = 124
     finally:
         for s in nossos:
