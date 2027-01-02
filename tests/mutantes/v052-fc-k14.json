@@ -1,0 +1,66 @@
+{
+  "pedido": "v052",
+  "executor": "unittest",
+  "mutantes": [
+    {
+      "id": "K14M1",
+      "guarda": "E900.2065 id_dos_briefs: pedido sem id válido segue pelo argumento",
+      "arquivo": "bin/forge-check",
+      "de": "return achado[1] if achado and donos[achado[1]] == 1 else pedido",
+      "para": "return achado[1] if True and donos[achado[1]] == 1 else pedido",
+      "testes": [
+        "tests.test_brief_do_pedido_pelo_id.BriefPeloId.test_id_ausente_ou_invalido_segue_pelo_argumento"
+      ]
+    },
+    {
+      "id": "K14M2",
+      "guarda": "E900.2065 id_dos_briefs: id de mais de um pedido segue pelo argumento",
+      "arquivo": "bin/forge-check",
+      "de": "return achado[1] if achado and donos[achado[1]] == 1 else pedido",
+      "para": "return achado[1] if achado and True else pedido",
+      "testes": [
+        "tests.test_brief_do_pedido_pelo_id.BriefPeloId.test_id_de_mais_de_um_pedido_segue_pelo_argumento"
+      ]
+    },
+    {
+      "id": "K14M3",
+      "guarda": "E900.2065 id_dos_briefs: pasta que não se lê segue pelo argumento",
+      "arquivo": "bin/forge-check",
+      "de": "    except OSError:\n        return pedido\n    achado = ID_NO_CABECALHO",
+      "para": "    except OSError:\n        donos = collections.Counter([\"v9\"])\n    achado = ID_NO_CABECALHO",
+      "testes": [
+        "tests.test_brief_do_pedido_pelo_id.BriefPeloId.test_pedido_que_nao_se_le_segue_pelo_argumento"
+      ]
+    },
+    {
+      "id": "K14M4",
+      "guarda": "E900.2065 id_dos_briefs: a busca usa o id do pedido",
+      "arquivo": "bin/forge-check",
+      "de": "id_dos_briefs(arq, pedido, texto), nova, propagar)",
+      "para": "pedido, nova, propagar)",
+      "testes": [
+        "tests.test_brief_do_pedido_pelo_id.BriefPeloId.test_arquivo_com_nome_diferente_do_id_acha_o_brief"
+      ]
+    },
+    {
+      "id": "K14M5",
+      "guarda": "E900.2065 id_dos_briefs: o nome do arquivo de outro pedido também conta",
+      "arquivo": "bin/forge-check",
+      "de": "for nome in {p.stem, id_do_pedido_no_texto(",
+      "para": "for nome in {id_do_pedido_no_texto(",
+      "testes": [
+        "tests.test_brief_do_pedido_pelo_id.BriefPeloId.test_id_de_mais_de_um_pedido_segue_pelo_argumento"
+      ]
+    },
+    {
+      "id": "K14M6",
+      "guarda": "E900.2065 id_dos_briefs: só o cabeçalho, com um id só",
+      "arquivo": "bin/forge-check",
+      "de": "achado = ID_NO_CABECALHO.match(texto)",
+      "para": "achado = re.search(r\"^id:[ \\t]*([A-Za-z0-9._-]+)\", texto, re.M)",
+      "testes": [
+        "tests.test_brief_do_pedido_pelo_id.BriefPeloId.test_id_ausente_ou_invalido_segue_pelo_argumento"
+      ]
+    }
+  ]
+}

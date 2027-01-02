@@ -7316,6 +7316,21 @@ def briefs_em_voo(raiz_pedido, pedido):
     return saida
 
 
+ID_NO_CABECALHO = re.compile(r"---\s*\n(?:(?!---|id:).*\n)*id:[ \t]*([A-Za-z0-9._-]+)[ \t]*\n(?:(?!---|id:).*\n)*---[ \t]*(?:\n|\Z)")
+
+
+def id_dos_briefs(arq, pedido, texto):
+    """K14: o id que nomeia os briefs do pedido `arq`: o `id:` do cabeçalho, também quando o arquivo tem outro nome. Na dúvida (sem id,
+    id repetido ou com caractere fora de `ID_DE_PEDIDO`, outro arquivo da pasta com esse nome ou esse id, pasta que não se lê), o argumento."""
+    try:
+        donos = collections.Counter(nome for p in arq.parent.glob("*.md")
+                                    for nome in {p.stem, id_do_pedido_no_texto(p.read_text(encoding="utf-8", errors="replace"), p)})
+    except OSError:
+        return pedido
+    achado = ID_NO_CABECALHO.match(texto)
+    return achado[1] if achado and donos[achado[1]] == 1 else pedido
+
+
 def propagar_decisao(raiz_pedido, pedido, nova, propagar):
     """B15: sem `propagar`, `decisao: em voo <brief>` por brief em voo; com ele, grava o brief seguinte do mesmo papel (`gravar_brief`,
     aberto com `x`) igual ao anterior mais `- <nova>` no fim das linhas de `## Decisões e restrições` (antes de `### `). O anterior fica."""
@@ -7449,7 +7464,7 @@ def anotar_no_pedido(raiz, pedido, tipo, literal, contexto=None, propagar=False,
             else:
                 linhas[historico:historico] = bloco
     regravar_arquivo(arq, "\n".join(linhas))  # S6: temporário e troca, sob a trava do `cmd_anotar`
-    saida, rc = propagar_decisao(raiz_do_pedido(raiz, arq), pedido, nova, propagar) if tipo == "decisao" else ([], 0)
+    saida, rc = propagar_decisao(raiz_do_pedido(raiz, arq), id_dos_briefs(arq, pedido, texto), nova, propagar) if tipo == "decisao" else ([], 0)
     if "revertida" in atributos:
         saida.append(f"decisao: {dono.MARCA_REVERTIDA} ({atributos['revertida']}): dono contra o time")
     return [f"anotado: {caminho_impresso(arq.name)}: {nova}", *busca, *saida, *(dono.modelo_da_pergunta(literal, texto) if confere == "nao-passa" else [])], rc
