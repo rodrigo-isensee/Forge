@@ -8,3 +8,4 @@
   {"id": "I013-M7", "guarda": "catraca rodando ou verde não para pelo rótulo (FECHAR-ROTULO-PERDIDO-PARA)", "arquivo": "bin/forge-fechar", "de": "{anda = 1} END {exit !(f && !anda)}'", "para": "{anda = 1} END {exit !f}'", "testes": ["tests.test_fechar_rotulo_perdido.RotuloPerdidoNo4.test_catraca_rodando_ou_verde_nao_para_pelo_rotulo"]},
   {"id": "I013-M8", "guarda": "PR de fork, de outra base ou 2.º aberto para o 2b antes de ler o rótulo (FECHAR-2B-SEM-ROTULO-PERDIDO, S1)", "arquivo": "bin/forge-fechar", "de": "END {exit !(n>1 || o)}' \\", "para": "END {exit 1}' \\", "testes": ["tests.test_fechar_rotulo_perdido.RotuloNo2b.test_pr_de_fork_ou_de_outra_base_na_frente_para_o_2b_sem_enviar"]}
 ]}
+
