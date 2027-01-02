@@ -129,7 +129,7 @@ def causa_do_nao_conferido(raiz, intervalo, nome, tipo, entrega, revisado, confe
         return (f"{causa}; Corrigir: a sessão principal lê `git show {gravado}` e, se aceitar o parecer, grava no fim do `## Histórico` "
                 f"a linha `- <data> <hora>: parecer conferido {gravado}, {nome}`")
     selo = causa_do_selo(raiz, intervalo, nome, tipo, entrega, revisado, fc) if ultimo else None
-    return selo and f"{causa} e {selo}"
+    return f"{causa} e {selo}" if selo else None
 
 
 def branches_no_entregar(texto, fc):

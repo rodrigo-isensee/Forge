@@ -87,7 +87,7 @@
       "guarda": "E900.2064 causa do parecer não conferido: última conferência fora da história não é regravação",
       "arquivo": "bin/forge_parecer_de_volta.py",
       "de": "if ultimo and not fc.e_ancestral(raiz, ultimo, gravado):",
-      "para": "if False:",
+      "para": "if ultimo and False:",
       "testes": [
         "tests.test_parecer_de_volta.SemConferencia.test_ultima_conferencia_fora_da_historia_sai_so_a_recusa"
       ]
@@ -127,7 +127,7 @@
       "guarda": "E900.2064 causa do parecer não conferido: nunca conferido e sem selo fica só com a recusa",
       "arquivo": "bin/forge_parecer_de_volta.py",
       "de": "revisado, fc) if ultimo else None",
-      "para": "revisado, fc)",
+      "para": "revisado, fc) if True else None",
       "testes": [
         "tests.test_parecer_de_volta.SemConferencia.test_nunca_conferido_e_sem_selo_sai_so_a_recusa"
       ]
@@ -136,10 +136,20 @@
       "id": "M14",
       "guarda": "E900.2064 causa do parecer não conferido: sem a causa do selo não sai causa",
       "arquivo": "bin/forge_parecer_de_volta.py",
-      "de": "return selo and f",
-      "para": "return f",
+      "de": "return f\"{causa} e {selo}\" if selo else None",
+      "para": "return f\"{causa} e {selo}\" if True else None",
       "testes": [
         "tests.test_parecer_de_volta.SemConferencia.test_veredito_trocado_sai_so_a_recusa"
+      ]
+    },
+    {
+      "id": "M15",
+      "guarda": "E900.2064 causa do parecer não conferido: sem última conferência, a causa é nunca conferido",
+      "arquivo": "bin/forge_parecer_de_volta.py",
+      "de": "(`{ultimo[:12]}`)\" if ultimo else",
+      "para": "(`{ultimo[:12]}`)\" if True else",
+      "testes": [
+        "tests.test_parecer_de_volta.SemConferencia.test_nunca_conferido"
       ]
     }
   ]
