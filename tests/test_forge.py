@@ -5564,7 +5564,7 @@ class ConferirBrief(unittest.TestCase):
         self.assertEqual(rc, 1)
 
     def test_espera_invalida_e_tipo_desconhecido_reprovam(self):
-        arq = self.variante("etapa-outro-papel.md", ("espera: contém 'recurso'", "espera: parecido com recurso"))
+        arq = self.variante("etapa-outro-papel.md", ("espera: rc=0 e contém 'recurso'", "espera: parecido com recurso"))
         rc, saida = self.rodar(arq, "--pedido", self.PEDIDO)
         self.assertIn("forma: PQ-2 sem espera", saida)
         arq = self.variante("etapa-outro-papel.md", ("PQ-3 (push)", "PQ-3 (print)"))
@@ -5574,10 +5574,10 @@ class ConferirBrief(unittest.TestCase):
         self.assertIn("forma: PQ-3 sem tipo", self.rodar(arq, "--pedido", self.PEDIDO)[1])
 
     def test_espera_combinada_e_espera_fraca(self):
-        arq = self.variante("etapa-outro-papel.md", ("espera: contém 'recurso'", "espera: rc=0 e contém 'recurso'"))
+        arq = self.variante("etapa-outro-papel.md", ("espera: rc=0 e contém 'recurso'", "espera: rc=0 e igual 'recurso'"))
         rc, saida = self.rodar(arq, "--pedido", self.PEDIDO)
         self.assertEqual(rc, 0, saida)
-        arq = self.variante("etapa-outro-papel.md", ("espera: contém 'recurso'", "espera: contém '1'"))
+        arq = self.variante("etapa-outro-papel.md", ("espera: rc=0 e contém 'recurso'", "espera: rc=0 e contém '1'"))
         rc, saida = self.rodar(arq, "--pedido", self.PEDIDO)
         self.assertIn("aviso: PQ-2 espera fraca", saida)
         self.assertEqual(rc, 0, "aviso não reprova")

@@ -392,7 +392,7 @@ class Entrega(Repositorio):
 
     def test_so_leitura_nao_roda_prova_cmd_nem_grava(self):
         """D4 (0.44.0, L2 do review de segurança da 0.43.1): a forma do conferente lê só git e disco; o PQ cmd fica com o autor e o CI."""
-        self.selado(pq_extra="- PQ-4 (cmd): `git rev-parse HEAD` · espera: igual 'nada'\n")
+        self.selado(pq_extra="- PQ-4 (cmd): `git rev-parse HEAD` · espera: rc=0 e igual 'nada'\n")
         self.entregar()
         rc, saida = self.conferir("--so-leitura")
         self.assertEqual(rc, 0, saida)
@@ -743,7 +743,7 @@ class Entrega(Repositorio):
         self.assertIn("pronto: não rodado aqui", self.conferir()[1])
 
     def test_prova_que_falha_nao_cumpre(self):
-        self.selado(pq_extra="- PQ-4 (cmd): `git rev-parse HEAD` · espera: igual 'nada'\n")
+        self.selado(pq_extra="- PQ-4 (cmd): `git rev-parse HEAD` · espera: rc=0 e igual 'nada'\n")
         self.entregar()
         rc, saida = self.conferir()
         self.assertEqual(rc, 1, saida)

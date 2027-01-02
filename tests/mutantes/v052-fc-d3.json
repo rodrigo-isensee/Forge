@@ -1,0 +1,66 @@
+{
+  "pedido": "v052-fc-d3",
+  "executor": "unittest",
+  "mutantes": [
+    {
+      "id": "D3-M1",
+      "guarda": "BRIEF-GERAR-DEFEITOS D3 (E900.2036): a espera que a reexecução recusa reprova no selo",
+      "arquivo": "bin/forge-check",
+      "de": "if certa != e.group(1):",
+      "para": "if False and certa != e.group(1):",
+      "testes": [
+        "tests.test_brief_prova_possivel.EsperaDoSelo"
+      ]
+    },
+    {
+      "id": "D3-M2",
+      "guarda": "BRIEF-GERAR-DEFEITOS D3 (E900.2036): sem o script da reexecução o selo recusa, sem exceção",
+      "arquivo": "bin/forge-check",
+      "de": "certa = espera_do_script(script, e.group(1)) if script else None",
+      "para": "certa = espera_do_script(script, e.group(1)) if script else e.group(1)",
+      "testes": [
+        "tests.test_brief_prova_possivel.EsperaDoSelo"
+      ]
+    },
+    {
+      "id": "D3-M3",
+      "guarda": "BRIEF-GERAR-DEFEITOS D3 (E900.2036): a espera que sempre passa também recebe a forma certa",
+      "arquivo": "bin/forge-check",
+      "de": "sem_controle(certa or 'rc=0')",
+      "para": "sem_controle(certa or '')",
+      "testes": [
+        "tests.test_brief_prova_possivel.EsperaDoSelo"
+      ]
+    },
+    {
+      "id": "D3-M4",
+      "guarda": "BRIEF-GERAR-DEFEITOS D3 (E900.2036): o trecho vazio é lido como espera, não como nota",
+      "arquivo": "bin/forge-check",
+      "de": "(?:rc=0|contém '[^']*'|",
+      "para": "(?:rc=0|contém '[^']+'|",
+      "testes": [
+        "tests.test_brief_prova_possivel.EsperaDoSelo"
+      ]
+    },
+    {
+      "id": "D3-M5",
+      "guarda": "BRIEF-GERAR-DEFEITOS D3 (E900.2036): todos os termos da espera são lidos, não só os dois primeiros",
+      "arquivo": "bin/forge-check",
+      "de": "ESPERA_UNIDADE + r\")*)\")",
+      "para": "ESPERA_UNIDADE + r\")?)\")",
+      "testes": [
+        "tests.test_brief_prova_possivel.EsperaDoSelo"
+      ]
+    },
+    {
+      "id": "D3-M6",
+      "guarda": "BRIEF-GERAR-DEFEITOS D3 (E900.2036): o brief gerado só ensina forma que o selo aceita",
+      "arquivo": "bin/forge-check",
+      "de": "espera: rc=0 | rc=0 e contém '<t>'",
+      "para": "espera: rc=0 | contém '<t>'",
+      "testes": [
+        "tests.test_brief_prova_possivel.EsperaDoSelo"
+      ]
+    }
+  ]
+}

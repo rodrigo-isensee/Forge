@@ -9476,9 +9476,8 @@ CABECALHO_BRIEF = re.compile(r"^\s*(?:#{1,6}\s*|(?:\d+\.\s*)?\*\*\s*)(" + "|".jo
 CABECALHO_PEDIDO = re.compile(r"^#{2,6}\s+(.*?)\s*$")
 ITEM = re.compile(r"^\s*(?:[-*]|\d+\.)\s+")
 PQ = re.compile(r"\bPQ-(\d+)\b\s*(?:\(([^)]*)\))?")
-SAIDA_DE = re.compile(r"\bsaída de\b")
-ESPERA_UNIDADE = r"(?:contém '[^']+'|igual '[^']*'|linhas>?=\d+)"
-ESPERA = re.compile(r"espera:\s*(rc=0(?:\s+e\s+" + ESPERA_UNIDADE + r")?|" + ESPERA_UNIDADE + r")")
+ESPERA_UNIDADE = r"(?:rc=0|contém '[^']*'|igual '[^']*'|linhas>?=\d+)"
+ESPERA = re.compile(r"espera:\s*(" + ESPERA_UNIDADE + r"(?:\s+e\s+" + ESPERA_UNIDADE + r")*)")  # acha os termos; quem aceita é o `ler_espera` (D3)
 ID_CITADO = re.compile(r"\bE([0-9]+)(?:\.([0-9]+)([a-z]?))?\b")  # `E1`, `E1.3` e a etapa com sufixo de letra `E1.3b` (M16)
 CITACAO = re.compile(r"\(\s*(E[0-9]+(?:\.[0-9]+[a-z]?)?(?:\s*(?:,|;|e|\+|/)\s*E[0-9]+(?:\.[0-9]+[a-z]?)?)*)\s*\)")
 ETAPA_DO_PEDIDO = re.compile(r"\bE([0-9]+)\.([0-9]+)([a-z]?)\s*\(([^)]*)\)\s*:")  # S5 (v049): só dígito ASCII
@@ -9737,8 +9736,9 @@ def caminho_da_prova(resto):
 
 
 def conferir_pq(linhas_pq, tipo_brief=None):
-    """Linhas do `Pronto quando` -> (linhas de saída com a marca de reprovação, tipos achados)."""
-    saida, tipos, vistos = [], [], set()
+    """Linhas do `Pronto quando` -> (linhas de saída com a marca de reprovação, tipos achados). A espera do `cmd` passa pelo mesmo
+    `ler_espera` da reexecução (D3, v052 E900.2036); a nota depois dela não é lida. A entrega do brief já selado não passa por aqui."""
+    saida, tipos, vistos, script = [], [], set(), carregar_reexecutar_provas()
     for linha in linhas_pq:
         if fora := prova_fora_do_comeco(linha):
             saida.append((f"forma: {fora} fora do começo da linha; escreva uma prova por linha, começando por `- PQ-n (<tipo>):` (R-PROVA)", True))
@@ -9778,8 +9778,11 @@ def conferir_pq(linhas_pq, tipo_brief=None):
                 unidade = re.search(r"contém '([^']*)'|linhas>=(\d+)", e.group(1))
                 if unidade and ((unidade.group(1) is not None and len(unidade.group(1)) < 3) or unidade.group(2) == "1"):
                     saida.append((f"aviso: PQ-{n} espera fraca ({e.group(1)}); prefira igual ou linhas=N", False))
-            elif SAIDA_DE.search(resto):
-                espera = "ok (saída de X vale como contém, transição)"
+                certa = espera_do_script(script, e.group(1)) if script else None
+                if certa != e.group(1):
+                    espera = "recusada"
+                    saida.append((f"forma: PQ-{n} espera que a reexecução das provas recusa ({sem_controle(e.group(1))}); "
+                                  f"escreva `espera: {sem_controle(certa or 'rc=0')}` (R-PROVA)", True))
             else:
                 espera = "ausente"
                 saida.append((f"forma: PQ-{n} sem espera", True))
@@ -12783,7 +12786,7 @@ def montar_brief(raiz, pedido, destino, branch, base, etapa=None, volta=None, co
               f"- {MARCA_DE_CORTE}: \"{PREENCHER}: trecho literal do pedido\" · justificativa: {PREENCHER} · consequência: {PREENCHER} · decisão: {PREENCHER}"]
     inicio_das_provas = len(saida)
     saida += ["", "## Pronto quando: formato das provas (`R-PROVA`; numere PQ-1, PQ-2… e apague o que não usar)",
-              f"- PQ-N (cmd): `<comando>` · espera: rc=0 | contém '<t>' | igual '<t>' | linhas=N | linhas>=N · {PREENCHER}",
+              f"- PQ-N (cmd): `<comando>` · espera: rc=0 | rc=0 e contém '<t>' | rc=0 e igual '<t>' | rc=0 e linhas=N | rc=0 e linhas>=N · {PREENCHER}",
               f"- PQ-N (arquivo): `test -e <caminho>` · {PREENCHER}"]
     if branch and not codigo_em:  # E1.2326: com o código fora, a entrega é o commit local
         saida.append(PQ_DO_ENVIO.get(etapa, PQ_DO_PUSH).format(branch=branch))

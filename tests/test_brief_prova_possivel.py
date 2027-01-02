@@ -1,6 +1,7 @@
 """v052 E900.755 (BRIEF-GERAR-DEFEITOS, corte 1C): o brief só pede prova que quem o recebe consegue cumprir. No Forge, a prova da entrega
 é a forma por pedido, só leitura, que lê o CI do PR, sem os logs do autor; fora dele, o brief diz como gravar cada log. O brief de parecer
 prova o commit local, porque o revisor para nele, e a lista de checks fora traz os status de espera. Sem rede."""
+import hashlib
 import re
 import shlex
 import shutil
@@ -14,6 +15,7 @@ from unittest import mock
 sys.path.insert(0, str(Path(__file__).resolve().parent))
 import test_pq_entrega_do_head as pq  # noqa: E402  (os módulos, não as classes: os testes deles não rodariam de novo aqui)
 import test_pre_envio_brief as base  # noqa: E402
+import test_selo_e_entrega as se  # noqa: E402
 from guarda_git import setUpModule, tearDownModule  # noqa: E402,F401
 from test_forge import ambiente_limpo  # noqa: E402
 
@@ -172,6 +174,84 @@ class ChecksEParecer(unittest.TestCase):
                 self.assertIn("- PQ-N (sha): `git log -1 --format=%H` na sua cópia, o commit só do parecer, sem push; só se o envio foi seu, "
                               "`git ls-remote origin refs/heads/melhoria/x` igual a ele", saida)
         self.assertIn("- PQ-N (push): `git ls-remote origin refs/heads/melhoria/x` igual ao head local", self.gerar("codigo", "E1.1"))
+
+
+# D3 (v052 E900.2036): (espera, a forma que o selo ensina, ou None se ele a aceita). O oráculo é o `ler_espera` da reexecução.
+ESPERAS_DO_SELO = (
+    ("rc=0", None), ("rc=0 e contém 'ok'", None), ("rc=0 e igual ''", None), ("rc=0 e linhas=0", None), ("rc=0 e linhas>=2", None),
+    ("contém 'ok' e rc=0", None), ("rc=0 e contém 'ok' e linhas=1", None),
+    ("contém 'ok'", "rc=0 e contém 'ok'"), ("igual 'ok'", "rc=0 e igual 'ok'"), ("linhas=1", "rc=0 e linhas=1"), ("linhas>=1", "rc=0 e linhas>=1"),
+    ("contém 'ok' e linhas=1", "rc=0 e contém 'ok' e linhas=1"),
+    ("contém ''", "rc=0"), ("rc=0 e contém ''", "rc=0"), ("rc=0 e linhas>=0", "rc=0"), ("rc=0 e contém 'ok' e linhas>=0", "rc=0"))
+
+
+class EsperaDoSelo(se.Repositorio):
+    """D3 (v052 E900.2036): o selo só aceita a espera que a reexecução das provas aceita, e ensina a forma certa."""
+    PROVA = "- PQ-4 (cmd): `git rev-parse HEAD` · espera: {}\n"
+
+    def reprovas(self, resto):
+        return [texto for texto, reprova in fc.conferir_pq([f"- PQ-4 (cmd): `git rev-parse HEAD` · {resto}"])[0] if reprova]
+
+    def test_o_selo_e_a_reexecucao_aceitam_as_mesmas_formas(self):
+        script = fc.carregar_reexecutar_provas()
+        for espera, certa in ESPERAS_DO_SELO:
+            with self.subTest(espera):
+                if certa is None:
+                    script.ler_espera(espera)
+                    self.assertEqual(self.reprovas(f"espera: {espera}"), [])
+                    continue
+                with self.assertRaises(script.Falha):
+                    script.ler_espera(espera)
+                script.ler_espera(certa)
+                self.assertEqual(self.reprovas(f"espera: {espera}"),
+                                 [f"forma: PQ-4 espera que a reexecução das provas recusa ({espera}); escreva `espera: {certa}` (R-PROVA)"])
+
+    def test_a_nota_depois_da_espera_segue_aceita(self):  # o `brief gerar` a escreve
+        for nota in (" · na sua cópia", ", rodado depois do commit", " (se couber)"):
+            with self.subTest(nota):
+                self.assertEqual(self.reprovas(f"espera: rc=0{nota}"), [])
+
+    def test_sem_espera_nao_vale_a_saida_de(self):
+        self.assertEqual(self.reprovas("a saída de git"), ["forma: PQ-4 sem espera"])
+
+    def test_sem_o_script_o_selo_recusa(self):
+        with mock.patch.object(fc, "carregar_reexecutar_provas", return_value=None):
+            self.assertEqual(len(self.reprovas("espera: rc=0")), 1)
+
+    def test_o_gerador_so_ensina_forma_aceita(self):
+        rc, saida = self.rodar("brief", "gerar", "--pedido", "exemplo", "--destino", "forge:node-backend", "--branch", "melhoria/x",
+                               "--etapa", "codigo")
+        self.assertEqual(rc, 0, saida)
+        formas = linha_com(saida, "- PQ-N (cmd): `<comando>` · espera: ").split("espera: ", 1)[1].split(" · ")[0].replace("=N", "=1").split(" | ")
+        self.assertEqual(len(formas), 5)
+        for forma in formas:
+            with self.subTest(forma):
+                self.assertEqual(self.reprovas(f"espera: {forma}"), [])
+
+    def test_o_brief_novo_nao_sela_e_diz_a_forma_certa(self):
+        self.brief(pq_extra=self.PROVA.format("contém 'abc'"))
+        rc, saida = self.selar()
+        self.assertEqual(rc, 1, saida)
+        self.assertIn("escreva `espera: rc=0 e contém 'abc'` (R-PROVA)", saida)
+        self.assertEqual(self.pedido(), se.PEDIDO)
+
+    def conferir_ja_selado(self, espera):
+        arq = self.brief(pq_extra=self.PROVA.format(espera))
+        selo = f"- 2026-01-01 10:00: brief selado docs/briefs/{arq.name} {hashlib.sha256(arq.read_bytes()).hexdigest()}\n"
+        self.gravar("docs/pedidos/exemplo.md", se.PEDIDO + selo)
+        self.entregar()
+        self.enviar()
+        return self.rodar("entrega", "--pedido", "exemplo", "--branch", "melhoria/x", "--etapa", "codigo")
+
+    def test_o_brief_ja_selado_com_a_forma_antiga_segue_cumprindo(self):
+        rc, saida = self.conferir_ja_selado("linhas=1")
+        self.assertEqual(rc, 0, saida)
+        self.assertIn("prova: PQ-4 (cmd): ok", saida)
+
+    def test_o_brief_ja_selado_que_diverge_segue_reprovando(self):
+        rc, saida = self.conferir_ja_selado("igual 'nada'")
+        self.assertEqual(rc, 1, saida)
+        self.assertIn("prova: PQ-4 (cmd): diverge de 'igual 'nada''", saida)
 
 
 if __name__ == "__main__":
