@@ -71,6 +71,7 @@ parar() {
 trap parar DEBUG
 """
 CRIAM_PROCESSO = {"x86_64": (56, 57, 58, 435), "aarch64": (220, 435)}  # clone, fork, vfork e clone3
+ESPERA_FILHO = {"x86_64": 61, "aarch64": 260}  # wait4
 TRACEME, CONT, DETACH, SYSCALL, SETOPTIONS, GET_SYSCALL_INFO, TRACESYSGOOD = 0, 7, 17, 24, 0x4200, 0x420E, 1
 # as 2 primeiras chamadas depois do aviso ainda são do próprio trap do teste, que o script não tem
 PRIMEIRA_POSICAO = 2
@@ -224,27 +225,22 @@ class SinalNaAbertura(unittest.TestCase):
         self.sem_sobra(p)
         self.assertFalse(self.marcou("abriu"))
 
-    def sinal_na_chamada(self, p, sinal, posicao):
-        """Manda `sinal` ao grupo na entrada da chamada `posicao` do atalho depois do aviso e o solta. Verdadeiro se ela cria
-        o processo (a última posição). Os processos que o atalho cria não são rastreados."""
-        criam, contando, chamadas = CRIAM_PROCESSO[os.uname().machine], False, 0
+    def entradas(self, p):
+        """Cada chamada de sistema do atalho depois do aviso, com ele parado na entrada dela. Os processos que ele cria não são
+        rastreados."""
+        contando = False
         vigia = threading.Timer(20, self.derrubar, [{p.pid}])
         vigia.start()
         try:
             while True:
                 _, estado = os.waitpid(p.pid, 0)
-                self.assertTrue(os.WIFSTOPPED(estado), f"o atalho acabou antes da chamada {posicao} (estado {estado})")
+                self.assertTrue(os.WIFSTOPPED(estado), f"o atalho acabou antes da chamada esperada (estado {estado})")
                 parada, entregar = os.WSTOPSIG(estado), 0
                 if contando and parada == signal.SIGTRAP | 0x80:
                     chamada = Chamada()
                     ptrace(GET_SYSCALL_INFO, p.pid, ctypes.sizeof(chamada), ctypes.addressof(chamada))
                     if chamada.op == 1:
-                        if chamadas == posicao:
-                            os.killpg(p.pid, sinal)
-                            ptrace(DETACH, p.pid)
-                            return chamada.nr in criam
-                        self.assertNotIn(chamada.nr, criam, f"o processo foi criado antes da chamada {posicao}")
-                        chamadas += 1
+                        yield chamada
                 elif parada == signal.SIGUSR2 and not contando:
                     contando = True
                     ptrace(SETOPTIONS, p.pid, 0, TRACESYSGOOD)
@@ -253,6 +249,28 @@ class SinalNaAbertura(unittest.TestCase):
                 ptrace(SYSCALL if contando else CONT, p.pid, 0, entregar)
         finally:
             vigia.cancel()
+
+    def sinal_na_chamada(self, p, sinal, posicao):
+        """Manda `sinal` ao grupo na entrada da chamada `posicao` do atalho depois do aviso e o solta. Verdadeiro se ela cria
+        o processo (a última posição)."""
+        criam = CRIAM_PROCESSO[os.uname().machine]
+        for chamadas, chamada in enumerate(self.entradas(p)):
+            if chamadas == posicao:
+                os.killpg(p.pid, sinal)
+                ptrace(DETACH, p.pid)
+                return chamada.nr in criam
+            self.assertNotIn(chamada.nr, criam, f"o processo foi criado antes da chamada {posicao}")
+
+    def sinal_na_espera(self, p, sinal):
+        """Manda `sinal` ao grupo com o claude aberto e o atalho na entrada da espera por ele, e o solta. O `abriu` do claude
+        não basta: o bash só passa a tratar o INT logo antes de esperar o filho, e o claude pode abrir primeiro."""
+        espera = ESPERA_FILHO[os.uname().machine]
+        for chamada in self.entradas(p):
+            if chamada.nr == espera:
+                self.esperar(lambda: self.marcou("abriu"), "claude aberto")
+                os.killpg(p.pid, sinal)
+                ptrace(DETACH, p.pid)
+                return
 
     # caso 3: forçado. Sessão "presa" é o claude que ficou os 3 s no ar sem receber o sinal mandado ao grupo: com o atalho
     # ainda esperando por ele (o defeito) ou já morto (sessão deixada aberta)
@@ -286,9 +304,8 @@ class SinalNaAbertura(unittest.TestCase):
 
     # caso 5: o claude aberto trata o Ctrl+C; a sessão segue e o fim fica com a limpeza e o código dele
     def test_int_com_o_claude_aberto_segue_a_sessao_e_fecha_como_antes(self):
-        p = self.abrir(MODO="segue")
-        self.esperar(lambda: self.marcou("abriu"), "claude aberto")
-        os.killpg(p.pid, signal.SIGINT)
+        p = self.abrir(antes=rastreado, MODO="segue", BASH_ENV=str(self.parar))
+        self.sinal_na_espera(p, signal.SIGINT)
         self.esperar(lambda: self.marcou("int"), "claude recebeu o INT")
         self.assertIsNone(p.poll(), "o atalho segue esperando o claude")
         (self.marcas / "solta").touch()
