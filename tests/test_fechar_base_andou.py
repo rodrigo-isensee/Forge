@@ -4,6 +4,7 @@ em melhoria/* o 2b a traz por merge e recomeça a cadeia (H4), e fora dela ou no
 Reaproveita o ambiente de `test_fechar.Fechar` (repositório temporário, `gh` e `forge-check` falsos) sem herdar os testes dele.
 """
 import os
+import re
 import shutil
 import sys
 import time
@@ -48,12 +49,14 @@ case "$1 $2" in
 esac
 exec "$(dirname "$0")/git-base" "$@"
 '''
+# Os arquivos de $ESTADO que armam os git falsos, lidos do texto deles (`falha_$f` vira o prefixo `falha_`); `topo_apos_merge` vai à mão: o
+# `gh` falso o transforma em `develop_no_servidor` no meio da rodada.
+GIT_ARMAVEIS = tuple(sorted(set(re.findall(r"\$ESTADO/(\w+)", base.GIT_FALSO + GIT_BASE_ANDOU)))) + ("topo_apos_merge",)
 
 
 class Teste(unittest.TestCase):
     tearDown = base.Fechar.tearDown
     git = base.Fechar.git
-    fechar = base.Fechar.fechar
     chamadas = base.Fechar.chamadas
     criacoes = base.Fechar.criacoes
     merges = base.Fechar.merges
@@ -64,6 +67,20 @@ class Teste(unittest.TestCase):
         (bin_ / "git").rename(bin_ / "git-base")
         (bin_ / "git").write_text(GIT_BASE_ANDOU, encoding="utf-8")
         (bin_ / "git").chmod(0o755)
+
+    def fechar(self, *args, **extra):
+        """Sem nada que o arme, o `git` da rodada é o real, sem os dois bash do falso em cada chamada. O falso fica quando há arquivo de falha e
+        no --dry-run, que prova pelo registro vazio que nada foi apagado (só o falso anota o git). Quem copia este método sem herdar a classe
+        segue com o falso."""
+        if isinstance(self, Teste):
+            git = self.tmp / "bin" / "git"
+            falso = git.with_name("git-falso")
+            if not falso.exists():
+                git.rename(falso)
+            git.unlink(missing_ok=True)
+            if "--dry-run" in args or any(p.name.startswith(GIT_ARMAVEIS) for p in self.estado.iterdir()):
+                git.symlink_to(falso)
+        return base.Fechar.fechar(self, *args, **extra)
 
     # ---- N-FECHAR-a, A5: base que andou com arquivo em comum (passo 2b) ----
     def base_anda(self, arquivos, renomear=None, ramo="develop"):
