@@ -101,7 +101,8 @@ class Proximo(unittest.TestCase):
         self.pedido(" 2026-10-19 10:00: aberto", selo, f" 2026-10-19 12:00: entrega conferida {head}")
         linhas = self.proximo("p1", "--etapa", "E1.1")[1]
         self.assertIn("proximo: etapa E1.1 (dev-exemplo) · entregue · implementar o recurso", linhas)
-        self.assertIn("proximo: passo: E1.2 (tech-lead) · review", linhas)
+        self.assertIn("proximo: passo: E1.1 (dev-exemplo) · entregue; sem outro passo dela", linhas)  # K01: o passo é o da etapa pedida
+        self.assertIn("proximo: passo: E1.2 (tech-lead) · review", self.proximo()[1])
         self.pedido(" 2026-10-19 10:00: aberto", f" 2026-10-19 12:00: entrega conferida {head}", selo)  # a conferência antes do selo
         self.assertIn("proximo: etapa E1.1 (dev-exemplo) · não verificável · implementar o recurso", self.proximo()[1])
         self.pedido(" 2026-10-19 10:00: aberto", selo, f" 2026-10-19 12:00: entrega conferida {'b' * 40}")  # sha que não existe
@@ -339,7 +340,7 @@ class ProximoPorEtapa(unittest.TestCase):
             self.assertIn("fora da forma E<n>.<m> (<n> até 3 dígitos, <m> até 5)", linhas[0])
         rc, linhas = self.proximo("p1", "--etapa", "E1.9")
         self.assertEqual(rc, 2, linhas)
-        self.assertEqual(linhas[-1], "proximo: etapa E1.9: não verificável (fora do `## Etapas` do pedido)")
+        self.assertEqual(linhas[-1], "proximo: etapa E1.9: não existe no `## Etapas` do pedido")
 
     def test_etapa_com_4_e_5_digitos_no_m_esta_na_forma(self):  # ETAPA-4-DIGITOS: o pedido passa de E<n>.999
         self.gravar("docs/pedidos/p1.md", trocar(
@@ -349,7 +350,7 @@ class ProximoPorEtapa(unittest.TestCase):
         self.assertEqual([l for l in linhas if l.startswith("proximo: etapa")], ["proximo: etapa E14.1235 (tech-lead) · não verificável · etapa longa"])
         rc, linhas = self.proximo("p1", "--etapa", "E1.12345")  # 5 dígitos: na forma, só fora do pedido
         self.assertEqual(rc, 2, linhas)
-        self.assertEqual(linhas[-1], "proximo: etapa E1.12345: não verificável (fora do `## Etapas` do pedido)")
+        self.assertEqual(linhas[-1], "proximo: etapa E1.12345: não existe no `## Etapas` do pedido")
 
     def test_todas_entregues_nao_vira_pedido_sem_etapas(self):
         self.pedido(" 2026-10-19 10:00: aberto", *(f" 2026-10-19 12:00: {e} entregue" for e in ("E1.1", "E1.2", "E1.3")))  # um id por linha (ataque 7)
@@ -359,6 +360,66 @@ class ProximoPorEtapa(unittest.TestCase):
         self.assertIn("proximo: passo: todas as etapas têm registro de entrega; confira o critério de pronto", linhas)
         self.gravar("docs/pedidos/p1.md", "# Pedido p1\n\n## Histórico\n- aberto\n")
         self.assertIn("proximo: etapas: não verificável (o pedido não tem `## Etapas`)", self.proximo()[1])
+
+
+class ProximoRespondePelaEtapa(unittest.TestCase):
+    """K01: com `--etapa`, o passo, o papel, a branch e o veredito são os da etapa pedida, nunca os da primeira aberta do pedido."""
+    setUp, git, gravar, pedido, commitar, proximo = Proximo.setUp, Proximo.git, Proximo.gravar, Proximo.pedido, Proximo.commitar, Proximo.proximo
+    SEM_BRANCH = "proximo: branch: não verificável (a etapa {e} não tem branch única no texto nem nos briefs dela)"
+    SEM_PARECER = "proximo: último veredito: não verificável (nenhum parecer da branch da etapa {e} em docs/)"
+
+    def brief(self, n, branch, cobre):
+        self.gravar(f"docs/briefs/p1-x-{n}.md", f"Agente destino: forge:x\nPedido: p1\nBranch: {branch}   Base: develop\n"
+                    f"Etapa: codigo   Cobre: {cobre}\n\n## Objetivo\nx\n")
+
+    def parecer(self, nome, branch, parecer, corpo=""):
+        self.gravar(f"docs/reviews/{nome}.md", trocar(PARECER.format(c="abc1234", p=parecer, corpo=corpo), "melhoria/p1", branch))
+
+    def da_etapa(self, etapa, trecho):
+        rc, linhas = self.proximo("p1", "--etapa", etapa)
+        self.assertEqual(rc, 0, linhas)
+        return [l for l in linhas if l.startswith(f"proximo: {trecho}")]
+
+    def test_com_a_primeira_sem_entrega_o_passo_e_o_da_pedida(self):
+        self.assertEqual(self.da_etapa("E1.2", "passo"), ["proximo: passo: E1.2 (tech-lead) · review"])
+        self.assertEqual(self.da_etapa("E1.3", "passo"), ["proximo: passo: E1.3 (dono) · validar"])
+        self.assertIn("proximo: passo: E1.1 (dev-exemplo) · implementar o recurso", self.proximo()[1])
+
+    def test_pedida_entregue_nao_troca_de_etapa(self):
+        self.pedido(" 2026-10-19 12:00: E1.1 entregue")
+        self.assertEqual(self.da_etapa("E1.1", "passo"), ["proximo: passo: E1.1 (dev-exemplo) · entregue; sem outro passo dela"])
+        self.assertEqual(self.da_etapa("E1.1", "etapas"), [])
+
+    def test_branch_e_veredito_sao_os_da_etapa(self):
+        self.brief(1, "melhoria/um", "E1.1")
+        self.brief(2, "melhoria/dois", "E1.2")
+        self.parecer("p1-um", "melhoria/um", "reprovado", ACHADOS)
+        self.parecer("p1-dois", "melhoria/dois", "aprovado")
+        self.commitar("pareceres")
+        self.assertEqual(self.da_etapa("E1.1", "branch"), ["proximo: branch melhoria/um"])
+        self.assertEqual(self.da_etapa("E1.1", "último veredito"), ["proximo: último veredito review=reprovado · docs/reviews/p1-um.md · commit abc1234"])
+        self.assertEqual(self.da_etapa("E1.1", "passo"), ["proximo: passo: volta ao autor, parecer review não aprovado",
+                                                          "proximo: passo: E1.1 (dev-exemplo) · implementar o recurso"])
+        self.assertEqual(self.da_etapa("E1.2", "branch"), ["proximo: branch melhoria/dois"])
+        self.assertEqual(self.da_etapa("E1.2", "último veredito"), ["proximo: último veredito review=aprovado · docs/reviews/p1-dois.md · commit abc1234"])
+        self.assertEqual(self.da_etapa("E1.2", "passo"), ["proximo: passo: E1.2 (tech-lead) · review"])
+
+    def test_branch_do_texto_da_etapa_vale_sem_brief_e_duas_nao_se_verificam(self):
+        self.gravar("docs/pedidos/p1.md", PEDIDO_COM_BRANCH)
+        self.assertEqual(self.da_etapa("E1.2", "branch"), ["proximo: branch melhoria/dois"])
+        self.brief(1, "melhoria/outra", "E1.2")
+        self.assertEqual(self.da_etapa("E1.2", "branch"), [self.SEM_BRANCH.format(e="E1.2")])
+
+    def test_sem_branch_nem_veredito_diz_isso_da_etapa(self):
+        self.brief(1, "melhoria/um", "E1.1")  # a única branch do pedido é de outra etapa
+        self.parecer("p1-um", "melhoria/um", "reprovado", ACHADOS)
+        self.commitar("parecer")
+        self.assertEqual(self.da_etapa("E1.2", "branch"), [self.SEM_BRANCH.format(e="E1.2")])
+        self.assertEqual(self.da_etapa("E1.2", "último veredito"), [self.SEM_PARECER.format(e="E1.2")])
+        self.assertEqual(self.da_etapa("E1.2", "passo"), ["proximo: passo: E1.2 (tech-lead) · review"])
+        linhas = self.proximo()[1]  # sem `--etapa`, a branch e o veredito do pedido seguem como antes
+        self.assertIn("proximo: branch melhoria/um", linhas)
+        self.assertIn("proximo: passo: volta ao autor, parecer review não aprovado", linhas)
 
 
 PEDIDO_COM_BRANCH = """# Pedido p1

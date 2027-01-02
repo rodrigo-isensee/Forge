@@ -10363,9 +10363,10 @@ def cmd_arquivar_historico(raiz, pedido, ate, provas=False, voltar=False):
     return modulo.cmd_arquivar_historico(nomes, raiz, pedido, ate)
 
 
-def branch_do_proximo(raiz, pedido):
-    """(branch, head sha7 ou None) pela linha `Branch:` dos briefs do pedido, se for uma só; senão (None, None)."""
-    branches = set()
+def branch_do_proximo(raiz, pedido, etapa=None, texto=""):
+    """(branch, head sha7 ou None) pela linha `Branch:` dos briefs do pedido, se for uma só; senão (None, None).
+    Com `etapa` (K01), só a branch dela: a `[branch …]` do `texto` da etapa e a dos briefs com o `Cobre:` dela."""
+    branches = set(BRANCH_DA_ETAPA.findall(texto))
     for base in (raiz_principal(raiz), Path(raiz), *RAIZES_DE_BRIEF):
         for arq in sorted((Path(base) / "docs" / "briefs").glob(f"{pedido}-*.md")):
             try:
@@ -10373,7 +10374,7 @@ def branch_do_proximo(raiz, pedido):
             except (OSError, UnicodeDecodeError):
                 continue
             branch = grupo(CABECALHO_DE_BRIEF_CAMPOS["Branch"], cabecalho)
-            if grupo(CABECALHO_DE_BRIEF_CAMPOS["Pedido"], cabecalho) == pedido and branch:
+            if grupo(CABECALHO_DE_BRIEF_CAMPOS["Pedido"], cabecalho) == pedido and branch and etapa in (None, grupo(r"\bCobre:\s*(\S+)", cabecalho)):
                 branches.add(branch)
     if len(branches) != 1:
         return None, None
@@ -10473,14 +10474,15 @@ def linhas_do_item(raiz, caminho, item):
         + ([f"proximo: comando-item: {comando}"] if comando else [])
 
 
-def vereditos_do_proximo(raiz, ids):
-    """[(tipo, rel, parecer, commit, commitado)] do parecer mais recente de cada tipo para algum dos `ids` (o frontmatter validado é a fonte)."""
+def vereditos_do_proximo(raiz, ids, etapa=None, branch=None):
+    """[(tipo, rel, parecer, commit, commitado)] do parecer mais recente de cada tipo para algum dos `ids` (o frontmatter validado é a fonte).
+    Com `etapa` (K01), só o parecer da `branch` dela; sem branch verificável, nenhum."""
     saida = []
     for tipo in PASTA_E_REGRA:
         achados = []
         for rel, texto in documentos(raiz, tipo):
             campos, _ = validar_documento(rel, texto)
-            if campos is not None and campos.get("pedido") in ids:
+            if campos is not None and campos.get("pedido") in ids and (etapa is None or campos.get("branch") == branch):
                 achados.append((campos.get("data", ""), rel, campos))
         if achados:
             _, rel, campos = sorted(achados, key=lambda a: a[:2])[-1]
@@ -10557,7 +10559,8 @@ def cmd_proximo(raiz, pedido, item=None, etapa=None):
     passo nunca é montado com frase do Histórico (C-17a, T-17). O que falta de registro sai `não verificável`; nada se grava.
     Com `item` (V1), as linhas do item vêm logo depois da do pedido; item fora de `ITEM_DO_PROXIMO`: rc 2, sem comando.
     PROXIMO-POR-ETAPA: sem `etapa`, só as etapas sem registro de entrega, cortadas antes do passo e dos bloqueios; com `etapa`
-    (`ETAPA_DO_BRIEF`), só ela, entregue ou não; fora da forma ou fora do `## Etapas`: rc 2.
+    (`ETAPA_DO_BRIEF`), só ela, entregue ou não; fora da forma ou fora do `## Etapas`: rc 2. K01: o passo, a branch e o veredito também
+    são os dela, nunca os de outra etapa; bloqueios e cartões do painel seguem os do pedido inteiro.
     O4-PROXIMO-SO-DO-DONO: cartão em `Aguardando o dono` só bloqueia e sai `ao dono` com `dono: main|custo|trava|escopo` na Obs; sem a
     classe, sai passo do Jarvis, que decide pela recomendação e registra."""
     if item is not None and not re.fullmatch(ITEM_DO_PROXIMO, item):
@@ -10574,17 +10577,23 @@ def cmd_proximo(raiz, pedido, item=None, etapa=None):
     cabeca = [f"proximo: pedido {caminho_impresso(pedido_id)}"] + (linhas_do_item(raiz, caminho, item) if item is not None else [])
     etapas = com_branch_mesclada(raiz, etapas_do_proximo(pedido_txt, historico, etapas_conferidas(raiz, caminho, historico)))
     listadas = [x for x in etapas if x[0] == etapa] if etapa is not None else [x for x in etapas if x[3] not in FECHADAS]
-    if etapa is not None and not listadas:
-        return cabeca + [f"proximo: etapa {etapa}: {NAO_VERIFICAVEL} (fora do `## Etapas` do pedido)"], 2
+    fechado, texto_dela = "todas as etapas têm registro de entrega; confira o critério de pronto", ""
+    sem_branch, sem_parecer = "nenhum brief do pedido com `Branch:` único", "nenhum parecer do pedido em docs/"
+    if etapa is not None:
+        if not listadas:
+            return cabeca + [f"proximo: etapa {etapa}: não existe no `## Etapas` do pedido"], 2
+        etapas, (_, papel, texto_dela, estado) = listadas, listadas[0]
+        fechado = f"{etapa} ({papel}) · {estado}; sem outro passo dela"
+        sem_branch, sem_parecer = f"a etapa {etapa} não tem branch única no texto nem nos briefs dela", f"nenhum parecer da branch da etapa {etapa} em docs/"
     lista = [f"proximo: etapa {e} ({papel}) · {estado} · {texto_da_etapa(texto)}" for e, papel, texto, estado in listadas] \
         or ([] if etapas else [f"proximo: etapas: {NAO_VERIFICAVEL} (o pedido não tem `## Etapas`)"])
-    if etapa is None and len(etapas) > len(listadas):
+    if len(etapas) > len(listadas):
         cabeca.append(f"proximo: etapas: {len(etapas) - len(listadas)} entregues ou com PR mesclado fora da lista (`--etapa <id>` mostra uma)")
     linhas = []
-    branch, head = branch_do_proximo(raiz, pedido_id)
-    linhas.append(f"proximo: branch {branch}" + (f" · head {head}" if head else "") if branch else f"proximo: branch: {NAO_VERIFICAVEL} (nenhum brief do pedido com `Branch:` único)")
+    branch, head = branch_do_proximo(raiz, pedido_id, etapa, texto_dela)
+    linhas.append(f"proximo: branch {branch}" + (f" · head {head}" if head else "") if branch else f"proximo: branch: {NAO_VERIFICAVEL} ({sem_branch})")
     ids = {pedido_id, caminho.stem, *( [branch.removeprefix("melhoria/")] if branch else [])}
-    vereditos, reprovados = vereditos_do_proximo(raiz, ids), []
+    vereditos, reprovados = vereditos_do_proximo(raiz, ids, etapa, branch), []
     for tipo, rel, parecer, commit, commitado in vereditos:
         if commitado:
             linhas.append(f"proximo: último veredito {tipo}={parecer} · {caminho_impresso(rel)} · commit {sem_controle(commit)[:7]}")
@@ -10593,11 +10602,11 @@ def cmd_proximo(raiz, pedido, item=None, etapa=None):
         else:
             linhas.append(f"proximo: último veredito {tipo}: {NAO_VERIFICAVEL} ({caminho_impresso(rel)} fora do commit)")
     if not vereditos:
-        linhas.append(f"proximo: último veredito: {NAO_VERIFICAVEL} (nenhum parecer do pedido em docs/)")
+        linhas.append(f"proximo: último veredito: {NAO_VERIFICAVEL} ({sem_parecer})")
     falta = next(((e, papel, texto) for e, papel, texto, estado in etapas if estado not in FECHADAS), None)
     passos = [f"proximo: passo: volta ao autor, parecer {tipo} não aprovado" for tipo in reprovados]
     passos.append(f"proximo: passo: {falta[0]} ({falta[1]}) · {texto_da_etapa(falta[2])}" if falta else
-                  "proximo: passo: todas as etapas têm registro de entrega; confira o critério de pronto" if etapas else f"proximo: passo: {NAO_VERIFICAVEL}")
+                  f"proximo: passo: {fechado}" if etapas else f"proximo: passo: {NAO_VERIFICAVEL}")
     painel = cartoes_do_painel(raiz, ids)
     passos += [f"proximo: passo: decida pela sua recomendação e registre no Histórico ({i} sem `dono: main|custo|trava|escopo`)"
                for _, i, classe in painel if not classe]
