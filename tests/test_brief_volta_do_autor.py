@@ -74,6 +74,14 @@ class VoltaSoDoAutor(_SemTestesHerdados):
         self.assertNotIn("entra ou corta", a_parte)
         self.assertEqual(len([l for l in a_parte.splitlines() if "] · PREENCHER: quem grava corrige ou corta; motivo: " in l]), len(BARRADOS))
 
+    def etapa_do(self, destino):
+        """O pedido de fixture com a etapa no papel do `destino`: só o que o teste mede reprova o brief."""
+        self.pedido.write_text(self.PEDIDO_FIXTURE.read_text(encoding="utf-8").replace("dev-exemplo", destino.split(":")[1]), encoding="utf-8")
+
+    def ler(self, texto, destino, *extra):
+        """(rc, saída) do `forge-check brief` sobre o `texto`, no nome de arquivo do `destino` (fora do padrão, reprovaria por isso)."""
+        return self.conferir(texto, "--destino", destino, *extra, nome=f"pedido-sintetico-{destino.split(':')[1]}-2.md")
+
     def so_com_a_parte(self, saida, a_parte):
         """O brief gerado sem as linhas `PREENCHER` que não são da lista à parte: o que o autor tinha a decidir, decidido."""
         return "\n".join(l for l in saida.splitlines() if "PREENCHER" not in l or l in a_parte.splitlines()) + "\n"
@@ -81,35 +89,34 @@ class VoltaSoDoAutor(_SemTestesHerdados):
     def test_recomendado_barrado_sem_decisao_reprova_o_brief(self):  # S1 do review: a develop reprova, o head anterior aprovava
         for destino in PAPEIS:
             with self.subTest(destino):
+                self.etapa_do(destino)
                 saida, _, a_parte = self.volta("- A1 (bloqueante) docs/reviews/x.md:3 · erro perdido\n" + DE_OUTRO, destino=destino)
                 sem_decisao = self.so_com_a_parte(saida, a_parte)
-                rc, conferencia = self.conferir(sem_decisao, "--destino", destino)
+                rc, conferencia = self.ler(sem_decisao, destino)
                 self.assertEqual(rc, 1, conferencia)
                 self.assertIn(SEM_PREENCHER, conferencia)
                 decidido = sem_decisao.replace("PREENCHER: quem grava corrige ou corta", "o QA corrige")
-                _, conferencia = self.conferir(decidido, "--destino", destino)
-                self.assertNotIn(SEM_PREENCHER, conferencia)
-                self.assertNotIn("escrita: barrada", conferencia)  # o caminho entre crases do achado não vira arquivo a gravar
+                rc, conferencia = self.ler(decidido, destino)  # o caminho entre crases do achado não vira arquivo a gravar
+                self.assertEqual(rc, 0, conferencia)
                 self.assertIn("volta: ok", conferencia)
 
     def test_incluida_barrada_segue_cobrada_sem_a_linha_de_preenchimento(self):  # S2 do review
         self.parecer_p = "aprovado"
         sem_decisao_tecnica = "volta: recomendação A2 sem DECISÃO TÉCNICA no Histórico"
-        antes = self.pedido.read_text(encoding="utf-8")
         for destino in PAPEIS:
             with self.subTest(destino):
-                self.pedido.write_text(antes, encoding="utf-8")
-                saida, _, a_parte = self.volta(DE_OUTRO, *INCLUIR, destino=destino)
+                self.etapa_do(destino)
+                saida, _, a_parte = self.volta(DE_OUTRO.replace("`", ""), *INCLUIR, destino=destino)
                 self.assertRegex(a_parte, r"\n- \(incluído review \w{7} A2 de docs/reviews/p1.md\) [^\n]* \[docs/qa/p.md:3\]\n  motivo: [^\n]*peça a qa")
-                ler = ("--destino", destino, "--parecer", "docs/reviews/p1.md")
                 apagado = "\n".join(l for l in saida.splitlines() if "PREENCHER" not in l) + "\n"
-                rc, conferencia = self.conferir(apagado, *ler)
+                rc, conferencia = self.ler(apagado, destino, *INCLUIR[:2])
                 self.assertEqual(rc, 1, conferencia)
                 self.assertIn(sem_decisao_tecnica, conferencia)
                 self.assertNotIn("difere do parecer", conferencia)
-                self.assertIn("volta: recomendação A2 difere do parecer", self.conferir(apagado.replace("o caso vazio [", "outro caso ["), *ler)[1])
+                self.assertIn("volta: recomendação A2 difere do parecer", self.ler(apagado.replace("o caso vazio [", "outro caso ["), destino, *INCLUIR[:2])[1])
                 no_historico(self.pedido, "- 2026-10-19 17:00: DECISÃO TÉCNICA: A2 vai ao QA.\n")
-                self.assertNotIn(sem_decisao_tecnica, self.conferir(apagado, *ler)[1])
+                rc, conferencia = self.ler(apagado, destino, *INCLUIR[:2])
+                self.assertEqual(rc, 0, conferencia)
 
     def test_so_recomendado_barrado_nao_abre_a_lista_de_recomendados(self):
         _, do_autor, a_parte = self.volta(achados("recomendado") + "- A4 (bloqueante) src/app.txt:3 · erro perdido\n")
