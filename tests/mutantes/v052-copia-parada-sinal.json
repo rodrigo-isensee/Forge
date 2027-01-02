@@ -1,0 +1,96 @@
+{
+  "pedido": "v052-copia-parada-sinal",
+  "executor": "unittest",
+  "mutantes": [
+    {
+      "id": "PS1",
+      "guarda": "a espera com teto não toma a trava do Popen com a parada solta",
+      "arquivo": "bin/forge-copia",
+      "de": "                while not os.waitid(os.P_PID, p.pid, ESPIAR):\n                    if",
+      "para": "                while p.poll() is None:\n                    if",
+      "testes": [
+        "tests.test_copia_parada.NoProcesso.test_o_sinal_com_a_trava_do_popen_tomada_ainda_encerra"
+      ]
+    },
+    {
+      "id": "PS2",
+      "guarda": "o teto vence",
+      "arquivo": "bin/forge-copia",
+      "de": "                    if time.monotonic() >= fim:\n",
+      "para": "                    if False:\n",
+      "testes": [
+        "tests.test_copia_parada.NoProcesso.test_o_com_teto_diz_o_rc_e_mata_no_teto_e_na_excecao"
+      ]
+    },
+    {
+      "id": "PS3",
+      "guarda": "a exceção no meio da espera e o teto matam o grupo",
+      "arquivo": "bin/forge-copia",
+      "de": "                matar()\n                if not isinstance(",
+      "para": "                if not isinstance(",
+      "testes": [
+        "tests.test_copia_parada.NoProcesso.test_o_com_teto_diz_o_rc_e_mata_no_teto_e_na_excecao"
+      ]
+    },
+    {
+      "id": "PS4",
+      "guarda": "a exceção que não é o teto sobe",
+      "arquivo": "bin/forge-copia",
+      "de": "                if not isinstance(motivo, subprocess.TimeoutExpired):\n",
+      "para": "                if False:\n",
+      "testes": [
+        "tests.test_copia_parada.NoProcesso.test_o_com_teto_diz_o_rc_e_mata_no_teto_e_na_excecao"
+      ]
+    },
+    {
+      "id": "PS5",
+      "guarda": "a parada espera o filho ser recolhido",
+      "arquivo": "bin/forge-copia",
+      "de": "            with sem_sinal():  # o filho já saiu",
+      "para": "            with contextlib.nullcontext():  # o filho já saiu",
+      "testes": [
+        "tests.test_copia_parada.NoProcesso.test_o_sinal_com_a_trava_do_popen_tomada_ainda_encerra"
+      ]
+    },
+    {
+      "id": "PS6",
+      "guarda": "o teto sai 124",
+      "arquivo": "bin/forge-copia",
+      "de": "            if venceu:\n",
+      "para": "            if False:\n",
+      "testes": [
+        "tests.test_copia_parada.NoProcesso.test_o_com_teto_diz_o_rc_e_mata_no_teto_e_na_excecao"
+      ]
+    },
+    {
+      "id": "PS7",
+      "guarda": "o SIGCHLD ignorado por quem chama sai durante o comando",
+      "arquivo": "bin/forge-copia",
+      "de": "    if solto:  # herdado",
+      "para": "    if False:  # herdado",
+      "testes": [
+        "tests.test_copia_parada.NoProcesso.test_o_com_teto_com_o_sigchld_ignorado_por_quem_chama"
+      ]
+    },
+    {
+      "id": "PS8",
+      "guarda": "o SIGCHLD ignorado volta a quem chama",
+      "arquivo": "bin/forge-copia",
+      "de": "        if solto:\n            signal.signal(signal.SIGCHLD, signal.SIG_IGN)",
+      "para": "        if False:\n            signal.signal(signal.SIGCHLD, signal.SIG_IGN)",
+      "testes": [
+        "tests.test_copia_parada.NoProcesso.test_o_com_teto_com_o_sigchld_ignorado_por_quem_chama"
+      ]
+    },
+    {
+      "id": "PS9",
+      "guarda": "o SIGCHLD que não é ignorado fica como está",
+      "arquivo": "bin/forge-copia",
+      "de": "    solto = signal.getsignal(signal.SIGCHLD) == signal.SIG_IGN\n",
+      "para": "    solto = True\n",
+      "testes": [
+        "tests.test_copia_parada.NoProcesso.test_o_com_teto_nao_toca_no_sigchld_que_nao_e_ignorado"
+      ]
+    }
+  ]
+}

@@ -125,6 +125,105 @@ class Registrar(Raiz):
         self.assertIn("fonte=conferencias", linhas[0])
 
 
+class RegistrarA15(unittest.TestCase):  # A15 (v052 E900.2009)
+    RECUSA = "docs/kanban aponta para fora da raiz do projeto; nada gravado: troque o link por uma pasta do projeto e repita"
+    SEM_PASTA = "docs/kanban não leva a uma pasta; nada gravado: troque docs ou docs/kanban por uma pasta do projeto e repita"
+
+    def setUp(self):
+        self._tmp = tempfile.TemporaryDirectory()
+        self.addCleanup(self._tmp.cleanup)
+        self.base = Path(self._tmp.name)
+        self.raiz, self.outra, self.pasta = self.base / "projeto", self.base / "projeto-2", self.base / "projeto" / "docs" / "kanban"
+        for p in (self.raiz, self.outra, self.base / "home"):
+            p.mkdir()
+        (self.raiz / "KANBAN.md").write_text("# Quadro\n", encoding="utf-8")
+        for args in (("init", "-q", "-b", "develop"), ("add", "KANBAN.md"), ("commit", "-q", "-m", "a"),
+                     ("commit", "-q", "--allow-empty", "-m", "b")):
+            self.git(*args)
+        self.comandos = {  # comando: (argumentos, rc da recusa, arquivo)
+            "conferencia": (BASE, 1, "conferencias.md"),
+            "escape": (["escape", "registrar", "--pedido", "xpto", "--parecer-final", "docs/qa/xpto.md", "--achado-por", "uso",
+                        "--gravidade", "alto", "--controle-que-faltou", "qa", "--nota", "n"], 1, "escapes.md"),
+            "medida": (["medida", "--pedido", "xpto", "--merge", self.git("rev-parse", "HEAD")], 2, "medidas.md")}
+
+    def rodar(self, *args):  # ambiente limpo e Python isolado (AR-4, AR-5)
+        env = sem_manutencao({"PATH": "/usr/bin:/bin", "HOME": str(self.base / "home"), "LANG": "C.UTF-8", "GIT_CONFIG_NOSYSTEM": "1",
+                              "GIT_AUTHOR_NAME": "t", "GIT_AUTHOR_EMAIL": "t@t", "GIT_COMMITTER_NAME": "t", "GIT_COMMITTER_EMAIL": "t@t"})
+        return subprocess.run(args, capture_output=True, text=True, env=env, cwd=self.base)
+
+    def git(self, *args):
+        r = self.rodar("git", "-C", str(self.raiz), *args)
+        self.assertEqual(r.returncode, 0, r.stderr)
+        return r.stdout.strip()
+
+    def registrar(self, nome, raiz=None):
+        r = self.rodar(sys.executable, "-I", str(FORGE_CHECK), "--raiz", str(raiz or self.raiz), *self.comandos[nome][0])
+        self.assertNotIn("Traceback", r.stderr)
+        return r.returncode, r.stdout + r.stderr
+
+    def confere_recusa(self, nome, no, alvo, motivo=RECUSA):
+        no.parent.mkdir(exist_ok=True)
+        no.symlink_to(alvo)
+        antes = sorted(self.raiz.iterdir())
+        try:
+            self.assertEqual(self.registrar(nome), (self.comandos[nome][1], f"{nome}: {motivo}\n"))
+            self.assertEqual((sorted(self.raiz.iterdir()), list(self.outra.iterdir())), (antes, []))
+        finally:
+            no.unlink()
+
+    def confere_recusas(self, nome):
+        for no in (self.pasta.parent, self.pasta):
+            with self.subTest(no=no.name):
+                self.confere_recusa(nome, no, self.outra)
+        self.confere_recusa(nome, self.pasta, self.base / "ausente")
+        self.assertFalse((self.base / "ausente").exists())
+
+    def test_a15_conferencia(self):
+        self.confere_recusas("conferencia")
+
+    def test_a15_escape(self):
+        self.confere_recusas("escape")
+
+    def test_a15_medida(self):
+        self.confere_recusas("medida")
+
+    def test_a19_recusas(self):  # A19 (v052 E900.2019)
+        self.comandos["movimento"] = (["movimento", "C1", "--de", "—", "--para", "Pronto para fazer", "--motivo", "m"], 1, "historico.md")
+        (self.raiz / "KANBAN.md").write_text("# Quadro\n\n## Pronto para fazer\n\n| Cartão | Obs. |\n|---|---|\n", encoding="utf-8")
+        for nome in self.comandos:
+            for no in (self.pasta.parent, self.pasta):
+                for alvo in (no, self.raiz / "ausente"):
+                    with self.subTest(nome=nome, no=no.name, alvo=alvo.name):
+                        self.confere_recusa(nome, no, alvo, self.SEM_PASTA)
+                if no == self.pasta:
+                    no.parent.rmdir()
+
+    def test_a15_saida_de_quem_ja_recusa(self):
+        self.pasta.parent.mkdir()
+        self.pasta.symlink_to(self.outra)
+        (self.outra / "conferencias.md").write_text("| h | xpto | xpto-tech-lead-1 | brief | 1 |\n", encoding="utf-8")
+        rc, saida = self.registrar("conferencia")
+        self.assertEqual((rc, saida.startswith("conferencia: já há veredito")), (1, True), saida)
+        self.comandos["medida"][0][-1] = "0" * 40
+        self.assertEqual(self.registrar("medida"), (2, "medida: commit do --merge ausente no repositório; nada gravado\n"))
+
+    def test_a15_segue_gravando(self):
+        quadro, atalho = self.raiz / "quadro", self.base / "atalho"
+        atalho.symlink_to(self.raiz)
+        for forma in ("comum", "link"):
+            if forma == "link":
+                shutil.rmtree(self.pasta)
+                quadro.mkdir()
+                self.pasta.symlink_to(quadro)
+            for raiz in (self.raiz, atalho):
+                for nome, (_, _, arquivo) in self.comandos.items():
+                    with self.subTest(forma=forma, raiz=raiz.name, nome=nome):
+                        rc, saida = self.registrar(nome, raiz)
+                        self.assertEqual(rc, 0, saida)
+                        self.assertIn("| xpto |", (self.pasta / arquivo).read_text(encoding="utf-8"))
+                        (self.pasta / arquivo).unlink()
+
+
 class Tardio(Raiz):  # B14 (E8): `--tardio sim|nao` mede o achado tardio, como prefixo da nota e sem coluna nova
     REPROVA2 = com(BASE, rodada="2", resultado="reprovado", merito="s") + ["--classe", "forma", "--nota", "faltou PQ"]
 
