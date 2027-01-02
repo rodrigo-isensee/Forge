@@ -76,7 +76,7 @@
     {
       "id": "EV16",
       "guarda": "o publicado só ancora nas etapas de código (de_portao)",
-      "arquivo": "bin/forge-check",
+      "arquivo": "bin/forge_check_entrega.py",
       "de": "        ancorado = ancorado or de_portao and parecer_publicado_na_volta(raiz, base_sha, head, nome, tipo, branch, (pedido_id, slug), autores(), ultimos)",
       "para": "        ancorado = ancorado or True and parecer_publicado_na_volta(raiz, base_sha, head, nome, tipo, branch, (pedido_id, slug), autores(), ultimos)",
       "testes": [

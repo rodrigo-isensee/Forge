@@ -36,7 +36,7 @@
     {
       "id": "M36",
       "guarda": "volta 4 (segurança A10): a busca do veredito trocado começa no Base-sha, não no Desde",
-      "arquivo": "bin/forge-check",
+      "arquivo": "bin/forge_check_entrega.py",
       "de": "        ancorado = de_portao and parecer_ancorado(raiz, base_sha, head,",
       "para": "        ancorado = de_portao and parecer_ancorado(raiz, de, head,",
       "testes": [

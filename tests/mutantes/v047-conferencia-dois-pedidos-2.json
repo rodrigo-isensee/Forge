@@ -55,7 +55,7 @@
     {
       "id": "M14",
       "guarda": "o anexo vale só nas etapas de código",
-      "arquivo": "bin/forge-check",
+      "arquivo": "bin/forge_check_entrega.py",
       "de": "elif etapa in ETAPAS_DE_CODIGO and tipo and not com_controle(nome) and parecer_mandado_pelo_portao(",
       "para": "elif tipo and not com_controle(nome) and parecer_mandado_pelo_portao(",
       "testes": [

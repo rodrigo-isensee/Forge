@@ -22,7 +22,7 @@
     {
       "id": "M6",
       "guarda": "sem registro de autoria, só o parecer ancorado num brief selado do portão sai do M2",
-      "arquivo": "bin/forge-check",
+      "arquivo": "bin/forge_check_entrega.py",
       "de": "sobre_o_codigo = ancorado and parecer_sobre_o_codigo(",
       "para": "sobre_o_codigo = parecer_sobre_o_codigo(",
       "testes": [

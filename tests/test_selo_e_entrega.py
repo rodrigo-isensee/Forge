@@ -22,7 +22,7 @@ from apoio_forge_check_rapido import comando_do_forge_check  # noqa: E402
 from trocar_texto import trocar  # noqa: E402
 
 # o `origin_do_forge` lê o repositório do manifesto; o de dev/ anda junto no mapa (test_testes_tocados exige o mesmo plano para os dois)
-COBRE = (".claude-plugin/plugin.json", "dev/.claude-plugin/plugin.json")
+COBRE = (".claude-plugin/plugin.json", "dev/.claude-plugin/plugin.json", "bin/forge_check_entrega.py")
 RAIZ = Path(__file__).resolve().parent.parent
 FORGE_CHECK = RAIZ / "bin" / "forge-check"
 HOOKS = RAIZ / "hooks"

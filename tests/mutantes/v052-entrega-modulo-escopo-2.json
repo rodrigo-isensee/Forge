@@ -1,0 +1,86 @@
+{
+  "pedido": "v052",
+  "executor": "unittest",
+  "mutantes": [
+    {
+      "id": "M9",
+      "guarda": "E900.1998 escopo da entrega: a barreira por papel só vale para o parecer sobre o código",
+      "arquivo": "bin/forge_check_entrega.py",
+      "de": "        if sobre_o_codigo and (not autores() or PAPEL_DO_BRIEF_DO_PARECER[tipo] in autores()) and not parecer_trazido(raiz, ultimos, head, nome):",
+      "para": "        if (not autores() or PAPEL_DO_BRIEF_DO_PARECER[tipo] in autores()) and not parecer_trazido(raiz, ultimos, head, nome):",
+      "testes": [
+        "tests.test_entrega_modulo_escopo.Ramos.test_arquivo_comum_nao_roda_as_leituras_adiadas"
+      ]
+    },
+    {
+      "id": "M10",
+      "guarda": "E900.1998 escopo da entrega: nenhum autor lido: falha fechada",
+      "arquivo": "bin/forge_check_entrega.py",
+      "de": "        if sobre_o_codigo and (not autores() or PAPEL_DO_BRIEF_DO_PARECER[tipo] in autores()) and not parecer_trazido(raiz, ultimos, head, nome):",
+      "para": "        if sobre_o_codigo and (PAPEL_DO_BRIEF_DO_PARECER[tipo] in autores()) and not parecer_trazido(raiz, ultimos, head, nome):",
+      "testes": [
+        "tests.test_entrega_modulo_escopo.Ramos.test_parecer_superado_so_sai_isento_com_autoria_ou_sobre_o_codigo"
+      ]
+    },
+    {
+      "id": "M11",
+      "guarda": "E900.1998 escopo da entrega: o parecer do papel do autor da volta não sai isento",
+      "arquivo": "bin/forge_check_entrega.py",
+      "de": "        if sobre_o_codigo and (not autores() or PAPEL_DO_BRIEF_DO_PARECER[tipo] in autores()) and not parecer_trazido(raiz, ultimos, head, nome):",
+      "para": "        if sobre_o_codigo and (not autores()) and not parecer_trazido(raiz, ultimos, head, nome):",
+      "testes": [
+        "tests.test_entrega_modulo_escopo.Ramos.test_parecer_superado_so_sai_isento_com_autoria_ou_sobre_o_codigo"
+      ]
+    },
+    {
+      "id": "M12",
+      "guarda": "E900.1998 escopo da entrega: o parecer trazido segue isento na barreira por papel",
+      "arquivo": "bin/forge_check_entrega.py",
+      "de": "        if sobre_o_codigo and (not autores() or PAPEL_DO_BRIEF_DO_PARECER[tipo] in autores()) and not parecer_trazido(raiz, ultimos, head, nome):",
+      "para": "        if sobre_o_codigo and (not autores() or PAPEL_DO_BRIEF_DO_PARECER[tipo] in autores()):",
+      "testes": [
+        "tests.test_entrega_modulo_escopo.Ramos.test_parecer_superado_so_sai_isento_com_autoria_ou_sobre_o_codigo"
+      ]
+    },
+    {
+      "id": "M13",
+      "guarda": "E900.1998 escopo da entrega: o parecer sem peso com autoria sai isento",
+      "arquivo": "bin/forge_check_entrega.py",
+      "de": "isento = (ancorado or sem_peso) and autoria_do_parecer(raiz, registros, head, nome, tipo) or sobre_o_codigo",
+      "para": "isento = ancorado and autoria_do_parecer(raiz, registros, head, nome, tipo) or sobre_o_codigo",
+      "testes": [
+        "tests.test_entrega_modulo_escopo.Ramos.test_parecer_superado_so_sai_isento_com_autoria_ou_sobre_o_codigo"
+      ]
+    },
+    {
+      "id": "M14",
+      "guarda": "E900.1998 escopo da entrega: sem autoria registrada o parecer não sai isento",
+      "arquivo": "bin/forge_check_entrega.py",
+      "de": "isento = (ancorado or sem_peso) and autoria_do_parecer(raiz, registros, head, nome, tipo) or sobre_o_codigo",
+      "para": "isento = (ancorado or sem_peso) and True or sobre_o_codigo",
+      "testes": [
+        "tests.test_entrega_modulo_escopo.Ramos.test_parecer_superado_so_sai_isento_com_autoria_ou_sobre_o_codigo"
+      ]
+    },
+    {
+      "id": "M15",
+      "guarda": "E900.1998 escopo da entrega: o parecer sobre o código sai isento sem autoria registrada",
+      "arquivo": "bin/forge_check_entrega.py",
+      "de": "isento = (ancorado or sem_peso) and autoria_do_parecer(raiz, registros, head, nome, tipo) or sobre_o_codigo",
+      "para": "isento = (ancorado or sem_peso) and autoria_do_parecer(raiz, registros, head, nome, tipo) or False",
+      "testes": [
+        "tests.test_entrega_modulo_escopo.Ramos.test_parecer_superado_so_sai_isento_com_autoria_ou_sobre_o_codigo"
+      ]
+    },
+    {
+      "id": "M16",
+      "guarda": "E900.1998 escopo da entrega: o parecer nunca conferido fica fora",
+      "arquivo": "bin/forge_check_entrega.py",
+      "de": "(nome not in ultimos or blob_de(raiz, head, nome) !=",
+      "para": "(blob_de(raiz, head, nome) !=",
+      "testes": [
+        "tests.test_entrega_modulo_escopo.Ramos.test_uma_linha_por_ramo"
+      ]
+    }
+  ]
+}

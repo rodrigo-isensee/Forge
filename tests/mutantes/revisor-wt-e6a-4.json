@@ -35,7 +35,7 @@
     {
       "id": "M4",
       "guarda": "o parecer trazido com remoção cai na A6 (sem o ramo do trazido)",
-      "arquivo": "bin/forge-check",
+      "arquivo": "bin/forge_check_entrega.py",
       "de": "and (p := parecer_trazido(raiz, ultimos, head, nome)):",
       "para": "and (p := None):",
       "testes": [

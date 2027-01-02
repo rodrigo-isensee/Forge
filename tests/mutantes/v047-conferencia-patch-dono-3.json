@@ -45,7 +45,7 @@
     {
       "id": "M5",
       "guarda": "CONFERENCIA-PATCH-DO-DONO a isenção vale na linha do escopo",
-      "arquivo": "bin/forge-check",
+      "arquivo": "bin/forge_check_entrega.py",
       "de": "            linhas.append(isencao or escopo_resolvido(",
       "para": "            linhas.append(None or escopo_resolvido(",
       "testes": [

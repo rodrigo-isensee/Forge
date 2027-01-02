@@ -85,7 +85,7 @@
   {
    "id": "RS22",
    "guarda": "A15: a regra só vale com etapa in ETAPAS_DE_CODIGO",
-   "arquivo": "bin/forge-check",
+   "arquivo": "bin/forge_check_entrega.py",
    "de": "etapa in ETAPAS_DE_CODIGO and valido is None and nome.startswith(BUGS_DO_QA) and not com_controle(nome) and bug_do_qa_sem_conferida(  # E1.2612\n                raiz, base_sha, base_ref, head, nome, branch, pedido_id, revisados_selados(raiz, caminho, texto, branch, pedido_id, \"qa\"),\n                autores(), ultimos):",
    "para": "valido is None and nome.startswith(BUGS_DO_QA) and not com_controle(nome) and bug_do_qa_sem_conferida(  # E1.2612\n                raiz, base_sha, base_ref, head, nome, branch, pedido_id, revisados_selados(raiz, caminho, texto, branch, pedido_id, \"qa\"),\n                autores(), ultimos):",
    "testes": [
@@ -95,7 +95,7 @@
   {
    "id": "RS23",
    "guarda": "A15: a regra só vale com nome.startswith(BUGS_DO_QA)",
-   "arquivo": "bin/forge-check",
+   "arquivo": "bin/forge_check_entrega.py",
    "de": "etapa in ETAPAS_DE_CODIGO and valido is None and nome.startswith(BUGS_DO_QA) and not com_controle(nome) and bug_do_qa_sem_conferida(  # E1.2612\n                raiz, base_sha, base_ref, head, nome, branch, pedido_id, revisados_selados(raiz, caminho, texto, branch, pedido_id, \"qa\"),\n                autores(), ultimos):",
    "para": "etapa in ETAPAS_DE_CODIGO and valido is None and not com_controle(nome) and bug_do_qa_sem_conferida(  # E1.2612\n                raiz, base_sha, base_ref, head, nome, branch, pedido_id, revisados_selados(raiz, caminho, texto, branch, pedido_id, \"qa\"),\n                autores(), ultimos):",
    "testes": [
@@ -105,7 +105,7 @@
   {
    "id": "RS24",
    "guarda": "A15: a regra só vale com not com_controle(nome)",
-   "arquivo": "bin/forge-check",
+   "arquivo": "bin/forge_check_entrega.py",
    "de": "etapa in ETAPAS_DE_CODIGO and valido is None and nome.startswith(BUGS_DO_QA) and not com_controle(nome) and bug_do_qa_sem_conferida(  # E1.2612\n                raiz, base_sha, base_ref, head, nome, branch, pedido_id, revisados_selados(raiz, caminho, texto, branch, pedido_id, \"qa\"),\n                autores(), ultimos):",
    "para": "etapa in ETAPAS_DE_CODIGO and valido is None and nome.startswith(BUGS_DO_QA) and bug_do_qa_sem_conferida(  # E1.2612\n                raiz, base_sha, base_ref, head, nome, branch, pedido_id, revisados_selados(raiz, caminho, texto, branch, pedido_id, \"qa\"),\n                autores(), ultimos):",
    "testes": [
@@ -115,7 +115,7 @@
   {
    "id": "RS25",
    "guarda": "o registro só sai ok pela regra por commit",
-   "arquivo": "bin/forge-check",
+   "arquivo": "bin/forge_check_entrega.py",
    "de": "etapa in ETAPAS_DE_CODIGO and valido is None and nome.startswith(BUGS_DO_QA) and not com_controle(nome) and bug_do_qa_sem_conferida(  # E1.2612\n                raiz, base_sha, base_ref, head, nome, branch, pedido_id, revisados_selados(raiz, caminho, texto, branch, pedido_id, \"qa\"),\n                autores(), ultimos):",
    "para": "etapa in ETAPAS_DE_CODIGO and valido is None and nome.startswith(BUGS_DO_QA) and not com_controle(nome):",
    "testes": [

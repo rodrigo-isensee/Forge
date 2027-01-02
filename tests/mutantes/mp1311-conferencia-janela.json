@@ -5,7 +5,7 @@
     {
       "id": "M1",
       "guarda": "MP1311: o parecer de portão é anexo em toda etapa de código, não só na codigo",
-      "arquivo": "bin/forge-check",
+      "arquivo": "bin/forge_check_entrega.py",
       "de": "        de_portao = etapa in ETAPAS_DE_CODIGO and tipo and not com_controle(nome)",
       "para": "        de_portao = etapa == \"codigo\" and tipo and not com_controle(nome)",
       "testes": [

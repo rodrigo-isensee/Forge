@@ -5,7 +5,7 @@
     {
       "id": "M1",
       "guarda": "a regra só vale na volta (Desde de conferida ou Revisar-sha), nunca na 1.a entrega",
-      "arquivo": "bin/forge-check",
+      "arquivo": "bin/forge_check_entrega.py",
       "de": "and valido and tipo and not com_controle(nome) and parecer_mesclado_na_volta(  # E50.1\n                raiz, base_sha, valido,",
       "para": "and tipo and not com_controle(nome) and parecer_mesclado_na_volta(  # E50.1\n                raiz, base_sha, valido or base_sha,",
       "testes": [

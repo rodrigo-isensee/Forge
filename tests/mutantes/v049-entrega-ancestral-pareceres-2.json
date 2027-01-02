@@ -5,7 +5,7 @@
     {
       "id": "M1",
       "guarda": "o parecer sobre o código do papel de um autor da volta (ou sem autor lido) só sai do M2 se for o trazido (E50.6, A4; segurança A1)",
-      "arquivo": "bin/forge-check",
+      "arquivo": "bin/forge_check_entrega.py",
       "de": "        if sobre_o_codigo and (not autores() or PAPEL_DO_BRIEF_DO_PARECER[tipo] in autores()) and not parecer_trazido(raiz, ultimos, head, nome):\n",
       "para": "        if False:\n",
       "testes": [
@@ -15,7 +15,7 @@
     {
       "id": "M2",
       "guarda": "o parecer sobre o código, fora dos autores da volta, sai do M2 sem registro de autoria",
-      "arquivo": "bin/forge-check",
+      "arquivo": "bin/forge_check_entrega.py",
       "de": "autoria_do_parecer(raiz, registros, head, nome, tipo) or sobre_o_codigo\n",
       "para": "autoria_do_parecer(raiz, registros, head, nome, tipo)\n",
       "testes": [
