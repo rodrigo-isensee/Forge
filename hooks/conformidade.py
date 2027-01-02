@@ -2722,7 +2722,8 @@ class Guarda:
         self.destino_opaco(caminho, pasta)  # A9: depois das regras do caminho, que falam primeiro
         for alvo in alvos:  # o Bash recusa no fim da linha (`parecer_pelo_bash`), depois das regras específicas dela
             if parecer_conta and e_parecer(alvo):
-                self.parecer_pelo_bash = alvo
+                if not self.modelo_de_parecer(alvo, caminho, pasta):
+                    self.parecer_pelo_bash = alvo
 
     def registro_abaixo(self, caminho, pasta):
         """M9.2 (A1 do d034443): o destino que recebe pasta (`cp -r`, `rsync`, `tar -C`) com o registro de autoria abaixo dele
@@ -3772,6 +3773,18 @@ class Guarda:
             return None
         return ("R-REVIEW", f"parecer de item em docs/{caminho.parts[-2]}/ depois da virada (lista fechada na develop)",
                 "grave em `.forge/pareceres/<pedido>/<tipo>.md` e rode `forge-check parecer publicar`", None, TRAVA)
+
+    def modelo_de_parecer(self, alvo, caminho, pasta):
+        """v052 E900.1884: o `_modelo.md` de `templates/projeto/docs/<pasta>/` na raiz de uma cópia não é parecer: o `alvo`
+        (o `caminho` resolvido), as pastas e a raiz que o `parecer_de_item` lê no Write. E900.1920: só quando a linha grava o
+        próprio modelo e nada mais (`so_grava_o_destino`, primeiro: uma vez por linha), num arquivo que existe e não tem outro
+        nome no disco (link físico). E900.1932: o `caminho` escrito é o do modelo, não um link que leva a ele (o `sed -i`
+        troca o link por um arquivo novo)."""
+        return (so_grava_o_destino(self.linha)
+                and alvo.name == "_modelo.md" and alvo.parts[-5:-2] == ("templates", "projeto", "docs")
+                and alvo.parts[-2] in PASTAS_DE_ITEM and self.raiz_git(alvo.parent) == alvo.parents[4]
+                and alvo.is_file() and alvo.stat().st_nlink == 1
+                and Path(os.path.realpath(pasta), caminho) == alvo)
 
     def lista_fechada(self, topo):
         """A lista existe na `origin/develop` local da cópia ou no `HEAD` (a branch aberta depois da virada a traz). Só refs
@@ -5320,6 +5333,21 @@ def origin_do_disco(comum):
         elif dentro and linha.partition("=")[0].strip().casefold() == "url":
             urls.append(linha.partition("=")[2].strip())
     return urls[0] if len(urls) == 1 else None
+
+
+@lru_cache(maxsize=1)
+def so_grava_o_destino(linha):
+    """v052 E900.1920 e E900.1932: a linha inteira é um comando só, com um arquivo só, o de destino; antes dele, no máximo um
+    `cd <pasta> &&`. Três formas: `cat` com heredoc de marcador entre aspas, `echo` de texto sem expansão e `sed -i` com uma
+    troca ou uma remoção por número. Lista positiva: o que não casa fica com a recusa, e a ferramenta Write grava o resto.
+    Nenhuma palavra começa com `-` nem tem o que o shell avalia. Uma vez por linha (`lru_cache`), não por destino."""
+    arq = r"""(?!["']?-)(?:[\w./+:@,-]+|"[\w ./+:@,-]+"|'[\w ./+:@,-]+')"""
+    dito = r"""(?!["']?-)(?:[\w./+:@,=%-]+|"[^"$`\\]*"|'[^']*')"""
+    trecho = r"[^/'\\\n]*"
+    roteiro = rf"(?:s/[\w.-]*/[\w.-]*/g?|[0-9,]+d|'(?:s/{trecho}/{trecho}/g?|[0-9,]+d)')"
+    formas = (rf"cat *>>? *{arq} *<<'(?P<fim>\w+)'\n(?:(?!(?P=fim)\n).*\n)*(?P=fim)",
+              rf"echo(?: +{dito})* +>>? *{arq}", rf"sed -i {roteiro} {arq}")
+    return bool(re.fullmatch(rf"[ \t\n]*(?:cd (?![^&\n]*\.\.){arq} *&& *)?(?:{'|'.join(formas)})[ \t\n]*", linha))
 
 
 def e_parecer(p):
