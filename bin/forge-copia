@@ -2978,21 +2978,35 @@ def com_teto(cmd, teto):
     nossos = [s for s in (signal.SIGTERM, signal.SIGHUP) if signal.getsignal(s) == signal.SIG_DFL]
     for s in nossos:
         signal.signal(s, matar)
+    solto = signal.getsignal(signal.SIGCHLD) == signal.SIG_IGN
+    if solto:  # herdado de quem chama: o núcleo recolheria o filho sozinho, sem rc e com o número já livre para outro processo
+        signal.signal(signal.SIGCHLD, signal.SIG_DFL)
     try:
         with encerravel(True) as opcoes, subprocess.Popen(cmd, **opcoes) as p:
             grupo.append(p.pid)
             if sinais:
                 matar()
-            try:
-                rc = p.wait(teto)
+            fim, pausa, venceu = time.monotonic() + teto, 0.0005, False
+            try:  # sem o wait(teto): a parada logo depois de ele tomar a trava do Popen a deixaria presa, e a saída do `with` a espera
+                while not os.waitid(os.P_PID, p.pid, ESPIAR):
+                    if time.monotonic() >= fim:
+                        raise subprocess.TimeoutExpired(cmd, teto)
+                    time.sleep(pausa)
+                    pausa = min(pausa * 2, 0.05)
             except BaseException as motivo:
                 matar()
                 if not isinstance(motivo, subprocess.TimeoutExpired):
                     raise
+                venceu = True
+            with sem_sinal():  # o filho já saiu ou acaba de morrer: a parada adiada vem logo, com a trava solta
+                rc = p.wait()
+            if venceu:
                 rc = 124
     finally:
         for s in nossos:
             signal.signal(s, signal.SIG_DFL)
+        if solto:
+            signal.signal(signal.SIGCHLD, signal.SIG_IGN)
     if sinais:
         sys.exit(128 + sinais[0])
     return rc
