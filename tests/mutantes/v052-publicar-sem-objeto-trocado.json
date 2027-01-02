@@ -59,8 +59,8 @@
       "id": "M6",
       "guarda": "E900.1904: a leitura só perde as GIT_*, e o resto do ambiente (PATH) fica",
       "arquivo": "bin/forge_pareceres.py",
-      "de": " for nome in os.environ if nome.startswith(\"GIT_\")]\n    lido",
-      "para": " for nome in os.environ]\n    lido",
+      "de": "nome.startswith(\"GIT_\")",
+      "para": "True",
       "testes": [
         "tests.test_publicar_copia_integra.HistoricoOriginal.test_leitura_que_falha_recusa"
       ]
