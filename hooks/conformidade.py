@@ -3776,9 +3776,12 @@ class Guarda:
 
     def modelo_de_parecer(self, caminho):
         """v052 E900.1884: o `_modelo.md` de `templates/projeto/docs/<pasta>/` na raiz de uma cópia não é parecer: o caminho
-        resolvido, as pastas e a raiz que o `parecer_de_item` lê no Write."""
+        resolvido, as pastas e a raiz que o `parecer_de_item` lê no Write. E900.1920: só quando a linha grava o próprio modelo
+        e nada mais (`so_grava_o_destino`), num arquivo que existe e não tem outro nome no disco (link físico)."""
         return (caminho.name == "_modelo.md" and caminho.parts[-5:-2] == ("templates", "projeto", "docs")
-                and caminho.parts[-2] in PASTAS_DE_ITEM and self.raiz_git(caminho.parent) == caminho.parents[4])
+                and caminho.parts[-2] in PASTAS_DE_ITEM and self.raiz_git(caminho.parent) == caminho.parents[4]
+                and caminho.is_file() and caminho.stat().st_nlink == 1
+                and so_grava_o_destino(self.linha))
 
     def lista_fechada(self, topo):
         """A lista existe na `origin/develop` local da cópia ou no `HEAD` (a branch aberta depois da virada a traz). Só refs
@@ -5327,6 +5330,24 @@ def origin_do_disco(comum):
         elif dentro and linha.partition("=")[0].strip().casefold() == "url":
             urls.append(linha.partition("=")[2].strip())
     return urls[0] if len(urls) == 1 else None
+
+
+def so_grava_o_destino(linha):
+    """v052 E900.1920: a linha inteira é um comando só, de forma conhecida, que grava no arquivo de destino e não cria link,
+    não roda outro programa nem grava em outro lugar; antes dele, só um `cd <pasta> &&`. Lista positiva: o que não casa
+    fica com a recusa. Sem expansão (`$`, crase, curinga) em caminho, e caminho não começa com `-` (opção colada). As
+    regexes ficam aqui, sem constante no carregamento: só a linha que grava um modelo chega a esta função."""
+    arq = r"""(?!["']?-)(?:[\w./+:@,-]+|"[\w ./+:@,-]+"|'[\w ./+:@,-]+')"""
+    texto = r"""(?:echo|printf|cat)(?: +(?:'[^']*'|"[^"$`\\]*"|[^\s'"$`\\;&|<>()#])+)*"""
+    pedaco = r"""(?:\\[^\n'"$`\\]|(?!(?P=sep))[^\n'"$`\\@{])*"""  # de uma troca; sem `@` e `{`: o perl roda código neles
+    roteiro = (r"""(?:s/[\w.-]*/[\w.-]*/g?|(?P<aspa>['"])(?:[\d,]+d|[\d,]*s(?P<sep>[/|#,])"""
+               rf"""{pedaco}(?P=sep){pedaco}(?P=sep)[gI]*)(?P=aspa))""")
+    formas = (rf"{texto} *>>? *{arq}", rf"{texto} *\| *tee(?: -a)? {arq}",
+              rf"cat *>>? *{arq} *<<'(?P<fim>\w+)'\n(?:(?!(?P=fim)\n).*\n)*(?P=fim)",
+              rf"(?:sed(?: -[Er])* -i(?: -[Ere])*|perl (?:-pi -e|-i -pe|-p -i -e)) {roteiro}(?: {arq})+",
+              rf"(?:cp(?: -[fpv]+)*|install(?: -m \d+)?) {arq} {arq}", rf"dd if={arq} of={arq}", rf"truncate -s \d+ {arq}",
+              rf"""mv(?: -[fv]+)* (?!["']?[^"'\n]*_modelo\.md["']? ){arq} {arq}""")  # o modelo não é a origem
+    return bool(re.fullmatch(rf"\s*(?:cd (?![^&\n]*\.\.){arq} *&& *)?(?:{'|'.join(formas)})\s*", linha))
 
 
 def e_parecer(p):
