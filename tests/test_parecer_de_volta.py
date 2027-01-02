@@ -3,7 +3,8 @@ recusa do parecer de outra branch que a conferência da entrega recusaria depois
 
 `Selo`: a decisão, com as funções reais do `forge-check` e um repositório git temporário (T1 a T9 e os ramos de falha).
 `SeloLigado`: a chamada, pelo `brief selar` de verdade.
-`EntregaNaoAfrouxa`: o que a conferência da entrega recusa hoje segue recusado, e o parecer reescrito para a branch segue aceito."""
+`EntregaNaoAfrouxa`: o que a conferência da entrega recusa hoje segue recusado, e o parecer reescrito para a branch segue aceito.
+`SemConferencia`: a causa e a saída do parecer regravado ou nunca conferido (E900.2064), pela entrega de verdade."""
 import hashlib
 import json
 import sys
@@ -350,6 +351,199 @@ class SeloLigado(ComParecerDaVersao):
                 self.assertNotIn("Traceback", saida)
                 self.assertIn("parecer: docs/reviews/x .md tem caractere de controle no nome; Corrigir: ", saida)
                 self.assertIn("parecer: docs/reviews/versao.md é parecer da branch melhoria/versao, ", saida)
+
+
+class SemConferencia(base.Conferencia):
+    """v052 E900.2064: o parecer da própria branch recusado por falta de conferência. O review é regravado depois do `parecer conferido`
+    (`self.conferido`); o tech-lead também é autor da volta, e por isso o selo sozinho não basta."""
+
+    ETAPA, PAPEL = base.ParecerDoPortao.ETAPA, base.ParecerDoPortao.PAPEL
+    selar_portao, commitar_parecer = base.ParecerDoPortao.selar_portao, base.ParecerDoPortao.commitar_parecer
+    REVIEW = "docs/reviews/x.md"
+    RECUSA = "escopo: fora (parecer não conferido ou superado) {}"
+
+    def setUp(self):
+        super().setUp()
+        self.brief()
+        self.assertEqual(self.selar()[0], 0)
+        self.x = self.entregar()
+
+    def autor_revisor(self, **trocas):
+        """Um brief selado de código do tech-lead na branch; em `trocas`, o que mais muda nele."""
+        self.selar_copia("exemplo-tech-lead-1.md", {"Agente destino: forge:node-backend": "Agente destino: forge:tech-lead", **trocas}, selar=False)
+
+    def historico(self, linha):
+        self.gravar("docs/pedidos/exemplo.md", self.pedido() + linha.replace("<data> <hora>", "2026-01-01 09:10") + "\n")
+
+    def conferir_parecer(self, nome=REVIEW):
+        commit = self.git("rev-parse", "HEAD")
+        self.historico(f"- <data> <hora>: parecer conferido {commit}, {nome}")
+        return commit
+
+    def regravar(self, texto="# nova rodada\n", nome=REVIEW):
+        self.gravar(nome, (self.proj / nome).read_text(encoding="utf-8") + texto)
+        self.git("add", nome)
+        return self.commit("docs: parecer regravado")
+
+    def regravado(self):
+        """O review conferido e regravado, com o selo do portão: só falta a conferência nova."""
+        self.autor_revisor()
+        self.commitar_parecer("reviews", "review")
+        self.conferido = self.conferir_parecer()
+        self.assert_cumpre()
+        return self.regravar()
+
+    def causas(self, nome=REVIEW):
+        """As linhas `causa:` da entrega, que segue recusada com a linha de sempre."""
+        rc, saida = self.conferir()
+        self.assertEqual(rc, 1, saida)
+        linhas = saida.splitlines()
+        self.assertIn(self.RECUSA.format(fc.nome_seguro(nome)), linhas)
+        return [linha for linha in linhas if linha.startswith("causa:")]
+
+    def assert_cumpre(self):
+        rc, saida = self.conferir()
+        self.assertEqual(rc, 0, saida)
+        self.assertNotIn("causa:", saida)
+
+    def assert_a_linha_indicada_resolve(self, causa, commit):
+        """O `git show` e a linha do Histórico saem da mensagem, como quem a lê faria."""
+        comando, linha = causa.split("`")[-6], causa.split("`")[-2]
+        self.assertEqual(comando, f"git show {commit}")
+        self.assertIn(self.REVIEW, self.git("show", "--name-only", commit))
+        self.historico(linha)
+        self.assert_cumpre()
+
+    def test_regravado_depois_da_conferencia(self):
+        novo = self.regravado()
+        causas = self.causas()
+        self.assertEqual(causas, [
+            f"causa: {self.REVIEW} foi regravado depois da última conferência (`{self.conferido[:12]}`); Corrigir: a sessão principal lê "
+            f"`git show {novo}` e, se aceitar o parecer, grava no fim do `## Histórico` a linha `- <data> <hora>: parecer conferido {novo}, "
+            f"{self.REVIEW}`"])
+        self.assert_a_linha_indicada_resolve(causas[0], novo)
+
+    def test_nunca_conferido(self):
+        """O conferido é o de outro portão, mais novo que o review: ele tem os mesmos bytes do review, mas não o traz. O ilegível não conta."""
+        self.autor_revisor()
+        self.commitar_parecer("reviews", "review")
+        novo = self.git("rev-parse", "HEAD")
+        self.commitar_parecer("qa", "qa", revisado=self.x)
+        self.conferir_parecer("docs/qa/x.md")
+        self.historico(f"- <data> <hora>: parecer conferido {'f' * 40}")
+        causas = self.causas()
+        self.assertEqual(len(causas), 1, causas)
+        self.assertIn(f"{self.REVIEW} nunca foi conferido (nenhum `parecer conferido` que esta cópia lê o traz); Corrigir: ", causas[0])
+        self.assert_a_linha_indicada_resolve(causas[0], novo)
+
+    def regravado_sem_selo(self):
+        self.commitar_parecer("reviews", "review")
+        self.conferir_parecer()
+        self.gravar("bin/app", "x\ny\nz\n")
+        self.git("add", "bin/app")
+        novo = self.commit("fix: volta do autor")
+        self.commitar_parecer("reviews", "review", revisado=novo, selar=False)
+        causas = self.causas()
+        self.assertEqual(len(causas), 1, causas)
+        self.assertIn("foi regravado depois da última conferência (`", causas[0])
+        self.assertIn(f"`) e não tem brief selado do portão: nenhum desta branch e deste pedido traz o `commit: {novo[:12]}`", causas[0])
+        self.assertNotIn("git show", causas[0])  # a conferência sozinha não faria a entrega aceitar
+        self.selar_portao("review", novo)
+
+    def test_regravado_sem_selo_pede_o_selo(self):
+        self.regravado_sem_selo()
+        self.assert_cumpre()
+
+    def test_regravado_sem_selo_pelo_autor_pede_o_selo_e_depois_a_conferencia(self):
+        self.autor_revisor()
+        self.regravado_sem_selo()
+        causas = self.causas()
+        self.assert_a_linha_indicada_resolve(causas[0], self.git("rev-parse", "HEAD"))
+
+    def test_nunca_conferido_e_sem_selo_sai_so_a_recusa(self):
+        self.commitar_parecer("reviews", "review", selar=False)
+        self.historico(f"- <data> <hora>: parecer conferido {'f' * 40}")
+        self.assertEqual(self.causas(), [])
+
+    def test_veredito_trocado_sai_so_a_recusa(self):
+        """O reprovado que virou aprovado no mesmo `commit:`: nem a conferência nem o selo resolvem."""
+        self.autor_revisor()
+        self.commitar_parecer("reviews", "review", parecer="reprovado", revisado=self.x)
+        self.conferir_parecer()
+        self.commitar_parecer("reviews", "review", revisado=self.x, selar=False)
+        self.assertEqual(self.causas(), [])
+
+    def test_superado_de_verdade_sai_so_a_recusa(self):
+        """O parecer volta aos bytes de uma versão conferida, superada por outra também conferida."""
+        novo = self.regravado()
+        self.conferir_parecer()
+        self.git("checkout", "-q", self.conferido, "--", self.REVIEW)
+        self.commit("docs: volta ao superado")
+        self.assertNotEqual(self.git("rev-parse", f"{novo}:{self.REVIEW}"), self.git("rev-parse", f"HEAD:{self.REVIEW}"))
+        self.assertEqual(self.causas(), [])
+
+    def test_ultima_conferencia_fora_da_historia_sai_so_a_recusa(self):
+        self.regravado()
+        self.git("switch", "-q", "-c", "lado")
+        self.regravar("# outra rodada\n")
+        self.conferir_parecer()
+        self.git("switch", "-q", "melhoria/x")
+        self.assertEqual(self.causas(), [])
+
+    def test_commit_que_muda_mais_que_o_parecer_sai_so_a_recusa(self):
+        """Conferir esse commit conferiria junto o código do autor."""
+        self.regravado()
+        self.gravar("bin/app", "x\nmisto\n")
+        self.git("add", "bin/app")
+        self.regravar("# com código\n")
+        self.assertEqual(self.causas(), [])
+
+    def test_retorno_de_carro_sai_so_a_recusa(self):
+        self.regravado()
+        with open(self.proj / self.REVIEW, "ab") as f:
+            f.write(b"fim\r\n")
+        self.git("add", self.REVIEW)
+        self.commit("docs: com CR")
+        self.assertEqual(self.causas(), [])
+
+    def test_outra_branch_e_outro_portao_tem_a_causa_deles(self):
+        self.regravado()
+        for campos, causa in (({"tipo": "review", "branch": "melhoria/y"}, "é parecer de outra branch (`branch: melhoria/y`)"),
+                              ({"tipo": "qa"}, "é parecer de outro portão (`tipo: qa`)")):
+            with self.subTest(campos=campos):
+                self.commitar_parecer("reviews", revisado=self.x, **campos)
+                causas = self.causas()
+                self.assertEqual(len(causas), 1, causas)
+                self.assertIn(causa, causas[0])
+                self.assertNotIn("conferência", causas[0])
+
+    def test_sem_os_campos_do_parecer_sai_so_a_recusa(self):
+        """O brief declara `docs/`, e a entrega aceitaria qualquer um deles com a conferência: a dúvida é o que o arquivo é."""
+        self.autor_revisor(**{"bin/app, docs/notas/": "bin/app, docs/"})
+        self.commitar_parecer("reviews", "review")
+        self.conferir_parecer()
+        proprio = "pedido: exemplo\nbranch: melhoria/x\nparecer: aprovado\n"
+        casos = [(self.REVIEW, t) for t in ("# sem frontmatter\n", f"---\ntipo: nota\n{proprio}---\n", "---\ntipo: review\npedido: exemplo\n---\n")]
+        for nome, texto in [*casos, ("docs/reviews/x y.md", f"---\ntipo: review\n{proprio}---\n")]:
+            with self.subTest(nome=nome, texto=texto):
+                self.gravar(nome, texto)
+                self.git("add", nome)
+                self.commit("docs: fora da forma")
+                self.assertEqual(self.causas(nome), [])
+                self.git("reset", "-q", "--hard", "HEAD^")
+        self.gravar(self.REVIEW, f"---\ntipo: review\n{proprio}---\n")  # controle: com os campos, no mesmo brief, a causa sai
+        self.git("add", self.REVIEW)
+        novo = self.commit("docs: parecer regravado")
+        self.assert_a_linha_indicada_resolve(self.causas()[0], novo)
+
+    def test_outra_recusa_do_mesmo_arquivo_nao_ganha_a_causa(self):
+        novo = self.regravado()
+        for ultima, n in ((self.RECUSA, 1), ("escopo: fora (outro motivo) {}", 0)):
+            with self.subTest(ultima=ultima):
+                causas = volta.causa_do_parecer_recusado((ultima.format(self.REVIEW), True), self.proj, (self.base, novo), self.REVIEW,
+                                                         ("melhoria/x", "x", []), CTX, ({self.REVIEW: self.conferido}, {self.conferido}, lambda _: True))
+                self.assertEqual(len(causas), n, causas)
+                self.assertTrue(all(reprova is False for _, reprova in causas))
 
 
 if __name__ == "__main__":

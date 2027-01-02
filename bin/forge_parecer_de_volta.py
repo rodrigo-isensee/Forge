@@ -14,14 +14,15 @@ from types import SimpleNamespace
 from forge_pareceres import e_parecer
 
 NOMES = ("CABECALHO_BRIEF", "CABECALHO_DE_BRIEF_CAMPOS", "COMMIT", "ETAPA_DO_CABECALHO", "PASTAS_DE_PARECER", "PASTA_E_REGRA",
-         "arquivos_do_brief", "cabecalho_do_brief", "caminho_impresso", "com_controle", "e_ancestral", "entregas_conferidas",
-         "fora_de_parecer", "frontmatter_do_parecer", "grupo", "na_raiz", "parecer_de_portao_da_branch", "ref_da_base",
-         "revisados_selados", "secoes_por", "sha_do_commit", "tipo_da_pasta", "trabalho_da_branch")
+         "arquivos_do_brief", "blob_de", "cabecalho_do_brief", "caminho_impresso", "com_controle", "e_ancestral", "entregas_conferidas",
+         "fora_de_parecer", "frontmatter_do_parecer", "git", "grupo", "na_raiz", "nomes_do_conferido", "parecer_de_portao_da_branch",
+         "ref_da_base", "revisados_selados", "secoes_por", "sha_do_commit", "tipo_da_pasta", "trabalho_da_branch")
 ETAPAS_DE_PORTAO = ("review", "qa", "seguranca")
 BRANCH_NO_ENTREGAR = re.compile(r"\bbranch:\s*[`\"']?([^\s`\"']+)")  # o nome inteiro: `melhoria/x-outra` não é `melhoria/x`
 FORMA_DE_BRANCH = re.compile(r"[A-Za-z0-9][\w./#@+-]*", re.ASCII)
 TETO_DO_NOME = 100  # o `branch:` é texto do parecer: a causa o imprime cortado
 FORA_DO_DECLARADO = "escopo: fora do declarado no brief "  # a recusa que o selo resolve; a do parecer superado pede outra conferência
+SUPERADO = "escopo: fora (parecer não conferido ou superado) "
 
 
 def recusas_do_selo(raiz, texto, pedido_txt, ctx):
@@ -51,10 +52,11 @@ def recusas_do_selo(raiz, texto, pedido_txt, ctx):
     return recusas
 
 
-def causa_do_parecer_recusado(ultima, raiz, intervalo, nome, entrega, ctx):
+def causa_do_parecer_recusado(ultima, raiz, intervalo, nome, entrega, ctx, conferencia):
     """[(linha `causa:`, False)] quando a `ultima` linha da entrega, a do arquivo `nome`, o recusa e ele é parecer de outra branch, de
-    outro portão, sem brief selado ou de outra rodada; senão []. `intervalo` é (Base-sha, head); `entrega`, (branch, slug, pedidos), com
-    os `pedidos` [(id, caminho, texto)] em que ela procura o selo ([]: não procura). Só explica: nunca muda o veredito."""
+    outro portão, sem brief selado, de outra rodada ou sem conferência; senão []. `intervalo` é (Base-sha, head); `entrega`, (branch,
+    slug, pedidos), com os `pedidos` [(id, caminho, texto)] em que ela procura o selo ([]: não procura); `conferencia`, o trio que a
+    `causa_do_nao_conferido` lê. Só explica: nunca muda o veredito."""
     fc = SimpleNamespace(**ctx)
     branch, pasta = entrega[0], nome.rpartition("/")[0]
     tipo = fc.tipo_da_pasta(pasta)
@@ -73,6 +75,8 @@ def causa_do_parecer_recusado(ultima, raiz, intervalo, nome, entrega, ctx):
                  f"{pasta}/, só o de `tipo: {tipo}`")
     elif ultima[0].startswith(FORA_DO_DECLARADO):
         causa = causa_do_selo(raiz, intervalo, nome, tipo, entrega, revisado, fc)
+    elif ultima[0].startswith(SUPERADO) and (outra, outro_tipo) == (branch, tipo):
+        causa = causa_do_nao_conferido(raiz, intervalo, nome, tipo, entrega, revisado, conferencia, fc)
     return [(f"causa: {fc.caminho_impresso(nome)} {causa}", False)] if causa else []
 
 
@@ -101,6 +105,31 @@ def causa_do_selo(raiz, intervalo, nome, tipo, entrega, revisado, fc):
                 "Corrigir: peça ao portão o parecer desse código, com o `commit:` igual ao `Revisar-sha:` do último brief selado")
     return (f"não tem brief selado do portão: nenhum desta branch e deste pedido traz o `commit: {revisado[:12]}` no `Revisar-sha:`; "
             "Corrigir: peça à sessão principal o brief selado do portão; o `commit:` do parecer tem de ser o `Revisar-sha:` dele")
+
+
+def causa_do_nao_conferido(raiz, intervalo, nome, tipo, entrega, revisado, conferencia, fc):
+    """A causa quando falta a conferência do parecer da própria branch (v052 E900.2064): regravado depois da última, ou nunca conferido.
+    `conferencia` é (último conferido de cada arquivo, shas conferidos, `aceita`): a linha do Histórico só é indicada se a entrega, com
+    ela, aceita o arquivo (`aceita(commit)`); o regravado que ela ainda recusa ganha a causa do selo. Na dúvida, None, e sai só a recusa:
+    nome ou retorno de carro que outro leitor leria diferente, commit que muda mais que o parecer, versão já conferida (a superada de
+    verdade) e última conferência fora da história do commit."""
+    (ultimos, shas, aceita), head = conferencia, intervalo[1]
+    if not FORMA_DE_BRANCH.fullmatch(nome) or b"\r" in fc.git(raiz, "cat-file", "blob", f"{head}:{nome}", bruto=True)[1]:
+        return None
+    gravado, ultimo, atual = fc.git(raiz, "rev-list", "-1", head, "--", nome)[1], ultimos.get(nome), fc.blob_de(raiz, head, nome)
+    if fc.nomes_do_conferido(raiz, gravado) != [nome]:
+        return None
+    if any(nome in (fc.nomes_do_conferido(raiz, sha) or ()) and fc.blob_de(raiz, sha, nome) == atual for sha in shas):
+        return None
+    if ultimo and not fc.e_ancestral(raiz, ultimo, gravado):
+        return None
+    causa = (f"foi regravado depois da última conferência (`{ultimo[:12]}`)" if ultimo else
+             "nunca foi conferido (nenhum `parecer conferido` que esta cópia lê o traz)")
+    if aceita(gravado):
+        return (f"{causa}; Corrigir: a sessão principal lê `git show {gravado}` e, se aceitar o parecer, grava no fim do `## Histórico` "
+                f"a linha `- <data> <hora>: parecer conferido {gravado}, {nome}`")
+    selo = causa_do_selo(raiz, intervalo, nome, tipo, entrega, revisado, fc) if ultimo else None
+    return selo and f"{causa} e {selo}"
 
 
 def branches_no_entregar(texto, fc):

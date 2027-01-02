@@ -1,12 +1,14 @@
 """o escopo da `entrega` (v052 E900.1998, DIVIDIR-FORGE-CHECK-EM-MODULOS): `linhas_dos_arquivos`, chamada pela `linhas_de_entrega` do `forge-check`.
 
 O primeiro parâmetro, `fc`, traz os nomes do `forge-check` que a função lê; o módulo não o importa."""
+import functools
 
 
 def linhas_dos_arquivos(fc, linhas, arquivos, *, raiz, pedido_id, caminho, texto, branch, etapa, base_sha, base_ref, head, de, valido, slug,
                         contagens, registros, ultimos, do_dono, shas, revisados, violacoes, declarado, reconhecidos, exigidos, autores):
     """Acrescenta em `linhas` a linha `escopo:` de cada arquivo da entrega, (linha, reprova). `reconhecidos`, `exigidos` e `autores` são
     funções: só quem precisa as chama."""
+    parametros = dict(locals())  # antes de qualquer nome local: só o que a função recebeu
     # os nomes entram sem o prefixo para o laço ficar igual ao que estava no forge-check, condição por condição
     PASTA_E_REGRA, ACEITES_DO_USUARIO, ETAPAS_DE_CODIGO, BUGS_DO_QA = fc.PASTA_E_REGRA, fc.ACEITES_DO_USUARIO, fc.ETAPAS_DE_CODIGO, fc.BUGS_DO_QA
     PAPEL_DO_PARECER, PAPEL_DO_BRIEF_DO_PARECER = fc.PAPEL_DO_PARECER, fc.PAPEL_DO_BRIEF_DO_PARECER
@@ -78,4 +80,12 @@ def linhas_dos_arquivos(fc, linhas, arquivos, *, raiz, pedido_id, caminho, texto
             linhas += avisos
             linhas.append(isencao or escopo_resolvido(declarado, nome, mostrado) or (f"escopo: confira {mostrado} +{acrescidas} -{removidas}", False))
         linhas += volta.causa_do_parecer_recusado(linhas[-1], raiz, (base_sha, head), nome,  # E900.1607: a última linha é a deste arquivo
-                                                  (branch, slug, reconhecidos() if de_portao else []), da_volta)
+                                                  (branch, slug, reconhecidos() if de_portao else []), da_volta,
+                                                  (ultimos, shas, functools.partial(aceito_se_conferido, parametros, nome)))
+
+
+def aceito_se_conferido(parametros, nome, commit):
+    """True se a entrega dos `parametros` aceita o `nome` com o `commit` como o último `parecer conferido` dele. Só pergunta: nada muda."""
+    linhas = []
+    linhas_dos_arquivos(**(parametros | {"linhas": linhas, "arquivos": [nome], "ultimos": parametros["ultimos"] | {nome: commit}}))
+    return not any(reprova for _, reprova in linhas)

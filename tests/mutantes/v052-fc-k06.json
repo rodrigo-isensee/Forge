@@ -1,0 +1,146 @@
+{
+  "pedido": "v052",
+  "executor": "unittest",
+  "mutantes": [
+    {
+      "id": "M1",
+      "guarda": "E900.2064 causa do parecer não conferido: a causa da conferência é só da recusa do parecer não conferido",
+      "arquivo": "bin/forge_parecer_de_volta.py",
+      "de": "elif ultima[0].startswith(SUPERADO) and ",
+      "para": "elif ",
+      "testes": [
+        "tests.test_parecer_de_volta.SemConferencia.test_outra_recusa_do_mesmo_arquivo_nao_ganha_a_causa"
+      ]
+    },
+    {
+      "id": "M2",
+      "guarda": "E900.2064 causa do parecer não conferido: só o parecer desta branch e deste portão",
+      "arquivo": "bin/forge_parecer_de_volta.py",
+      "de": " and (outra, outro_tipo) == (branch, tipo):",
+      "para": ":",
+      "testes": [
+        "tests.test_parecer_de_volta.SemConferencia.test_sem_os_campos_do_parecer_sai_so_a_recusa"
+      ]
+    },
+    {
+      "id": "M3",
+      "guarda": "E900.2064 causa do parecer não conferido: nome fora da forma não vai à linha do Histórico",
+      "arquivo": "bin/forge_parecer_de_volta.py",
+      "de": "if not FORMA_DE_BRANCH.fullmatch(nome) or b",
+      "para": "if b",
+      "testes": [
+        "tests.test_parecer_de_volta.SemConferencia.test_sem_os_campos_do_parecer_sai_so_a_recusa"
+      ]
+    },
+    {
+      "id": "M4",
+      "guarda": "E900.2064 causa do parecer não conferido: retorno de carro deixa só a recusa",
+      "arquivo": "bin/forge_parecer_de_volta.py",
+      "de": " or b\"\\r\" in fc.git(raiz, \"cat-file\", \"blob\", f\"{head}:{nome}\", bruto=True)[1]:",
+      "para": ":",
+      "testes": [
+        "tests.test_parecer_de_volta.SemConferencia.test_retorno_de_carro_sai_so_a_recusa"
+      ]
+    },
+    {
+      "id": "M5",
+      "guarda": "E900.2064 causa do parecer não conferido: commit que muda mais que o parecer não é indicado",
+      "arquivo": "bin/forge_parecer_de_volta.py",
+      "de": "if fc.nomes_do_conferido(raiz, gravado) != [nome]:",
+      "para": "if False:",
+      "testes": [
+        "tests.test_parecer_de_volta.SemConferencia.test_commit_que_muda_mais_que_o_parecer_sai_so_a_recusa"
+      ]
+    },
+    {
+      "id": "M6",
+      "guarda": "E900.2064 causa do parecer não conferido: versão já conferida é a superada de verdade",
+      "arquivo": "bin/forge_parecer_de_volta.py",
+      "de": "fc.blob_de(raiz, sha, nome) == atual for sha in shas)",
+      "para": "False for sha in shas)",
+      "testes": [
+        "tests.test_parecer_de_volta.SemConferencia.test_superado_de_verdade_sai_so_a_recusa"
+      ]
+    },
+    {
+      "id": "M7",
+      "guarda": "E900.2064 causa do parecer não conferido: o conferido que não traz o parecer não o supera",
+      "arquivo": "bin/forge_parecer_de_volta.py",
+      "de": "if any(nome in (fc.nomes_do_conferido(raiz, sha) or ()) and ",
+      "para": "if any(",
+      "testes": [
+        "tests.test_parecer_de_volta.SemConferencia.test_nunca_conferido"
+      ]
+    },
+    {
+      "id": "M8",
+      "guarda": "E900.2064 causa do parecer não conferido: o conferido que o git não lê não derruba a entrega",
+      "arquivo": "bin/forge_parecer_de_volta.py",
+      "de": "(fc.nomes_do_conferido(raiz, sha) or ())",
+      "para": "fc.nomes_do_conferido(raiz, sha)",
+      "testes": [
+        "tests.test_parecer_de_volta.SemConferencia.test_nunca_conferido"
+      ]
+    },
+    {
+      "id": "M9",
+      "guarda": "E900.2064 causa do parecer não conferido: última conferência fora da história não é regravação",
+      "arquivo": "bin/forge_parecer_de_volta.py",
+      "de": "if ultimo and not fc.e_ancestral(raiz, ultimo, gravado):",
+      "para": "if False:",
+      "testes": [
+        "tests.test_parecer_de_volta.SemConferencia.test_ultima_conferencia_fora_da_historia_sai_so_a_recusa"
+      ]
+    },
+    {
+      "id": "M10",
+      "guarda": "E900.2064 causa do parecer não conferido: sem última conferência não há história a ler",
+      "arquivo": "bin/forge_parecer_de_volta.py",
+      "de": "if ultimo and not fc.e_ancestral(",
+      "para": "if not fc.e_ancestral(",
+      "testes": [
+        "tests.test_parecer_de_volta.SemConferencia.test_nunca_conferido"
+      ]
+    },
+    {
+      "id": "M11",
+      "guarda": "E900.2064 causa do parecer não conferido: a linha do Histórico só sai se a entrega a aceita",
+      "arquivo": "bin/forge_parecer_de_volta.py",
+      "de": "if aceita(gravado):",
+      "para": "if True:",
+      "testes": [
+        "tests.test_parecer_de_volta.SemConferencia.test_regravado_sem_selo_pede_o_selo"
+      ]
+    },
+    {
+      "id": "M12",
+      "guarda": "E900.2064 causa do parecer não conferido: a entrega que não aceita com a linha não a indica",
+      "arquivo": "bin/forge_check_entrega.py",
+      "de": "return not any(reprova for _, reprova in linhas)",
+      "para": "return True",
+      "testes": [
+        "tests.test_parecer_de_volta.SemConferencia.test_regravado_sem_selo_pede_o_selo"
+      ]
+    },
+    {
+      "id": "M13",
+      "guarda": "E900.2064 causa do parecer não conferido: nunca conferido e sem selo fica só com a recusa",
+      "arquivo": "bin/forge_parecer_de_volta.py",
+      "de": "revisado, fc) if ultimo else None",
+      "para": "revisado, fc)",
+      "testes": [
+        "tests.test_parecer_de_volta.SemConferencia.test_nunca_conferido_e_sem_selo_sai_so_a_recusa"
+      ]
+    },
+    {
+      "id": "M14",
+      "guarda": "E900.2064 causa do parecer não conferido: sem a causa do selo não sai causa",
+      "arquivo": "bin/forge_parecer_de_volta.py",
+      "de": "return selo and f",
+      "para": "return f",
+      "testes": [
+        "tests.test_parecer_de_volta.SemConferencia.test_veredito_trocado_sai_so_a_recusa"
+      ]
+    }
+  ]
+}
