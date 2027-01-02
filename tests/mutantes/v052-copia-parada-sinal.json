@@ -6,57 +6,61 @@
       "id": "PS1",
       "guarda": "a espera com teto não toma a trava do Popen com a parada solta",
       "arquivo": "bin/forge-copia",
-      "de": "                while not os.waitid(os.P_PID, p.pid, ESPIAR) and not (venceu := time.monotonic() >= fim):",
-      "para": "                while p.poll() is None and not (venceu := time.monotonic() >= fim):",
-      "testes": ["tests.test_copia_parada.NoProcesso.test_o_sinal_com_a_trava_do_popen_tomada_ainda_encerra"]
+      "de": "                while not os.waitid(os.P_PID, p.pid, ESPIAR):\n                    if",
+      "para": "                while p.poll() is None:\n                    if",
+      "testes": [
+        "tests.test_copia_parada.NoProcesso.test_o_sinal_com_a_trava_do_popen_tomada_ainda_encerra"
+      ]
     },
     {
       "id": "PS2",
       "guarda": "o teto vence",
       "arquivo": "bin/forge-copia",
-      "de": " and not (venceu := time.monotonic() >= fim):",
-      "para": ":",
-      "testes": ["tests.test_copia_parada.NoProcesso.test_o_com_teto_diz_o_rc_e_mata_no_teto_e_na_excecao"]
+      "de": "                    if time.monotonic() >= fim:\n",
+      "para": "                    if False:\n",
+      "testes": [
+        "tests.test_copia_parada.NoProcesso.test_o_com_teto_diz_o_rc_e_mata_no_teto_e_na_excecao"
+      ]
     },
     {
       "id": "PS3",
-      "guarda": "a exceção no meio da espera mata o grupo",
+      "guarda": "a exceção no meio da espera e o teto matam o grupo",
       "arquivo": "bin/forge-copia",
-      "de": "            except BaseException:\n                matar()\n                raise\n            if venceu:",
-      "para": "            except BaseException:\n                raise\n            if venceu:",
-      "testes": ["tests.test_copia_parada.NoProcesso.test_o_com_teto_diz_o_rc_e_mata_no_teto_e_na_excecao"]
+      "de": "                matar()\n                if not isinstance(",
+      "para": "                if not isinstance(",
+      "testes": [
+        "tests.test_copia_parada.NoProcesso.test_o_com_teto_diz_o_rc_e_mata_no_teto_e_na_excecao"
+      ]
     },
     {
       "id": "PS4",
-      "guarda": "a exceção no meio da espera sobe",
+      "guarda": "a exceção que não é o teto sobe",
       "arquivo": "bin/forge-copia",
-      "de": "                matar()\n                raise\n            if venceu:",
-      "para": "                matar()\n            if venceu:",
-      "testes": ["tests.test_copia_parada.NoProcesso.test_o_com_teto_diz_o_rc_e_mata_no_teto_e_na_excecao"]
+      "de": "                if not isinstance(motivo, subprocess.TimeoutExpired):\n",
+      "para": "                if False:\n",
+      "testes": [
+        "tests.test_copia_parada.NoProcesso.test_o_com_teto_diz_o_rc_e_mata_no_teto_e_na_excecao"
+      ]
     },
     {
       "id": "PS5",
-      "guarda": "no teto, o grupo morre",
-      "arquivo": "bin/forge-copia",
-      "de": "            if venceu:\n                matar()\n",
-      "para": "            if False:\n                matar()\n",
-      "testes": ["tests.test_copia_parada.NoProcesso.test_o_com_teto_diz_o_rc_e_mata_no_teto_e_na_excecao"]
-    },
-    {
-      "id": "PS6",
       "guarda": "a parada espera o filho ser recolhido",
       "arquivo": "bin/forge-copia",
       "de": "            with sem_sinal():  # o filho já saiu",
       "para": "            with contextlib.nullcontext():  # o filho já saiu",
-      "testes": ["tests.test_copia_parada.NoProcesso.test_o_sinal_com_a_trava_do_popen_tomada_ainda_encerra"]
+      "testes": [
+        "tests.test_copia_parada.NoProcesso.test_o_sinal_com_a_trava_do_popen_tomada_ainda_encerra"
+      ]
     },
     {
-      "id": "PS7",
+      "id": "PS6",
       "guarda": "o teto sai 124",
       "arquivo": "bin/forge-copia",
-      "de": "            if venceu:\n                rc = 124\n",
-      "para": "            if False:\n                rc = 124\n",
-      "testes": ["tests.test_copia_parada.NoProcesso.test_o_com_teto_diz_o_rc_e_mata_no_teto_e_na_excecao"]
+      "de": "            if venceu:\n",
+      "para": "            if False:\n",
+      "testes": [
+        "tests.test_copia_parada.NoProcesso.test_o_com_teto_diz_o_rc_e_mata_no_teto_e_na_excecao"
+      ]
     }
   ]
 }

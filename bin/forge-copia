@@ -2984,15 +2984,17 @@ def com_teto(cmd, teto):
             if sinais:
                 matar()
             fim, pausa, venceu = time.monotonic() + teto, 0.0005, False
-            try:  # sem o wait(teto): a Parada que sobe logo depois de ele tomar a trava do Popen a deixa presa, e o `with` espera para sempre
-                while not os.waitid(os.P_PID, p.pid, ESPIAR) and not (venceu := time.monotonic() >= fim):
+            try:  # sem o wait(teto): a parada logo depois de ele tomar a trava do Popen a deixaria presa, e a saída do `with` a espera
+                while not os.waitid(os.P_PID, p.pid, ESPIAR):
+                    if time.monotonic() >= fim:
+                        raise subprocess.TimeoutExpired(cmd, teto)
                     time.sleep(pausa)
                     pausa = min(pausa * 2, 0.05)
-            except BaseException:
+            except BaseException as motivo:
                 matar()
-                raise
-            if venceu:
-                matar()
+                if not isinstance(motivo, subprocess.TimeoutExpired):
+                    raise
+                venceu = True
             with sem_sinal():  # o filho já saiu ou acaba de morrer: a parada adiada vem logo, com a trava solta
                 rc = p.wait()
             if venceu:
