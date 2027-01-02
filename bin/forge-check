@@ -4001,6 +4001,9 @@ def parecer_ancorado(raiz, base_sha, head, nome, tipo, branch, slug, pedidos):
                                            lambda t, p=p, c=c, x=x: revisados_selados(raiz, c, x, branch, p, t)) for p, c, x in pedidos)
 
 
+SEM_CONFIRMACAO = ""  # E900.2078: o falso do `parecer_publicado_na_volta` na recusa pela publicação, cuja causa o stderr já disse
+
+
 def parecer_publicado_na_volta(raiz, base_sha, head, nome, tipo, branch, pedidos, autores, ultimos):
     """E1.2137 (v049, PRs 1462, 1473 e 1480): na volta com o portão retomado (H2), sem brief selado com o `Revisar-sha:` novo, o
     parecer do head com `commit: X` ancora como o selado quando X é trabalho da branch (`trabalho_da_branch`: sha40 ancestral do
@@ -4008,8 +4011,9 @@ def parecer_publicado_na_volta(raiz, base_sha, head, nome, tipo, branch, pedidos
     contexto do `tipo` e o sha256 do texto do head; nenhuma versão da pasta troca o veredito de X (com o parecer trazido, as
     do próprio arquivo só do `parecer conferido` P em diante: PRs 1561 e 1578); e o papel autor da volta (E50.6)
     só vale com o parecer trazido; volta 1 (segurança A1 e A2): nem o superado (`superado_na_pasta`) nem o de frontmatter que o retorno de
-    carro (CR) muda. O resto segue o do selado (o `parecer_sobre_o_codigo` do M2). O git ou o registro que falha não
-    vale."""
+    carro (CR) muda. O resto segue o do selado (o `parecer_sobre_o_codigo` do M2). E900.1902: e o GitHub confirma a
+    publicação (`confirmado_no_github`). O git, o registro ou o GitHub que falha não vale. E900.2078: recusado só pela
+    confirmação, ou com o registro ilegível, devolve `SEM_CONFIRMACAO`, também falso."""
     pareceres = modulo_do_bin("forge_pareceres")
     bruto = git(raiz, "cat-file", "blob", f"{head}:{nome}", bruto=True)[1].decode("utf-8", "replace")  # o git que falha: "" não casa
     texto = pareceres.normalizar(bruto)  # volta 1 (segurança A2): o frontmatter e o selo leem o mesmo texto
@@ -4028,6 +4032,8 @@ def parecer_publicado_na_volta(raiz, base_sha, head, nome, tipo, branch, pedidos
     try:
         if selo not in {r[:3] for r in pareceres.publicados(raiz)}:
             return False
+    except pareceres.RegistroIlegivel as e:
+        return pareceres.recusar_por_erro(selo, e) or SEM_CONFIRMACAO
     except pareceres.Recusa:
         return False
     if superado_na_pasta(raiz, base_sha, head, x, branch, tipo):
@@ -4037,7 +4043,8 @@ def parecer_publicado_na_volta(raiz, base_sha, head, nome, tipo, branch, pedidos
     # desde o Base-sha (PR 1578, segurança A1). Sem P, tudo desde o Base-sha.
     if trazido and veredito_trocado(raiz, trazido, head, nome, x, fm["parecer"], branch, tipo):
         return False
-    return not veredito_trocado(raiz, base_sha, head, nome, x, fm["parecer"], branch, tipo, fora=nome if trazido else None)
+    return not veredito_trocado(raiz, base_sha, head, nome, x, fm["parecer"], branch, tipo, fora=nome if trazido else None) \
+        and (pareceres.confirmado_no_github(raiz, selo) or SEM_CONFIRMACAO)  # E900.1902: por último, só lê a rede se o resto vale
 
 
 def superado_na_pasta(raiz, de, head, x, branch, tipo):
@@ -4882,8 +4889,9 @@ def linhas_de_entrega(raiz, pedido, branch, base, base_sha, etapa, desde, briefs
             isencao, avisos = isencao_do_dono(raiz, pedido_id, texto, do_dono.get(nome), nome, base_sha, head, base_ref)
             linhas += avisos
             linhas.append(isencao or escopo_resolvido(declarado, nome, mostrado) or (f"escopo: confira {mostrado} +{acrescidas} -{removidas}", False))
-        linhas += volta.causa_do_parecer_recusado(linhas[-1], raiz, (base_sha, head), nome,  # E900.1607: a última linha é a deste arquivo
-                                                  (branch, slug, reconhecidos() if de_portao else []), da_volta)
+        if ancorado != SEM_CONFIRMACAO:  # E900.2078: a causa é a publicação, não o brief selado
+            linhas += volta.causa_do_parecer_recusado(linhas[-1], raiz, (base_sha, head), nome,  # E900.1607: a última linha é a deste arquivo
+                                                      (branch, slug, reconhecidos() if de_portao else []), da_volta)
     if provas is not None:  # META85-ENTREGA-COM-MUTANTES: só a forma antiga (o PQ do autor); a conferência roda os PQ do brief
         linhas += provas_da_entrega(head, etapa, arquivos, provas, specs_da_branch(raiz, head, base_sha, base))
     if briefs:

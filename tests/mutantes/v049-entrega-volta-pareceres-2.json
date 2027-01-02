@@ -29,8 +29,7 @@
       "de": "        if selo not in {r[:3] for r in pareceres.publicados(raiz)}:",
       "para": "        if False:",
       "testes": [
-        "tests.test_forge_check_entrega.VoltaComPortaoRetomado.test_sem_publicacao_segue_fora",
-        "tests.test_forge_check_entrega.VoltaComPortaoRetomado.test_texto_mudado_depois_da_publicacao_segue_fora"
+        "tests.test_forge_check_entrega.VoltaComPortaoRetomado.test_o_que_nao_e_volta_publicada_nao_chama_a_rede"
       ]
     },
     {
