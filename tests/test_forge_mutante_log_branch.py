@@ -66,8 +66,8 @@ class LogPorBranch(unittest.TestCase):
         self.git(pasta, "commit", "-qm", "c")
         return pasta
 
-    def rodar(self, pasta, *extra):
-        return subprocess.run([sys.executable, "-I", str(FERRAMENTA), str(self.spec), "--log", *extra], cwd=pasta,
+    def rodar(self, pasta, *extra, outras=()):
+        return subprocess.run([sys.executable, "-I", str(FERRAMENTA), str(self.spec), *outras, "--log", *extra], cwd=pasta,
                               env=self.env, capture_output=True, text=True, timeout=300)
 
     def test_dois_itens_com_o_mesmo_tmpdir_gravam_logs_distintos_cada_um_com_a_sua_prova(self):
@@ -153,6 +153,41 @@ class LogPorBranch(unittest.TestCase):
         motivo = carregar(CHECK, "forge_check_log").motivo_da_prova(str(log), self.git(pasta, "rev-parse", "HEAD"),
                                                                     "mutantes", specs)
         self.assertEqual(motivo, "rodada parcial (`só os ids:`): a prova é a spec inteira")
+
+    def test_o_log_de_cada_forma_que_a_ferramenta_grava_serve_a_entrega(self):
+        """E900.1720: duas specs de pedidos diferentes, com o mesmo id, e todas as formas de resultado, gravadas pelo
+        `forge-mutante --log` de verdade: a entrega aceita o log inteiro e recusa o log sem qualquer uma das linhas."""
+        m1 = {**SPEC["mutantes"][0], "de": "x > 10 or x > 10.5"}
+        m5 = {**m1, "id": "M5", "de": ["x > 10 or", "x > 10.5"], "para": ["x > 99 or", "x > 99.5"]}
+        porque = "a troca não muda o resultado do teste"
+        outra = self.base / "outra.json"
+        grupos = ((self.spec, "x", [
+            m1, {**m1, "id": "M2", "de": "def limite(x):", "para": "def outro(x):"},
+            {**m1, "id": "M3", "de": "return 0", "para": "return 1", "equivalente": porque},
+            {k: v for k, v in {**m1, "id": "M4", "equivalente": porque}.items() if k != "testes"}]),
+            (outra, "y", [m1, m5]))
+        for arquivo, pedido, mutantes in grupos:
+            arquivo.write_text(json.dumps({"pedido": pedido, "mutantes": mutantes}), encoding="utf-8")
+        pasta = self.repo("a", "melhoria/a", LIB.replace("x > 10", "x > 10 or x > 10.5"))
+        r = self.rodar(pasta, outras=[str(outra)])
+        self.assertEqual(r.returncode, 0, r.stdout + r.stderr)
+        log = self.tmp / "forge-mutantes-melhoria-a.log"
+        linhas = log.read_text(encoding="utf-8").splitlines()
+        resultados = [n for n, linha in enumerate(linhas) if " · " in linha]
+        self.assertEqual([linhas[n].split(" · (erro)")[0] for n in resultados], [
+            "M1 · morreu · lib.py:2", "M2 · morreu · lib.py:1", "M3 · equivalente · lib.py:4", f"equivalente: M4 · {porque}",
+            "M1 · morreu · lib.py:2", "M5 · morreu · lib.py:2 (par com lib.py:2)"])
+        self.assertIn("(erro)", linhas[resultados[1]])
+        specs = {hashlib.sha256(arquivo.read_bytes()).hexdigest(): (pedido, arquivo.name, [m["id"] for m in mutantes])
+                 for arquivo, pedido, mutantes in grupos}
+        motivo, head = carregar(CHECK, "forge_check_log_formas").motivo_da_prova, self.git(pasta, "rev-parse", "HEAD")
+        self.assertIsNone(motivo(str(log), head, "mutantes", specs))
+        for n, falta in zip(resultados, ("M1 de spec.json", "M2 de spec.json", "M3 de spec.json", "M4 de spec.json",
+                                         "M1 de outra.json", "M5 de outra.json")):
+            with self.subTest(falta=falta):
+                log.write_text("\n".join(linhas[:n] + linhas[n + 1:]) + "\n", encoding="utf-8")
+                self.assertEqual(motivo(str(log), head, "mutantes", specs),
+                                 f"falta a linha de resultado do mutante na rodada da spec ({falta})")
 
     def test_base_com_log_deixa_a_rodada_dirigida_no_log(self):
         """A2 da revisão de segurança (f0ce563): o `base= mb= rev=` do `--base` vai ao log de prova."""
