@@ -71,6 +71,16 @@
       "testes": [
         "tests.test_brief_prova_possivel.EsperaDoSelo"
       ]
+    },
+    {
+      "id": "D3-M8",
+      "guarda": "BRIEF-GERAR-DEFEITOS D3 (E900.2036): a frase `saída de X` não vale como espera; a guarda apagada `SAIDA_DE.search(resto)` não volta",
+      "arquivo": "bin/forge-check",
+      "de": "            else:\n                espera = \"ausente\"\n",
+      "para": "            elif re.search(r\"\\bsaída de\\b\", resto):\n                espera = \"ok\"\n            else:\n                espera = \"ausente\"\n",
+      "testes": [
+        "tests.test_brief_prova_possivel.EsperaDoSelo"
+      ]
     }
   ]
 }
