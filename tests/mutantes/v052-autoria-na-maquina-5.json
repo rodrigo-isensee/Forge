@@ -67,9 +67,39 @@
       "guarda": "E900.1744: só o arquivo .md pede autoria",
       "arquivo": "hooks/conformidade.py",
       "de": "    return p.suffix == \".md\" and any(par in PASTAS_DE_AUTORIA",
-      "para": "    return True or any(par in PASTAS_DE_AUTORIA",
+      "para": "    return True and any(par in PASTAS_DE_AUTORIA",
       "testes": [
         "tests.test_autoria_na_maquina.AutoriaNaMaquina.test_prazo_vencido_em_cada_passo_antes_de_gravar"
+      ]
+    },
+    {
+      "id": "ANM-M48",
+      "guarda": "E900.1744: a recusa do prazo diz a causa dela",
+      "arquivo": "hooks/conformidade.py",
+      "de": "            prazo or f\"{len(sem_maquina)}",
+      "para": "            \"\" or f\"{len(sem_maquina)}",
+      "testes": [
+        "tests.test_autoria_na_maquina.AutoriaNaMaquina.test_prazo_vencido_antes_de_gravar_recusa_com_a_causa"
+      ]
+    },
+    {
+      "id": "ANM-M49",
+      "guarda": "E900.1744: o arquivo que não é parecer não gera registro",
+      "arquivo": "hooks/conformidade.py",
+      "de": "        if not pede_autoria(p) or not p.is_file():",
+      "para": "        if False or not p.is_file():",
+      "testes": [
+        "tests.test_autoria_na_maquina.AutoriaNaMaquina.test_so_o_parecer_que_existe_entra_no_registro"
+      ]
+    },
+    {
+      "id": "ANM-M50",
+      "guarda": "E900.1744: o parecer que não está no disco não gera registro",
+      "arquivo": "hooks/conformidade.py",
+      "de": "        if not pede_autoria(p) or not p.is_file():",
+      "para": "        if not pede_autoria(p) or False:",
+      "testes": [
+        "tests.test_autoria_na_maquina.AutoriaNaMaquina.test_so_o_parecer_que_existe_entra_no_registro"
       ]
     }
   ]

@@ -54,6 +54,16 @@
       ]
     },
     {
+      "id": "ANM-M51",
+      "guarda": "E900.1744: a trava livre é pega antes de gravar",
+      "arquivo": "hooks/_autoria.py",
+      "de": "    while True:\n        try:\n            return fcntl.flock(",
+      "para": "    while False:\n        try:\n            return fcntl.flock(",
+      "testes": [
+        "tests.test_autoria_maquina.Autoria.test_a_gravacao_espera_a_trava"
+      ]
+    },
+    {
       "id": "ANM-M47",
       "guarda": "E900.1744: sem a trava, a gravação acrescenta no fim do arquivo",
       "arquivo": "hooks/_autoria.py",

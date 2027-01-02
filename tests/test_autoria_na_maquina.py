@@ -214,8 +214,20 @@ class AutoriaNaMaquina(AutoriaDeClone):
                 self.assertIn(f"{PEDIDO}/review.md: a autoria não foi gravada em ~/.forge/maquina; o prazo do hook", erros.getvalue())
                 self.assertEqual(len(self.registros(run)), no_antigo)
         self.volta_do_aprovado(proj, aprovado)
-        with self.assertRaises(sys.modules["_comum"].PrazoVencido):
-            self.em_processo(proj, vence="resolver")(nota)
+        for fora in (nota, proj / "docs" / "reviews" / "nota.txt"):
+            with self.subTest(fora.name), self.assertRaises(sys.modules["_comum"].PrazoVencido):
+                self.em_processo(proj, vence="resolver")(fora)
+
+    def test_so_o_parecer_que_existe_entra_no_registro(self):
+        """O arquivo que não é `.md` na pasta de parecer e o parecer que não está no disco não geram registro."""
+        proj = self.projeto()
+        texto, sumido = proj / "docs" / "reviews" / "nota.txt", self.gravar(proj)
+        sumido.unlink()
+        texto.parent.mkdir(parents=True, exist_ok=True)
+        texto.write_text("x", encoding="utf-8")
+        self.em_processo(proj)(texto, sumido)
+        self.assertFalse(_autoria.ler(proj))
+        self.assertEqual(self.registros(proj / ".forge" / "run"), [])
 
     def test_falha_no_arquivo_antigo_nao_perde_o_reprovado(self):
         """O arquivo antigo, a trava ou a pasta dele trocados enquanto o papel reprova, e desfeitos depois: a máquina tem o reprovado."""
