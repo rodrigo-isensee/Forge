@@ -67,8 +67,30 @@ def caro(texto):
 _comum.excede_o_teto = caro
 """
 
+# TESTES-20-MAIS-LENTOS (unidade 17): o lote decide milhares de textos sobre o mesmo repositório, que nada muda, e abria um
+# processo do git por pergunta repetida. O filho do lote reaproveita a resposta do git real à mesma pergunta (comando e
+# ambiente iguais), só nas três consultas de leitura abaixo; o resto do git, e o código dos hooks, rodam como antes. O
+# `decidir_medido` (os testes de CPU e parede) e o hook por subprocesso não passam por aqui.
+GIT_REPETIDO_NO_LOTE = """
+import subprocess
+rodar_de_verdade, respostas = subprocess.run, {}
+def rodar_uma_vez(comando, *args, **como):
+    pedido = list(comando[3:]) if isinstance(comando, list) and comando[:2] == ["git", "-C"] else []
+    while pedido[:1] == ["-c"]:
+        del pedido[:2]
+    leitura = pedido == ["remote"] or pedido[:-1] in (["config", "--get"], ["rev-parse", "--verify", "--quiet"])
+    if args or not leitura or como.get("input") is not None:
+        return rodar_de_verdade(comando, *args, **como)
+    chave = (tuple(comando), tuple(sorted(como["env"].items())), como.get("text"))
+    if chave not in respostas:
+        respostas[chave] = rodar_de_verdade(comando, **como)
+    return respostas[chave]
+subprocess.run = rodar_uma_vez
+"""
+
 
 class PropriedadesDaVoltaUnica(BaseVoltaUnica, unittest.TestCase):
+    DRIVER_DOS_HOOKS = GIT_REPETIDO_NO_LOTE + BaseVoltaUnica.DRIVER_DOS_HOOKS
 
     def test_propriedade_da_reavaliacao_com_marcador(self):  # (5) da opção B, sobre G1 (RET-LEITURA-HOOK-B e -C)
         """Para todo texto de G1 (com a linha crítica direta e com a sentinela de cada hook), cada hook cujo marcador
