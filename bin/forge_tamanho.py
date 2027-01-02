@@ -44,6 +44,9 @@ CORTE_A_MAO = "cortar à mão (uma classe de comportamento por PR em hooks/, H1)
 PRS_NO_TEXTO = 6
 CABECALHO_DO_TRECHO = re.compile(r"^@@ -\d+(?:,(\d+))? \+\d+(?:,(\d+))? @@ ?(.*)$", re.M)
 IDENTIFICADOR_DO_CONTEXTO = re.compile(r"[ \t]*(?:(?:async|def|class)[ \t]+)*([\w.]+)")  # A1 da segurança (E38.11): só o nome
+# A linha sem recuo que abre função ou classe nova (Python e `nome() {`); a outra linha sem recuo que começa por letra encerra a função.
+FUNCAO_NOVA = re.compile(r"(?:(?:async[ \t]+)?def|class)[ \t]+[\w.]+|[\w.]+[ \t]*\(\)[ \t]*\{")
+LINHA_NOVA = re.compile(r"^\+(.*)$", re.M)
 PASTAS_DE_CODIGO = ("bin/", "scripts/")  # I-146 (E1.671): aqui tudo conta, menos o texto `.md`, qualquer que seja a extensão
 MODO_DE_LINK, MODO_DE_GITLINK = "120000", "160000"
 GITLINK = "gitlink"  # a marca do gitlink na contagem: conta em qualquer pasta
@@ -127,18 +130,40 @@ def falta_de_motivo(total, corpo, numero):
             f"`teto: excedido, {total} linhas, <motivo>` no corpo do PR #{numero} ({ORIGEM})")
 
 
+def donas_das_linhas(trecho, contexto):
+    """A função dona de cada linha somada do `trecho`, ou o `contexto` (v052 E900.1745): o método fica na classe, como no `@@`; o
+    decorador e o comentário sem recuo vão com a linha de baixo."""
+    donas, dona, espera = [], contexto, 0
+    for linha in LINHA_NOVA.findall(trecho):
+        espera += 1
+        if linha[:1] in ("@", "#"):
+            continue
+        if FUNCAO_NOVA.match(linha):
+            dona = IDENTIFICADOR_DO_CONTEXTO.match(linha).group(1)
+        elif re.match(r"\w", linha):
+            dona = contexto
+        donas += [dona] * espera
+        espera = 0
+    return donas
+
+
 def linhas_por_funcao(diff):
     """{contexto: linhas} do `git diff -U0` de um arquivo (F5, v0481 E38.2): o contexto é o do cabeçalho `@@ -a,b +c,d @@ <contexto>`,
     a linha que o git atribui ao trecho; sem `.gitattributes`, a linha sem recuo mais próxima acima (o método cai na classe, a função
     nova no bloco de cima e uma constante também vale). Dela fica só o identificador (letras, dígitos, `_` e `.`, sem `async`, `def`
     e `class`; A1 da segurança, E38.11): o resto é texto do autor e não vai ao stderr. As linhas, `b + d` dos trechos; sem
-    identificador, `topo`."""
+    identificador, `topo`. No trecho, a função nova sem recuo leva as linhas dela (v052 E900.1745; `donas_das_linhas`), e o resto,
+    com as removidas, fica no contexto."""
     funcoes = {}
-    for menos, mais, contexto in CABECALHO_DO_TRECHO.findall(diff):
+    partes = CABECALHO_DO_TRECHO.split(diff)
+    for menos, mais, contexto, trecho in zip(*(partes[i::4] for i in range(1, 5))):
         identificador = IDENTIFICADOR_DO_CONTEXTO.match(contexto)
         nome = identificador.group(1) if identificador else "topo"
         funcoes[nome] = funcoes.get(nome, 0) + int(menos or 1) + int(mais or 1)
-    return funcoes
+        for nova in donas_das_linhas(trecho, nome):
+            funcoes[nome] -= 1
+            funcoes[nova] = funcoes.get(nova, 0) + 1
+    return {nome: linhas for nome, linhas in funcoes.items() if linhas}
 
 
 def corte_sugerido(unidades, teto=TETO_DE_LINHAS_DE_CODIGO):
