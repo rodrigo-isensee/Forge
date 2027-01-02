@@ -1850,7 +1850,8 @@ def checks_exigidos(raiz, destino):
 def checks_do_head(raiz, ref, branch, previo=False):
     """E3.45: com o PR da `branch` aberto, fora do rascunho e no head da ref, cada check dele concluído em pass ou skipping e cada
     exigido (`checks_exigidos` do destino do PR) presente e todo em pass; pendente, vermelho ou ausente não aprova para merge, com a
-    lista. Sem PR aberto, em rascunho, com outro head ou no `--previo`, nada a conferir (o `gh pr merge` passa por aqui de novo)."""
+    lista. Sem PR aberto, em rascunho, com outro head ou no `--previo`, nada a conferir (o `gh pr merge` passa por aqui de novo);
+    o outro head, com a ref de uma branch, avisa no stderr (K05, v052 E900.2052) sem mudar o veredito."""
     if previo or branch in BASES_DO_FLUXO or not branch:  # o pré-voo e a integração não têm PR de trabalho a conferir
         return []
     pr, erro = gh_json(raiz, "pr", "view", branch, "--json", "number,state,isDraft,headRefOid,baseRefName")
@@ -1862,7 +1863,11 @@ def checks_do_head(raiz, ref, branch, previo=False):
         return []
     if not isinstance(pr, dict) or pr.get("state") != "OPEN" or pr.get("isDraft") is not False:
         return []
-    if pr.get("headRefOid") != sha_do_commit(raiz, ref or "HEAD"):
+    if pr.get("headRefOid") != (head := sha_do_commit(raiz, ref or "HEAD")):
+        # K05: só com os dois shas lidos; a ref por sha escolhe o commit de propósito e não avisa
+        if all(SHA40.match(str(s)) for s in (pr.get("headRefOid"), head)) and branch_da_ref(raiz, ref):
+            print(f"aviso: o head do PR #{sem_controle(str(pr.get('number')))} no GitHub é {pr['headRefOid'][:7]} e o local é {head[:7]}; "
+                  "checks do head não conferidos: envie a branch ou atualize a cópia, e rode de novo", file=sys.stderr)
         return []
     lidos, ruins = checks_ruins(raiz, pr)
     if lidos is None:

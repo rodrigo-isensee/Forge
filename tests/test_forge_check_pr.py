@@ -39,7 +39,7 @@ def ck(nome, bucket, workflow="CI"):
 
 class ChecksDoHead(unittest.TestCase):
     def rodar(self, checks=None, pr=None, regras=SEM_REGRA, protecao=NAO_PROTEGIDA, forge=False, previo=False, branch="melhoria/x",
-              erro_checks="", erro_pr=None):
+              erro_checks="", erro_pr=None, ref="refs/heads/melhoria/x", sha=lambda _r, _ref: HEAD):
         """`checks_do_head` com as respostas do `gh` por comando exato; comando sem resposta devolve (None, "") como o gh sem rede.
         `regras` e `protecao` por omissão são a develop sem regra e sem proteção, lidas; None é a leitura sem rede.
         `erro_pr`: o `gh pr view` sem JSON e com este stderr. Guarda o stderr em `self.stderr` e as falhas de leitura do PR
@@ -53,10 +53,10 @@ class ChecksDoHead(unittest.TestCase):
         def gh_json(_raiz, *args):
             self.chamadas.append(args)
             return respostas.get(args, (None, ""))
-        with mock.patch.object(fc, "gh_json", gh_json), mock.patch.object(fc, "sha_do_commit", lambda _r, _ref: HEAD), \
+        with mock.patch.object(fc, "gh_json", gh_json), mock.patch.object(fc, "sha_do_commit", sha), \
                 mock.patch.object(fc, "e_o_forge", lambda _r: forge), mock.patch.object(fc, "CHECKS_NAO_CONFERIDOS", self.nao_conferidos), \
                 contextlib.redirect_stderr(erro):
-            saida = fc.checks_do_head(Path("/nao-existe"), "refs/heads/melhoria/x", branch, previo)
+            saida = fc.checks_do_head(Path("/nao-existe"), ref, branch, previo)
         self.stderr = erro.getvalue()
         return saida
 
@@ -162,6 +162,31 @@ class ChecksDoHead(unittest.TestCase):
     def test_outro_head_nao_confere(self):
         pr = {"number": 7, "state": "OPEN", "isDraft": False, "headRefOid": "b" * 40, "baseRefName": "develop"}
         self.assertEqual(self.rodar([ck("testes", "pending")], pr=pr), [])
+
+    def outro_head(self, no_pr="b" * 40, local=HEAD, ref="refs/heads/melhoria/x", **kw):
+        """(saída, stderr, falhas para o hook) com o PR aberto no head `no_pr` e a ref no `local`; só a branch melhoria/x existe, também no origin."""
+        pr = {"number": 7, "state": "OPEN", "isDraft": False, "headRefOid": no_pr, "baseRefName": "develop"} | kw.pop("pr", {})
+        existe = {"refs/heads/melhoria/x": local, "refs/remotes/origin/melhoria/x": "c" * 40, ref: local}
+        saida = self.rodar([ck("testes", "pending")], pr=pr, ref=ref, sha=lambda _r, r: existe.get(r), **kw)
+        return saida, self.stderr, self.nao_conferidos
+
+    def test_outro_head_avisa_com_os_dois_shas_sem_mudar_o_veredito(self):  # K05 (v052 E900.2052): na base, calado
+        for ref in ("refs/heads/melhoria/x", "melhoria/x"):
+            with self.subTest(ref=ref):
+                saida, erro, falhas = self.outro_head(ref=ref)
+                self.assertEqual((saida, falhas), ([], []))  # nem violação nem reprovado para o hook
+                self.assertEqual(erro, "aviso: o head do PR #7 no GitHub é bbbbbbb e o local é aaaaaaa; checks do head não conferidos: "
+                                       "envie a branch ou atualize a cópia, e rode de novo\n")
+                self.assertNotIn(PR_CHECKS, self.chamadas)
+
+    def test_outro_head_sem_os_dois_shas_ou_com_a_ref_por_sha_nao_avisa(self):  # K05: iguais à base
+        casos = {"head do PR ausente": {"no_pr": None}, "head do PR ilegível": {"no_pr": "\x1b[31mxyz"}, "head do PR número": {"no_pr": 7},
+                 "sem head local": {"local": None}, "ref por sha": {"ref": HEAD}, "ref por sha curto": {"ref": HEAD[:9]},
+                 "ref relativa": {"ref": "HEAD~1"}, "previo": {"previo": True}, "rascunho": {"pr": {"isDraft": True}},
+                 "mesclado": {"pr": {"state": "MERGED"}}, "fechado": {"pr": {"state": "CLOSED"}}}
+        for nome, caso in casos.items():
+            with self.subTest(caso=nome):
+                self.assertEqual(self.outro_head(**caso), ([], "", []))
 
     def test_previo_e_branch_do_fluxo_nao_consultam_o_gh(self):
         self.assertEqual(self.rodar([ck("testes", "pending")], previo=True), [])

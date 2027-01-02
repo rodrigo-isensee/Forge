@@ -1,0 +1,46 @@
+{
+  "pedido": "v052-fc-k05",
+  "executor": "unittest",
+  "mutantes": [
+    {
+      "id": "M1",
+      "guarda": "K05: o outro head é o que difere do head da ref (a comparação passou a guardar o head)",
+      "arquivo": "bin/forge-check",
+      "de": "    if pr.get(\"headRefOid\") != (head := sha_do_commit(raiz, ref or \"HEAD\")):",
+      "para": "    if pr.get(\"headRefOid\") == (head := sha_do_commit(raiz, ref or \"HEAD\")):",
+      "testes": [
+        "tests.test_forge_check_pr.ChecksDoHead.test_outro_head_avisa_com_os_dois_shas_sem_mudar_o_veredito"
+      ]
+    },
+    {
+      "id": "M2",
+      "guarda": "K05: o aviso só sai com os dois shas lidos",
+      "arquivo": "bin/forge-check",
+      "de": "        if all(SHA40.match(str(s)) for s in (pr.get(\"headRefOid\"), head)) and branch_da_ref(raiz, ref):",
+      "para": "        if branch_da_ref(raiz, ref):",
+      "testes": [
+        "tests.test_forge_check_pr.ChecksDoHead.test_outro_head_sem_os_dois_shas_ou_com_a_ref_por_sha_nao_avisa"
+      ]
+    },
+    {
+      "id": "M3",
+      "guarda": "K05: a ref por sha não avisa",
+      "arquivo": "bin/forge-check",
+      "de": "        if all(SHA40.match(str(s)) for s in (pr.get(\"headRefOid\"), head)) and branch_da_ref(raiz, ref):",
+      "para": "        if all(SHA40.match(str(s)) for s in (pr.get(\"headRefOid\"), head)):",
+      "testes": [
+        "tests.test_forge_check_pr.ChecksDoHead.test_outro_head_sem_os_dois_shas_ou_com_a_ref_por_sha_nao_avisa"
+      ]
+    },
+    {
+      "id": "M4",
+      "guarda": "K05: o head local ausente também cala o aviso",
+      "arquivo": "bin/forge-check",
+      "de": "for s in (pr.get(\"headRefOid\"), head)) and branch_da_ref(raiz, ref):",
+      "para": "for s in (pr.get(\"headRefOid\"),)) and branch_da_ref(raiz, ref):",
+      "testes": [
+        "tests.test_forge_check_pr.ChecksDoHead.test_outro_head_sem_os_dois_shas_ou_com_a_ref_por_sha_nao_avisa"
+      ]
+    }
+  ]
+}
