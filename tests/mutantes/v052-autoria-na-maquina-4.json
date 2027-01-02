@@ -1,0 +1,56 @@
+{
+  "pedido": "v052-autoria-na-maquina",
+  "executor": "unittest",
+  "mutantes": [
+    {
+      "id": "ANM-M30",
+      "guarda": "E900.1694: com a falha da máquina, a gravação antiga tem vigia próprio",
+      "arquivo": "hooks/conformidade.py",
+      "de": "vigia_de_prazo(sem_maquina and PRAZO_DA_SESSAO_S,",
+      "para": "vigia_de_prazo(None and PRAZO_DA_SESSAO_S,",
+      "testes": [
+        "tests.test_autoria_na_maquina.AutoriaNaMaquina.test_as_duas_travas_presas_recusam_sem_esperar"
+      ]
+    },
+    {
+      "id": "ANM-M31",
+      "guarda": "E900.1694: o prazo vencido na gravação antiga não cala a recusa da máquina",
+      "arquivo": "hooks/conformidade.py",
+      "de": "    except PrazoVencido as erro:\n        falhas = [erro]",
+      "para": "    except PrazoVencido:\n        raise",
+      "testes": [
+        "tests.test_autoria_na_maquina.AutoriaNaMaquina.test_as_duas_travas_presas_recusam_sem_esperar"
+      ]
+    },
+    {
+      "id": "ANM-M32",
+      "guarda": "E900.1694: depois da 1ª falha da máquina, não se tenta de novo",
+      "arquivo": "hooks/conformidade.py",
+      "de": "            if sem_maquina or not gravar_na_maquina(",
+      "para": "            if not gravar_na_maquina(",
+      "testes": [
+        "tests.test_autoria_na_maquina.AutoriaNaMaquina.test_dois_pareceres_com_a_trava_presa_nao_esperam_de_novo"
+      ]
+    },
+    {
+      "id": "ANM-M33",
+      "guarda": "E900.1694: o texto que não é UTF-8 não casa com registro nenhum",
+      "arquivo": "hooks/conformidade.py",
+      "de": "sha = hashlib.sha256(p.read_text(encoding=\"utf-8\").strip()",
+      "para": "sha = hashlib.sha256(p.read_text(encoding=\"utf-8\", errors=\"replace\").strip()",
+      "testes": [
+        "tests.test_autoria_na_maquina.AutoriaNaMaquina.test_aprovado_com_byte_invalido_nao_publica"
+      ]
+    },
+    {
+      "id": "ANM-M34",
+      "guarda": "E900.1694: o vigia da gravação antiga tem prazo",
+      "arquivo": "hooks/conformidade.py",
+      "de": "vigia_de_prazo(sem_maquina and PRAZO_DA_SESSAO_S,",
+      "para": "vigia_de_prazo(sem_maquina and None,",
+      "testes": [
+        "tests.test_autoria_na_maquina.AutoriaNaMaquina.test_as_duas_travas_presas_recusam_sem_esperar"
+      ]
+    }
+  ]
+}

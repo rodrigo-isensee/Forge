@@ -87,12 +87,8 @@ class Ancestral(base.GhFalso):
         arq.parent.mkdir(parents=True, exist_ok=True)
         texto = parecer(commit, tipo=tipo)
         arq.write_text(texto, encoding="utf-8")
-        run = self.repo / ".forge" / "run"
-        run.mkdir(parents=True, exist_ok=True)
-        registro = {"caminho": f".forge/pareceres/{PEDIDO}/{tipo}.md", "sha256": hashlib.sha256(texto.strip().encode()).hexdigest(),
-                    "papel": "tech-lead"}
-        with open(run / "autoria.jsonl", "a", encoding="utf-8") as f:
-            f.write(json.dumps(registro) + "\n")
+        self.registrar(self.repo, {"caminho": f".forge/pareceres/{PEDIDO}/{tipo}.md",
+                                   "sha256": hashlib.sha256(texto.strip().encode()).hexdigest(), "papel": "tech-lead"})
         return arq
 
     def publica(self, commit=None):

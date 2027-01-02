@@ -1,0 +1,116 @@
+{
+  "pedido": "v052-autoria-na-maquina",
+  "executor": "unittest",
+  "mutantes": [
+    {
+      "id": "ANM-M35",
+      "guarda": "E900.1744: o prazo vencido antes do registro recusa o parecer",
+      "arquivo": "hooks/conformidade.py",
+      "de": "        if not pede_autoria(vistos[-1]):\n            raise",
+      "para": "        if True:\n            raise",
+      "testes": [
+        "tests.test_autoria_na_maquina.AutoriaNaMaquina.test_prazo_vencido_antes_de_gravar_recusa_com_a_causa"
+      ]
+    },
+    {
+      "id": "ANM-M36",
+      "guarda": "E900.1744: fora de parecer, o prazo vencido segue com o executar",
+      "arquivo": "hooks/conformidade.py",
+      "de": "        if not pede_autoria(vistos[-1]):\n            raise",
+      "para": "        if False:\n            raise",
+      "testes": [
+        "tests.test_autoria_na_maquina.AutoriaNaMaquina.test_prazo_vencido_em_cada_passo_antes_de_gravar"
+      ]
+    },
+    {
+      "id": "ANM-M37",
+      "guarda": "E900.1744: o prazo vencido conta como falha da máquina",
+      "arquivo": "hooks/conformidade.py",
+      "de": "        sem_maquina.append(f\"{vistos[-1].parent.name}/{vistos[-1].name}\")\n",
+      "para": "",
+      "testes": [
+        "tests.test_autoria_na_maquina.AutoriaNaMaquina.test_prazo_vencido_antes_de_gravar_recusa_com_a_causa"
+      ]
+    },
+    {
+      "id": "ANM-M38",
+      "guarda": "E900.1744: o caminho em curso vale antes de resolvido",
+      "arquivo": "hooks/conformidade.py",
+      "de": "        vistos.append(Path(hook.cwd(), alvo))\n",
+      "para": "",
+      "testes": [
+        "tests.test_autoria_na_maquina.AutoriaNaMaquina.test_prazo_vencido_em_cada_passo_antes_de_gravar"
+      ]
+    },
+    {
+      "id": "ANM-M39",
+      "guarda": "E900.1744: o caminho em curso passa a ser o resolvido",
+      "arquivo": "hooks/conformidade.py",
+      "de": "        vistos.append(p)\n",
+      "para": "",
+      "testes": [
+        "tests.test_autoria_na_maquina.AutoriaNaMaquina.test_prazo_vencido_em_cada_passo_antes_de_gravar"
+      ]
+    },
+    {
+      "id": "ANM-M40",
+      "guarda": "E900.1744: o prazo vencido na máquina não tira o registro do arquivo antigo",
+      "arquivo": "hooks/conformidade.py",
+      "de": "            registros.append((raiz if clone else None, registro))  # antes da máquina",
+      "para": "            hook.copia_principal()\n            registros.append((raiz if clone else None, registro))  # antes da máquina",
+      "testes": [
+        "tests.test_autoria_na_maquina.AutoriaNaMaquina.test_prazo_vencido_em_cada_passo_antes_de_gravar"
+      ]
+    },
+    {
+      "id": "ANM-M41",
+      "guarda": "E900.1744: só o arquivo .md pede autoria",
+      "arquivo": "hooks/conformidade.py",
+      "de": "    return p.suffix == \".md\" and any(par in PASTAS_DE_AUTORIA",
+      "para": "    return True and any(par in PASTAS_DE_AUTORIA",
+      "testes": [
+        "tests.test_autoria_na_maquina.AutoriaNaMaquina.test_prazo_vencido_em_cada_passo_antes_de_gravar"
+      ]
+    },
+    {
+      "id": "ANM-M48",
+      "guarda": "E900.1744: a recusa do prazo diz a causa dela",
+      "arquivo": "hooks/conformidade.py",
+      "de": "            prazo or f\"{len(sem_maquina)}",
+      "para": "            \"\" or f\"{len(sem_maquina)}",
+      "testes": [
+        "tests.test_autoria_na_maquina.AutoriaNaMaquina.test_prazo_vencido_antes_de_gravar_recusa_com_a_causa"
+      ]
+    },
+    {
+      "id": "ANM-M52",
+      "guarda": "E900.1744: sem prazo vencido, a recusa diz quantos pareceres ficaram sem valor",
+      "arquivo": "hooks/conformidade.py",
+      "de": "            prazo or f\"{len(sem_maquina)}",
+      "para": "            prazo or \"\" and f\"{len(sem_maquina)}",
+      "testes": [
+        "tests.test_autoria_na_maquina.AutoriaNaMaquina.test_dois_pareceres_com_a_trava_presa_nao_esperam_de_novo"
+      ]
+    },
+    {
+      "id": "ANM-M49",
+      "guarda": "E900.1744: o arquivo que não é parecer não gera registro",
+      "arquivo": "hooks/conformidade.py",
+      "de": "        if not pede_autoria(p) or not p.is_file():",
+      "para": "        if False or not p.is_file():",
+      "testes": [
+        "tests.test_autoria_na_maquina.AutoriaNaMaquina.test_so_o_parecer_que_existe_entra_no_registro"
+      ]
+    },
+    {
+      "id": "ANM-M50",
+      "guarda": "E900.1744: o parecer que não está no disco não gera registro",
+      "arquivo": "hooks/conformidade.py",
+      "de": "        if not pede_autoria(p) or not p.is_file():",
+      "para": "        if not pede_autoria(p) or False:",
+      "testes": [
+        "tests.test_autoria_na_maquina.AutoriaNaMaquina.test_so_o_parecer_que_existe_entra_no_registro"
+      ]
+    }
+  ]
+}

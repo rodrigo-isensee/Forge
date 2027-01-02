@@ -5,7 +5,7 @@ PreToolUse em Bash, Write, Edit, MultiEdit e NotebookEdit: o papel vem do `agent
 `conformidade.json`) e decide quem pode merge, push, PR, escrita em caminho protegido, instalação de pacote e as
 flags proibidas (`--no-verify`, `--force`, `core.hooksPath`). Write/Edit decidem pelo `file_path` normalizado
 (garantido); o Bash é lido como texto (barrado em regra: um script ou ofuscação passa, e o sandbox é a garantia).
-PostToolUse registra a autoria dos pareceres em `.forge/run/autoria.jsonl`.
+PostToolUse registra a autoria dos pareceres em `.forge/run/autoria.jsonl` e na pasta da máquina (`_autoria.py`).
 Falha fechado nas ações críticas (seção 7); `FORGE_GUARDA_ABERTA=1` no ambiente do processo abre a guarda.
 Só age em projeto com `.forge/versao`; quem é a sessão vem de `CLAUDE_PROJECT_DIR` (`identificar_sessao`, R-CONTRIB). Na
 sessão do Forge, fora de projeto, valem as travas (R-MAIN, R-VERIFY, push para a integração, tag v*) para todo papel,
@@ -45,7 +45,7 @@ from _comum import (CONTORNO_DA_GRAMATICA, CONTORNO_DO_LANCADOR, CONTORNO_DO_TET
                     expandir_heredoc, fora_da_gramatica_de_leitura, FORMA_DO_HEREDOC, heredocs, motivo_da_reavaliacao,
                     forge_check, git, leituras, mensagem, nome_da_branch, nome_do_caminho, raiz_declarada, raiz_do_projeto, reavaliacao,
                     ANTES_DO_PROGRAMA, palavras_do_texto, sem_atribuicoes, separar_lancadores, SHELLS, subcomando_do_git, TETO_FORA_DA_TABELA, tem_manifesto_do_forge, tirar_heredocs,
-                    PrazoVencido)
+                    PRAZO_DA_SESSAO_S, vigia_de_prazo)
 # Orçamento de `Guarda.bash` por linha; acima de qualquer um, a linha é recusada (fecha na dúvida, como PROFUNDIDADE). O
 # custo de uma conferência cresce com o tamanho do texto, então o número delas não basta (A1 do review): conta também os
 # caracteres somados e o tempo, com folga para o timeout do hooks.json (10 s), que o Claude Code trata como liberado.
@@ -5330,12 +5330,47 @@ def autoria(hook, guarda, alvos):
     """PostToolUse: grava quem escreveu cada parecer (caminho, hash do texto sem espaços nas pontas, agente, papel,
     hora) em autoria.jsonl; o `forge-check pr` e o `parecer publicar` conferem (ADR 0009, 6.4; M9.2 do G2). Vale também
     para parecer gravado em outra worktree do repositório: o caminho é relativo a ela e o registro vai para o `.forge/run/`
-    comum."""
+    comum. v052 E900.1694: o registro da máquina vem primeiro, e a falha dele recusa com a causa depois de gravar o antigo, que o
+    `parecer publicar` também confere; a falha do antigo não desfaz o novo e fica no erros.log. Com a falha da máquina, o antigo tem
+    vigia próprio: a trava dele, presa, não cala a recusa. v052 E900.1744: o prazo do hook vencido antes do registro também recusa."""
+    registros, sem_maquina, vistos, prazo = [], [], [Path()], ""
+    try:
+        registrar(hook, guarda, alvos, registros, sem_maquina, vistos)
+    except PrazoVencido:
+        if not pede_autoria(vistos[-1]):
+            raise
+        sem_maquina.append(f"{vistos[-1].parent.name}/{vistos[-1].name}")
+        prazo = "o prazo do hook venceu antes (git ou disco lento). Corrigir: regrave pelo Write"
+    try:
+        with vigia_de_prazo(sem_maquina and PRAZO_DA_SESSAO_S, getattr(signal, "setitimer", None)):
+            falhas = gravar_no_antigo(hook, registros)
+    except PrazoVencido as erro:
+        falhas = [erro]
+    if sem_maquina:
+        bloquear("R-REVIEW", f"{sem_maquina[0]}: a autoria não foi gravada em ~/.forge/maquina; " + (
+            prazo or f"{len(sem_maquina)} parecer(es) sem valor. Corrigir: pasta 0700, com espaço, sem trava presa; regrave pelo Write"))
+    if falhas:
+        raise falhas[0]  # o `executar` a anota no erros.log e libera
+
+
+def pede_autoria(p):
+    """O `.md` numa pasta de parecer, publicado ou a publicar (`PASTAS_DE_AUTORIA`)."""
+    return p.suffix == ".md" and any(par in PASTAS_DE_AUTORIA for par in zip(p.parts, p.parts[1:]))
+
+
+def registrar(hook, guarda, alvos, registros, sem_maquina, vistos):
+    """O laço da `autoria`: acrescenta a `registros` cada (clone ou None, registro) e a `sem_maquina` o que a máquina não recebeu;
+    `vistos` guarda o caminho em curso, para a recusa do prazo que vence no meio."""
     for alvo in alvos:
+        vistos.append(Path(hook.cwd(), alvo))
         p = guarda.resolver(alvo, hook.cwd())
-        if p.suffix != ".md" or not any(par in PASTAS_DE_AUTORIA for par in zip(p.parts, p.parts[1:])) or not p.is_file():
+        vistos.append(p)
+        if not pede_autoria(p) or not p.is_file():
             continue  # só caminho de parecer dispara leitura
-        sha = hashlib.sha256(p.read_text(encoding="utf-8").strip().encode()).hexdigest()  # antes de qualquer outra leitura
+        try:  # antes de qualquer outra leitura
+            sha = hashlib.sha256(p.read_text(encoding="utf-8").strip().encode()).hexdigest()
+        except (OSError, UnicodeDecodeError):
+            sha = ""  # o texto que não se lê também supera o anterior, e não casa com nenhum
         raiz, clone = raiz_do_parecer(hook, p)
         if guarda.so_clone and not clone:
             continue  # sessão do Forge: só o clone da área (PR-3b); a raiz e a worktree seguem sem registro
@@ -5345,20 +5380,73 @@ def autoria(hook, guarda, alvos):
                         "agente": hook.entrada.get("agent_type") or "", "papel": guarda.papel,
                         "quando": time.strftime("%Y-%m-%dT%H:%M:%S")}
             if clone:
-                gravar_no_controle(raiz, registro | {"raiz": str(raiz)})
-                continue
-            with hook.trava(), open(hook.run() / "autoria.jsonl", "a", encoding="utf-8") as f:
-                f.write(json.dumps(registro, ensure_ascii=False) + "\n")
+                registro["raiz"] = str(raiz)
+            registros.append((raiz if clone else None, registro))  # antes da máquina: o prazo vencido nela não o tira do antigo
+            # depois da 1ª falha não tenta de novo: o prazo do hook pode já ter vencido, e a espera não teria fim
+            if sem_maquina or not gravar_na_maquina(base_do_clone(raiz) if clone else hook.copia_principal(), registro):
+                sem_maquina.append(f"{p.parent.name}/{p.name}")
+
+
+def gravar_no_antigo(hook, registros):
+    """Acrescenta cada (clone ou None, registro) ao `autoria.jsonl` da pasta de controle; devolve as falhas, sem parar na 1ª."""
+    falhas = []
+    for clone, registro in registros:
+        try:
+            if clone:
+                gravar_no_controle(clone, registro)
+            else:
+                gravar_na_principal(hook, registro)
+        except OSError as erro:
+            falhas.append(erro)
+    return falhas
+
+
+def gravar_na_maquina(base, registro):
+    """O registro que o `parecer publicar` lê (`_autoria`), com a pasta acima da de controle como base; o `autoria.jsonl` segue para
+    o `forge-check pr` e a `entrega`. False se não gravou, também com o prazo do hook vencido na espera da trava da máquina."""
+    try:
+        import fcntl  # noqa: F401 - sem ele (Windows nativo) não há registro da máquina nem publicar: não é falha
+    except ImportError:
+        return True
+    import _autoria  # só aqui: só o parecer gravado o carrega
+    try:
+        return _autoria.gravar(base, registro)
+    except PrazoVencido:
+        return False
+
+
+def abrir_comum(nome, flags, pasta=None):
+    """`opener` do `open`: não segue link, não espera FIFO e só aceita arquivo comum."""
+    fd = os.open(nome, flags | getattr(os, "O_NOFOLLOW", 0) | getattr(os, "O_NONBLOCK", 0), 0o600, dir_fd=pasta)
+    if not stat.S_ISREG(os.fstat(fd).st_mode):
+        os.close(fd)
+        raise OSError(f"{nome} não é arquivo comum")
+    return fd
+
+
+def gravar_na_principal(hook, registro):
+    """Acrescenta o registro ao `autoria.jsonl` da cópia principal, sob a `.trava` dela."""
+    run = hook.run()
+    with open(run / ".trava", "a", encoding="utf-8", opener=abrir_comum):
+        pass  # a `.trava` que não é arquivo comum falha aqui: o `hook.trava` esperaria o FIFO
+    with hook.trava(), open(run / "autoria.jsonl", "a", encoding="utf-8", opener=abrir_comum) as f:
+        f.write(json.dumps(registro, ensure_ascii=False) + "\n")
+
+
+def base_do_clone(real):
+    """A pasta acima da de controle do clone liberado, exista ou não a de controle: a base do registro da máquina."""
+    real = Path(os.path.realpath(real))
+    wt = [i for i in range(len(real.parts) - 1) if real.parts[i:i + 2] == (".forge", "wt")]
+    forge = tem_manifesto_do_forge(real) and not (real / ".forge" / "versao").exists()  # o `e_o_forge` dele (E1.1645, N8)
+    base = contrib() if real.is_relative_to(contrib()) or forge else Path(*real.parts[:wt[0]]) if wt else real
+    return base
 
 
 def pasta_de_controle_do_clone(real):
     """PR-3b: espelho de `forge_pareceres.pasta_de_controle` (paridade por teste, N8) para o clone liberado: no Forge,
     `contrib()/.forge/run`; no projeto, o `.forge/run` da cópia que contém `.forge/wt/`. `.forge` por link ou a pasta ausente: None
     (o `run` por link, o `O_NOFOLLOW` de `gravar_no_controle` recusa)."""
-    real = Path(os.path.realpath(real))
-    wt = [i for i in range(len(real.parts) - 1) if real.parts[i:i + 2] == (".forge", "wt")]
-    forge = tem_manifesto_do_forge(real) and not (real / ".forge" / "versao").exists()  # o `e_o_forge` dele (E1.1645, N8)
-    base = contrib() if real.is_relative_to(contrib()) or forge else Path(*real.parts[:wt[0]]) if wt else real
+    base = base_do_clone(real)
     run = base / ".forge" / "run"
     return None if (base / ".forge").is_symlink() or not run.is_dir() else run
 
@@ -5373,15 +5461,15 @@ def gravar_no_controle(raiz, registro):
     try:
         pasta = os.open(destino, os.O_RDONLY | os.O_DIRECTORY | os.O_NOFOLLOW)
         try:
-            with open(os.open(".trava", os.O_WRONLY | os.O_CREAT | os.O_NOFOLLOW, 0o600, dir_fd=pasta), "a") as trava:
+            with open(abrir_comum(".trava", os.O_WRONLY | os.O_CREAT, pasta), "a") as trava:
                 fcntl.flock(trava, fcntl.LOCK_EX)
-                fd = os.open("autoria.jsonl", os.O_WRONLY | os.O_APPEND | os.O_CREAT | os.O_NOFOLLOW, 0o600, dir_fd=pasta)
+                fd = abrir_comum("autoria.jsonl", os.O_WRONLY | os.O_APPEND | os.O_CREAT, pasta)
                 with open(fd, "a", encoding="utf-8") as f:
                     f.write(json.dumps(registro, ensure_ascii=False) + "\n")
         finally:
             os.close(pasta)
     except OSError:
-        return  # o arquivo por link (ELOOP) ou a pasta trocada: nada gravado
+        return  # o arquivo por link (ELOOP), de outro tipo, ou a pasta trocada: nada gravado aqui; o da máquina já foi
 
 
 def alvos_de_escrita(comando):

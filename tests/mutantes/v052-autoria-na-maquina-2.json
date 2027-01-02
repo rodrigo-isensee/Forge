@@ -1,0 +1,96 @@
+{
+  "pedido": "v052-autoria-na-maquina",
+  "executor": "unittest",
+  "mutantes": [
+    {
+      "id": "ANM-M7",
+      "guarda": "E900.1694: o registro da máquina vem antes do antigo, que pode falhar",
+      "arquivo": "hooks/conformidade.py",
+      "de": "            if sem_maquina or not gravar_na_maquina(",
+      "para": "            gravar_no_antigo(hook, [(raiz if clone else None, registro)])\n            if sem_maquina or not gravar_na_maquina(",
+      "testes": [
+        "tests.test_autoria_na_maquina.AutoriaNaMaquina.test_trava_antiga_presa_nao_perde_o_registro_da_maquina"
+      ]
+    },
+    {
+      "id": "ANM-M8",
+      "guarda": "E900.1694: a gravação que a máquina não aceitou conta como falha",
+      "arquivo": "hooks/conformidade.py",
+      "de": "            if sem_maquina or not gravar_na_maquina(base_do_clone(raiz) if clone else hook.copia_principal(), registro):",
+      "para": "            if sem_maquina or gravar_na_maquina(base_do_clone(raiz) if clone else hook.copia_principal(), registro) is None:",
+      "testes": [
+        "tests.test_autoria_na_maquina.AutoriaNaMaquina.test_falha_na_maquina_nao_traz_de_volta_o_aprovado"
+      ]
+    },
+    {
+      "id": "ANM-M9",
+      "guarda": "E900.1694: a falha da máquina recusa com a causa",
+      "arquivo": "hooks/conformidade.py",
+      "de": "    if sem_maquina:\n",
+      "para": "    if False:\n",
+      "testes": [
+        "tests.test_autoria_na_maquina.AutoriaNaMaquina.test_a_pasta_da_maquina_recusada_recusa_com_a_causa"
+      ]
+    },
+    {
+      "id": "ANM-M10",
+      "guarda": "E900.1694: a falha do antigo não cala a recusa da máquina",
+      "arquivo": "hooks/conformidade.py",
+      "de": "            falhas.append(erro)\n",
+      "para": "            raise erro\n",
+      "testes": [
+        "tests.test_autoria_na_maquina.AutoriaNaMaquina.test_falha_do_antigo_na_copia_principal_fica_no_erros_log"
+      ]
+    },
+    {
+      "id": "ANM-M11",
+      "guarda": "E900.1694: a falha do antigo na cópia principal vai ao erros.log",
+      "arquivo": "hooks/conformidade.py",
+      "de": "    if falhas:\n        raise falhas[0]",
+      "para": "    if False:\n        raise falhas[0]",
+      "testes": [
+        "tests.test_autoria_na_maquina.AutoriaNaMaquina.test_falha_do_antigo_na_copia_principal_fica_no_erros_log"
+      ]
+    },
+    {
+      "id": "ANM-M12",
+      "guarda": "E900.1694: o parecer que não se lê também supera o anterior",
+      "arquivo": "hooks/conformidade.py",
+      "de": "            sha = \"\"  # o texto que não se lê",
+      "para": "            continue  # o texto que não se lê",
+      "testes": [
+        "tests.test_autoria_na_maquina.AutoriaNaMaquina.test_parecer_que_nao_se_le_supera_o_anterior"
+      ]
+    },
+    {
+      "id": "ANM-M13",
+      "guarda": "E900.1694: o byte inválido não impede o registro",
+      "arquivo": "hooks/conformidade.py",
+      "de": "        except (OSError, UnicodeDecodeError):\n            sha = \"\"",
+      "para": "        except OSError:\n            sha = \"\"",
+      "testes": [
+        "tests.test_autoria_na_maquina.AutoriaNaMaquina.test_reprovado_com_byte_invalido_supera_o_aprovado"
+      ]
+    },
+    {
+      "id": "ANM-M14",
+      "guarda": "E900.1694: sem fcntl (Windows nativo) não é falha",
+      "arquivo": "hooks/conformidade.py",
+      "de": "    except ImportError:\n        return True\n    import _autoria",
+      "para": "    except ImportError:\n        return False\n    import _autoria",
+      "testes": [
+        "tests.test_autoria_na_maquina.AutoriaNaMaquina.test_sem_fcntl_nao_e_falha"
+      ]
+    },
+    {
+      "id": "ANM-M15",
+      "guarda": "E900.1694: o prazo vencido na trava da máquina é falha da gravação",
+      "arquivo": "hooks/conformidade.py",
+      "de": "        return _autoria.gravar(base, registro)\n    except PrazoVencido:\n        return False",
+      "para": "        return _autoria.gravar(base, registro)\n    except PrazoVencido:\n        return True",
+      "testes": [
+        "tests.test_autoria_na_maquina.AutoriaNaMaquina.test_trava_da_maquina_presa_recusa_no_prazo"
+      ]
+    }
+  ]
+}
