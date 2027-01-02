@@ -110,6 +110,22 @@ class Agregador(unittest.TestCase):
         self.assertIn("pronto: testes: reprovado (saída 1)", saida)
         self.assertIn("reprovado em testes;", saida)
 
+    # PRONTO-TESTES-SAIDA-3 (v052 E900.1740): só a violação que a catraca declara é espera; a saída 3 dos próprios testes reprova
+    def test_testes_que_saem_3_sem_a_catraca_reprovam(self):
+        for texto in ("FAILED (errors=1)", "o teste cita R-CONFORMIDADE: no meio da linha"):
+            with self.subTest(texto):
+                rc, saida, erro, _ = conferir([("a", OK), ("testes", (PY, "-I", "-c", f"import sys; print({texto!r}); sys.exit(3)"))])
+                self.assertEqual(rc, 1)
+                self.assertIn("pronto: testes: reprovado (saída 3)", saida)
+                self.assertIn("reprovado em testes;", saida)
+                self.assertNotIn("falta o rótulo", saida)
+                self.assertIn(texto, erro)
+
+    def test_testes_que_saem_1_com_violacao_da_catraca_reprovam(self):
+        rc, saida, _, _ = conferir([("testes", (PY, "-I", "-c", "import sys; print('R-CUSTO: x'); sys.exit(1)"))])
+        self.assertEqual(rc, 1)
+        self.assertIn("pronto: testes: reprovado (saída 1)", saida)
+
     def test_outro_passo_que_sai_3_segue_reprovando(self):
         rc, saida, _, _ = conferir([("texto", ESPERA)])
         self.assertEqual(rc, 1)
