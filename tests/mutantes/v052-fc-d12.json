@@ -11,6 +11,26 @@
       "testes": [
         "tests.test_brief_scratchpad_proprio.OrigemNaLinhaDaCopia.test_url_duvidosa_nao_entra_e_a_linha_diz_o_que_preencher"
       ]
+    },
+    {
+      "id": "D13-M4",
+      "guarda": "BRIEF-GERAR-DEFEITOS D13 (E900.2099): o pedido sai no caminho absoluto",
+      "arquivo": "bin/forge-check",
+      "de": "f\"- {caminho_impresso(caminho_pedido)}: só `## Escopo`",
+      "para": "f\"- docs/pedidos/{sem_controle(caminho_pedido.name)}: só `## Escopo`",
+      "testes": [
+        "tests.test_brief_comandos_certos.BriefComComandosCertos.test_o_pedido_sai_no_caminho_que_abre_de_qualquer_pasta"
+      ]
+    },
+    {
+      "id": "D13-M5",
+      "guarda": "BRIEF-GERAR-DEFEITOS D13 (E900.2099): o caminho do pedido sai sem caractere de controle",
+      "arquivo": "bin/forge-check",
+      "de": "f\"- {caminho_impresso(caminho_pedido)}: só `## Escopo`",
+      "para": "f\"- {caminho_pedido}: só `## Escopo`",
+      "testes": [
+        "tests.test_brief_comandos_certos.BriefComComandosCertos.test_o_caminho_do_pedido_sai_sem_caractere_de_controle"
+      ]
     }
   ]
 }

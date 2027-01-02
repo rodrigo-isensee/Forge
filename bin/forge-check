@@ -12771,7 +12771,7 @@ def montar_brief(raiz, pedido, destino, branch, base, etapa=None, volta=None, co
             saida.append(LINHA_DE_ACHADOS)
         so_a_etapa = f"--etapa {coberta}" if coberta else "--etapa <a etapa do Cobre>"  # E3.48: o pedido inteiro leva minutos
         saida.append(f"- comece por `forge-check proximo {id_impresso} {so_a_etapa}` (passo, dono, bloqueios); {LINHA_DO_PROXIMO}")  # orkastery 6: o agente começa pela ferramenta
-        saida.append(f"- docs/pedidos/{sem_controle(caminho_pedido.name)}: só `## Escopo`, `## Etapas` e `## Decisões` e, do `## Histórico`, só as linhas que este brief cita; "
+        saida.append(f"- {caminho_impresso(caminho_pedido)}: só `## Escopo`, `## Etapas` e `## Decisões` e, do `## Histórico`, só as linhas que este brief cita; "
                      "nunca o pedido inteiro (docs/economia-de-tokens.md, regra 4)")
         reusar = etapa not in ETAPAS_DE_PARECER  # o revisor parte do head remoto, num clone novo (COPIA-REVISAO)
         copia = copia_sugerida(raiz, branch, papel_destino, reusar) if branch else None
