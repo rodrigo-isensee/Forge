@@ -1,0 +1,54 @@
+{
+  "pedido": "v052-entrega-check-homonimo",
+  "executor": "unittest",
+  "mutantes": [
+    {
+      "id": "M1",
+      "guarda": "R1076: o homônimo de outro workflow volta à conta (sem isso, o filtro é só pelo nome)",
+      "arquivo": "bin/forge-check",
+      "de": "    lidos += homonimos\n",
+      "para": "",
+      "testes": ["tests.test_entrega_check_homonimo.CheckHomonimo.test_homonimo_de_outro_workflow_segura_a_entrega"]
+    },
+    {
+      "id": "M2",
+      "guarda": "R1076: só o nome em `fora` é homônimo (os outros checks não contam duas vezes)",
+      "arquivo": "bin/forge-check",
+      "de": "if c.get(\"name\") in fora and f\"{c.get('workflow')}/{c.get('name')}\" not in PARES_FORA_DA_ENTREGA]",
+      "para": "if f\"{c.get('workflow')}/{c.get('name')}\" not in PARES_FORA_DA_ENTREGA]",
+      "testes": ["tests.test_entrega_check_homonimo.CheckHomonimo.test_o_check_da_fabrica_segue_fora_da_conta"]
+    },
+    {
+      "id": "M3",
+      "guarda": "R1076: o check do par da fábrica não é homônimo e segue fora da conta da entrega",
+      "arquivo": "bin/forge-check",
+      "de": "if c.get(\"name\") in fora and f\"{c.get('workflow')}/{c.get('name')}\" not in PARES_FORA_DA_ENTREGA]",
+      "para": "if c.get(\"name\") in fora]",
+      "testes": ["tests.test_entrega_check_homonimo.CheckHomonimo.test_o_check_da_fabrica_segue_fora_da_conta"]
+    },
+    {
+      "id": "M4",
+      "guarda": "R1076: o workflow não lido não vale como workflow vazio (o dos status de espera)",
+      "arquivo": "bin/forge-check",
+      "de": "and f\"{c.get('workflow')}/{c.get('name')}\" not in PARES_FORA_DA_ENTREGA]",
+      "para": "and f\"{c.get('workflow') or ''}/{c.get('name')}\" not in PARES_FORA_DA_ENTREGA]",
+      "testes": ["tests.test_entrega_check_homonimo.CheckHomonimo.test_homonimo_de_workflow_nao_lido_segura_a_entrega"]
+    },
+    {
+      "id": "M5",
+      "guarda": "R1076: o par do agregador `bateria` é o do workflow CI",
+      "arquivo": "bin/forge-check",
+      "de": "PARES_FORA_DA_ENTREGA = (\"CI/bateria (pareceres)\", \"CI/bateria\", ",
+      "para": "PARES_FORA_DA_ENTREGA = (\"CI/bateria (pareceres)\", \"/bateria\", ",
+      "testes": ["tests.test_entrega_check_homonimo.CheckHomonimo.test_o_check_da_fabrica_segue_fora_da_conta"]
+    },
+    {
+      "id": "M6",
+      "guarda": "R1076: o status de espera do parecer, sem workflow, segue fora da conta da entrega",
+      "arquivo": "bin/forge-check",
+      "de": "\"Catraca/catraca\", \"/bateria (espera parecer)\", ",
+      "para": "\"Catraca/catraca\", ",
+      "testes": ["tests.test_entrega_check_homonimo.CheckHomonimo.test_o_check_da_fabrica_segue_fora_da_conta"]
+    }
+  ]
+}

@@ -7,6 +7,7 @@ from pathlib import Path
 
 sys.path.insert(0, str(Path(__file__).resolve().parent))
 from test_autoria_clone import AutoriaDeClone  # noqa: E402
+from test_forge_pareceres import _autoria  # noqa: E402
 
 SEM = "https://github.com/dono/repo"
 COM = SEM + ".git"
@@ -28,8 +29,17 @@ class OriginComESemGit(AutoriaDeClone):
             config.write_text(f'{original}[remote "origin"]\n\turl = {url}\n', encoding="utf-8")
         antes = len(self.registros())
         self.hook(self.arq, cwd=self.clone)
-        self.assertLessEqual(len(self.gravados_em_algum_lugar()), 1, "só a pasta de controle recebe o registro")
-        return len(self.registros()) - antes
+        novos = len(self.registros()) - antes
+        self.assertLessEqual(set(self.gravados_em_algum_lugar()), self.lugares_certos(), "só a pasta de controle e a da máquina")
+        da_maquina = _autoria.ler(self.controle.parent.parent) or []
+        self.assertEqual(len(da_maquina) - antes, novos, "a pasta da máquina recebe o mesmo que a de controle")
+        self.assertLessEqual(novos, 1, "no máximo um registro em cada lugar")
+        return novos
+
+    def lugares_certos(self):
+        """Os dois arquivos que recebem o registro: o da pasta de controle e o da base dele na pasta da máquina."""
+        da_maquina = self.maquina / "autoria" / _autoria.arquivo(self.controle.parent.parent)
+        return {str(p.relative_to(self.tmp)) for p in (self.controle / "autoria.jsonl", da_maquina)}
 
     def test_com_e_sem_git_registram_nas_duas_ordens(self):
         """Quebra se o `.git` do fim voltar a contar de um dos lados. Os endereços iguais são o controle."""

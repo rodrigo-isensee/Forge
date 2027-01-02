@@ -295,7 +295,10 @@ class OraculoCf1(unittest.TestCase):
 # ficava sem guarda. A recusa da política `.git/forge/` passa a valer ali para todo papel, o jarvis incluído; o resto do clone
 # segue livre. Fixture própria: clone temporário com o manifesto do Forge, sem tocar o `.git` real.
 HOOKS_DO_CLONE = Path(__file__).resolve().parent.parent / "hooks"
-LANCADOR_DO_CLONE = "import runpy, sys; sys.path.insert(0, sys.argv[1]); sys.argv = sys.argv[2:]; runpy.run_path(sys.argv[0], run_name='__main__')"
+# run_module e não run_path: o filho lê o .pyc do conformidade em vez de recompilar as milhares de linhas a cada chamada
+# (cartão TESTES-20-MAIS-LENTOS). O script direto, como em produção, segue em ComProjeto.
+LANCADOR_DO_CLONE = ("import runpy, sys; sys.path.insert(0, sys.argv[1]); sys.argv = sys.argv[2:]; "
+                    "runpy.run_module('conformidade', run_name='__main__', alter_sys=True)")
 PAPEIS_DO_CLONE = ("forge:tech-lead", "forge:security-engineer", "forge:qa-engineer", "forge:devops-engineer", "forge:jarvis", None)
 
 

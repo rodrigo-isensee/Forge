@@ -1,0 +1,166 @@
+{
+  "pedido": "v052-conformidade-i227",
+  "executor": "unittest",
+  "mutantes": [
+    {
+      "id": "IP1",
+      "guarda": "só a linha de um comando sozinho prova o destino",
+      "arquivo": "hooks/conformidade.py",
+      "de": "    if not re.fullmatch(COMANDO_SOZINHO, linha):",
+      "para": "    if False:",
+      "testes": [
+        "tests.test_conformidade_i227.OutroPedido.test_linha_que_nao_e_um_comando_sozinho_recusa"
+      ]
+    },
+    {
+      "id": "IP2",
+      "guarda": "a expansão entre aspas duplas não prova o destino",
+      "arquivo": "hooks/conformidade.py",
+      "de": "|\"[^\"$`\\\\]*\")+\"\"\"",
+      "para": "|\"[^\"]*\")+\"\"\"",
+      "testes": [
+        "tests.test_conformidade_i227.OutroPedido.test_linha_que_nao_e_um_comando_sozinho_recusa"
+      ]
+    },
+    {
+      "id": "IP3",
+      "guarda": "só o anotar e o entrega, logo depois do programa",
+      "arquivo": "hooks/conformidade.py",
+      "de": "    if args[:1] not in ([\"anotar\"], [\"entrega\"]) or len(citas) != 1:",
+      "para": "    if len(citas) != 1:",
+      "testes": [
+        "tests.test_conformidade_i227.OutroPedido.test_os_outros_subcomandos_que_gravam_no_pedido_recusam"
+      ]
+    },
+    {
+      "id": "IP4",
+      "guarda": "o --pedido repetido não prova o destino",
+      "arquivo": "hooks/conformidade.py",
+      "de": "    if args[:1] not in ([\"anotar\"], [\"entrega\"]) or len(citas) != 1:",
+      "para": "    if args[:1] not in ([\"anotar\"], [\"entrega\"]):",
+      "testes": [
+        "tests.test_conformidade_i227.OutroPedido.test_pedido_repetido_recusa"
+      ]
+    },
+    {
+      "id": "IP5",
+      "guarda": "a raiz trocada recusa",
+      "arquivo": "hooks/conformidade.py",
+      "de": "    if any(a.startswith(\"--r\") for a in args):",
+      "para": "    if False:",
+      "testes": [
+        "tests.test_conformidade_i227.OutroPedido.test_raiz_trocada_recusa"
+      ]
+    },
+    {
+      "id": "IP6",
+      "guarda": "a opção abreviada conta como o --pedido",
+      "arquivo": "hooks/conformidade.py",
+      "de": "if prefixo_de(a.split(\"=\", 1)[0], \"--pedido\")]",
+      "para": "if a.split(\"=\", 1)[0] == \"--pedido\"]",
+      "testes": [
+        "tests.test_conformidade_i227.OutroPedido.test_pedido_repetido_recusa"
+      ]
+    },
+    {
+      "id": "IP7",
+      "guarda": "o --pedido= traz o valor colado",
+      "arquivo": "hooks/conformidade.py",
+      "de": "valor = valor if igual else ",
+      "para": "valor = valor if True else ",
+      "testes": [
+        "tests.test_conformidade_i227.OutroPedido.test_anotar_e_entrega_de_outro_pedido_seguem_livres"
+      ]
+    },
+    {
+      "id": "IP8",
+      "guarda": "o caminho no lugar do id recusa",
+      "arquivo": "hooks/conformidade.py",
+      "de": "    if not re.fullmatch(r\"[A-Za-z0-9_-]+\", valor) or valor.lower() == PEDIDO_DE_EXEMPLO:",
+      "para": "    if valor.lower() == PEDIDO_DE_EXEMPLO:",
+      "testes": [
+        "tests.test_conformidade_i227.OutroPedido.test_o_proprio_pedido_recusa_em_cada_forma"
+      ]
+    },
+    {
+      "id": "IP9",
+      "guarda": "o nome do exemplo em maiúscula recusa",
+      "arquivo": "hooks/conformidade.py",
+      "de": "    if not re.fullmatch(r\"[A-Za-z0-9_-]+\", valor) or valor.lower() == PEDIDO_DE_EXEMPLO:",
+      "para": "    if not re.fullmatch(r\"[A-Za-z0-9_-]+\", valor):",
+      "testes": [
+        "tests.test_conformidade_i227.OutroPedido.test_o_proprio_pedido_recusa_em_cada_forma"
+      ]
+    },
+    {
+      "id": "IP10",
+      "guarda": "o destino provado não conta as linhas do exemplo",
+      "arquivo": "hooks/conformidade.py",
+      "de": "                if not outro_pedido:",
+      "para": "                if True:",
+      "testes": [
+        "tests.test_conformidade_i227.OutroPedido.test_anotar_e_entrega_de_outro_pedido_seguem_livres"
+      ]
+    },
+    {
+      "id": "IP11",
+      "guarda": "sem pedido citado, o exemplo conta",
+      "arquivo": "hooks/conformidade.py",
+      "de": "        if pedido is None:",
+      "para": "        if pedido is not None:",
+      "testes": [
+        "tests.test_conformidade_i227.OutroPedido.test_anotar_e_entrega_de_outro_pedido_seguem_livres"
+      ]
+    },
+    {
+      "id": "IP12",
+      "guarda": "a cópia principal também é conferida",
+      "arquivo": "hooks/conformidade.py",
+      "de": "        if topo := self.raiz_git(pasta):",
+      "para": "        if topo := None:",
+      "testes": [
+        "tests.test_conformidade_i227.OutroPedido.test_link_na_copia_principal_recusa_a_partir_da_worktree"
+      ]
+    },
+    {
+      "id": "IP13",
+      "guarda": "a cópia principal desconhecida recusa",
+      "arquivo": "hooks/conformidade.py",
+      "de": "            if git_comum is None:  #",
+      "para": "            if False:  #",
+      "testes": [
+        "tests.test_conformidade_i227.OutroPedido.test_copia_principal_desconhecida_recusa"
+      ]
+    },
+    {
+      "id": "IP14",
+      "guarda": "o pedido que não existe recusa",
+      "arquivo": "hooks/conformidade.py",
+      "de": "        return bool(arquivos) and all(",
+      "para": "        return True and all(",
+      "testes": [
+        "tests.test_conformidade_i227.OutroPedido.test_pedido_que_nao_existe_recusa"
+      ]
+    },
+    {
+      "id": "IP15",
+      "guarda": "só conta a raiz que tem o pedido",
+      "arquivo": "hooks/conformidade.py",
+      "de": "for p in pastas if os.path.lexists(p / f\"{pedido}.md\")]",
+      "para": "for p in pastas if True]",
+      "testes": [
+        "tests.test_conformidade_i227.OutroPedido.test_pedido_que_nao_existe_recusa"
+      ]
+    },
+    {
+      "id": "IP16",
+      "guarda": "o link simbólico recusa",
+      "arquivo": "hooks/conformidade.py",
+      "de": "stat.S_ISREG(os.lstat(a).st_mode) and os.lstat(a).st_nlink == 1",
+      "para": "os.lstat(a).st_nlink == 1",
+      "testes": [
+        "tests.test_conformidade_i227.OutroPedido.test_link_para_o_proprio_pedido_recusa"
+      ]
+    }
+  ]
+}

@@ -19,7 +19,6 @@ import subprocess
 import sys
 import unittest
 from pathlib import Path
-from types import SimpleNamespace
 from unittest import mock
 
 sys.path.insert(0, str(Path(__file__).resolve().parent))
@@ -43,9 +42,7 @@ class AutoriaDeClone(GhFalso):
         self.env = sem_manutencao(self.env)  # o `git` deste módulo roda por `self.env` (test_ambiente_git.LeituraEstatica)
         # A casa do usuário (pwd), de onde o `forge-check` tira a área e a pasta de controle (A2), é o temporário do teste; o hook, em
         # subprocesso, segue a de `HOME` (o ambiente do Claude Code). Sem isto o pwd real da máquina decidiria a área nos testes.
-        dono = mock.patch("pwd.getpwuid", return_value=SimpleNamespace(pw_dir=str(self.tmp)))
-        dono.start()
-        self.addCleanup(dono.stop)
+        self.casa_do_dono(self.tmp)
         # A âncora do Forge do `publicar` (`origin_do_forge`) é o `repository` do manifesto do plugin que roda (o deste repositório);
         # aqui ela é o `ORIGEM` do `gh` falso, e `self.ancora` a troca (None: o manifesto sem `repository`, a âncora ilegível).
         self.ancora = ORIGEM
@@ -84,7 +81,8 @@ class AutoriaDeClone(GhFalso):
                  "tool_use_id": "toolu_1", "cwd": str(cwd)}
         if agent_id:
             corpo["agent_id"] = agent_id
-        return rodar("conformidade", corpo, cwd, extra={"HOME": str(self.tmp), "CLAUDE_PROJECT_DIR": str(sessao or self.sessao)})
+        return rodar("conformidade", corpo, cwd, extra={"HOME": str(self.tmp), "CLAUDE_PROJECT_DIR": str(sessao or self.sessao),
+                                                        "FORGE_MAQUINA": str(self.maquina)})
 
     def hook(self, arq, cwd, sessao=None, papel=PAPEL):
         """O PostToolUse do Write de um subagente, como o Claude Code o chama; a sessão é `CLAUDE_PROJECT_DIR`."""
@@ -97,8 +95,9 @@ class AutoriaDeClone(GhFalso):
         return [json.loads(x) for x in arq.read_text(encoding="utf-8").splitlines()] if arq.exists() else []
 
     def gravados_em_algum_lugar(self):
-        """Todo `autoria.jsonl` do temporário, onde estiver: a guarda negativa não depende do lugar onde um hook errado gravaria."""
-        return sorted(str(p.relative_to(self.tmp)) for p in self.tmp.rglob("autoria.jsonl"))
+        """Todo registro de autoria do temporário, onde estiver (o da máquina também): a guarda negativa não depende do lugar onde um
+        hook errado gravaria."""
+        return sorted(str(p.relative_to(self.tmp)) for p in (*self.tmp.rglob("autoria.jsonl"), *self.maquina.glob("autoria/*.jsonl")))
 
     def regulares(self):
         """Os `autoria.jsonl` que são arquivo regular, sem seguir link de pasta: o que o hook de fato gravou."""
@@ -134,10 +133,13 @@ class AutoriaDeClone(GhFalso):
         return json.dumps(reg | ({"raiz": str(raiz)} if raiz else {})) + "\n"
 
     def registro_em(self, pasta, conteudo):
-        """`<pasta>/autoria.jsonl` com `conteudo`, e o `.gitignore` `*` que a pasta `run/` real traz."""
+        """`<pasta>/autoria.jsonl` com `conteudo`, e o `.gitignore` `*` que a pasta `run/` real traz; as mesmas linhas vão para o
+        registro da máquina com a base dessa pasta: a recusa de cada teste vem da guarda dele, não da falta do registro."""
         pasta.mkdir(parents=True, exist_ok=True)
         (pasta / ".gitignore").write_text("*\n", encoding="utf-8")
         (pasta / "autoria.jsonl").write_text(conteudo, encoding="utf-8")
+        for linha in conteudo.splitlines():
+            self.registrar(pasta.parent.parent, json.loads(linha))
         return pasta / "autoria.jsonl"
 
 
@@ -193,11 +195,13 @@ class AutoriaDoClone(AutoriaDeClone):
         self.assertEqual(len(self.registros()), 1, "controle: com a sessão que tem `origin`, o clone legítimo registra")
 
     def test_autoria_clone_sem_pasta_de_controle_nao_grava(self):
-        """AR-2 do B2: o clone legítimo, mas sem a pasta de controle da máquina: o hook não a cria nem grava em outro lugar."""
+        """AR-2 do B2: o clone legítimo, mas sem a pasta de controle da máquina: o hook não a cria nem grava um `autoria.jsonl` em
+        outro lugar; o registro da pasta da máquina não depende dela (v052 E900.1694)."""
         subprocess.run(["rm", "-rf", str(self.controle.parent)], check=True)
         self.hook(self.gravar(self.repo), cwd=self.repo)
         self.assertFalse(self.controle.parent.exists(), "o hook não cria a pasta de controle")
-        self.assertEqual(self.gravados_em_algum_lugar(), [])
+        self.assertEqual(self.regulares(), [])
+        self.assertEqual(len(self.gravados_em_algum_lugar()), 1, "só o registro da máquina")
 
 
 class PublicarDeClone(AutoriaDeClone):
@@ -513,16 +517,17 @@ class AutoriaNaSessaoDoForge(AutoriaDeClone):
                 self.hook(self.gravar(clone), cwd=clone)
                 self.assertEqual(len(self.registros()), 1, "nada novo no registro")
 
-    def test_autoria_clone_parecer_nao_utf8_nao_grava(self):
-        """T7 (A6; AR-2): o PostToolUse do Write no clone legítimo com `review.md` em bytes que não são UTF-8 sai com 0 e não grava
-        nada; o mesmo clone com o texto válido registra (controle: sem ele, um hook que nunca grava passaria). Quebra se a leitura
-        do parecer derrubar o hook (rc diferente de 0) ou se o texto ilegível entrar no registro."""
+    def test_autoria_clone_parecer_nao_utf8_registra_sem_texto(self):
+        """T7 (A6; AR-2): o PostToolUse do Write no clone legítimo com `review.md` em bytes que não são UTF-8 sai com 0 e registra um
+        `sha256` vazio, que não casa com texto nenhum e supera o aprovado anterior (v052 E900.1694; antes, não gravava nada); o texto
+        válido registra o dele (controle). Quebra se a leitura do parecer derrubar o hook (rc diferente de 0) ou se o texto ilegível
+        ganhar um `sha256`."""
         arq = self.gravar(self.repo)
         arq.write_bytes(b"---\n\xff\xfe\x00 nao e utf-8 \xc3\x28\n")
         self.hook(arq, cwd=self.repo)  # confere o rc 0
-        self.assertEqual(self.gravados_em_algum_lugar(), [])
         self.hook(self.gravar(self.repo), cwd=self.repo)
-        self.assertEqual([r.get("raiz") for r in self.registros()], [str(self.repo.resolve())], "controle: o texto válido registra")
+        self.assertEqual([(bool(r["sha256"]), r.get("raiz")) for r in self.registros()],
+                         [(False, str(self.repo.resolve())), (True, str(self.repo.resolve()))])
 
 
 class PublicarDeVariasRaizes(AutoriaDeClone):

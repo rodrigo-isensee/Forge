@@ -46,7 +46,7 @@
       "id": "M5",
       "guarda": "uma gravação por vez",
       "arquivo": "hooks/_autoria.py",
-      "de": "                fcntl.flock(trava, fcntl.LOCK_EX)\n",
+      "de": "                _esperar(trava)\n",
       "para": "",
       "testes": [
         "tests.test_autoria_maquina.Autoria.test_a_gravacao_espera_a_trava"

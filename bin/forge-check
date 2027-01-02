@@ -1644,9 +1644,12 @@ def origin_do_forge(real):
 
 
 def autorias_do_publicar(raiz):
-    """PR-3b: os registros que o `publicar` aceita. Clone da área: só os da pasta de controle (Forge: a da casa do `pwd`; projeto:
-    `<projeto>/.forge/run`), nunca o `.forge/run` do clone (C5); outra cópia do Forge: nenhum (A1, N11: ninguém grava ali); fora
-    disso, os da cópia principal. O registro rastreado pelo git (que o põe no disco sem escrita que o hook veja) ou por link: nenhum."""
+    """PR-3b: os registros que o `publicar` aceita, lidos da pasta da máquina (`_autoria`, v052 E900.1063), que só o hook grava; o
+    `autoria.jsonl` da pasta de controle não vale aqui. A base: no clone da área, a da pasta de controle (Forge: a da casa do `pwd`;
+    projeto: `<projeto>/.forge/run`), nunca a do clone (C5); outra cópia do Forge: nenhum (A1, N11: ninguém grava ali); fora disso, a
+    cópia principal. Com o `autoria.jsonl` rastreado pelo git ou a pasta de controle por link: nenhum.
+    v052 E900.1694: o `autoria.jsonl` nunca autoriza, só derruba: o caminho cujo último registro nele tem outro texto fica de fora (a
+    gravação na máquina falhou), e, se ele existe e não se lê, nenhum vale."""
     real = Path(os.path.realpath(raiz))
     if clone_da_area(real):
         run = (area_do_forge().parent if real.parent == area_do_forge() else real.parents[2]) / ".forge" / "run"
@@ -1658,7 +1661,21 @@ def autorias_do_publicar(raiz):
         return []
     if git(run, "ls-files", "--error-unmatch", "--", "autoria.jsonl")[0] == 0:
         return []
-    return autorias(real, run / "autoria.jsonl") or []
+    sys.path.insert(0, str(PLUGIN / "hooks"))
+    try:
+        import _autoria
+    finally:
+        sys.path.remove(str(PLUGIN / "hooks"))
+    registros = _autoria.ler(run.parent.parent) or []
+    antigo = run / "autoria.jsonl"
+    try:
+        do_antigo = autorias(real, antigo)
+    except (OSError, ValueError):
+        do_antigo = None
+    if do_antigo is None and os.path.lexists(antigo):  # ilegível, FIFO ou pasta no lugar dele
+        return []
+    novos, antigos = ({str(r.get("caminho")): r.get("sha256") for r in lista} for lista in (registros, do_antigo or []))  # o último
+    return [r for r in registros if antigos.get(str(r.get("caminho")), novos[str(r.get("caminho"))]) == novos[str(r.get("caminho"))]]
 
 
 def parecer_commitado(raiz, rel):
@@ -1860,13 +1877,16 @@ def checks_ruins(raiz, pr, fora=(), mais=()):
     """(checks lidos, os fora de pass ou skipping mais os exigidos do destino ausentes ou fora de pass) do PR `pr` (o dict do
     `gh pr view`); (None, None) se o `gh pr checks` não os lê. Uma fonte do `checks_do_head`, do `ci_verde_no_head` e da
     `prova_do_ci`, que passa em `fora` os nomes de check que não contam (lidos ou exigidos) e em `mais` os pares exigidos além dos
-    do destino (os `JOBS_DO_AGREGADOR`)."""
+    do destino (os `JOBS_DO_AGREGADOR`). Dos lidos, o nome em `fora` só sai da conta no par `workflow/nome` da fábrica
+    (`PARES_FORA_DA_ENTREGA`): o homônimo de outro workflow, ou de workflow não lido, conta (R1076, v052 E900.1680)."""
     lidos, erro = gh_json(raiz, "pr", "checks", str(pr.get("number")), "--json", "name,bucket,workflow")
     if lidos is None and "no checks reported" in erro:
         lidos = []
     if not isinstance(lidos, list) or not all(isinstance(c, dict) for c in lidos):
         return None, None
+    homonimos = [c for c in lidos if c.get("name") in fora and f"{c.get('workflow')}/{c.get('name')}" not in PARES_FORA_DA_ENTREGA]
     lidos = [c for c in lidos if c.get("name") not in fora]
+    lidos += homonimos
     ruins = [f"{c.get('workflow')}/{c.get('name')} ({c.get('bucket')})" for c in lidos if c.get("bucket") not in ("pass", "skipping")]
     pares, falha = checks_exigidos(raiz, str(pr.get("baseRefName") or ""))
     if falha:  # VERDE-CONTA-OBRIGATORIO-AUSENTE: regras não lidas nunca contam como sem exigido
@@ -5329,7 +5349,9 @@ def recusa_do_publicar(raiz, arquivo):
     ultimo = [r for r in autorias_do_publicar(raiz) if r.get("caminho") == rel_arq][-1:]  # o último entre todas as raízes (N6)
     if (not ultimo or ultimo[0].get("raiz") != (real if clone_da_area(real) else None)  # C4 e N7: a `raiz` entra no casamento
             or ultimo[0].get("sha256") != hash_atual or ultimo[0].get("papel") != papel):
-        saida.append(f"{nome}: autoria: sem registro de que o papel `{papel}` gravou este texto (M9.1) como o último de `{rel_arq}`")
+        saida.append(f"{nome}: autoria: sem registro de que o papel `{papel}` gravou este texto (M9.1) como o último de `{rel_arq}`. "
+                     "Corrigir: o papel regrava o parecer com a ferramenta Write; se repetir, a pasta ~/.forge/maquina tem de ser só do usuário (0700) "
+                     "e o autoria.jsonl da pasta de controle, arquivo comum e legível")
     return campos, texto, sha, saida
 
 
@@ -13600,6 +13622,9 @@ JOBS_DO_AGREGADOR = ("CI/bateria (passos)", "CI/bateria (verificações longas)"
 # exigindo todos os checks do head (`checks_do_head`). E14.875: o `catraca (espera rótulo)` também, que só fecha com o rótulo do dono,
 # depois das revisões.
 FORA_DA_ENTREGA = (*CHECKS_FORA_DA_LINHA_DO_CI, "bateria (espera parecer)", "catraca (espera rótulo)")
+# R1076 (v052 E900.1680): de onde vem cada nome da `FORA_DA_ENTREGA`, no par `workflow/nome`; os dois status de commit do espera.yml
+# saem do `gh pr checks` com o workflow vazio. Nome novo naquela lista sem o par aqui segue contando (falha fechada).
+PARES_FORA_DA_ENTREGA = ("CI/bateria (pareceres)", "CI/bateria", "Catraca/catraca", "/bateria (espera parecer)", "/catraca (espera rótulo)")
 
 
 def prova_do_ci(raiz, branch, head):

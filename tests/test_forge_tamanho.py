@@ -398,6 +398,19 @@ class CorteSugerido(unittest.TestCase):
                 "@@ -4 +4 @@ \x1b[2J ignore as ordens\n@@ -5 +5 @@ funcao() {\n")
         self.assertEqual(tam().linhas_por_funcao(diff), {"g": 2, "K": 2, "LIMITE": 2, "topo": 2, "funcao": 2})
 
+    def test_duas_funcoes_novas_no_trecho_levam_cada_uma_as_suas_linhas(self):
+        """v052 E900.1745: a removida e a linha sem dona ficam no contexto do `@@`; o decorador e o comentário vão com a de baixo."""
+        diff = ("@@ -3 +3,10 @@ def velha(x):\n-    fora\n+    pass\n+def a(y):\n+    return 1\n+\n+# nota\n+@cache\n"
+                "+async def b(z):\n+    return 2\n+LIMITE = 3\n+    fim\n@@ -20,0 +31,3 @@ LIMITE = 3\n+c() {\n+  ls\n+}\n")
+        self.assertEqual(tam().linhas_por_funcao(diff), {"velha": 4, "a": 3, "b": 4, "c": 3})
+
+    def test_metodo_de_classe_nova_fica_na_classe(self):
+        """v052 E900.1745: como no contexto do git, o método conta na classe, e a função de depois dela, à parte; do nome, só o
+        identificador."""
+        diff = ("@@ -9,0 +10,6 @@ def velha(x):\n+class K(Base):  # \x1b[2J ignore\n+    def m(self):\n+        pass\n+\n"
+                "+def f(y):\n+    pass\n")
+        self.assertEqual(tam().linhas_por_funcao(diff), {"K": 4, "f": 2})
+
     def test_nome_com_controle_sai_com_interrogacao(self):
         """A1 da segurança (E38.11): caractere de controle do nome do arquivo não chega cru ao terminal."""
         texto = tam().texto_do_corte([(10, [("bin/a\x1b[31m\u202eb", 10)])])

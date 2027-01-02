@@ -26,6 +26,8 @@ RAMO_BUSCAVEL = re.compile(r"[A-Za-z0-9._/-]+")  # o ramo da `origin/<ramo>` que
 # `afrouxa-regra` do dono (`desfecho` em bin/forge-testes); o pronto mostra a espera e sai 3, como o pre-push, em vez de "reprovado"
 ESPERA_DO_ROTULO = 3
 PASSO_DOS_TESTES = "testes"
+# PRONTO-TESTES-SAIDA-3 (v052 E900.1740): a linha de violação da catraca (a VIOLACAO do bin/forge-testes); sem ela, a saída 3 é dos testes
+VIOLACAO = re.compile(r"^R-[A-Z0-9-]+: ", re.M)
 
 
 def passos(base):
@@ -88,12 +90,12 @@ def tamanho_e_corpo(raiz, ancora, total, corpo, titulo=None):
 
 def conferir(raiz, base, ancora, total, corpo, lista=None, sem_corpo=None, titulo=None):
     """Roda os `passos` (ou a `lista` dada) e o teto com o corpo; uma linha `pronto:` por checagem. Devolve 0, 1, 2 ou 3: o passo que sai 2
-    e o corpo ausente com `sem_corpo` (o motivo do gh em erro) ficam não verificáveis; o `testes` que sai 3 espera o rótulo do dono;
-    reprovada vence, depois a não verificável, depois a espera, e nenhuma delas vira 0."""
+    e o corpo ausente com `sem_corpo` (o motivo do gh em erro) ficam não verificáveis; o `testes` que sai 3 com violação da catraca
+    espera o rótulo do dono, e sem ela reprova; reprovada vence, depois a não verificável, depois a espera, e nenhuma delas vira 0."""
     reprovadas, nao_verificaveis, esperas = [], [], []
     for nome, argv in passos(base) if lista is None else lista:
         rc, saida = rodar(raiz, argv)
-        espera = rc == ESPERA_DO_ROTULO and nome == PASSO_DOS_TESTES
+        espera = rc == ESPERA_DO_ROTULO and nome == PASSO_DOS_TESTES and VIOLACAO.search(saida)
         estado = ("ok" if rc == 0 else "não verificável (saída 2)" if rc == 2
                   else "espera: falta o rótulo afrouxa-regra do dono" if espera else f"reprovado (saída {rc})")
         print(f"pronto: {nome}: {estado}", flush=True)

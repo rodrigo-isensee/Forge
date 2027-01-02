@@ -56,7 +56,7 @@
       "id": "M6",
       "guarda": "COPIA-REVISAO: o main passa o modo de revisão adiante",
       "arquivo": "bin/forge-copia",
-      "de": "ponto_de_partida(real, a.branch, a.base, a.revisao)",
+      "de": "ponto_de_partida(onde, a.branch, a.base, a.revisao, lugar)",
       "para": "ponto_de_partida(real, a.branch, a.base, False)",
       "testes": [
         "tests.test_forge_copia.Revisao.test_branch_fora_do_remoto_nao_cai_na_base"
