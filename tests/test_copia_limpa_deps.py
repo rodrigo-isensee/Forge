@@ -232,7 +232,7 @@ class Segura(BaseDeps):
         (self.do_modelo(d)).rename(d / "dados")
         with (d / ".git" / "info" / "exclude").open("a") as f:
             f.write("/dados\n")
-        self.segura(d, PRESA)
+        self.segura(d, f"{PRESA}; ela fica")  # sem pasta do modelo, o motivo é o de sempre: não aponta arquivo nenhum
 
     def test_a_pasta_que_o_git_nao_ignora_segura(self):
         d, _ = self.com_deps("c1")
@@ -253,10 +253,16 @@ class Segura(BaseDeps):
     def test_stack_invalida_ou_sem_modelo_nao_derruba_a_conferencia(self):
         d, _ = self.com_deps("c1")
         entradas = [f"!! {NM}/.forge-deps"]
-        pares = [("invalida", None), ("sem-modelo", {}), ("boa", {"modelo": {"pasta": NM}})]
+        sem_modelo = {"detecta": ["a.lock"], "comandos": [["a"]]}  # como o stacks() a devolve: válida, e nunca vazia
         with mock.patch.dict(os.environ, self.env), mock.patch.object(MOD, "casa_das_deps", return_value=[str(self.casa)]):
-            with mock.patch.object(MOD, "stacks", return_value=pares):
-                self.assertEqual(MOD.sem_as_do_modelo(str(d), entradas), ([], ""))
+            for nome, spec in (("invalida", None), ("sem-modelo", sem_modelo)):
+                pares = [(nome, spec), ("boa", {**sem_modelo, "modelo": {"pasta": NM}})]
+                with self.subTest(stack=nome), mock.patch.object(MOD, "stacks", return_value=pares):
+                    try:
+                        achado = MOD.sem_as_do_modelo(str(d), entradas)
+                    except (TypeError, KeyError) as e:  # a queda é a falha que o teste procura, não um erro dele
+                        achado = f"derrubou: {e!r}"
+                    self.assertEqual(achado, ([], ""))
             with mock.patch.object(MOD, "stacks", side_effect=AssertionError("sem marca, nem lê as stacks")):
                 self.assertEqual(MOD.sem_as_do_modelo(str(d), ["?? a.txt"]), (["?? a.txt"], ""))
 
