@@ -55,12 +55,13 @@
     },
     {
       "id": "M1920A",
-      "guarda": "E900.1920 o modelo existe no disco",
+      "guarda": "E900.1920 o modelo existe no disco e é arquivo comum",
       "arquivo": "hooks/conformidade.py",
       "de": "                and caminho.is_file() and caminho.stat()",
-      "para": "                and not caminho.exists() or caminho.stat()",
+      "para": "                and caminho.stat()",
       "testes": [
-        "tests.test_hook_modelo_de_parecer.ModeloDeParecer.test_modelo_ausente_recusa"
+        "tests.test_hook_modelo_de_parecer.ModeloDeParecer.test_modelo_ausente_recusa",
+        "tests.test_hook_modelo_de_parecer.ModeloDeParecer.test_modelo_que_nao_e_arquivo_comum_recusa"
       ]
     },
     {

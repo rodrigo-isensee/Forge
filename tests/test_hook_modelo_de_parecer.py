@@ -88,6 +88,12 @@ class ModeloDeParecer(base.NoTerminal):
         (self.repo / MODELO).unlink()
         self.recusa(ESCRITA)
 
+    def test_modelo_que_nao_e_arquivo_comum_recusa(self):
+        """O fifo existe e tem um nome só no disco: só o `is_file` o recusa."""
+        (self.repo / MODELO).unlink()
+        os.mkfifo(self.repo / MODELO)
+        self.recusa(ESCRITA)
+
     def test_outro_comando_na_linha_recusa(self):
         """O hook decide antes de a linha rodar: outro comando pode trocar o arquivo ou a pasta da escrita."""
         self.recusa(f"true && {ESCRITA}", f"true; {ESCRITA}", f"true\n{ESCRITA}", f"true & {ESCRITA}", f"{ESCRITA}; true",
