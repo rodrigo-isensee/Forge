@@ -308,11 +308,12 @@ class Resultado(unittest.TextTestResult):
         super().startTest(test)
 
 
-def vigiar_pai(pai):
-    """Pai morto (SIGKILL no orquestrador): o filho encerra o próprio grupo em vez de seguir órfão."""
+def vigiar_pai(pai, ler_pai=os.getppid):
+    """Pai morto (SIGKILL no orquestrador): o filho encerra o próprio grupo em vez de seguir órfão. `ler_pai` fica presa na
+    importação: um teste que troca `os.getppid` com mock, no mesmo processo, parecia a morte do pai (v052 E900.1854)."""
     while True:
         time.sleep(1)
-        if os.getppid() != pai:
+        if ler_pai() != pai:
             os.killpg(0, signal.SIGKILL)
 
 

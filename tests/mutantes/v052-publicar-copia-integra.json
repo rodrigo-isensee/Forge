@@ -1,0 +1,47 @@
+{
+  "pedido": "v052-publicar-copia-integra",
+  "executor": "unittest",
+  "mutantes": [
+    {
+      "id": "M1",
+      "guarda": "E900.1817: o erro da conferência recusa",
+      "arquivo": "bin/forge_pareceres.py",
+      "de": "    if cod:\n        raise Recusa(f\"a cópia não passou",
+      "para": "    if False:\n        raise Recusa(f\"a cópia não passou",
+      "testes": [
+        "tests.test_publicar_copia_integra.Integra.test_copia_que_nao_confere_recusa_e_diz_o_que_fazer",
+        "tests.test_publicar_copia_integra.Integra.test_copia_que_nao_confere_recusa_em_outro_formato"
+      ]
+    },
+    {
+      "id": "M2",
+      "guarda": "E900.1817: o prazo vencido recusa",
+      "arquivo": "bin/forge_pareceres.py",
+      "de": "    if cod:\n        raise Recusa(f\"a cópia não passou",
+      "para": "    if cod not in (0, 128):\n        raise Recusa(f\"a cópia não passou",
+      "testes": [
+        "tests.test_publicar_copia_integra.Integra.test_prazo_vencido_recusa"
+      ]
+    },
+    {
+      "id": "M3",
+      "guarda": "E900.1817: o reprovado não paga a conferência",
+      "arquivo": "bin/forge_pareceres.py",
+      "de": "            conferir_copia(raiz)\n",
+      "para": "        conferir_copia(raiz)\n",
+      "testes": [
+        "tests.test_publicar_copia_integra.Integra.test_reprovado_nao_paga_a_conferencia"
+      ]
+    },
+    {
+      "id": "M4",
+      "guarda": "E900.1817: o prazo da conferência é o dela",
+      "arquivo": "bin/forge_pareceres.py",
+      "de": "text=True, timeout=prazo,",
+      "para": "text=True, timeout=30,",
+      "testes": [
+        "tests.test_publicar_copia_integra.Integra.test_o_prazo_e_proprio_e_so_da_conferencia"
+      ]
+    }
+  ]
+}
