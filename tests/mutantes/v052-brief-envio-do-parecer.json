@@ -6,7 +6,7 @@
       "id": "EP-M1",
       "guarda": "BRIEF-GERAR-DEFEITOS 1A (E900.753): o nome da cópia publicada sai do tipo do parecer, não da etapa",
       "arquivo": "bin/forge-check",
-      "de": "tipo=TIPO_DO_PORTAO[etapa]))",
+      "de": "tipo=tipo_do_parecer))",
       "para": "tipo=etapa))",
       "testes": [
         "tests.test_brief_envio_do_parecer.EnvioComoNaSkill"

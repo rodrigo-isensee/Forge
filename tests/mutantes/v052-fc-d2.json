@@ -56,18 +56,18 @@
       "id": "D2M6",
       "guarda": "E900.2012 portao_na_branch: o estado lido é o do parecer do destino",
       "arquivo": "bin/forge-check",
-      "de": "tipo or TIPO_DO_PORTAO[etapa], base",
-      "para": "TIPO_DO_PORTAO[etapa], base",
+      "de": "tipo, nome = tipo_do_destino(destino, etapa), base",
+      "para": "tipo, nome = TIPO_DO_PORTAO[etapa], base",
       "testes": [
         "tests.test_brief_envio_do_parecer.EstadoDoPortao.test_o_aviso_e_do_parecer_do_destino"
       ]
     },
     {
       "id": "D2M7",
-      "guarda": "E900.2012 montar_brief: o portao_na_branch recebe o tipo do destino",
+      "guarda": "E900.2012 montar_brief: o portao_na_branch recebe o destino",
       "arquivo": "bin/forge-check",
-      "de": "branch, base, tipo_do_parecer)",
-      "para": "branch, base)",
+      "de": "branch, base, destino)\n    if aviso_do_portao",
+      "para": "branch, base)\n    if aviso_do_portao",
       "testes": [
         "tests.test_brief_envio_do_parecer.EstadoDoPortao.test_o_aviso_e_do_parecer_do_destino"
       ]
