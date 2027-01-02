@@ -1,0 +1,86 @@
+{
+  "pedido": "v052",
+  "executor": "unittest",
+  "mutantes": [
+    {
+      "id": "M18",
+      "guarda": "E900.2060 pasta dos casos: só a barra junta âncora e pasta",
+      "arquivo": "bin/forge_check_entrega.py",
+      "de": "if barra(n) and ((ancora(n.left) and da_pasta(texto(n.right)))",
+      "para": "if True and ((ancora(n.left) and da_pasta(texto(n.right)))",
+      "testes": [
+        "tests.test_entrega_modulo_2.LeAPasta.test_ancora_com_outra_pasta_ou_sem_texto"
+      ]
+    },
+    {
+      "id": "M19",
+      "guarda": "E900.2060 pasta dos casos: depois da âncora vem a pasta pedida",
+      "arquivo": "bin/forge_check_entrega.py",
+      "de": "if barra(n) and ((ancora(n.left) and da_pasta(texto(n.right)))",
+      "para": "if barra(n) and ((ancora(n.left) and True)",
+      "testes": [
+        "tests.test_entrega_modulo_2.LeAPasta.test_ancora_com_outra_pasta_ou_sem_texto"
+      ]
+    },
+    {
+      "id": "M20",
+      "guarda": "E900.2060 pasta dos casos: o glob é uma chamada",
+      "arquivo": "bin/forge_check_entrega.py",
+      "de": "if isinstance(n, ast.Call) and isinstance(n.func, ast.Attribute) and n.func.attr in (\"glob\", \"rglob\") and",
+      "para": "if True and isinstance(n.func, ast.Attribute) and n.func.attr in (\"glob\", \"rglob\") and",
+      "testes": [
+        "tests.test_entrega_modulo_2.LeAPasta.test_ancora_com_outra_pasta_ou_sem_texto"
+      ]
+    },
+    {
+      "id": "M21",
+      "guarda": "E900.2060 pasta dos casos: o glob é de um atributo",
+      "arquivo": "bin/forge_check_entrega.py",
+      "de": "if isinstance(n, ast.Call) and isinstance(n.func, ast.Attribute) and n.func.attr in (\"glob\", \"rglob\") and",
+      "para": "if isinstance(n, ast.Call) and True and n.func.attr in (\"glob\", \"rglob\") and",
+      "testes": [
+        "tests.test_entrega_modulo_2.LeAPasta.test_chamada_que_nao_e_glob_com_texto"
+      ]
+    },
+    {
+      "id": "M22",
+      "guarda": "E900.2060 pasta dos casos: só glob e rglob leem",
+      "arquivo": "bin/forge_check_entrega.py",
+      "de": "if isinstance(n, ast.Call) and isinstance(n.func, ast.Attribute) and n.func.attr in (\"glob\", \"rglob\") and",
+      "para": "if isinstance(n, ast.Call) and isinstance(n.func, ast.Attribute) and True and",
+      "testes": [
+        "tests.test_entrega_modulo_2.LeAPasta.test_chamada_que_nao_e_glob_com_texto"
+      ]
+    },
+    {
+      "id": "M23",
+      "guarda": "E900.2060 pasta dos casos: o glob sem argumento não lê",
+      "arquivo": "bin/forge_check_entrega.py",
+      "de": "and n.args and (texto(n.args[0]) == \"*/*.json\" or da_pasta(texto(n.args[0]))):",
+      "para": "and True and (texto(n.args[0]) == \"*/*.json\" or da_pasta(texto(n.args[0]))):",
+      "testes": [
+        "tests.test_entrega_modulo_2.LeAPasta.test_chamada_que_nao_e_glob_com_texto"
+      ]
+    },
+    {
+      "id": "M24",
+      "guarda": "E900.2060 pasta dos casos: o glob de todas as pastas lê",
+      "arquivo": "bin/forge_check_entrega.py",
+      "de": "and n.args and (texto(n.args[0]) == \"*/*.json\" or da_pasta(texto(n.args[0]))):",
+      "para": "and n.args and (False or da_pasta(texto(n.args[0]))):",
+      "testes": [
+        "tests.test_entrega_modulo_2.LeAPasta.test_glob_de_todas_e_da_pasta"
+      ]
+    },
+    {
+      "id": "M25",
+      "guarda": "E900.2060 pasta dos casos: o glob da pasta lê",
+      "arquivo": "bin/forge_check_entrega.py",
+      "de": "and n.args and (texto(n.args[0]) == \"*/*.json\" or da_pasta(texto(n.args[0]))):",
+      "para": "and n.args and (texto(n.args[0]) == \"*/*.json\" or False):",
+      "testes": [
+        "tests.test_entrega_modulo_2.LeAPasta.test_glob_de_todas_e_da_pasta"
+      ]
+    }
+  ]
+}

@@ -1,0 +1,86 @@
+{
+  "pedido": "v052",
+  "executor": "unittest",
+  "mutantes": [
+    {
+      "id": "M10",
+      "guarda": "E900.2060 pasta dos casos: o atributo é o parent",
+      "arquivo": "bin/forge_check_entrega.py",
+      "de": "return texto(n.right) == \"hooks\" and ((isinstance(n.left, ast.Attribute) and n.left.attr == \"parent\" and",
+      "para": "return texto(n.right) == \"hooks\" and ((isinstance(n.left, ast.Attribute) and True and",
+      "testes": [
+        "tests.test_entrega_modulo_2.LeAPasta.test_so_o_parent_do_proprio_arquivo"
+      ]
+    },
+    {
+      "id": "M11",
+      "guarda": "E900.2060 pasta dos casos: tests vem de uma barra",
+      "arquivo": "bin/forge_check_entrega.py",
+      "de": "or (barra(n.left) and texto(n.left.right) == \"tests\"))",
+      "para": "or (True and texto(n.left.right) == \"tests\"))",
+      "testes": [
+        "tests.test_entrega_modulo_2.LeAPasta.test_so_a_pasta_hooks_de_tests"
+      ]
+    },
+    {
+      "id": "M12",
+      "guarda": "E900.2060 pasta dos casos: o nome vem de uma atribuição",
+      "arquivo": "bin/forge_check_entrega.py",
+      "de": "if isinstance(n, ast.Assign) and len(n.targets) == 1\n",
+      "para": "if True and len(n.targets) == 1\n",
+      "testes": [
+        "tests.test_entrega_modulo_2.LeAPasta.test_ancora_e_a_pasta_ou_o_que_esta_dentro"
+      ]
+    },
+    {
+      "id": "M13",
+      "guarda": "E900.2060 pasta dos casos: a atribuição é a um alvo só",
+      "arquivo": "bin/forge_check_entrega.py",
+      "de": "if isinstance(n, ast.Assign) and len(n.targets) == 1\n",
+      "para": "if isinstance(n, ast.Assign) and True\n",
+      "testes": [
+        "tests.test_entrega_modulo_2.LeAPasta.test_so_a_atribuicao_a_um_nome_so"
+      ]
+    },
+    {
+      "id": "M14",
+      "guarda": "E900.2060 pasta dos casos: o alvo é um nome",
+      "arquivo": "bin/forge_check_entrega.py",
+      "de": "and isinstance(n.targets[0], ast.Name) and ancora(n.value)}",
+      "para": "and True and ancora(n.value)}",
+      "testes": [
+        "tests.test_entrega_modulo_2.LeAPasta.test_so_a_atribuicao_a_um_nome_so"
+      ]
+    },
+    {
+      "id": "M15",
+      "guarda": "E900.2060 pasta dos casos: sem texto não é a pasta",
+      "arquivo": "bin/forge_check_entrega.py",
+      "de": "s is not None and (s == pasta or s.startswith(f\"{pasta}/\"))",
+      "para": "True and (s == pasta or s.startswith(f\"{pasta}/\"))",
+      "testes": [
+        "tests.test_entrega_modulo_2.LeAPasta.test_ancora_com_outra_pasta_ou_sem_texto"
+      ]
+    },
+    {
+      "id": "M16",
+      "guarda": "E900.2060 pasta dos casos: a pasta exata vale",
+      "arquivo": "bin/forge_check_entrega.py",
+      "de": "s is not None and (s == pasta or s.startswith(f\"{pasta}/\"))",
+      "para": "s is not None and (False or s.startswith(f\"{pasta}/\"))",
+      "testes": [
+        "tests.test_entrega_modulo_2.LeAPasta.test_ancora_e_a_pasta_ou_o_que_esta_dentro"
+      ]
+    },
+    {
+      "id": "M17",
+      "guarda": "E900.2060 pasta dos casos: o que está dentro da pasta vale",
+      "arquivo": "bin/forge_check_entrega.py",
+      "de": "s is not None and (s == pasta or s.startswith(f\"{pasta}/\"))",
+      "para": "s is not None and (s == pasta or False)",
+      "testes": [
+        "tests.test_entrega_modulo_2.LeAPasta.test_ancora_e_a_pasta_ou_o_que_esta_dentro"
+      ]
+    }
+  ]
+}
