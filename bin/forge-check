@@ -13829,7 +13829,7 @@ def conferida_fora_do_origin(raiz, branch, base, head):
         pontas = {ref: sha for sha, _, ref in (linha.partition("\t") for linha in saida.splitlines())}
         if cod or f"refs/heads/{branch}" in pontas or not sha_do_commit(raiz, f"refs/heads/{branch}"):
             return None
-        if git(raiz, "fetch", "-q", "--no-tags", "--no-write-fetch-head", "--refmap=", "origin", f"refs/heads/{base}")[0]:
+        if git(raiz, "fetch", "-q", "--no-write-fetch-head", "--no-tags", "--refmap=", "origin", f"refs/heads/{base}")[0]:
             return None
         do_origin = "\n".join([head, *(f"^{sha}" for sha in pontas.values())])
         fora = git(raiz, "rev-list", "--max-count=1", "--ignore-missing", "--stdin", entrada=do_origin)[1]  # vazio: alcançado, ou git que falhou

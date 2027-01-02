@@ -56,7 +56,7 @@
       "id": "M6",
       "guarda": "K04: sem buscar a ponta da base, a base velha não acusa a branch juntada",
       "arquivo": "bin/forge-check",
-      "de": "        if git(raiz, \"fetch\", \"-q\", \"--no-tags\", \"--no-write-fetch-head\", \"--refmap=\", \"origin\", f\"refs/heads/{base}\")[0]:",
+      "de": "        if git(raiz, \"fetch\", \"-q\", \"--no-write-fetch-head\", \"--no-tags\", \"--refmap=\", \"origin\", f\"refs/heads/{base}\")[0]:",
       "para": "        if False:",
       "testes": [
         "tests.test_forge_check_entrega.ConferidaForaDoOrigin.test_base_que_nao_se_busca_nao_acusa"
@@ -66,7 +66,7 @@
       "id": "M7",
       "guarda": "K04: a base é buscada antes de decidir, sem usar a origin/<base> velha",
       "arquivo": "bin/forge-check",
-      "de": "        if git(raiz, \"fetch\", \"-q\", \"--no-tags\", \"--no-write-fetch-head\", \"--refmap=\", \"origin\", f\"refs/heads/{base}\")[0]:",
+      "de": "        if git(raiz, \"fetch\", \"-q\", \"--no-write-fetch-head\", \"--no-tags\", \"--refmap=\", \"origin\", f\"refs/heads/{base}\")[0]:",
       "para": "        if git(raiz, \"rev-parse\", \"HEAD\")[0]:",
       "testes": [
         "tests.test_forge_check_entrega.ConferidaForaDoOrigin.test_juntada_e_apagada_cumpre_com_a_base_velha_nesta_copia"
