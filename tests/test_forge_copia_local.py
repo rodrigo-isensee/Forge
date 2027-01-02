@@ -329,6 +329,14 @@ class Alheio(SemRede):
         self.com_base()
         self.assertSemCopia(*self.falha_depois_do_switch(), "apaguei a cópia", 1)
 
+    def test_o_switch_que_parou_no_meio_dos_arquivos_sai_inteiro(self):
+        (self.trabalho / "g.txt").write_text("g\n")
+        self.git(self.trabalho, "add", "g.txt")
+        self.commit(self.trabalho, "c3")
+        self.git(self.trabalho, "push", "-q", str(self.remoto), "develop")
+        self.com_base()
+        self.assertSemCopia(*self.falha_depois_do_switch(lambda: (self.destino / "g.txt").unlink()), "apaguei a cópia", 1)
+
     def test_o_que_mudou_ou_entrou_junto_do_que_o_switch_gravou_fica(self):
         self.com_base()
         for nome in ("f.txt", "novo"):

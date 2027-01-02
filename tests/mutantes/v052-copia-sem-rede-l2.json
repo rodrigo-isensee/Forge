@@ -119,7 +119,7 @@
       "de": "any(x[1] not in \" D\" for x",
       "para": "any(True for x",
       "testes": [
-        "tests.test_forge_copia_local.Alheio.test_o_que_o_switch_gravou_antes_de_falhar_sai"
+        "tests.test_forge_copia_local.Alheio.test_o_switch_que_parou_no_meio_dos_arquivos_sai_inteiro"
       ]
     },
     {
