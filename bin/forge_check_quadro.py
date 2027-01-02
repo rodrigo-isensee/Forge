@@ -37,6 +37,8 @@ def cmd_movimento(fc, raiz, cartoes, de, para, motivo, atributos, topo=False):
     arq = raiz / "docs" / "kanban" / "historico.md"
     if arq.is_symlink():
         return ["movimento: docs/kanban/historico.md é link simbólico; não escrevo através dele"]
+    if not arq.parent.resolve().is_relative_to(raiz.resolve()):  # A03
+        return ["movimento: docs/kanban aponta para fora da raiz do projeto; nada gravado: troque o link por uma pasta do projeto e repita"]
     linhas_do_id, secao = {}, None
     for l in (fc._ler_regular(raiz / "KANBAN.md", estrito=True)[0] or "").split("\n"):  # ilegível: o aviso do mover_no_quadro diz
         secao = fc.nome_da_secao(l[3:]) if l.startswith("## ") else secao
