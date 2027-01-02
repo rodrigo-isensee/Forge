@@ -66,8 +66,8 @@
       "id": "VA-M7",
       "guarda": "BRIEF-GERAR-PAPEL-CONTRA-O-HOOK (E900.1886): a recomendação incluída e barrada sai do Entregar do autor",
       "arquivo": "bin/forge-check",
-      "de": "        if do_autor(parecer, achado):",
-      "para": "        if True:",
+      "de": "        if do_autor(parecer, achado, marca_da_inclusao, \"\\n  motivo: \"):",
+      "para": "        if do_autor(parecer, achado, marca_da_inclusao, \"\\n  motivo: \") or True:",
       "testes": [
         "tests.test_brief_volta_do_autor.VoltaSoDoAutor.test_recomendado_incluido_barrado_aparece_a_parte_uma_vez"
       ]
@@ -106,8 +106,8 @@
       "id": "VA-M11",
       "guarda": "BRIEF-GERAR-PAPEL-CONTRA-O-HOOK (E900.1886): o bloqueante não se repete entre os recomendados",
       "arquivo": "bin/forge-check",
-      "de": "if achado[\"gravidade\"] == \"recomendado\" and (p[\"rel\"], achado[\"id\"]) not in incluidos and do_autor(p, achado):",
-      "para": "if True and (p[\"rel\"], achado[\"id\"]) not in incluidos and do_autor(p, achado):",
+      "de": "if achado[\"gravidade\"] == \"recomendado\" and (p[\"rel\"], achado[\"id\"]) not in incluidos and do_autor(\n                    p, achado, antes=",
+      "para": "if True and (p[\"rel\"], achado[\"id\"]) not in incluidos and do_autor(\n                    p, achado, antes=",
       "testes": [
         "tests.test_brief_volta_do_autor.VoltaSoDoAutor.test_so_recomendado_barrado_nao_abre_a_lista_de_recomendados"
       ]
@@ -116,8 +116,8 @@
       "id": "VA-M12",
       "guarda": "BRIEF-GERAR-PAPEL-CONTRA-O-HOOK (E900.1886): o recomendado incluído não se repete",
       "arquivo": "bin/forge-check",
-      "de": "if achado[\"gravidade\"] == \"recomendado\" and (p[\"rel\"], achado[\"id\"]) not in incluidos and do_autor(p, achado):",
-      "para": "if achado[\"gravidade\"] == \"recomendado\" and True and do_autor(p, achado):",
+      "de": "if achado[\"gravidade\"] == \"recomendado\" and (p[\"rel\"], achado[\"id\"]) not in incluidos and do_autor(\n                    p, achado, antes=",
+      "para": "if achado[\"gravidade\"] == \"recomendado\" and True and do_autor(\n                    p, achado, antes=",
       "testes": [
         "tests.test_brief_volta_do_autor.VoltaSoDoAutor.test_recomendado_incluido_barrado_aparece_a_parte_uma_vez"
       ]
@@ -126,8 +126,8 @@
       "id": "VA-M13",
       "guarda": "BRIEF-GERAR-PAPEL-CONTRA-O-HOOK (E900.1886): o recomendado barrado sai do Entregar do autor",
       "arquivo": "bin/forge-check",
-      "de": "if achado[\"gravidade\"] == \"recomendado\" and (p[\"rel\"], achado[\"id\"]) not in incluidos and do_autor(p, achado):",
-      "para": "if achado[\"gravidade\"] == \"recomendado\" and (p[\"rel\"], achado[\"id\"]) not in incluidos and True:",
+      "de": "if achado[\"gravidade\"] == \"recomendado\" and (p[\"rel\"], achado[\"id\"]) not in incluidos and do_autor(\n                    p, achado, antes=",
+      "para": "if achado[\"gravidade\"] == \"recomendado\" and (p[\"rel\"], achado[\"id\"]) not in incluidos and (lambda *a, **k: do_autor(*a, **k) or True)(\n                    p, achado, antes=",
       "testes": [
         "tests.test_brief_volta_do_autor.VoltaSoDoAutor.test_recomendado_barrado_sai_do_autor"
       ]
@@ -140,6 +140,26 @@
       "para": "    if True:\n",
       "testes": [
         "tests.test_brief_volta_do_autor.VoltaSoDoAutor.test_quem_grava_recebe_o_achado_sem_o_bloco_a_parte"
+      ]
+    },
+    {
+      "id": "VA-M15",
+      "guarda": "BRIEF-GERAR-PAPEL-CONTRA-O-HOOK (E900.1962): o recomendado de outro papel leva a marca de decisão, que o selo recusa até alguém decidir",
+      "arquivo": "bin/forge-check",
+      "de": "antes=f\" · {PREENCHER}: quem grava",
+      "para": "antes=f\" · quem grava",
+      "testes": [
+        "tests.test_brief_volta_do_autor.VoltaSoDoAutor.test_recomendado_barrado_sem_decisao_reprova_o_brief"
+      ]
+    },
+    {
+      "id": "VA-M16",
+      "guarda": "BRIEF-GERAR-PAPEL-CONTRA-O-HOOK (E900.1962): a recomendação incluída e barrada mantém a marca da inclusão, que cobra a DECISÃO TÉCNICA",
+      "arquivo": "bin/forge-check",
+      "de": "do_autor(parecer, achado, marca_da_inclusao, \"",
+      "para": "do_autor(parecer, achado, marca_do_achado, \"",
+      "testes": [
+        "tests.test_brief_volta_do_autor.VoltaSoDoAutor.test_incluida_barrada_segue_cobrada_sem_a_linha_de_preenchimento"
       ]
     }
   ]

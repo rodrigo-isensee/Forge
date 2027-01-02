@@ -3,6 +3,8 @@
 só com a lista fechada da transição na develop do `origin` (C2b, `lista_fechada`). A conta aceita é a dona do `origin` (M1.4), e cada publicação fica registrada na pasta de controle da máquina (M4.1). Erro, saída ilegível ou sem `gh`:
 `Recusa`, nada a mais se grava (falha fechada)."""
 import hashlib
+import importlib.machinery
+import importlib.util
 import json
 import os
 import re
@@ -757,8 +759,28 @@ def recusar_troca(raiz, repo, sha, tipo, veredito, branch):
                          f"`{veredito}`: para aprovar, faça um commit novo e publique a nova revisão nele")
 
 
+def conferir_historico(raiz):
+    """E900.1904: Recusa aprovar de uma cópia cujo histórico mostrado pode diferir do gravado, pela regra `historico_trocado` do
+    bin/forge-copia vizinho. O git dela roda sem as `GIT_*` herdadas, para ler esta cópia; a do enxerto recusa só por existir, como a
+    regra já faz com a do espaço das trocas."""
+    carregador = importlib.machinery.SourceFileLoader("forge_copia_do_publicar", str(Path(__file__).resolve().parent / "forge-copia"))
+    regra = importlib.util.module_from_spec(importlib.util.spec_from_loader(carregador.name, carregador))
+    try:
+        carregador.exec_module(regra)
+    except OSError as e:
+        raise Recusa(f"não li a regra do histórico em bin/forge-copia ({type(e).__name__}): atualize o Forge e publique de novo") from None
+    sem_herdadas = [f"--unset={nome}" for nome in os.environ if nome.startswith("GIT_")]
+    lido = ["/usr/bin/env", *sem_herdadas, "git", *SEM_CONFIG_DA_COPIA, "-C", str(raiz)]
+    if "GIT_GRAFT_FILE" in os.environ or regra.historico_trocado(lido, str(raiz)):
+        raise Recusa("a cópia tem objeto substituto ou enxerto, ou o git não conseguiu ler se tem: o que ela mostra pode não ser o que "
+                     "está gravado. Veja `git replace -l`, o arquivo info/grafts do git dela e as variáveis GIT_REPLACE_REF_BASE e "
+                     "GIT_GRAFT_FILE; tire as variáveis, crie outra cópia com forge-copia clone, refaça a revisão nela e publique de lá. "
+                     "Em máquina sem /proc, essa leitura falha sempre: publique de outra que o tenha")
+
+
 def conferir_copia(raiz):
     """E900.1817: Recusa aprovar de uma cópia que o git fsck não dá por íntegra, ou que ele não confere no prazo."""
+    conferir_historico(raiz)
     cod = git_lido(raiz, "fsck", "--full", "--no-dangling", prazo=PRAZO_DA_CONFERENCIA)[0]
     if cod:
         raise Recusa(f"a cópia não passou na conferência do git (git fsck --full --no-dangling, código {cod}; 128: sem resposta em "

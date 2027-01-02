@@ -6308,13 +6308,14 @@ def sem_as_provas_retiradas(linhas):
 
 def por_que_nao_grava(destino, arquivo, raiz, ramo):
     """BRIEF-GERAR-PAPEL-CONTRA-O-HOOK (1): por que o papel `destino` não grava o `arquivo` de um achado e quem grava, pela resposta
-    do hook `conformidade` (`escrita_barrada`, a mesma da `conferir_escrita`); vazio se grava ou sem destino. Hook ilegível é motivo."""
+    do hook `conformidade` (`escrita_barrada`, a mesma da `conferir_escrita`) e, se ele deixa, pelo limite do papel
+    (`codigo_a_quem_so_propoe`); vazio se grava ou sem destino. Hook ilegível é motivo."""
     if not destino:
         return ""
     sys.path.insert(0, str(PLUGIN / "hooks"))
     try:
         import conformidade
-        recusa = conformidade.escrita_barrada(destino, arquivo, raiz, ramo)
+        recusa = conformidade.escrita_barrada(destino, arquivo, raiz, ramo) or codigo_a_quem_so_propoe(destino, arquivo, raiz, "volta")
     except Exception as erro:  # noqa: BLE001 - sem o hook, o achado fica à vista com o motivo
         recusa = ("", f"hook ilegível: {type(erro).__name__}", "leve a quem conduz a sessão")
     finally:
@@ -6426,10 +6427,11 @@ def gerar_volta(raiz, caminho_pedido, pedido_txt, a):
         entregar.append(f"- Volta {n} (R-QA): {TRABALHO_EM_DUPLA} ({revisores}).\n")
     de_outro = []
 
-    def do_autor(parecer, achado):
-        """Se o papel do destino grava o arquivo do achado; senão, o achado inteiro vai a `de_outro`, com o motivo e quem grava."""
+    def do_autor(parecer, achado, marca=marca_do_achado, antes=" · "):
+        """Se o papel do destino grava o arquivo do achado; senão, o achado inteiro vai a `de_outro`, com a `marca` que a `conferir_volta`
+        cobra e, depois de `antes`, o motivo e quem grava: um trecho só, sem outro ` · ` (a `sem_texto_de_achado` só isenta um)."""
         if motivo := por_que_nao_grava(destino, achado["arquivo"], raiz, branch):
-            de_outro.append(f"- {marca_do_achado(parecer, achado)} {texto_do_achado(achado)} · {motivo}\n")
+            de_outro.append(f"- {marca(parecer, achado)} {texto_do_achado(achado)}{antes}{motivo}\n")
         return not motivo
 
     bloqueantes = recomendados = 0
@@ -6443,7 +6445,7 @@ def gerar_volta(raiz, caminho_pedido, pedido_txt, a):
     for p in pareceres:  # PAR-P1: a sonda que provou o bloqueante vai ao corpus da branch (o `entrega --brief` confere)
         entregar += [f"- (sonda {p['tipo']} {ref[:7]} {s['id']}) grave no corpus da branch: {s['entrada']} · espera: {s['espera']}\n" for s in p["sondas"]]
     for parecer, achado in incluidas:  # a recomendação escolhida (O3 = B): literal, com a origem verificável na conferência
-        if do_autor(parecer, achado):
+        if do_autor(parecer, achado, marca_da_inclusao, "\n  motivo: "):  # noutra linha: o que segue a marca é comparado com o parecer
             bloqueantes += 1  # a incluída vale como a bloqueante: há o que fazer nesta volta
             entregar.append(f"- {marca_da_inclusao(parecer, achado)} {texto_do_achado(achado)}\n")
     if not bloqueantes and not any(not p["tem_bloco"] for p in pareceres):
@@ -6457,7 +6459,8 @@ def gerar_volta(raiz, caminho_pedido, pedido_txt, a):
                                         COMO_GRAVAR_OS_LOGS + "\n"]
     for p in pareceres:
         for achado in p["achados"]:
-            if achado["gravidade"] == "recomendado" and (p["rel"], achado["id"]) not in incluidos and do_autor(p, achado):
+            if achado["gravidade"] == "recomendado" and (p["rel"], achado["id"]) not in incluidos and do_autor(
+                    p, achado, antes=f" · {PREENCHER}: quem grava corrige ou corta; motivo: "):
                 if not recomendados:
                     entregar.append("Recomendados (cada um entra no Entregar acima ou vira corte com a marca \"Retira do escopo original\" em Fora do escopo):\n")
                 recomendados += 1
@@ -6488,9 +6491,9 @@ def gerar_volta(raiz, caminho_pedido, pedido_txt, a):
         pronto.append(pq_de_merge(a.base).replace("PQ-N", f"PQ-{proximo + len(pronto)}"))
     pronto.append(f"- PQ-{proximo + len(pronto)} (cmd, do autor): `bin/forge-mutante --cobertura --base {sha_base}` · espera: rc=0")
     saida += acrescentar(sem_as_provas_retiradas(copiado("Pronto quando")), pronto)
-    if destino_sem_bash(destino):  # BRIEF-GERAR-PAPEL-CONTRA-O-HOOK (2a): o Relatório fica de fora, a conferência o exige byte a byte
-        corpo, titulo = sem_ordem_de_comando("".join(saida)).replace(LINHA_SEM_BASH + "\n", ""), "\n" + copiado("Ler")[0]
-        saida = [corpo.replace(titulo, f"{titulo}{LINHA_SEM_BASH}\n", 1).rstrip("\n"),
+    if destino_sem_bash(destino):  # BRIEF-GERAR-PAPEL-CONTRA-O-HOOK (2a): Objetivo e Relatório ficam de fora, a conferência os exige byte a byte
+        antes, titulo, corpo = "".join(saida).partition("\n" + copiado("Ler")[0])
+        saida = [f"{antes}{titulo}{LINHA_SEM_BASH}\n", sem_ordem_de_comando(corpo).replace(LINHA_SEM_BASH + "\n", "").rstrip("\n"),
                  f"\n- PQ-{proximo + len(pronto)} (arquivo): `test -e <caminho>` · {PREENCHER}\n\n"]
     saida += copiado("Relatório")
     return "".join(saida), 0, []
@@ -6744,7 +6747,8 @@ SEM_QUADRO = "{cmd}: {raiz} não tem KANBAN.md; não crio docs/kanban/ numa past
 
 def acrescentar_ao_arquivo(arq, linha, cabecalho=""):
     """Acrescenta `linha` (com a quebra final) ao fim de `arq`: cria a pasta e, com o arquivo ausente ou vazio, escreve antes o
-    `cabecalho`; põe a quebra que faltar na última linha. Quem chama recusa antes o link simbólico (cada um com a sua mensagem)."""
+    `cabecalho`; põe a quebra que faltar na última linha. Quem chama recusa antes o link simbólico (cada um com a sua mensagem)
+    e a pasta de fora (`kanban_de_fora`)."""
     arq.parent.mkdir(parents=True, exist_ok=True)
     existe = arq.is_file() and arq.stat().st_size > 0
     falta_quebra = False
@@ -6758,6 +6762,11 @@ def acrescentar_ao_arquivo(arq, linha, cabecalho=""):
         elif falta_quebra:
             f.write("\n")
         f.write(linha)
+
+
+def kanban_de_fora(raiz):
+    """A conferência mora em bin/forge_check_quadro.py (v052 E900.2009)."""
+    return modulo_do_bin("forge_check_quadro").kanban_de_fora(raiz)
 
 
 FILA_LINHAS = 15  # teto de linhas da saída de `fila`, o resumo incluído
@@ -7580,6 +7589,8 @@ def cmd_conferencia_registrar(raiz, pedido, brief, modo, rodada, resultado, meri
         return ["conferencia: docs/kanban/conferencias.md é link simbólico; não escrevo através dele"]
     if veredito_ja_registrado(arq, pedido, brief, modo, int(rodada)):  # 0.43.3: EJ 72/78, a guarda em texto não foi usada
         return ["conferencia: já há veredito deste --pedido, --brief, --modo e --rodada no registro; a rodada nova usa --rodada seguinte"]
+    if fora := kanban_de_fora(raiz):  # A15
+        return [f"conferencia: {fora}"]
     hora = datetime.datetime.now().astimezone().strftime("%Y-%m-%d %H:%M")
     linha = f"| {hora} | {pedido} | {brief} | {modo} | {int(rodada)} | {resultado} | {merito} | {nota} | {classe} | {autor} |\n"
     acrescentar_ao_arquivo(arq, linha, CABECALHO_CONFERENCIAS)
@@ -8214,7 +8225,7 @@ def ctx_das_medidas():
     return {"git": git, "_hora": _hora, "_minutos": _minutos, "_numero": _numero, "_sem_acento": _sem_acento, "_ler_tabela": _ler_tabela,
             "_tabela_segura": _tabela_segura, "ISO8601": ISO8601, "HORA_DO_REGISTRO": HORA_DO_REGISTRO, "ID_DE_PEDIDO": ID_DE_PEDIDO,
             "SEM_QUADRO": SEM_QUADRO, "caminho_impresso": caminho_impresso, "acrescentar_ao_arquivo": acrescentar_ao_arquivo,
-            "tipo_da_espera": tipo_da_espera, "recusa_do_campo": recusa_do_campo, "ACHADO_POR": ACHADO_POR, "GRAVIDADES": GRAVIDADES,
+            "kanban_de_fora": kanban_de_fora, "tipo_da_espera": tipo_da_espera, "recusa_do_campo": recusa_do_campo, "ACHADO_POR": ACHADO_POR, "GRAVIDADES": GRAVIDADES,
             "CONTROLES_QUE_FALTARAM": CONTROLES_QUE_FALTARAM, "ORIGENS": ORIGENS, "SEM_ORIGEM": SEM_ORIGEM}
 
 
@@ -11023,18 +11034,18 @@ def codigo_a_quem_so_propoe(destino, caminho, raiz, tipo):
         return None
     nome = os.path.relpath(os.path.join(raiz, os.path.expanduser(caminho)), raiz)
     if e_codigo(nome) or f"{nome}/".startswith((*PASTAS_DE_EXECUTAVEIS, ".github/workflows/")):
-        return ("R-BRIEF", f"{PAPEL_SO_PROPOE}: passe a quem implementa; workflow é do devops-engineer", "")
+        return ("R-BRIEF", f"{PAPEL_SO_PROPOE}: passe a quem implementa; workflow é do devops-engineer", "este papel só propõe")
     return None
 
 
-def conferir_escrita(secoes, destino, raiz, ramo, sondas=frozenset(), tipo=None):
+def conferir_escrita(secoes, destino, raiz, ramo, sondas=frozenset()):
     """VV-3: uma linha `escrita: ok|barrada|não conferida|não verificável` por caminho do Entregar, pela resposta do hook
     `conformidade` (`escrita_barrada`, sem copiar regra) para o destino, na raiz do pedido e no `ramo`. `barrada` e `não conferida`
     reprovam (hook ilegível ou erro nunca vira `ok`); a linha nunca é `aviso:`. Caractere de `conformidade.INVISIVEIS` no caminho
     dá `barrada`; com `$ * ? [ <`, a pasta fixa antes da marca, se já barrada, dá `barrada`; os `não verificável` saem contados numa
     linha; acima de `TETO_DE_CAMINHOS`, o excedente não é conferido e reprova. O brief que manda escrever onde o hook do papel destino
-    barra sai reprovado antes do trabalho (o `brief selar` não sela). Com o `tipo` do brief, também o `codigo_a_quem_so_propoe`, nos
-    itens da linha `- arquivos:` ou, sem ela, nos citados (como o `escopo_declarado`)."""
+    barra sai reprovado antes do trabalho (o `brief selar` não sela). O que o hook deixa passa ainda pelo `codigo_a_quem_so_propoe`,
+    com o tipo do brief em `secoes["Tipo"]`, nos itens da linha `- arquivos:` ou, sem ela, nos citados (como o `escopo_declarado`)."""
     caminhos = caminhos_do_entregar(secoes, sondas)
     declarados = caminhos_do_entregar({"Entregar": [t for t in secoes.get("Entregar", []) if LINHA_DE_ARQUIVOS.match(t)]}) or caminhos
     if not caminhos:
@@ -11055,7 +11066,7 @@ def conferir_escrita(secoes, destino, raiz, ramo, sondas=frozenset(), tipo=None)
             else:  # com `$ * ? [ <`, a pasta fixa antes da primeira marca decide se o caminho já é barrado
                 fixo = c[:c.rfind("/", 0, marca.start()) + 1] if (marca := SEM_VERIFICACAO.search(c)) else c
                 recusa = conformidade.escrita_barrada(destino, fixo, raiz, ramo) if fixo else None
-                recusa = (codigo_a_quem_so_propoe(destino, c, raiz, tipo) if c in declarados else None) or recusa  # diz a quem passar
+                recusa = recusa or (codigo_a_quem_so_propoe(destino, c, raiz, secoes.get("Tipo")) if c in declarados else None)
         except Exception as erro:  # noqa: BLE001 - exceção nunca vira `ok` nem `não verificável`
             recusa = ("", f"erro interno ({type(erro).__name__})", "", conformidade.NAO_CONFERIDA)
         if marca and recusa is None:
@@ -11128,9 +11139,9 @@ def conferir_brief(texto, pedido_txt, destino=None, nome_do_arquivo="", pedido_i
     saida += conferir_cobre(texto, secoes, pedido, destino)
     saida += conferir_pedido_contraditorio(secoes, pedido)
     sondas = set(sondas) | linhas_citadas(pedido["etapas"])  # E14.726: a etapa e a K-252 citadas, como cópia fiel
+    secoes["Tipo"] = tipo_do_brief(texto)  # I-054: o do cabeçalho, para a `conferir_escrita`; não é seção do texto
     if destino:  # VV-3: o Entregar contra a fronteira de escrita do destino, no ramo do `Branch:` (sem ele, ramo vazio; nunca o do disco)
-        saida += conferir_escrita(secoes, destino, raiz, grupo(CABECALHO_DE_BRIEF_CAMPOS["Branch"], cabecalho_do_brief(texto)) or "", sondas,
-                                  tipo_do_brief(texto))
+        saida += conferir_escrita(secoes, destino, raiz, grupo(CABECALHO_DE_BRIEF_CAMPOS["Branch"], cabecalho_do_brief(texto)) or "", sondas)
     if cobradas is not None:
         referencia = referencia_do_brief(secoes)  # P4 (0.43.1): a referência ao bloco substitui a cópia; o brief antigo segue cobrado
         cabecalho = cabecalho_do_brief(texto)
@@ -12442,7 +12453,7 @@ LINHA_LE_O_CI = ("- G3 (PARECER-LE-O-CI): não rode a suíte inteira; leia `gh p
                  "`Revisar-sha` cancelado pelo envio de outro parecer: `- ci: <sha40 do Revisar-sha> verde via <sha40 do descendente>`, "
                  f"com o diff dele só em {', '.join(PASTAS_DOS_PARECERES)} (G3.7); à mão, só os "
                  "testes que o diff toca e os mutantes declarados; o CI do head basta, sem esperar a conferência da entrega (G3-ENTREGA-PELO-CI)")
-SEM_PR_NO_PORTAO = "- sem PR para a branch: o CI só roda no PR; review e QA não aprovam sem o CI do head verde: peça ao autor o PR em rascunho"
+SEM_PR_NO_PORTAO = "- sem PR para a branch: o CI só roda no PR; review e QA não aprovam sem o CI do head verde: peça ao tech-lead o PR em rascunho"
 
 
 def linha_do_ci_do_parecer(raiz, branch, etapa=None):
@@ -12615,20 +12626,29 @@ LINHA_SEM_BASH = ("- este papel não tem Bash: o que este brief pede de git, `fo
 
 
 def prova_de_quem_conduz(m):
-    """A prova que não é de arquivo, dita a quem conduz a sessão: o comando e a espera dela, sem as ordens ao autor."""
+    """A linha `PQ-N` que só o gerador escreve (a base a tirava do brief comum), dita a quem conduz a sessão: o comando e a espera, sem as
+    ordens ao autor. A prova numerada não passa aqui: sai inteira, só com o dono no rótulo (`DONO_DA_PROVA`)."""
     comando, *resto = m.group(2).split(" · ")
     return " · ".join([f"- prova de quem conduz a sessão, não deste papel ({m.group(1)}): {comando}", *(p for p in resto if p.startswith("espera:"))])
 
 
 # BRIEF-GERAR-PAPEL-CONTRA-O-HOOK, casos 2a e 2b (v052 E900.1883): (linha que pede comando, o que vai no lugar dela ao papel sem Bash).
 # O modelo a preencher (`<comando>`) não é prova: fica de fora daqui e sai pelo filtro do `montar_brief`
+# A prova numerada fica `PQ-n (<tipo>, ...)`, que a `conferir_provas` lê e cobra; `não do autor` mantém o verificador do `conferir_pq`
+DONO_DA_PROVA = ", de quem conduz a sessão"
+PROVA_NUMERADA = r"^([ \t]*(?:[-*][ \t]+)?(?:\*\*)?PQ-\d+[ \t*_`]*\((?!arquivo\b)"
+COMECO_PELO_PROXIMO = r"^- comece por `forge-check proximo [^`\n]*`(?: \(passo[^)\n]*\))?(?:; " + re.escape(LINHA_DO_PROXIMO) + ")?"
 LINHAS_DE_COMANDO = (
-    (r"^- comece por `forge-check proximo .*\n", ""),
+    (COMECO_PELO_PROXIMO + r"[ ;,.]*\n", ""),
+    (COMECO_PELO_PROXIMO + r"[ ;,.]*(?:e )?(\S.*)", r"- \1"),  # o que foi escrito à mão depois do comando fica
     (r"^(- cópia só sua[^`\n]*`[^`\n]+`).*", r"\1, que quem conduz a sessão cria e limpa; trabalhe nela; nunca a cópia de outro agente"),
     (r"^(- scratchpad: .*) e pgrep só pelo seu caminho", r"\1"),
     (r"^- grave a rodada de mutantes em ", "- quem conduz a sessão grava a rodada de mutantes em "),
     (r"^- logs do PQ da entrega: .*", "- os logs do PQ da entrega são de quem conduz a sessão"),
-    (r"^[ \t]*(?:[-*][ \t]+)?(?:\*\*)?PQ-(?:N|\d+)[ \t*_`]*\((?!arquivo\b)(?!.*`<comando>`)([^),\n]*)[^)\n]*\)[ \t*:]*(.*)", prova_de_quem_conduz),
+    (r"^- PQ-N \((?!arquivo\b)(?!.*`<comando>`)([^),\n]*)[^)\n]*\): (.*)", prova_de_quem_conduz),
+    (re.escape(PENDENTE_DO_CI), ""),  # a ordem ao autor que o gerador junta à prova numerada
+    (PROVA_NUMERADA + r"[^)\n]*), do autor", rf"\1{DONO_DA_PROVA}, não do autor"),
+    (PROVA_NUMERADA + rf"[^),\n]*)(?![^)\n]*{DONO_DA_PROVA})", rf"\1{DONO_DA_PROVA}"),
     (r"^Código de saída: .*\n", ""))
 
 

@@ -251,13 +251,15 @@ def ao_anotar(raiz, pedido, classe):
         return None, None
     fc, raiz, hist, intacto = _forge_check(), Path(raiz), Path(raiz, "docs", "kanban", "historico.md"), "quadro intacto"
     try:
-        fd = fc.travar_o_quadro(raiz)
+        fd = None if (fora := fc.kanban_de_fora(raiz)) else fc.travar_o_quadro(raiz)  # A15: a trava cria .forge/run; sem ela, só lê
         try:
             atual, erro = fc._ler_regular(raiz / "KANBAN.md", estrito=True)
             if erro or hist.is_symlink():
                 return None, f"{'KANBAN.md ' + erro if erro else 'docs/kanban/historico.md é link simbólico'}; quadro intacto"
             if any(c == classe for _, c in erros_abertos(fc, atual)):
                 return None, None
+            if fora:
+                return None, f"{fora}; {intacto}"
             usados = CARTAO_DE_ERRO.findall(fc.chave_do_cartao(atual + (ler(hist, TETO_DO_HISTORICO) or "")).upper())  # casa como o linha_movida
             cartao = f"ERRO-{classe.upper()}-{1 + max((int(n) for c, n in usados if c == classe.upper()), default=0)}"
             hora = datetime.datetime.now().astimezone().isoformat(timespec="seconds")
@@ -279,7 +281,8 @@ def ao_anotar(raiz, pedido, classe):
             fc.acrescentar_ao_arquivo(hist, f"| {hora} | {cartao} | — | {DESTINO_DO_CARTAO} | {obs}{marca} |\n",
                                       "| Data/hora | Cartão | De | Para | Motivo |\n|---|---|---|---|---|\n")
         finally:
-            os.close(fd)
+            if fd is not None:
+                os.close(fd)
     except OSError as e:
         return None, f"{fc.caminho_impresso(e.filename or 'KANBAN.md')}: {fc.sem_controle(e.strerror or str(e))}; {intacto}"
     return cartao, None

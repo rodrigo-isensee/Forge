@@ -152,6 +152,77 @@ class Decisor(ComRaiz):
         self.assertEqual(g("commit", "-q", "-m", "x\n\ndecidido: nome — R-PROVA — fato").returncode, 0)
 
 
+class RegistroA18(ComRaiz):  # A18 e A19 (v052 E900.2019)
+    FORA = "docs/kanban aponta para fora da raiz do projeto; nada gravado: troque o link por uma pasta do projeto e repita"
+    SEM_PASTA = "docs/kanban não leva a uma pasta; nada gravado: troque docs ou docs/kanban por uma pasta do projeto e repita"
+    LINK = "docs/kanban/decisoes-obvias.jsonl ou a pasta dele é link simbólico; nada gravado"
+
+    def setUp(self):
+        super().setUp()
+        self.outra = Path(tempfile.mkdtemp(prefix="forge-decisor-outra-")).resolve()
+        self.addCleanup(shutil.rmtree, self.outra, ignore_errors=True)
+        self.docs = self.tmp / "docs"
+        self.pasta = self.docs / "kanban"
+
+    def reverter(self):
+        return self.rodar("decisoes", "reverter", "--id", "D0001", "--porque", "x")
+
+    def confere_recusa(self, acao, motivo, *pastas):
+        """rc 2 só com a mensagem, e as pastas dadas seguem com os mesmos nomes e o mesmo conteúdo."""
+        def retrato():
+            return [(p, p.is_symlink() or p.read_bytes() if p.is_symlink() or p.is_file() else None)
+                    for pasta in pastas for p in sorted(pasta.rglob("*"))]
+        antes = retrato()
+        self.assertEqual(getattr(self, acao)(), (2, f"decisoes: {acao}: {motivo}\n"))
+        self.assertEqual(retrato(), antes)
+
+    def test_a18_registrar(self):
+        shutil.move(self.docs, self.outra / "docs")
+        self.docs.symlink_to(self.outra / "docs")
+        self.confere_recusa("registrar", self.FORA, self.outra)
+        self.assertFalse((self.outra / "docs" / "kanban").exists())
+
+    def test_a18_reverter(self):
+        self.registrar()
+        shutil.move(self.docs, self.outra / "docs")
+        self.docs.symlink_to(self.outra / "docs")
+        self.confere_recusa("reverter", self.FORA, self.outra)
+
+    def test_a19_pasta(self):
+        quadro = self.tmp / "quadro"
+        self.registrar()
+        shutil.move(self.pasta, quadro)
+        self.pasta.symlink_to(quadro)
+        for acao in ("registrar", "reverter"):
+            with self.subTest(acao=acao):
+                self.confere_recusa(acao, self.LINK, quadro)
+
+    def test_a19_arquivo(self):
+        self.registrar()
+        arq, alvo = self.pasta / "decisoes-obvias.jsonl", self.tmp / "alvo.jsonl"
+        shutil.move(arq, alvo)
+        arq.symlink_to(alvo)
+        antes = alvo.read_bytes()
+        self.confere_recusa("registrar", self.LINK, self.pasta)
+        self.assertEqual(alvo.read_bytes(), antes)
+
+    def test_a19_sem_pasta(self):
+        self.pasta.symlink_to(self.pasta)
+        self.confere_recusa("registrar", self.SEM_PASTA, self.docs)
+        shutil.rmtree(self.docs)
+        self.docs.symlink_to(self.docs)
+        self.confere_recusa("registrar", self.SEM_PASTA)
+
+    def test_a18_segue_gravando(self):
+        documentos = self.tmp / "documentos"
+        self.assertEqual(self.registrar()[0], 0)
+        shutil.move(self.docs, documentos)
+        self.docs.symlink_to(documentos)
+        self.assertIn("pergunta ao dono D0002", self.registrar(dinheiro="sim")[1])
+        self.assertEqual(self.reverter()[0], 0)
+        self.assertEqual([r["resultado"] for r in self.registro()], ["decidida", "pergunta", "revertida"])
+
+
 class Frontmatter(unittest.TestCase):
     """S5 (estudo-siegard-2511): `---` dentro de um valor não fecha o cabeçalho; só a linha inteira `---` fecha."""
 
