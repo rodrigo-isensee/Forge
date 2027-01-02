@@ -84,5 +84,20 @@ class ModelosLinhaDoCI(unittest.TestCase):
             self.assertIn("O comentário não ressalva o verde", texto, rel)
 
 
+class ModelosLinhaDoAfrouxamento(unittest.TestCase):
+    """E900.1838 (D4 do dono de 16/12): os três modelos trazem a linha que a R-CONTRIB pede para o rótulo."""
+    MODELOS = ("templates/projeto/docs/reviews/_modelo.md", "templates/projeto/docs/qa/_modelo.md")
+    LINHA = re.compile(r"^afrouxamento real: <sim\|não>\. <motivo>$", re.M)
+
+    def test_linha_uma_vez_e_fora_dos_blocos_lidos_por_maquina(self):
+        for rel in self.MODELOS:
+            with self.subTest(rel):
+                texto = ler(*rel.split("/"))
+                achou = list(self.LINHA.finditer(texto))
+                self.assertEqual(len(achou), 1)
+                secao = re.findall(r"^## .+$", texto[:achou[0].start()], re.M)[-1:]
+                self.assertNotIn(secao, (["## Achados"], ["## Sondas"]))
+
+
 if __name__ == "__main__":
     unittest.main()

@@ -74,6 +74,10 @@ class RotuloNaDevelopEHomologPeloTime(unittest.TestCase):
         self.assertIn("Na `develop` e na `homolog`, o time o aplica e renova com as três revisões aprovadas no head, "
                       "só depois do merge do cartão ROTULO-PELO-TIME-FERRAMENTA (`conferencia-da-entrega.md`)", linha)
 
+    def test_sem_a_linha_do_afrouxamento_o_rotulo_nao_e_posto(self):
+        linha = item(R_LIMITES, "- **O rótulo `afrouxa-regra` na `main` é só do dono do Forge.**")
+        self.assertIn("Sem a linha `afrouxamento real: sim|não` nas três, ou com `sim` sem decisão do dono, não o põe.", linha)
+
     def test_renovacao_antes_do_cartao_segue_com_o_dono_em_toda_base(self):
         linha = item(CONFERENCIA, "- **Renovação do rótulo:**")
         self.assertIn("**Na `main`**, e na `develop` e na `homolog` até o merge do cartão ROTULO-PELO-TIME-FERRAMENTA, "
