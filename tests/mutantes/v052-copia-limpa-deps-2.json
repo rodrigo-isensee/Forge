@@ -77,7 +77,7 @@
       "guarda": "a pasta dentro do cache não segura",
       "arquivo": "bin/forge-copia",
       "de": "(tipo == \"d\" or tipo == \"f\" and",
-      "para": "(tipo == \"f\" and",
+      "para": "(False or tipo == \"f\" and",
       "testes": [
         "tests.test_copia_limpa_deps.Solta.test_os_dois_caches_de_ferramenta_nao_seguram"
       ]
