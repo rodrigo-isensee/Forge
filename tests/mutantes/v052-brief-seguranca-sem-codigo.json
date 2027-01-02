@@ -1,0 +1,136 @@
+{
+  "pedido": "v052-brief-seguranca-sem-codigo",
+  "executor": "unittest",
+  "mutantes": [
+    {
+      "id": "SC-M1",
+      "guarda": "BRIEF-GERAR-PAPEL-CONTRA-O-HOOK (E900.1889): só o brief de código ou de volta é conferido",
+      "arquivo": "bin/forge-check",
+      "de": "if tipo in (\"codigo\", \"volta\") else None\n    if agente",
+      "para": "if True else None\n    if agente",
+      "testes": [
+        "tests.test_brief_seguranca_sem_codigo.EscritaDaSeguranca.test_brief_que_so_le_passa"
+      ]
+    },
+    {
+      "id": "SC-M2",
+      "guarda": "BRIEF-GERAR-PAPEL-CONTRA-O-HOOK (E900.1889): o brief de volta também é conferido",
+      "arquivo": "bin/forge-check",
+      "de": "agente_no_plugin(destino) if tipo in (\"codigo\", \"volta\") else None",
+      "para": "agente_no_plugin(destino) if tipo in (\"codigo\",) else None",
+      "testes": [
+        "tests.test_brief_seguranca_sem_codigo.EscritaDaSeguranca.test_codigo_e_workflow_reprovam_no_brief_de_codigo_e_no_de_volta"
+      ]
+    },
+    {
+      "id": "SC-M3",
+      "guarda": "BRIEF-GERAR-PAPEL-CONTRA-O-HOOK (E900.1889): sem agente a ler, a regra não fala",
+      "arquivo": "bin/forge-check",
+      "de": "    if agente is None or PAPEL_SO_PROPOE not in",
+      "para": "    if PAPEL_SO_PROPOE not in",
+      "testes": [
+        "tests.test_brief_seguranca_sem_codigo.EscritaDaSeguranca.test_brief_que_so_le_passa"
+      ]
+    },
+    {
+      "id": "SC-M4",
+      "guarda": "BRIEF-GERAR-PAPEL-CONTRA-O-HOOK (E900.1889): quem decide é o texto do papel",
+      "arquivo": "bin/forge-check",
+      "de": "if agente is None or PAPEL_SO_PROPOE not in agente.read_text(encoding=\"utf-8\", errors=\"replace\"):",
+      "para": "if agente is None:",
+      "testes": [
+        "tests.test_brief_seguranca_sem_codigo.EscritaDaSeguranca.test_nenhum_outro_papel_e_barrado_pela_regra"
+      ]
+    },
+    {
+      "id": "SC-M5",
+      "guarda": "BRIEF-GERAR-PAPEL-CONTRA-O-HOOK (E900.1889): o caminho vale resolvido a partir da raiz",
+      "arquivo": "bin/forge-check",
+      "de": "    nome = os.path.relpath(os.path.join(raiz, os.path.expanduser(caminho)), raiz)\n",
+      "para": "    nome = caminho\n",
+      "testes": [
+        "tests.test_brief_seguranca_sem_codigo.EscritaDaSeguranca.test_codigo_e_workflow_reprovam_no_brief_de_codigo_e_no_de_volta"
+      ]
+    },
+    {
+      "id": "SC-M6",
+      "guarda": "BRIEF-GERAR-PAPEL-CONTRA-O-HOOK (E900.1889): o arquivo de código reprova",
+      "arquivo": "bin/forge-check",
+      "de": "    if e_codigo(nome) or f\"{nome}/\".startswith(",
+      "para": "    if f\"{nome}/\".startswith(",
+      "testes": [
+        "tests.test_brief_seguranca_sem_codigo.EscritaDaSeguranca.test_codigo_e_workflow_reprovam_no_brief_de_codigo_e_no_de_volta"
+      ]
+    },
+    {
+      "id": "SC-M7",
+      "guarda": "BRIEF-GERAR-PAPEL-CONTRA-O-HOOK (E900.1889): a pasta de executáveis e a de workflows reprovam",
+      "arquivo": "bin/forge-check",
+      "de": "if e_codigo(nome) or f\"{nome}/\".startswith((*PASTAS_DE_EXECUTAVEIS, \".github/workflows/\")):",
+      "para": "if e_codigo(nome):",
+      "testes": [
+        "tests.test_brief_seguranca_sem_codigo.EscritaDaSeguranca.test_codigo_e_workflow_reprovam_no_brief_de_codigo_e_no_de_volta"
+      ]
+    },
+    {
+      "id": "SC-M8",
+      "guarda": "BRIEF-GERAR-PAPEL-CONTRA-O-HOOK (E900.1889): o que não é código passa",
+      "arquivo": "bin/forge-check",
+      "de": "if e_codigo(nome) or f\"{nome}/\".startswith((*PASTAS_DE_EXECUTAVEIS, \".github/workflows/\")):",
+      "para": "if True:",
+      "testes": [
+        "tests.test_brief_seguranca_sem_codigo.EscritaDaSeguranca.test_o_que_e_dela_passa"
+      ]
+    },
+    {
+      "id": "SC-M9",
+      "guarda": "BRIEF-GERAR-PAPEL-CONTRA-O-HOOK (E900.1889): sem a linha arquivos, vale o citado",
+      "arquivo": "bin/forge-check",
+      "de": "if LINHA_DE_ARQUIVOS.match(t)]}) or caminhos\n",
+      "para": "if LINHA_DE_ARQUIVOS.match(t)]})\n",
+      "testes": [
+        "tests.test_brief_seguranca_sem_codigo.EscritaDaSeguranca.test_sem_a_linha_arquivos_vale_o_caminho_citado"
+      ]
+    },
+    {
+      "id": "SC-M10",
+      "guarda": "BRIEF-GERAR-PAPEL-CONTRA-O-HOOK (E900.1889): com a linha arquivos, o código só citado passa",
+      "arquivo": "bin/forge-check",
+      "de": "codigo_a_quem_so_propoe(destino, c, raiz, tipo) if c in declarados else None",
+      "para": "codigo_a_quem_so_propoe(destino, c, raiz, tipo) if True else None",
+      "testes": [
+        "tests.test_brief_seguranca_sem_codigo.SeloDaSeguranca.test_o_que_e_dela_sela_mesmo_citando_o_codigo_que_o_oraculo_testa"
+      ]
+    },
+    {
+      "id": "SC-M11",
+      "guarda": "BRIEF-GERAR-PAPEL-CONTRA-O-HOOK (E900.1889): a resposta do hook segue valendo",
+      "arquivo": "bin/forge-check",
+      "de": "if c in declarados else None) or recusa",
+      "para": "if c in declarados else None)",
+      "testes": [
+        "tests.test_selo_e_entrega.Selar.test_vv3_arquivos_onde_o_hook_barra_o_destino_nao_sela"
+      ]
+    },
+    {
+      "id": "SC-M12",
+      "guarda": "BRIEF-GERAR-PAPEL-CONTRA-O-HOOK (E900.1889): a recusa do papel não se perde",
+      "arquivo": "bin/forge-check",
+      "de": "recusa = (codigo_a_quem_so_propoe(destino, c, raiz, tipo) if c in declarados else None) or recusa",
+      "para": "recusa = None or recusa",
+      "testes": [
+        "tests.test_brief_seguranca_sem_codigo.EscritaDaSeguranca.test_codigo_e_workflow_reprovam_no_brief_de_codigo_e_no_de_volta"
+      ]
+    },
+    {
+      "id": "SC-M13",
+      "guarda": "BRIEF-GERAR-PAPEL-CONTRA-O-HOOK (E900.1889): o selo passa o tipo do brief",
+      "arquivo": "bin/forge-check",
+      "de": "sondas,\n                                  tipo_do_brief(texto))",
+      "para": "sondas)",
+      "testes": [
+        "tests.test_brief_seguranca_sem_codigo.SeloDaSeguranca.test_codigo_declarado_a_seguranca_nao_sela_e_diz_a_quem_passar"
+      ]
+    }
+  ]
+}

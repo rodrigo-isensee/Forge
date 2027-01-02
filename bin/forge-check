@@ -11007,14 +11007,31 @@ def caminhos_do_entregar(secoes, sondas=frozenset()):
     return list(dict.fromkeys(crases + [t for t in declarados if "/" in t and PREENCHER not in t]))
 
 
-def conferir_escrita(secoes, destino, raiz, ramo, sondas=frozenset()):
+PAPEL_SO_PROPOE = "Não altera código de produção nem workflow"  # o limite do papel, como em agents/security-engineer.md
+
+
+def codigo_a_quem_so_propoe(destino, caminho, raiz, tipo):
+    """I-054 (v052 E900.1889): a recusa do `caminho` de código de produção ou workflow no brief de código ou de volta a quem o próprio
+    papel proíbe de alterá-lo (`PAPEL_SO_PROPOE`), que o hook não barra; None nos outros. O teste-oráculo e a documentação passam."""
+    agente = agente_no_plugin(destino) if tipo in ("codigo", "volta") else None
+    if agente is None or PAPEL_SO_PROPOE not in agente.read_text(encoding="utf-8", errors="replace"):
+        return None
+    nome = os.path.relpath(os.path.join(raiz, os.path.expanduser(caminho)), raiz)
+    if e_codigo(nome) or f"{nome}/".startswith((*PASTAS_DE_EXECUTAVEIS, ".github/workflows/")):
+        return ("R-BRIEF", f"{PAPEL_SO_PROPOE}: passe a quem implementa; workflow é do devops-engineer", "")
+    return None
+
+
+def conferir_escrita(secoes, destino, raiz, ramo, sondas=frozenset(), tipo=None):
     """VV-3: uma linha `escrita: ok|barrada|não conferida|não verificável` por caminho do Entregar, pela resposta do hook
     `conformidade` (`escrita_barrada`, sem copiar regra) para o destino, na raiz do pedido e no `ramo`. `barrada` e `não conferida`
     reprovam (hook ilegível ou erro nunca vira `ok`); a linha nunca é `aviso:`. Caractere de `conformidade.INVISIVEIS` no caminho
     dá `barrada`; com `$ * ? [ <`, a pasta fixa antes da marca, se já barrada, dá `barrada`; os `não verificável` saem contados numa
     linha; acima de `TETO_DE_CAMINHOS`, o excedente não é conferido e reprova. O brief que manda escrever onde o hook do papel destino
-    barra sai reprovado antes do trabalho (o `brief selar` não sela)."""
+    barra sai reprovado antes do trabalho (o `brief selar` não sela). Com o `tipo` do brief, também o `codigo_a_quem_so_propoe`, nos
+    itens da linha `- arquivos:` ou, sem ela, nos citados (como o `escopo_declarado`)."""
     caminhos = caminhos_do_entregar(secoes, sondas)
+    declarados = caminhos_do_entregar({"Entregar": [t for t in secoes.get("Entregar", []) if LINHA_DE_ARQUIVOS.match(t)]}) or caminhos
     if not caminhos:
         return []
     sys.path.insert(0, str(PLUGIN / "hooks"))
@@ -11033,6 +11050,7 @@ def conferir_escrita(secoes, destino, raiz, ramo, sondas=frozenset()):
             else:  # com `$ * ? [ <`, a pasta fixa antes da primeira marca decide se o caminho já é barrado
                 fixo = c[:c.rfind("/", 0, marca.start()) + 1] if (marca := SEM_VERIFICACAO.search(c)) else c
                 recusa = conformidade.escrita_barrada(destino, fixo, raiz, ramo) if fixo else None
+                recusa = (codigo_a_quem_so_propoe(destino, c, raiz, tipo) if c in declarados else None) or recusa  # diz a quem passar
         except Exception as erro:  # noqa: BLE001 - exceção nunca vira `ok` nem `não verificável`
             recusa = ("", f"erro interno ({type(erro).__name__})", "", conformidade.NAO_CONFERIDA)
         if marca and recusa is None:
@@ -11106,7 +11124,8 @@ def conferir_brief(texto, pedido_txt, destino=None, nome_do_arquivo="", pedido_i
     saida += conferir_pedido_contraditorio(secoes, pedido)
     sondas = set(sondas) | linhas_citadas(pedido["etapas"])  # E14.726: a etapa e a K-252 citadas, como cópia fiel
     if destino:  # VV-3: o Entregar contra a fronteira de escrita do destino, no ramo do `Branch:` (sem ele, ramo vazio; nunca o do disco)
-        saida += conferir_escrita(secoes, destino, raiz, grupo(CABECALHO_DE_BRIEF_CAMPOS["Branch"], cabecalho_do_brief(texto)) or "", sondas)
+        saida += conferir_escrita(secoes, destino, raiz, grupo(CABECALHO_DE_BRIEF_CAMPOS["Branch"], cabecalho_do_brief(texto)) or "", sondas,
+                                  tipo_do_brief(texto))
     if cobradas is not None:
         referencia = referencia_do_brief(secoes)  # P4 (0.43.1): a referência ao bloco substitui a cópia; o brief antigo segue cobrado
         cabecalho = cabecalho_do_brief(texto)

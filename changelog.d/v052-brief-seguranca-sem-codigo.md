@@ -1,0 +1,2 @@
+### Corrigido
+- o `forge-check brief` não sela mais brief de código ou de volta que declara à segurança arquivo de código de produção ou workflow, que o papel dela proíbe de alterar e o hook não barra: a linha `escrita: barrada` diz a quem passar; `docs/security/`, o teste-oráculo e o brief de review seguem selando, e nenhum outro papel muda (I-054, fecha o BRIEF-GERAR-PAPEL-CONTRA-O-HOOK; v052 E900.1889)
