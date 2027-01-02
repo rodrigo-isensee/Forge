@@ -420,7 +420,7 @@ def documentos(raiz, tipo=None, ref=None):
                 continue
             rel = f"{pasta}/{nome}"
             texto = (raiz / rel).read_text(encoding="utf-8") if ref is None else textos[nome]
-            if t in PASTAS_LIVRES and not texto.startswith("---"):
+            if t in PASTAS_LIVRES and not texto.lstrip().startswith("---"):  # K17: o espaço antes do `---` não o faz documento livre
                 continue
             yield rel, texto
 

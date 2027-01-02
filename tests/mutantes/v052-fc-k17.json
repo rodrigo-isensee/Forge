@@ -1,0 +1,26 @@
+{
+  "pedido": "v052",
+  "executor": "unittest",
+  "mutantes": [
+    {
+      "id": "K17M1",
+      "guarda": "E900.2066 documentos: K17, o espaço antes do `---` não faz documento livre",
+      "arquivo": "bin/forge-check",
+      "de": "if t in PASTAS_LIVRES and not texto.lstrip().startswith(\"---\"):",
+      "para": "if t in PASTAS_LIVRES and not texto.startswith(\"---\"):",
+      "testes": [
+        "tests.test_docs_cabecalho_com_espaco.CabecalhoComEspaco.test_espaco_antes_do_cabecalho_recusa_igual_nas_duas_formas"
+      ]
+    },
+    {
+      "id": "K17M2",
+      "guarda": "E900.2066 documentos: K17, o documento livre segue ignorado sem caminho",
+      "arquivo": "bin/forge-check",
+      "de": "if t in PASTAS_LIVRES and not texto.lstrip().startswith(\"---\"):",
+      "para": "if False and not texto.lstrip().startswith(\"---\"):",
+      "testes": [
+        "tests.test_docs_cabecalho_com_espaco.CabecalhoComEspaco.test_documento_livre_segue_ignorado_sem_caminho"
+      ]
+    }
+  ]
+}
