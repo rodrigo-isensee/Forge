@@ -1,0 +1,126 @@
+{
+  "pedido": "v052-copia-sem-rede-l2-2",
+  "executor": "unittest",
+  "mutantes": [
+    {
+      "id": "M1",
+      "guarda": "o git da comparação nunca sobe ao repositório em volta",
+      "arquivo": "bin/forge-copia",
+      "de": "pasta_aberta(fd), \"--git-dir=.git\", \"ls-tree\"",
+      "para": "pasta_aberta(fd), \"ls-tree\"",
+      "testes": [
+        "tests.test_forge_copia_local.Alheio.test_sem_o_git_da_copia_o_repositorio_em_volta_nao_muda"
+      ]
+    },
+    {
+      "id": "M2",
+      "guarda": "sem ponto de partida, nada na pasta é da ferramenta",
+      "arquivo": "bin/forge-copia",
+      "de": "\"--full-tree\", ponto])[1] if ponto else \"\"",
+      "para": "\"--full-tree\", ponto or \"HEAD\"])[1]",
+      "testes": [
+        "tests.test_forge_copia_local.Alheio.test_arquivo_alheio_fica_quando_nao_ha_ref_de_partida"
+      ]
+    },
+    {
+      "id": "M3",
+      "guarda": "a pasta que não se lista segura a cópia",
+      "arquivo": "bin/forge-copia",
+      "de": "onerror=sobe, dir_fd=fd",
+      "para": "dir_fd=fd",
+      "testes": [
+        "tests.test_forge_copia_local.Alheio.test_pasta_que_nao_se_lista_fica"
+      ]
+    },
+    {
+      "id": "M4",
+      "guarda": "o link para pasta não passa por pasta",
+      "arquivo": "bin/forge-copia",
+      "de": "if stat.S_ISDIR(os.stat(nome, dir_fd=aberta, follow_symlinks=False)",
+      "para": "if stat.S_ISDIR(os.stat(nome, dir_fd=aberta, follow_symlinks=True)",
+      "testes": [
+        "tests.test_forge_copia_local.Alheio.test_link_do_commit_sai_e_o_que_aponta_para_outro_lugar_fica"
+      ]
+    },
+    {
+      "id": "M5",
+      "guarda": "só o .git da raiz fica fora da comparação",
+      "arquivo": "bin/forge-copia",
+      "de": "if rel == \".git\":\n                        subs.remove(nome)",
+      "para": "if nome == \".git\":\n                        subs.remove(nome)",
+      "testes": [
+        "tests.test_forge_copia_local.Alheio.test_git_dentro_de_outra_pasta_fica"
+      ]
+    },
+    {
+      "id": "M6",
+      "guarda": "as outras pastas entram na comparação",
+      "arquivo": "bin/forge-copia",
+      "de": "if rel == \".git\":\n                        subs.remove(nome)",
+      "para": "if True:\n                        subs.remove(nome)",
+      "testes": [
+        "tests.test_forge_copia_local.Alheio.test_arquivo_na_pasta_do_submodulo_fica_e_ela_vazia_sai"
+      ]
+    },
+    {
+      "id": "M7",
+      "guarda": "o .git da cópia não conta como alheio",
+      "arquivo": "bin/forge-copia",
+      "de": "if rel == \".git\":\n                        subs.remove(nome)",
+      "para": "if False:\n                        subs.remove(nome)",
+      "testes": [
+        "tests.test_forge_copia_local.Alheio.test_o_que_o_switch_gravou_antes_de_falhar_sai"
+      ]
+    },
+    {
+      "id": "M8",
+      "guarda": "o arquivo que não é do commit segura a cópia",
+      "arquivo": "bin/forge-copia",
+      "de": "elif rel not in blobs or not igual",
+      "para": "elif rel in blobs and not igual",
+      "testes": [
+        "tests.test_forge_copia_local.Alheio.test_arquivo_novo_que_a_config_esconde_fica"
+      ]
+    },
+    {
+      "id": "M9",
+      "guarda": "o arquivo do commit com outros bytes segura a cópia",
+      "arquivo": "bin/forge-copia",
+      "de": "elif rel not in blobs or not igual_ao_blob(nome, aberta, *blobs[rel][::2]):",
+      "para": "elif rel not in blobs:",
+      "testes": [
+        "tests.test_forge_copia_local.Alheio.test_arquivo_que_so_difere_no_fim_de_linha_fica"
+      ]
+    },
+    {
+      "id": "M10",
+      "guarda": "o que não se lê segura a cópia",
+      "arquivo": "bin/forge-copia",
+      "de": "    except OSError:  # o que não se lê ou mudou no meio\n        return True",
+      "para": "    except OSError:  # o que não se lê ou mudou no meio\n        return False",
+      "testes": [
+        "tests.test_forge_copia_local.Alheio.test_fifo_fica_e_nao_prende_a_ferramenta"
+      ]
+    },
+    {
+      "id": "M11",
+      "guarda": "o link do commit é comparado pelo alvo",
+      "arquivo": "bin/forge-copia",
+      "de": "if modo == \"120000\":",
+      "para": "if False:",
+      "testes": [
+        "tests.test_forge_copia_local.Alheio.test_link_do_commit_sai_e_o_que_aponta_para_outro_lugar_fica"
+      ]
+    },
+    {
+      "id": "M12",
+      "guarda": "o hash segue o formato do repositório",
+      "arquivo": "bin/forge-copia",
+      "de": "\"sha1\" if len(oid) == 40 else \"sha256\"",
+      "para": "\"sha1\"",
+      "testes": [
+        "tests.test_forge_copia_local.Alheio.test_o_hash_segue_o_formato_do_repositorio"
+      ]
+    }
+  ]
+}

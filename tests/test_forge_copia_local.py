@@ -381,13 +381,139 @@ class Alheio(SemRede):
 
     def test_sem_saber_de_quem_e_o_arquivo_fica(self):
         self.com_base()
-        for palavra in ("read-tree", "status"):
-            with self.subTest(palavra):
-                self.destino = self.destino.with_name(f"copia-{palavra}")
-                ler = MOD.ler
-                with mock.patch.object(MOD, "ler", lambda cmd, *a, **kw: (1, "") if palavra in cmd else ler(cmd, *a, **kw)):
-                    rc, err = self.falha_depois_do_switch()
+        ler = MOD.ler
+        with mock.patch.object(MOD, "ler", lambda cmd, *a, **kw: (1, "") if "ls-tree" in cmd else ler(cmd, *a, **kw)):
+            rc, err = self.falha_depois_do_switch()
+        self.assertEqual(rc, 1, err)
+        self.assertEqual(sorted(os.listdir(self.destino)), ["f.txt"])
+
+    def test_pasta_que_nao_se_lista_fica(self):
+        self.com_base()
+        fwalk = os.fwalk
+
+        def sem_permissao(topo, *a, onerror=None, **kw):
+            if topo == "." and onerror:
+                onerror(PermissionError("sub"))
+            return fwalk(topo, *a, onerror=onerror, **kw)
+        with mock.patch.object(MOD.os, "fwalk", sem_permissao):
+            rc, err = self.falha_depois_do_switch()
+        self.assertEqual(rc, 1, err)
+        self.assertEqual(sorted(os.listdir(self.destino)), ["f.txt"])
+
+    def assertAlheioFica(self, caso, planta, caminho, **env):
+        """O arquivo alheio fica com os bytes dele, com e sem rede; `planta` o grava depois do switch."""
+        for rede in (False, True):
+            with self.subTest(caso, rede=rede):
+                self.rede, self.destino = rede, self.destino.with_name(f"copia-{caso}-{rede}")
+                with mock.patch.dict(self.env, env):
+                    rc, err = self.falha_depois_do_switch(lambda: planta(self.destino / caminho))
                 self.assertEqual(rc, 1, err)
+                self.assertIn(f"{self.destino} fica, sem o .git", err)
+                self.assertTrue(os.path.lexists(self.destino / caminho))
+                self.assertFalse((self.destino / ".git").exists())
+
+    def no_remoto(self, **arquivos):
+        for nome, texto in arquivos.items():
+            (self.trabalho / nome).write_text(texto)
+            self.git(self.trabalho, "add", nome)
+        self.commit(self.trabalho, "mais")
+        self.git(self.trabalho, "push", "-q", str(self.remoto), "develop")
+
+    def config(self, texto):
+        arq = self.tmp / "gitconfig"
+        arq.write_text(texto)
+        return str(arq)
+
+    def test_arquivo_novo_que_a_config_esconde_fica(self):
+        self.com_base()
+        self.assertAlheioFica("escondido", lambda p: p.write_text("x"), "novo",
+                              GIT_CONFIG_GLOBAL=self.config("[status]\n\tshowUntrackedFiles = no\n"))
+
+    def test_arquivo_ignorado_fica(self):
+        self.com_base()
+        (self.tmp / "ignora").write_text("novo\n")
+        self.assertAlheioFica("ignorado", lambda p: p.write_text("x"), "novo",
+                              GIT_CONFIG_GLOBAL=self.config(f"[core]\n\texcludesFile = {self.tmp}/ignora\n"))
+
+    def test_arquivo_que_so_difere_no_fim_de_linha_fica(self):
+        self.no_remoto(**{".gitattributes": "* text=auto\n"})
+        self.com_base()
+        self.assertAlheioFica("crlf", lambda p: p.write_bytes(b"do remoto\r\n"), "f.txt")
+        self.assertEqual((self.destino / "f.txt").read_bytes(), b"do remoto\r\n")
+
+    def test_arquivo_que_o_filtro_iguala_fica(self):
+        self.no_remoto(**{".gitattributes": "f.txt filter=fixo\n"})
+        self.com_base()
+        self.assertAlheioFica("filtro", lambda p: p.write_text("de outro\n"), "f.txt",
+                              GIT_CONFIG_GLOBAL=self.config("[filter \"fixo\"]\n\tclean = echo do remoto\n"))
+
+    def test_arquivo_na_pasta_do_submodulo_fica_e_ela_vazia_sai(self):
+        self.git(self.trabalho, "update-index", "--add", "--cacheinfo", f"160000,{self.c2},sub")
+        self.no_remoto()
+        self.com_base()
+        self.assertAlheioFica("submodulo", lambda p: p.write_text("x"), "sub/novo")
+        self.destino, self.rede = self.destino.with_name("vazia"), False
+        self.todos.clear()
+        self.assertSemCopia(*self.falha_depois_do_switch(), "apaguei a cópia", 1)
+
+    def test_fifo_fica_e_nao_prende_a_ferramenta(self):
+        self.com_base()
+        self.assertAlheioFica("fifo", os.mkfifo, "cano")
+
+        def troca(p):
+            p.unlink()
+            os.mkfifo(p)
+        self.assertAlheioFica("fifo-no-lugar", troca, "f.txt")
+
+    def test_git_dentro_de_outra_pasta_fica(self):
+        self.com_base()
+
+        def planta(p):
+            p.parent.mkdir(parents=True)
+            p.write_text("x")
+        self.assertAlheioFica("git-de-dentro", planta, "s/.git/novo")
+
+    def test_link_do_commit_sai_e_o_que_aponta_para_outro_lugar_fica(self):
+        (self.trabalho / "atalho").symlink_to("f.txt")
+        self.git(self.trabalho, "add", "atalho")
+        self.no_remoto()
+        self.com_base()
+        self.assertSemCopia(*self.falha_depois_do_switch(), "apaguei a cópia", 1)
+
+        def troca(p):
+            p.unlink()
+            p.symlink_to("outro")
+        self.assertAlheioFica("link", troca, "atalho")
+        self.assertAlheioFica("link-para-pasta", lambda p: p.symlink_to("."), "novo")
+
+    def test_o_hash_segue_o_formato_do_repositorio(self):
+        (self.tmp / "a").write_bytes(b"x\n")
+        pasta = os.open(self.tmp, os.O_RDONLY)
+        self.addCleanup(os.close, pasta)
+        for nome in ("sha1", "sha256"):
+            oid = apoio.hashlib.new(nome, b"blob 2\0x\n").hexdigest()
+            self.assertTrue(MOD.igual_ao_blob("a", pasta, "100644", oid), nome)
+
+    def test_a_comparacao_nao_escreve_no_repositorio_para_onde_o_git_da_copia_aponta(self):
+        self.com_base()
+        outro = self.tmp / "outro"
+        self.git(self.tmp, "clone", "-q", str(self.remoto), str(outro))
+        (outro / "preparado").write_text("x")
+        self.git(outro, "add", "preparado")
+
+        def retrato():
+            return {str(p.relative_to(outro)): p.read_bytes() for p in outro.rglob("*") if p.is_file()}
+        antes = retrato()
+
+        def troca():
+            (self.destino / ".git").rename(self.tmp / f"git-{self.rede}")
+            (self.destino / ".git").symlink_to(outro / ".git")
+        for rede in (False, True):
+            with self.subTest(rede=rede):
+                self.rede, self.destino = rede, self.destino.with_name(f"copia-{rede}")
+                rc, err = self.falha_depois_do_switch(troca)
+                self.assertEqual(rc, 1, err)
+                self.assertEqual(retrato(), antes)
                 self.assertTrue((self.destino / "f.txt").exists())
 
 

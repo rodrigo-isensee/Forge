@@ -176,7 +176,9 @@ Sai 1, sem cópia: sem base conferida; com o origin fora do GitHub (as refs da b
 estar atrás do commit a revisar); com o destino ocupado, também no meio do clone local (o que está nele fica); e com qualquer falha no clone local ou na conferência dele.
 O git do modo sem rede escreve pela pasta aberta, não pelo nome; o destino trocado por link no meio faz o comando sair 1. Se a troca vem com
 o git do clone já rodando, ele ainda pode gravar linhas nos registros (logs/) do repositório para onde o link aponta. O destino que já é link
-só vale com a rede. Na recusa (com ou sem rede), o que não é do commit da cópia fica na pasta, e dela sai só o .git (v052 E900.1789).
+só vale com a rede. Na recusa (com ou sem rede), se a pasta tem arquivo que não é, byte a byte, do
+commit da cópia, ela fica com tudo, e sai só o .git (v052 E900.1789). O filtro ou a conversão de fim de linha do próprio git também muda os
+bytes: a cópia recusada com eles fica sem o .git, para você apagar.
 COPIA-UNE-ARVORE (clone, v049 E1.4189): depois do `criei`, os arquivos iguais aos do repositório principal (a raiz do projeto ou, no
 Forge, o topo git da pasta corrente, fora da pasta das cópias; nunca o --origem) dividem os blocos com eles, só pelo FIDEDUPERANGE, que
 compara antes de unir: nenhum byte da cópia muda, e escrever num arquivo separa o bloco. Sem seguir link; fora .git, .env* e .lixo; até
@@ -3230,14 +3232,42 @@ def conferir_local(base, onde, url):
         return f"não consegui conferir a cópia ({type(erro).__name__}: {erro})"
 
 
+def igual_ao_blob(nome, pasta, modo, oid):
+    """Se `nome`, na pasta do fd, tem os bytes crus do blob `oid` do git; o que não é do tipo do `modo` (link, FIFO, pasta) sobe OSError."""
+    h = hashlib.new("sha1" if len(oid) == 40 else "sha256")
+    if modo == "120000":
+        alvo = os.fsencode(os.readlink(nome, dir_fd=pasta))
+        h.update(b"blob %d\0" % len(alvo) + alvo)
+    else:
+        with os.fdopen(abrir_regular(nome, pasta), "rb") as f:
+            h.update(b"blob %d\0" % os.fstat(f.fileno()).st_size)
+            for bloco in iter(lambda: f.read(1 << 20), b""):
+                h.update(bloco)
+    return h.hexdigest() == oid
+
+
 def tem_alheio(fd, ponto):
-    """Se a pasta da cópia recusada tem, fora do .git, algo que não é arquivo do `ponto` (o switch que falha no meio já gravou alguns), ou
-    se não deu para saber. Sem `ponto`, o switch nem rodou: nada ali é desta chamada."""
-    g = ["git", *BLINDADO, "-C", pasta_aberta(fd), "--git-dir=.git", "--work-tree=."]  # sem o .git, nunca o repositório em volta
-    if not ponto or ler([*g, "read-tree", ponto])[0]:
+    """Se a pasta da cópia recusada tem, fora do .git, algo que não é, byte a byte, do `ponto` (o switch que falha no meio já gravou alguns),
+    ou se não deu para saber. Lista o que há em disco e do git só lê a árvore: config, atributo, filtro e índice não mudam a resposta, e a
+    comparação não escreve em repositório nenhum. Sem `ponto`, o switch nem rodou."""
+    # sem `ponto`, ou se o git não o lê, nada ali é dele; o --git-dir: sem o .git, nunca o repositório em volta
+    linhas = ler(["git", *BLINDADO, "-C", pasta_aberta(fd), "--git-dir=.git", "ls-tree", "-r", "-z", "--full-tree", ponto])[1] if ponto else ""
+    blobs = {nome: dados.split(" ") for dados, _, nome in (x.partition("\t") for x in linhas.split("\0"))}  # caminho: [modo, tipo, oid]
+
+    def sobe(erro):
+        raise erro
+    try:
+        for pasta, subs, arqs, aberta in os.fwalk(".", onerror=sobe, dir_fd=fd):
+            for nome in [*subs, *arqs]:
+                rel = os.path.normpath(os.path.join(pasta, nome))
+                if stat.S_ISDIR(os.stat(nome, dir_fd=aberta, follow_symlinks=False).st_mode):
+                    if rel == ".git":
+                        subs.remove(nome)
+                elif rel not in blobs or not igual_ao_blob(nome, aberta, *blobs[rel][::2]):
+                    return True
+    except OSError:  # o que não se lê ou mudou no meio
         return True
-    rc, linhas = ler([*g, "status", "--porcelain", "--ignored"])  # a 2.ª coluna compara a pasta com o ponto: ` ` é igual, `D` falta
-    return rc != 0 or any(x[1] not in " D" for x in linhas.splitlines())
+    return False
 
 
 def data_da_base(base):
