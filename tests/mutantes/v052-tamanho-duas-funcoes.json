@@ -1,0 +1,46 @@
+{
+  "pedido": "v052-tamanho-duas-funcoes",
+  "executor": "unittest",
+  "mutantes": [
+    {
+      "id": "M1",
+      "guarda": "E900.1745: a função nova do trecho leva as linhas dela",
+      "arquivo": "bin/forge_tamanho.py",
+      "de": "        if FUNCAO_NOVA.match(linha):",
+      "para": "        if False:",
+      "testes": [
+        "tests.test_forge_tamanho.CorteSugerido.test_duas_funcoes_novas_no_trecho_levam_cada_uma_as_suas_linhas"
+      ]
+    },
+    {
+      "id": "M2",
+      "guarda": "E900.1745: o decorador e o comentário sem recuo vão com a linha de baixo",
+      "arquivo": "bin/forge_tamanho.py",
+      "de": "        if linha[:1] in (\"@\", \"#\"):",
+      "para": "        if False:",
+      "testes": [
+        "tests.test_forge_tamanho.CorteSugerido.test_duas_funcoes_novas_no_trecho_levam_cada_uma_as_suas_linhas"
+      ]
+    },
+    {
+      "id": "M3",
+      "guarda": "E900.1745: a linha sem recuo que não abre função volta ao contexto",
+      "arquivo": "bin/forge_tamanho.py",
+      "de": "        elif re.match(r\"\\w\", linha):",
+      "para": "        elif False:",
+      "testes": [
+        "tests.test_forge_tamanho.CorteSugerido.test_duas_funcoes_novas_no_trecho_levam_cada_uma_as_suas_linhas"
+      ]
+    },
+    {
+      "id": "M4",
+      "guarda": "E900.1745: o contexto sem linha nenhuma sai da divisão",
+      "arquivo": "bin/forge_tamanho.py",
+      "de": "in funcoes.items() if linhas}",
+      "para": "in funcoes.items()}",
+      "testes": [
+        "tests.test_forge_tamanho.CorteSugerido.test_metodo_de_classe_nova_fica_na_classe"
+      ]
+    }
+  ]
+}
