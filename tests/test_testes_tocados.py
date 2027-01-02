@@ -20,7 +20,7 @@ from unittest import mock
 sys.path.insert(0, str(Path(__file__).resolve().parent))  # tests/ no caminho também no modo `tests.<módulo>`
 from ambiente_git import ligar_git_neutro, remoto_sem_manutencao, sem_manutencao  # noqa: E402
 from apoio_copia_forge_check import copiar_forge_check  # noqa: E402
-from apoio_forge_testes_rapido import rodar as rodar_em_fork  # noqa: E402  (E900.1695)
+from apoio_forge_testes_rapido import rodar as rodar_em_fork  # noqa: E402  (E900.1847)
 from apoio_sandbox import exigir  # noqa: E402  (ENVIO-DO-SANDBOX: pula só no sandbox fora do CI)
 from guarda_git import setUpModule, tearDownModule  # noqa: E402,F401  (guarda do .git/config comum)
 
