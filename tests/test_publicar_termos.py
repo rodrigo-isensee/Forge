@@ -58,6 +58,7 @@ class PublicarTermos(base.GhFalso):
         self.detector.write_text((RAIZ / "tests" / "neutralidade.py").read_text(encoding="utf-8"), encoding="utf-8")
         self.ancora("https://github.com/dono/repo")
         self.lista_da_ferramenta(LISTA)
+        fc().modulo_do_bin("forge_pareceres")  # antes da troca: fica em sys.modules, e a pasta temporária some no fim do teste
         ferramenta = mock.patch.object(fc(), "PLUGIN", self.plugin)
         ferramenta.start()
         self.addCleanup(ferramenta.stop)
