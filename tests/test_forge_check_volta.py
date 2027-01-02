@@ -2,7 +2,8 @@
 em docs/qa/bugs/ e o arquivo fora do escopo que só a volta corrige: o item ficava preso. A volta nasce sem entrega conferida quando um
 parecer `reprovado` da branch, lido na ref, é o do último `parecer conferido` do `## Histórico` (o registro do Jarvis); o Entregar não
 diz "já conferido", lista o que está fora do brief anterior para o Jarvis decidir, e a prova da entrega lê o diff desde o Base-sha.
-D6 (v052 E900.2029): a volta sobre PR já mesclado é recusada; o PR que não deu para ler só avisa."""
+D6 (v052 E900.2029): a volta sobre PR já mesclado é recusada; o PR que não deu para ler só avisa.
+D11 (v052 E900.2037): o `--parecer` repetido soma com a lista; nenhum caminho some sem aviso."""
 import shutil
 import sys
 import unittest
@@ -168,6 +169,36 @@ class VoltaSobrePrMesclado(_SemTestesHerdados):
         _, _, erro = self.com_pr("MERGED")
         self.assertFalse(self.chamadas.exists(), erro)
         self.assertIn("(Branch inválida)", erro)
+
+
+class VoltaComParecerRepetido(_SemTestesHerdados):
+    """D11: a referência é a opção usada uma vez com a lista inteira."""
+    P1, P2, AUSENTE = "docs/reviews/p1.md", "docs/reviews/p2.md", "docs/reviews/nao-existe.md"
+
+    def setUp(self):
+        super().setUp()
+        self.parecer("reprovado", "## Achados\n- A1 (bloqueante) src/b.txt:1 · achado do segundo parecer\n", nome="p2")
+
+    def test_repetida_soma_na_ordem_dada_como_a_lista(self):
+        for primeiro, segundo in ((self.P1, self.P2), (self.P2, self.P1)):
+            with self.subTest(primeiro=primeiro):
+                lista = self.gerar("--parecer", primeiro, segundo)
+                self.assertEqual(lista[0], 0, lista[1])
+                self.assertEqual(self.gerar("--parecer", primeiro, "--parecer", segundo), lista)
+                do_p1, do_p2 = (lista[1].index(f"[{posicao}]") for posicao in ("src/app.txt:3", "src/b.txt:1"))
+                self.assertEqual(do_p1 < do_p2, primeiro == self.P1)
+
+    def test_o_mesmo_arquivo_entra_uma_vez(self):
+        uma = self.gerar("--parecer", self.P1, self.P2)
+        self.assertEqual(uma[0], 0, uma[1])
+        self.assertEqual(self.gerar("--parecer", self.P1, "--parecer", self.P2, "--parecer", f"./{self.P1}"), uma)
+
+    def test_caminho_que_nao_existe_recusa_em_qualquer_posicao(self):
+        so_o_ausente = self.gerar("--parecer", self.AUSENTE)
+        self.assertEqual(so_o_ausente[0], 2, so_o_ausente[1])
+        for caminhos in ((self.AUSENTE, self.P1, self.P2), (self.P1, self.AUSENTE, self.P2), (self.P1, self.P2, self.AUSENTE)):
+            with self.subTest(caminhos=caminhos):
+                self.assertEqual(self.gerar(*(x for caminho in caminhos for x in ("--parecer", caminho))), so_o_ausente)
 
 
 if __name__ == "__main__":

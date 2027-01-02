@@ -5993,6 +5993,7 @@ def pareceres_da_volta(raiz, pedido_id, ref, arquivos, fora=None):
             if cod:
                 return None, f"o parecer {caminho_impresso(rel)} não está em {ref[:7]} (a ref da entrega)"
             lidos.append((rel, bruto.decode("utf-8", "replace"), origem))
+        lidos = list(dict.fromkeys(lidos))  # D11: o mesmo arquivo, em qualquer grafia, entra uma vez, na ordem dada
     else:
         for tipo, (pasta, _) in PASTA_E_REGRA.items():
             textos = {rel: (texto, ref) for rel, texto in documentos(raiz, tipo, ref)}
@@ -14342,7 +14343,7 @@ def main():
     br.add_argument("--sem-selar", action="store_true", help="só em `selar`: recalcula e regrava os campos derivados (Base-sha, Revisar-sha, --desde) e para, sem conferir nem gravar selo (a ação automática do O1)")
     br.add_argument("--anterior", help="brief da rodada anterior (em docs/briefs/): imprime `anterior:` e uma linha `delta:` por linha que mudou em cada seção (só informa)")
     br.add_argument("--volta", help="só em `gerar`: brief aprovado da rodada anterior (em docs/briefs/); gera o brief da volta: blocos copiados, Entregar dos achados bloqueantes dos pareceres (exige --ref)")
-    br.add_argument("--parecer", nargs="+", help="pareceres (docs/reviews, qa, devops, security; lidos da --ref) de que `gerar --volta` e a conferência de um brief com `Volta-de:` tiram os achados; padrão: o mais recente de cada tipo do pedido que não aprovou")
+    br.add_argument("--parecer", nargs="+", action="extend", help="pareceres (docs/reviews, qa, devops, security; lidos da --ref) de que `gerar --volta` e a conferência de um brief com `Volta-de:` tiram os achados; repetida, soma; padrão: o mais recente de cada tipo do pedido que não aprovou")
     br.add_argument("--incluir", nargs="+", metavar="PARECER:R<n>", help="só em `gerar --volta`: copia, literal e com a origem, a recomendação `R<n>` (ou `A<n>` recomendado) do bloco ## Achados do parecer (lido da --ref) para o Entregar da volta")
     br.add_argument("--entrega", action="store_true", help="só em `mensagem`: a mensagem do modo entrega (pede --worktree; Branch, Base, Base-sha e Etapa vêm do brief, Desde da última `conferida` do Histórico do pedido ou, com ela fora do head da worktree, o Base-sha)")
     br.add_argument("--worktree", help="só em `mensagem --entrega`: a pasta absoluta da worktree da entrega")

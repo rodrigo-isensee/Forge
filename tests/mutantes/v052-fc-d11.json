@@ -1,0 +1,27 @@
+{
+  "pedido": "v052",
+  "executor": "unittest",
+  "mutantes": [
+    {
+      "id": "D11M1",
+      "guarda": "E900.2037 brief: o --parecer repetido soma com a lista, sem perder o primeiro",
+      "arquivo": "bin/forge-check",
+      "de": "br.add_argument(\"--parecer\", nargs=\"+\", action=\"extend\", help=\"pareceres",
+      "para": "br.add_argument(\"--parecer\", nargs=\"+\", help=\"pareceres",
+      "testes": [
+        "tests.test_forge_check_volta.VoltaComParecerRepetido.test_repetida_soma_na_ordem_dada_como_a_lista",
+        "tests.test_forge_check_volta.VoltaComParecerRepetido.test_caminho_que_nao_existe_recusa_em_qualquer_posicao"
+      ]
+    },
+    {
+      "id": "D11M2",
+      "guarda": "E900.2037 pareceres_da_volta: o mesmo arquivo entra uma vez",
+      "arquivo": "bin/forge-check",
+      "de": "lidos = list(dict.fromkeys(lidos))  # D11",
+      "para": "lidos = list(lidos)  # D11",
+      "testes": [
+        "tests.test_forge_check_volta.VoltaComParecerRepetido.test_o_mesmo_arquivo_entra_uma_vez"
+      ]
+    }
+  ]
+}
