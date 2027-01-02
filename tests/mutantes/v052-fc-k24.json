@@ -34,67 +34,57 @@
     },
     {
       "id": "K24M4",
-      "guarda": "E900.1963 obs_somada: trecho já escrito não se repete",
+      "guarda": "E900.1975 obs_somada: o motivo vem na frente do que a Obs. tinha",
       "arquivo": "bin/forge_check_quadro.py",
-      "de": "        if trecho not in vistos and not CUSTO",
-      "para": "        if not CUSTO",
+      "de": "[*novos, *(t for t in antiga.split(\" · \") if t not in (\"\", \"—\", *novos))]",
+      "para": "[*(t for t in antiga.split(\" · \") if t not in (\"\", \"—\", *novos)), *novos]",
       "testes": [
-        "tests.test_sobreposicao_quadro.MovimentoNaMesmaColuna.test_trecho_ja_escrito_nao_se_repete"
+        "tests.test_sobreposicao_quadro.MovimentoNaMesmaColuna.test_worktree_que_passa_a_repetir_e_recusado_pelo_kanban"
       ]
     },
     {
       "id": "K24M5",
+      "guarda": "E900.1975 obs_somada: o trecho do motivo que a Obs. já tinha também vai para a frente",
+      "arquivo": "bin/forge_check_quadro.py",
+      "de": "nova.split(\" · \") if t not in (\"\", \"—\") and",
+      "para": "nova.split(\" · \") if t not in (\"\", \"—\", *antiga.split(\" · \")) and",
+      "testes": [
+        "tests.test_sobreposicao_quadro.MovimentoNaMesmaColuna.test_volta_ao_worktree_ja_escrito_vale_o_do_ultimo_motivo"
+      ]
+    },
+    {
+      "id": "K24M6",
       "guarda": "E900.1963 obs_somada: o custo não entra na Obs.",
       "arquivo": "bin/forge_check_quadro.py",
-      "de": "trecho not in vistos and not CUSTO_NA_OBS.fullmatch(trecho):",
-      "para": "trecho not in vistos:",
+      "de": " and not CUSTO_NA_OBS.fullmatch(t)",
+      "para": "",
       "testes": [
         "tests.test_sobreposicao_quadro.MovimentoNaMesmaColuna.test_custo_fica_no_historico_e_nao_entra_na_obs"
       ]
     },
     {
-      "id": "K24M6",
+      "id": "K24M7",
       "guarda": "E900.1963 obs_somada: o trecho repetido no próprio motivo entra uma vez",
       "arquivo": "bin/forge_check_quadro.py",
-      "de": "            vistos.add(trecho)\n",
-      "para": "",
+      "de": "novos = dict.fromkeys(t for",
+      "para": "novos = list(t for",
       "testes": [
         "tests.test_sobreposicao_quadro.MovimentoNaMesmaColuna.test_trecho_ja_escrito_nao_se_repete"
       ]
     },
     {
-      "id": "K24M7",
-      "guarda": "E900.1963 obs_somada: a Obs. com `—` conta como vazia",
-      "arquivo": "bin/forge_check_quadro.py",
-      "de": "novos if antiga in (\"\", \"—\") else",
-      "para": "novos if antiga == \"\" else",
-      "testes": [
-        "tests.test_sobreposicao_quadro.MovimentoNaMesmaColuna.test_obs_vazia_recebe_so_o_motivo"
-      ]
-    },
-    {
       "id": "K24M8",
-      "guarda": "E900.1963 obs_somada: a Obs. sem texto conta como vazia",
+      "guarda": "E900.1963 obs_somada: sem motivo, o `—` não entra",
       "arquivo": "bin/forge_check_quadro.py",
-      "de": "novos if antiga in (\"\", \"—\") else",
-      "para": "novos if antiga == \"—\" else",
+      "de": "nova.split(\" · \") if t not in (\"\", \"—\") and",
+      "para": "nova.split(\" · \") if t not in (\"\",) and",
       "testes": [
-        "tests.test_sobreposicao_quadro.MovimentoNaMesmaColuna.test_obs_vazia_recebe_so_o_motivo"
+        "tests.test_sobreposicao_quadro.MovimentoNaMesmaColuna.test_sem_motivo_a_obs_nao_muda"
       ]
     },
     {
       "id": "K24M9",
-      "guarda": "E900.1963 obs_somada: a Obs. que havia fica",
-      "arquivo": "bin/forge_check_quadro.py",
-      "de": "[antiga, *novos]",
-      "para": "novos",
-      "testes": [
-        "tests.test_sobreposicao_quadro.MovimentoNaMesmaColuna.test_motivo_novo_soma_a_obs_e_o_historico_grava_so_o_motivo"
-      ]
-    },
-    {
-      "id": "K24M10",
-      "guarda": "E900.1963 obs_somada: vazia e sem trecho novo, a Obs. volta como estava",
+      "guarda": "E900.1963 obs_somada: vazia e sem motivo, a Obs. volta como estava",
       "arquivo": "bin/forge_check_quadro.py",
       "de": "    if not novos:\n",
       "para": "    if False:\n",
@@ -103,13 +93,43 @@
       ]
     },
     {
-      "id": "K24M11",
-      "guarda": "E900.1963 obs_somada: sem motivo, o `—` não entra",
+      "id": "K24M10",
+      "guarda": "E900.1963 obs_somada: o trecho antigo que está no motivo não se repete",
       "arquivo": "bin/forge_check_quadro.py",
-      "de": "{\"\", \"—\", *antiga",
-      "para": "{\"\", *antiga",
+      "de": "(\"\", \"—\", *novos)",
+      "para": "(\"\", \"—\")",
       "testes": [
-        "tests.test_sobreposicao_quadro.MovimentoNaMesmaColuna.test_sem_motivo_a_obs_nao_muda"
+        "tests.test_sobreposicao_quadro.MovimentoNaMesmaColuna.test_trecho_ja_escrito_nao_se_repete"
+      ]
+    },
+    {
+      "id": "K24M11",
+      "guarda": "E900.1963 obs_somada: a Obs. com `—` conta como vazia",
+      "arquivo": "bin/forge_check_quadro.py",
+      "de": "(\"\", \"—\", *novos)",
+      "para": "(\"\", *novos)",
+      "testes": [
+        "tests.test_sobreposicao_quadro.MovimentoNaMesmaColuna.test_obs_vazia_recebe_so_o_motivo"
+      ]
+    },
+    {
+      "id": "K24M12",
+      "guarda": "E900.1963 obs_somada: a Obs. sem texto conta como vazia",
+      "arquivo": "bin/forge_check_quadro.py",
+      "de": "(\"\", \"—\", *novos)",
+      "para": "(\"—\", *novos)",
+      "testes": [
+        "tests.test_sobreposicao_quadro.MovimentoNaMesmaColuna.test_obs_vazia_recebe_so_o_motivo"
+      ]
+    },
+    {
+      "id": "K24M13",
+      "guarda": "E900.1963 obs_somada: a Obs. que havia fica",
+      "arquivo": "bin/forge_check_quadro.py",
+      "de": "[*novos, *(t for t in antiga.split(\" · \") if t not in (\"\", \"—\", *novos))]",
+      "para": "novos",
+      "testes": [
+        "tests.test_sobreposicao_quadro.MovimentoNaMesmaColuna.test_motivo_novo_soma_a_obs_e_o_historico_grava_so_o_motivo"
       ]
     }
   ]

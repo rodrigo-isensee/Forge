@@ -74,16 +74,13 @@ def secao_de_destino(fc, secoes, para):
 
 
 def obs_somada(antiga, nova):
-    """v052 E900.1963, sem IO: a Obs. do cartão que não sai da coluna: a que havia, mais os trechos (entre ` · `) do motivo que ela ainda
-    não tem. O custo fica só no histórico; sem trecho novo, a Obs. volta como estava."""
-    vistos, novos = {"", "—", *antiga.split(" · ")}, []
-    for trecho in nova.split(" · "):
-        if trecho not in vistos and not CUSTO_NA_OBS.fullmatch(trecho):
-            vistos.add(trecho)
-            novos.append(trecho)
+    """v052 E900.1963, sem IO: a Obs. do cartão que não sai da coluna: os trechos (entre ` · `) do motivo e, atrás, os que ela já tinha e não
+    estão nele. O motivo vem na frente porque as conferências leem o 1.º `worktree:` e o 1.º `dono:` (E900.1975). O custo fica só no
+    histórico; sem motivo, a Obs. volta como estava."""
+    novos = dict.fromkeys(t for t in nova.split(" · ") if t not in ("", "—") and not CUSTO_NA_OBS.fullmatch(t))
     if not novos:
         return antiga
-    return " · ".join(novos if antiga in ("", "—") else [antiga, *novos])
+    return " · ".join([*novos, *(t for t in antiga.split(" · ") if t not in ("", "—", *novos))])
 
 
 def linha_movida(fc, texto, cartao, para, hora, obs, atributos, topo=None):
