@@ -39,6 +39,7 @@ Formato do fixture:
   resultado_do_pr  {"pedido": p, "base": b} depois dos passos: o `cmd_pr` do pedido no HEAD, sem violação (o teste falha se houver),
               e o resultado gravado pela função do `forge-check pr` (PR-HOOK-PRAZO: o `gh pr create` só o lê)
 """
+import atexit
 import concurrent.futures
 import contextlib
 import errno
@@ -47,18 +48,25 @@ import hashlib
 import io
 import itertools
 import json
+import marshal
 import os
 import re
+import runpy
+import selectors
 import shlex
 import shutil
 import signal
+import socket
 import stat
 import subprocess
 import sys
 import tempfile
 import threading
 import time
+import traceback
 import unittest
+import warnings
+import weakref
 from pathlib import Path
 from unittest import mock
 
@@ -72,6 +80,7 @@ from prova_de_carga import (APROVEITAMENTO_MINIMO, FOLGA_DA_CPU_NO_PRAZO_S, PARC
 from apoio_sandbox import exigir, sinais_de_ci  # noqa: E402  (ENVIO-DO-SANDBOX: pula só no sandbox fora do CI)
 from apoio_time_parado import REASON_DO_TIME_PARADO, TETO_DO_REASON  # noqa: E402  (emenda da ADR 0003, item 7; F4)
 from trocar_texto import trocar  # noqa: E402
+import apoio_forge_check_fork as fork  # noqa: E402  (E900.1853: o preparo do filho do fork)
 
 HOOKS = RAIZ / "hooks"
 FIXTURES = Path(__file__).resolve().parent / "hooks"
@@ -648,7 +657,10 @@ def rodar(hook, entrada, cwd, proc=None, extra=None, prazo=120, como_o_claude_co
     if proc is not None:
         env["FORGE_PROC"] = str(proc)
     comando = lancador(hook, producao or como_o_claude_code, lento, forcar, carga_real)
+    servidor = None if producao or como_o_claude_code or lento else onde_bifurcar(comando, env)
     try:
+        if servidor is not None:
+            return hook_no_fork(servidor, comando, json.dumps(entrada), cwd, env, prazo)
         return subprocess.run(comando, input=json.dumps(entrada), cwd=cwd, env=env, capture_output=True,
                               text=True, timeout=PRAZO_DO_CLAUDE_CODE_S if como_o_claude_code else prazo)
     except subprocess.TimeoutExpired as erro:
@@ -736,6 +748,216 @@ def lancador(hook, producao=False, lento=False, forcar=None, carga_real=False):
             json.dumps(forcar) if forcar else ""]
 
 
+# E900.1853: o hook num `fork`, sem partir um interpretador nem recompilar o script a cada chamada. O filho roda o mesmo
+# `LANCADOR` do subprocesso. Segue por subprocesso: prazo de produção, passo lento, `LANCADOR` trocado, linhas de um pool sem
+# servidor de fork, `subprocess.run`/`Popen` espiados e ambiente que só um interpretador novo lê (`PYTHON*`, locale, fuso).
+_RUN, _POPEN, _LANCADOR_ORIGINAL = subprocess.run, subprocess.Popen, LANCADOR
+_LIDO_NA_PARTIDA = ("PYTHON", "LANG", "LC_", "TZ")
+_CODIGO_DO_HOOK = {}
+_SERVIDOR = []  # o soquete do servidor de fork vivo (`servidor_de_fork`), para as linhas de um pool
+_DIRETO = 0  # o `fork` do próprio teste, que é então o pai do hook
+_COM_FORK = sys.platform == "linux"  # `fork` e o soquete `SOCK_SEQPACKET` do servidor; fora dele, tudo por subprocesso
+
+
+def onde_bifurcar(comando, env):
+    """`_DIRETO` (só a linha principal, sem outra viva), o soquete do servidor de fork (linhas de um pool) ou None."""
+    def partida(ambiente):
+        return {k: v for k, v in ambiente.items() if k.startswith(_LIDO_NA_PARTIDA)}
+    if not (_COM_FORK and comando[:3] == [sys.executable, "-c", _LANCADOR_ORIGINAL]
+            and subprocess.run is _RUN and subprocess.Popen is _POPEN and partida(env) == partida(os.environ)):
+        return None
+    if threading.current_thread() is threading.main_thread() and threading.active_count() == 1:
+        return _DIRETO
+    return _SERVIDOR[-1] if _SERVIDOR else None
+
+
+def codigo_do_hook(caminho):
+    """O script compilado uma vez por conteúdo; na primeira vez o corpo roda (sem `__main__`) para deixar em memória a
+    biblioteca padrão e o cache do `re`, e o `sys.path` e os módulos do pai voltam ao que eram."""
+    fonte = Path(caminho).read_bytes()
+    chave = (caminho, fonte)
+    if chave not in _CODIGO_DO_HOOK:
+        fork._codigo()  # o mesmo aquecimento para o bin/forge-check, que o LANCADOR carrega em toda chamada
+        codigo = compile(fonte, caminho, "exec")
+        antes, modulos = list(sys.path), set(sys.modules)
+        try:
+            sys.path.insert(0, str(Path(caminho).parent))
+            exec(codigo, {"__name__": "hook_aquecimento", "__file__": caminho})
+        finally:
+            sys.path[:] = antes
+            fork._esquecer_modulos(set(sys.modules) - modulos)
+        _CODIGO_DO_HOOK[chave] = codigo
+    return _CODIGO_DO_HOOK[chave]
+
+
+def _rodar_hook_compilado(codigo, caminho):
+    """No filho: o `runpy.run_path(caminho, run_name="__main__")` com o código já compilado."""
+    principal = sys.modules["__main__"] = type(sys)("__main__")
+    principal.__file__ = caminho
+    exec(codigo, principal.__dict__)
+
+
+def _filho_do_hook(pedido, saida, erro, resposta):
+    """No filho do `fork`: lê o pedido, troca entrada, saídas, ambiente, `argv` e `sys.path`, roda o `LANCADOR` e termina o
+    processo. Escreve em `resposta` o próprio pid e, no fim, o código de saída."""
+    rc = 1
+    try:
+        os.write(resposta, b"%d\n" % os.getpid())
+        atexit._clear()  # o que o pai registrou não roda aqui
+        weakref.finalize._registry.clear()
+        weakref.finalize._registered_with_atexit = False
+        os.lseek(pedido, 0, os.SEEK_SET)
+        with open(pedido, "rb", closefd=False) as f:
+            comando, env, cwd, codigo, texto_da_entrada = marshal.load(f)
+        with tempfile.TemporaryFile() as entrada:
+            entrada.write(texto_da_entrada.encode("utf-8"))
+            entrada.seek(0)
+            os.dup2(entrada.fileno(), 0)
+        os.dup2(saida, 1)
+        os.dup2(erro, 2)
+        resposta = os.dup2(resposta, 3, inheritable=False)
+        os.closerange(4, os.sysconf("SC_OPEN_MAX"))  # como o `close_fds` do subprocesso
+        sys.stdin = open(0, encoding="utf-8", closefd=False)
+        sys.stdout = open(1, "w", encoding="utf-8", closefd=False)
+        sys.stderr = open(2, "w", encoding="utf-8", errors="backslashreplace", closefd=False)
+        os.environ.clear()
+        os.environ.update(env)
+        os.chdir(cwd)
+        tempfile.tempdir = None
+        fork._esquecer_modulos(list(sys.modules))
+        sys.argv = ["-c", *comando[3:]]
+        sys.path[:] = ["", *fork._CAMINHO_LIMPO]
+        pilha, quadro = 0, sys._getframe()
+        while quadro is not None:
+            pilha, quadro = pilha + 1, quadro.f_back
+        sys.setrecursionlimit(sys.getrecursionlimit() + pilha)  # o hook tem a profundidade de um processo novo
+        warnings.resetwarnings()  # os avisos de um interpretador novo: o `unittest` do pai os liga, e iriam ao stderr do hook
+        for categoria in (ResourceWarning, ImportWarning, PendingDeprecationWarning, DeprecationWarning):
+            warnings.simplefilter("ignore", categoria)
+        warnings.filterwarnings("default", category=DeprecationWarning, module=r"__main__\Z")
+        runpy.run_path = lambda caminho, run_name: _rodar_hook_compilado(codigo, caminho)
+        principal = sys.modules["__main__"] = type(sys)("__main__")
+        exec(compile(comando[2], "<string>", "exec"), principal.__dict__)
+        rc = 0
+    except SystemExit as fim:
+        if isinstance(fim.code, int) or fim.code is None:
+            rc = fim.code or 0
+        else:
+            print(fim.code, file=sys.stderr)
+    except BaseException:
+        traceback.print_exc()
+    finally:
+        try:
+            atexit._run_exitfuncs()
+            sys.stdout.flush()
+            sys.stderr.flush()
+            os.write(resposta, b"%d\n" % rc)
+        finally:
+            os._exit(rc)  # sem voltar à suíte
+
+
+def _servir(soquete):
+    """O servidor de fork: um processo de uma linha só, que bifurca um filho por pedido até o soquete fechar."""
+    while True:
+        marca, fds, _, _ = socket.recv_fds(soquete, 1, 4)
+        if not marca:
+            with contextlib.suppress(ChildProcessError):
+                while os.wait():  # colhe todos antes de sair: a CPU dos filhos conta no processo do teste
+                    pass
+            os._exit(0)
+        if os.fork() == 0:
+            soquete.close()
+            _filho_do_hook(*fds)
+        for fd in fds:
+            os.close(fd)
+        with contextlib.suppress(ChildProcessError):
+            while os.waitpid(-1, os.WNOHANG)[0]:
+                pass
+
+
+@contextlib.contextmanager
+def servidor_de_fork(hooks):
+    """Enquanto dura, as linhas de um pool rodam o hook por `fork` de um processo à parte, sem `fork` de processo com linhas.
+    Nasce antes do pool, já com os `hooks` compilados. O pai do hook é o servidor: só para casos que não citam PID."""
+    if not _COM_FORK or threading.active_count() != 1:
+        yield
+        return
+    for hook in sorted(hooks):
+        codigo_do_hook(str(HOOKS / f"{hook}.py"))
+    nosso, dele = socket.socketpair(socket.AF_UNIX, socket.SOCK_SEQPACKET)
+    sys.stdout.flush()
+    sys.stderr.flush()
+    pid = os.fork()
+    if pid == 0:
+        try:
+            nosso.close()
+            _servir(dele)
+        finally:
+            os._exit(1)
+    dele.close()
+    _SERVIDOR.append(nosso)
+    try:
+        yield
+    finally:
+        _SERVIDOR.remove(nosso)
+        nosso.close()
+        os.waitpid(pid, 0)
+
+
+def hook_no_fork(servidor, comando, texto_da_entrada, cwd, env, prazo):
+    """`CompletedProcess` do `comando` do `lancador`, como o `subprocess.run` com `capture_output`, `text` e `timeout`: os tubos
+    são lidos até o fim (um neto que os segure conta no prazo) e, vencido o prazo, o filho morre e sobe `TimeoutExpired`."""
+    codigo = codigo_do_hook(comando[4])
+    limite = time.monotonic() + prazo
+    with tempfile.TemporaryFile() as pedido:
+        marshal.dump((comando, dict(env), str(cwd), codigo, texto_da_entrada), pedido)
+        pedido.flush()
+        tubos = [os.pipe() for _ in range(3)]
+        ler = [r for r, _ in tubos]
+        filho = [pedido.fileno(), *(w for _, w in tubos)]
+        pid = None
+        if servidor == _DIRETO:
+            sys.stdout.flush()
+            sys.stderr.flush()
+            pid = os.fork()
+            if pid == 0:
+                _filho_do_hook(*filho)
+        else:
+            socket.send_fds(servidor, [b"h"], filho)
+        for _, w in tubos:
+            os.close(w)
+        partes = {fd: [] for fd in ler}
+        try:
+            with selectors.DefaultSelector() as espera:
+                for fd in ler:
+                    espera.register(fd, selectors.EVENT_READ)
+                while espera.get_map():
+                    prontos = espera.select(max(limite - time.monotonic(), 0))
+                    if not prontos:
+                        dele = b"".join(partes[ler[2]]).split()
+                        if dele:
+                            with contextlib.suppress(ProcessLookupError):
+                                os.kill(int(dele[0]), signal.SIGKILL)
+                        if pid:
+                            os.waitpid(pid, 0)
+                        raise subprocess.TimeoutExpired(comando, prazo)
+                    for chave, _ in prontos:
+                        bloco = os.read(chave.fd, 65536)
+                        if bloco:
+                            partes[chave.fd].append(bloco)
+                        else:
+                            espera.unregister(chave.fd)
+        finally:
+            for fd in ler:
+                os.close(fd)
+        if pid:
+            os.waitpid(pid, 0)
+    resposta = b"".join(partes[ler[2]]).split()
+    rc = int(resposta[1]) if len(resposta) > 1 else -signal.SIGKILL  # sem código: o filho morreu por sinal
+    textos = [b"".join(partes[fd]).decode("utf-8").replace("\r\n", "\n").replace("\r", "\n") for fd in ler[:2]]
+    return subprocess.CompletedProcess(comando, rc, *textos)
+
+
 def pular_sem_ns_de_pid(teste, casos, motivo):
     """Tira de `casos` as fixtures de pid e sessão quando o ns de pid do pai não se lê (E1.90): cada uma sai como
     subTest pulado de `teste`, com o motivo. Devolve (casos que seguem, quantas saíram puladas). Função do módulo, não
@@ -767,7 +989,7 @@ class Hooks(unittest.TestCase):
         fatia = self.fixtures_da_fatia(k)
         self.assertTrue(fatia, f"fatia {k} sem fixture")
         casos = [(f"{f.hook}/{f.caminho.stem}", f) for f in fatia]
-        self.assertEqual(self.executar_em_lote(casos), len(fatia), "todo fixture da fatia é verificado")
+        self.assertEqual(self.executar_em_lote(casos, por_fork=False), len(fatia), "todo fixture da fatia é verificado")
 
     def test_fixtures_fatia_1(self):
         self.verificar_fatia_de_fixtures(0)
@@ -813,7 +1035,7 @@ class Hooks(unittest.TestCase):
         with mock.patch(f"{__name__}.sem_ns_de_pid_do_pai", return_value=None):
             self.assertEqual(self.executar_em_lote(casos), 4)
 
-    def executar_em_lote(self, casos):
+    def executar_em_lote(self, casos, por_fork=True):
         """Roda os casos (nome, Fixture) como subTest, em paralelo, menos os que dependem de PID ou da trava do `pesado`
         (um de cada vez, depois). Devolve quantos foram verificados."""
         casos, puladas = pular_sem_ns_de_pid(self, casos, None if sinais_de_ci() else sem_ns_de_pid_do_pai())  # no CI nada pula
@@ -834,7 +1056,8 @@ class Hooks(unittest.TestCase):
                 tmp = self._pasta_temporaria()
                 montados[nome] = (tmp, f.montar(tmp, outro.pid))
         trabalhadores = trabalhadores_do_pool(nucleos_do_processo())
-        with concurrent.futures.ThreadPoolExecutor(max_workers=trabalhadores) as pool:
+        servidor = servidor_de_fork({f.hook for _, f in em_paralelo}) if por_fork else contextlib.nullcontext()
+        with servidor, concurrent.futures.ThreadPoolExecutor(max_workers=trabalhadores) as pool:
             futuros = []
             for nome, f in em_paralelo:
                 tmp, montado = montados.get(nome, (self._pasta_temporaria(), None))
@@ -4272,7 +4495,8 @@ class EscritaPublica(unittest.TestCase):
     def test_paridade_com_o_hook_em_cada_fixture_de_escrita(self):  # C-7: enumeração, fixture nova entra sozinha
         casos = minimo([Fixture(p) for p in sorted((FIXTURES / "conformidade").glob("*.json"))
                         if self.de_escrita(json.loads(p.read_text(encoding="utf-8")))], 90, "fixtures de escrita")
-        with concurrent.futures.ThreadPoolExecutor(trabalhadores_do_pool(nucleos_do_processo())) as pool:
+        with servidor_de_fork({"conformidade"}), \
+                concurrent.futures.ThreadPoolExecutor(trabalhadores_do_pool(nucleos_do_processo())) as pool:
             respostas = list(pool.map(self.par, casos))
         for f, (codigo, resposta) in zip(casos, respostas):
             with self.subTest(fixture=f.caminho.stem):
