@@ -54,12 +54,16 @@ def decidir(*, irreversivel, dinheiro, escopo, criterio, alternativas_piores, re
 
 
 @functools.cache
-def _controle():
-    """O bin/forge_controle.py vizinho, pelo caminho do arquivo: outra pasta com um módulo de mesmo nome no `sys.path` não o troca."""
-    spec = importlib.util.spec_from_file_location("forge_controle_decisor", Path(__file__).resolve().parent / "forge_controle.py")
+def _vizinho(nome):
+    """O módulo `nome` de bin/, pelo caminho do arquivo: outra pasta com um módulo de mesmo nome no `sys.path` não o troca."""
+    spec = importlib.util.spec_from_file_location(f"{nome}_decisor", Path(__file__).resolve().parent / f"{nome}.py")
     modulo = importlib.util.module_from_spec(spec)
     spec.loader.exec_module(modulo)
     return modulo
+
+
+def _controle():
+    return _vizinho("forge_controle")
 
 
 def parecer_no_git(raiz, caminho):
@@ -147,13 +151,17 @@ def placar(raiz):
 
 
 def _acrescentar(raiz, obj):
+    """Grava `obj` no registro e devolve None; recusado, não grava nada e devolve o motivo."""
     arq = raiz / REGISTRO
+    if fora := _vizinho("forge_check_quadro").kanban_de_fora(raiz):  # A18
+        return fora
     if arq.is_symlink() or arq.parent.is_symlink():
-        raise OSError(f"{REGISTRO} ou a pasta dele é link simbólico")
+        return f"{REGISTRO} ou a pasta dele é link simbólico; nada gravado"
     arq.parent.mkdir(parents=True, exist_ok=True)
     fd = os.open(arq, os.O_WRONLY | os.O_CREAT | os.O_APPEND | getattr(os, "O_NOFOLLOW", 0), 0o644)
     with os.fdopen(fd, "a", encoding="utf-8") as f:
         f.write(json.dumps(obj, ensure_ascii=False) + "\n")
+    return None
 
 
 def _sim_nao(valor):
@@ -184,7 +192,9 @@ def executar(a, raiz):
         if a.id not in ids:
             print(f"decisoes: reverter: decisão {a.id!r} não está no registro como decidida")
             return 1
-        _acrescentar(raiz, {"id": a.id, "hora": agora, "resultado": "revertida", "porque": _campo(a.porque)})
+        if recusa := _acrescentar(raiz, {"id": a.id, "hora": agora, "resultado": "revertida", "porque": _campo(a.porque)}):
+            print(f"decisoes: reverter: {recusa}")
+            return 2
         print(f"decisoes: revertida {a.id}")
         return 0
     faltam = [n for n in ("pedido", "porta", "criterio", "fato", "porque", "como_mudar", "custo_reverter") if not _campo(getattr(a, n))]
@@ -198,9 +208,12 @@ def executar(a, raiz):
                                  **fatos)
     regs = ler_registro(raiz)
     ident = f"D{len(regs) + 1:04d}"
-    _acrescentar(raiz, {"id": ident, "hora": agora, "pedido": _campo(a.pedido), "resultado": resultado, "motivo": motivo,
-                        "o_que": _campo(a.porta), "criterio": _campo(a.criterio), "fato": _campo(a.fato), "porque": _campo(a.porque),
-                        "como_mudar": _campo(a.como_mudar), "custo_reverter": _campo(a.custo_reverter), "seguranca": _campo(seguranca)})
+    obj = {"id": ident, "hora": agora, "pedido": _campo(a.pedido), "resultado": resultado, "motivo": motivo,
+           "o_que": _campo(a.porta), "criterio": _campo(a.criterio), "fato": _campo(a.fato), "porque": _campo(a.porque),
+           "como_mudar": _campo(a.como_mudar), "custo_reverter": _campo(a.custo_reverter), "seguranca": _campo(seguranca)}
+    if recusa := _acrescentar(raiz, obj):  # rc 2, não 1: o 1 é pergunta ao dono, gravada
+        print(f"decisoes: registrar: {recusa}")
+        return 2
     if resultado == "decidida":
         print(f"decisoes: decidida {ident}")
         print(linha_decidido(_campo(a.porta), _campo(a.criterio), _campo(a.fato)))

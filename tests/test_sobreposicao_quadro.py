@@ -874,6 +874,63 @@ class MovimentoNaMesmaColuna(unittest.TestCase):  # v052 E900.1963 (K24): a Obs.
             self.assertEqual(fc.cartoes_do_painel(self.raiz, {"p1"}), [("Aguardando o dono", "K-1", classe)])
 
 
+class MovimentoA03(unittest.TestCase):  # A03 (v052 E900.1969)
+    mover = MovimentoVarios.mover  # ambiente limpo e Python isolado (AR-4, AR-5)
+
+    def setUp(self):
+        MovimentoVarios.setUp(self)
+        self.base, self.raiz = self.raiz, self.raiz / "projeto"
+        self.outra = self.base / "projeto-2"
+        self.raiz.mkdir()
+        self.outra.mkdir()
+        self.quadro = self.quadro.rename(self.raiz / "KANBAN.md")
+        self.pasta = self.raiz / "docs" / "kanban"
+
+    def ligar(self, no, alvo):
+        no.parent.mkdir(exist_ok=True)
+        no.symlink_to(alvo)
+
+    def confere_recusa(self, *args):
+        antes = self.quadro.read_bytes()
+        rc, saida = self.mover(*args)
+        self.assertEqual(rc, 1, saida)
+        self.assertIn("nada gravado: troque o link por uma pasta do projeto e repita", saida)
+        self.assertNotIn("Traceback", saida)
+        self.assertEqual(self.quadro.read_bytes(), antes)
+        self.assertEqual(list(self.outra.iterdir()), [])
+        self.assertFalse((self.raiz / ".forge").exists())
+
+    def test_a03_recusa_sem_gravar(self):
+        for no in (self.pasta.parent, self.pasta):
+            for cartoes in (("K-1",), ("K-1", "K-2")):
+                with self.subTest(no=no.name, cartoes=cartoes):
+                    self.ligar(no, self.outra)
+                    try:
+                        self.confere_recusa(*cartoes, "--de", "Em andamento", "--para", "Code review")
+                    finally:
+                        no.unlink()
+
+    def test_a03_recusa_sem_criar(self):
+        self.ligar(self.pasta, self.base / "ausente")
+        self.confere_recusa("K-1", "--de", "Em andamento", "--para", "Code review")
+        self.assertFalse((self.base / "ausente").exists())
+
+    def test_a03_segue_gravando(self):
+        (self.raiz / "quadro").mkdir()
+        self.ligar(self.pasta, self.raiz / "quadro")
+        rc, saida = self.mover("K-1", "--de", "Em andamento", "--para", "Code review")
+        self.assertEqual(rc, 0, saida)
+        self.assertIn("| K-1 | Em andamento | Code review |", (self.raiz / "quadro" / "historico.md").read_text(encoding="utf-8"))
+
+    def test_a03_segue_gravando_na_segunda_forma(self):
+        real, self.raiz = self.raiz, self.base / "atalho"
+        self.raiz.symlink_to(real)
+        rc, saida = self.mover("K-1", "--de", "Em andamento", "--para", "Code review")
+        self.assertEqual(rc, 0, saida)
+        self.assertIn("| K-1 | Em andamento | Code review |", (self.pasta / "historico.md").read_text(encoding="utf-8"))
+        self.assertNotIn("| K-1 |", self.quadro.read_text(encoding="utf-8").split("## Code review")[0])
+
+
 class RegrasEmTexto(unittest.TestCase):
     def texto(self, rel):
         return (RAIZ / rel).read_text(encoding="utf-8")

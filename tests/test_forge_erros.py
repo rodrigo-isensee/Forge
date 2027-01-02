@@ -3,6 +3,7 @@ monta a pasta de controle num diretório temporário (pedidos, retros, KANBAN.md
 um repositório temporário; chama as funções do módulo e nada lê a pasta real."""
 import contextlib
 import datetime
+import fcntl
 import hashlib
 import importlib.util
 import io
@@ -663,6 +664,47 @@ class CartaoNoTopo(ComQuadro):
         self.assertIsNone(cartao_)
         self.assertTrue(aviso.endswith("; ERRO-ESTADO-1 no quadro, fora do historico.md"), aviso)
         self.assertEqual(self.linhas_da_secao("Pronto para fazer"), ["ERRO-ESTADO-1", "OUTRO-1"])
+
+
+class CartaoA15(ComQuadro):  # A15 (v052 E900.2009)
+    def setUp(self):
+        super().setUp()
+        self.pedido("p1", linha_de_erro("2026-11-01 10:00"), linha_de_erro("2026-11-02 10:00"))
+        outra = tempfile.TemporaryDirectory()
+        self.addCleanup(outra.cleanup)
+        self.outra, self.pasta = Path(outra.name), self.raiz / "docs" / "kanban"
+        self.pasta.rmdir()
+
+    def test_a15_recusa_sem_gravar(self):
+        antes = self.quadro()
+        for alvo in (self.outra, self.outra / "ausente"):
+            with self.subTest(alvo=alvo.name):
+                self.pasta.symlink_to(alvo)
+                cartao_, aviso = fe.ao_anotar(self.raiz, "p1", "estado")
+                self.pasta.unlink()
+                self.assertEqual((cartao_, aviso), (None, "docs/kanban aponta para fora da raiz do projeto; nada gravado: troque o link por "
+                                                          "uma pasta do projeto e repita; quadro intacto"))
+                self.assertEqual((self.raiz / "KANBAN.md").read_text(encoding="utf-8"), antes)
+                self.assertEqual((list(self.outra.iterdir()), (self.raiz / ".forge").exists()), ([], False))
+
+    def test_a15_saida_de_quem_ja_recusa(self):
+        self.pasta.symlink_to(self.outra)
+        self.quadro(pronto_para_fazer=(cartao("ERRO-ESTADO-1"),))
+        self.assertEqual(fe.ao_anotar(self.raiz, "p1", "estado"), (None, None))
+        (self.outra / "historico.md").symlink_to(self.outra / "x")
+        self.assertEqual(fe.ao_anotar(self.raiz, "p1", "estado"), (None, "docs/kanban/historico.md é link simbólico; quadro intacto"))
+
+    def test_a15_segue_gravando(self):
+        self.quadro()
+        (self.raiz / "quadro").mkdir()
+        self.pasta.symlink_to(self.raiz / "quadro")
+        self.assertEqual(fe.ao_anotar(self.raiz, "p1", "estado"), ("ERRO-ESTADO-1", None))
+        self.assertIn("| ERRO-ESTADO-1 |", (self.raiz / "quadro" / "historico.md").read_text(encoding="utf-8"))
+        with open(self.raiz / ".forge" / "run" / "quadro.trava", "rb") as trava:
+            try:
+                fcntl.flock(trava, fcntl.LOCK_EX | fcntl.LOCK_NB)
+            except BlockingIOError:
+                self.fail("a trava do quadro ficou presa")
 
 
 class Armadilhas(ComQuadro):

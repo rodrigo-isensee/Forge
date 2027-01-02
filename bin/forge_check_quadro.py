@@ -2,9 +2,22 @@
 
 O primeiro parâmetro, `fc`, traz os nomes do `forge-check` que cada função lê; o módulo não o importa."""
 import datetime
+import os
 import re
+from pathlib import Path
 
 CUSTO_NA_OBS = re.compile(r"custo (do trecho|total): (lacuna|\d+ tokens( \(\d+ trechos em lacuna\))?)")  # o texto do `custo_do_movimento`
+
+
+def kanban_de_fora(raiz):
+    """A recusa (sem o nome do comando) de gravar em docs/kanban, ou None: a conferência única de quem grava ali (A03, A15, A18 e A19).
+    Pelo `os.path.realpath`, que não levanta erro em nenhum Python; o `Path.resolve` do 3.12 levanta RuntimeError."""
+    docs, kanban = raiz / "docs", raiz / "docs" / "kanban"
+    if not Path(os.path.realpath(kanban)).is_relative_to(os.path.realpath(raiz)):
+        return "docs/kanban aponta para fora da raiz do projeto; nada gravado: troque o link por uma pasta do projeto e repita"
+    if any(os.path.lexists(p) and not os.path.isdir(p) for p in (docs, kanban)):  # A19
+        return "docs/kanban não leva a uma pasta; nada gravado: troque docs ou docs/kanban por uma pasta do projeto e repita"
+    return None
 
 
 def cmd_movimento(fc, raiz, cartoes, de, para, motivo, atributos, topo=False):
@@ -37,6 +50,8 @@ def cmd_movimento(fc, raiz, cartoes, de, para, motivo, atributos, topo=False):
     arq = raiz / "docs" / "kanban" / "historico.md"
     if arq.is_symlink():
         return ["movimento: docs/kanban/historico.md é link simbólico; não escrevo através dele"]
+    if fora := kanban_de_fora(raiz):  # A03
+        return [f"movimento: {fora}"]
     linhas_do_id, secao = {}, None
     for l in (fc._ler_regular(raiz / "KANBAN.md", estrito=True)[0] or "").split("\n"):  # ilegível: o aviso do mover_no_quadro diz
         secao = fc.nome_da_secao(l[3:]) if l.startswith("## ") else secao
