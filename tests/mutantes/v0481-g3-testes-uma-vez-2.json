@@ -36,8 +36,8 @@
       "id": "M12",
       "guarda": "brief gerar: a etapa chega à linha do CI do parecer",
       "arquivo": "bin/forge-check",
-      "de": "saida += linha_do_ci_do_parecer(raiz, branch, etapa)",
-      "para": "saida += linha_do_ci_do_parecer(raiz, branch)",
+      "de": "saida += linha_do_ci_do_parecer(raiz, branch, etapa, codigo_em)",
+      "para": "saida += linha_do_ci_do_parecer(raiz, branch, None, codigo_em)",
       "testes": [
         "tests.test_pre_envio_brief.LeOCiNoBrief.test_review_e_qa_leem_o_ci_com_e_sem_gh"
       ]

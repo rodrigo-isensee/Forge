@@ -1,0 +1,46 @@
+{
+  "pedido": "v052",
+  "executor": "unittest",
+  "mutantes": [
+    {
+      "id": "D1M1",
+      "guarda": "E900.2011 linha_do_ci_do_parecer: sem o código fora, o portão segue cobrando o CI",
+      "arquivo": "bin/forge-check",
+      "de": "    if codigo_em:  # D1: o PR",
+      "para": "    if True:  # D1: o PR",
+      "testes": [
+        "tests.test_brief_repo_fora_gerador.PortaoComOCodigoFora.test_sem_a_opcao_o_portao_segue_cobrando_o_ci"
+      ]
+    },
+    {
+      "id": "D1M2",
+      "guarda": "E900.2011 linha_do_ci_do_parecer: com o código fora, o portão não pede PR nem CI",
+      "arquivo": "bin/forge-check",
+      "de": "    if codigo_em:  # D1: o PR",
+      "para": "    if False:  # D1: o PR",
+      "testes": [
+        "tests.test_brief_repo_fora_gerador.PortaoComOCodigoFora.test_os_tres_portoes_pedem_so_o_que_se_cumpre_la"
+      ]
+    },
+    {
+      "id": "D1M3",
+      "guarda": "E900.2011 montar_brief: com o código fora, o portão não pede o pr --previo nem o docs --base",
+      "arquivo": "bin/forge-check",
+      "de": "(\"review\", \"seguranca\", \"qa\") and not codigo_em:  # o bloco",
+      "para": "(\"review\", \"seguranca\", \"qa\"):  # o bloco",
+      "testes": [
+        "tests.test_brief_repo_fora_gerador.PortaoComOCodigoFora.test_os_tres_portoes_pedem_so_o_que_se_cumpre_la"
+      ]
+    },
+    {
+      "id": "D1M4",
+      "guarda": "E900.2011 montar_brief: o docs --base e o pr --previo são só do portão",
+      "arquivo": "bin/forge-check",
+      "de": "    if etapa in (\"review\", \"seguranca\", \"qa\") and not codigo_em:  # o bloco",
+      "para": "    if not codigo_em:  # o bloco",
+      "testes": [
+        "tests.test_brief_repo_fora_gerador.PortaoComOCodigoFora.test_o_brief_de_codigo_nao_recebe_a_prova_do_portao"
+      ]
+    }
+  ]
+}

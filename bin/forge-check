@@ -12422,11 +12422,22 @@ LINHA_LE_O_CI = ("- G3 (PARECER-LE-O-CI): não rode a suíte inteira; leia `gh p
                  "testes que o diff toca e os mutantes declarados; o CI do head basta, sem esperar a conferência da entrega (G3-ENTREGA-PELO-CI)")
 SEM_PR_NO_PORTAO = "- sem PR para a branch: o CI só roda no PR; review e QA não aprovam sem o CI do head verde: peça ao tech-lead o PR em rascunho"
 
+# BRIEF-GERAR-DEFEITOS, D1 (v052 E900.2011): ali não há PR, CI nem `forge-check pr` que o portão possa ler; o merge segue cobrando os de lá
+PROVAS_COM_O_CODIGO_FORA = (
+    "- código em outro repositório, com commit local: nesta etapa não há PR nem CI para ler; não os peça, não afirme CI verde nem grave "
+    "a linha `- ci:`. A prova é o que você roda na sua cópia: os testes que o diff toca e os mutantes declarados, com o comando e a saída "
+    "no parecer. A suíte inteira fica para o CI do repositório do código, e o merge lá segue com todas as exigências dele",
+    "- PQ-N (cmd): `forge-check docs <caminho do parecer>` na sua cópia · espera: rc=0",
+    "- PQ-N (sha): `git log -1 --format=%H` na sua cópia, o commit só do parecer, sem envio")
 
-def linha_do_ci_do_parecer(raiz, branch, etapa=None):
+
+def linha_do_ci_do_parecer(raiz, branch, etapa=None, codigo_em=None):
     """PRE-ENVIO-RAPIDO (mp1311, diretriz 23, parte d; item 3): o parecer só aprova com o CI do head todo verde, e2e incluso, quando há PR;
     sem PR, a suíte fica para o CI do PR. Sem `gh` ou sem rede, a regra vale e o número fica para o revisor achar. PARECER-LE-O-CI:
-    na etapa de review e de QA, mais a `LINHA_LE_O_CI`, e sem PR não há aprovação (`SEM_PR_NO_PORTAO`)."""
+    na etapa de review e de QA, mais a `LINHA_LE_O_CI`, e sem PR não há aprovação (`SEM_PR_NO_PORTAO`). Com o
+    código fora (`codigo_em`), a prova que roda na cópia."""
+    if codigo_em:  # D1: o PR da `branch` lido daqui seria o do repositório de controle
+        return list(PROVAS_COM_O_CODIGO_FORA)
     le_o_ci = etapa in PORTOES_QUE_LEEM_O_CI
     extra = [LINHA_LE_O_CI] if le_o_ci else []
     pr, _ = pr_da_branch(raiz, branch)
@@ -12782,7 +12793,7 @@ def montar_brief(raiz, pedido, destino, branch, base, etapa=None, volta=None, co
     ordem_do_pr, corpo_de = frases_do_pr(destino)
     saida += pqs_de_pre_envio(raiz, etapa, branch=branch, corpo_de=corpo_de)
     if branch and etapa in ETAPAS_DE_PARECER:
-        saida += linha_do_ci_do_parecer(raiz, branch, etapa)
+        saida += linha_do_ci_do_parecer(raiz, branch, etapa, codigo_em)
     if etapa == "codigo" and not branch:  # B1 (E2, versao-075): sem a branch não há o que o executor confira
         print("brief gerar: aviso: sem --branch, o brief sai sem o PQ do executor (forge-check entrega); passe --branch (B1)", file=sys.stderr)
     elif etapa == "codigo":  # B1 e E14: a mesma linha que o conferente roda, rodada antes pelo executor, só com valores seguros (G-5)
@@ -12798,7 +12809,7 @@ def montar_brief(raiz, pedido, destino, branch, base, etapa=None, volta=None, co
                 saida.append(f"- PQ-N (cmd, do autor): `{comando} entrega {caminho_impresso(pedido_id)}{fora}"
                              f"--branch {branch} --base {base} --base-sha {sha_base}{provas_do_pq(pedido_id, branch, papel_destino)} --etapa codigo` · espera: rc=0")
                 saida.append(COMO_GRAVAR_OS_LOGS)
-    if etapa in ("review", "seguranca", "qa"):  # o bloco ## Achados e o teto em caracteres saem do `forge-check docs` (P3)
+    if etapa in ("review", "seguranca", "qa") and not codigo_em:  # o bloco ## Achados e o teto em caracteres saem do `forge-check docs` (P3)
         nome = base.removeprefix("origin/")  # FC-DOCS-CAMINHO: no fluxo de entrega, só os documentos do diff da branch
         saida.append(f"- PQ-N (cmd): `forge-check docs{f' --base {nome}' if nome in BASES_DO_FLUXO else ''}` · espera: rc=0")
         if interpolacao_segura(pedido=pedido_id, base=base.removeprefix("origin/")):  # K-156: a validade do parecer antes do QA

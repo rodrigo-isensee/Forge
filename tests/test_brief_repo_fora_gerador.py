@@ -171,6 +171,66 @@ class ShaECommitNoCodigo(Base):
         self.assertEqual(git(self.rodar(self.comando_da_copia(saida)), "rev-parse", "HEAD"), base)
 
 
+class PortaoComOCodigoFora(Base):
+    """v052 E900.2011 (D1): com o código fora, o portão não recebe pedido de PR, CI nem `pr --previo`, e sim a prova que roda na cópia."""
+    PORTOES = ("review", "seguranca", "qa")
+    SEM_PR_LA = ("gh pr checks", "--previo", "CI do head", "PR em rascunho", "verde via", "forge-check docs --base")
+    DO_PORTAO = ("código em outro repositório, com commit local", "`forge-check docs <caminho do parecer>`")
+
+    def provas(self, destino, etapa, cobre, *extra):
+        rc, saida, erro = self.gerar(destino, etapa, cobre, *extra)
+        self.assertEqual(rc, 0, saida + erro)
+        return saida.partition("## Pronto quando")[2].partition("## Relatório")[0]
+
+    def test_os_tres_portoes_pedem_so_o_que_se_cumpre_la(self):
+        for etapa in self.PORTOES:
+            with self.subTest(etapa=etapa):
+                provas = self.provas("revisor-exemplo", etapa, "E1.2", "--codigo-em", self.codigo)
+                for texto in self.SEM_PR_LA:
+                    self.assertNotIn(texto, provas)
+                for texto in (*self.DO_PORTAO, "não afirme CI verde", "`git log -1 --format=%H`", "segue com todas as exigências"):
+                    self.assertIn(texto, provas)
+
+    def test_a_prova_dos_documentos_roda_na_copia(self):  # a cópia não tem origin: o `docs --base` da base reprovava sempre ali
+        git(self.codigo, "branch", "melhoria/x")
+        sha = git(self.codigo, "rev-parse", "melhoria/x")
+        provas = self.provas("revisor-exemplo", "review", "E1.2", "--codigo-em", self.codigo)
+        comando = re.search(r"`forge-check (docs [^`]+)`", provas).group(1)
+        parecer = self.codigo / "docs" / "reviews" / "exemplo.md"
+        parecer.parent.mkdir(parents=True)
+        for veredito, esperado in (("aprovado", 0), ("talvez", 1)):
+            parecer.write_text(f"---\ntipo: review\ncontrato: 1\npedido: exemplo\nbranch: melhoria/x\ncommit: {sha}\nparecer: {veredito}\n"
+                               "revisor: tech-lead\ndata: 2026-01-01\n---\n# Review\n\nSem achado.\n", encoding="utf-8")
+            args = shlex.split(comando.replace("<caminho do parecer>", "docs/reviews/exemplo.md"))
+            r = subprocess.run([sys.executable, "-I", str(FORGE_CHECK), *args], capture_output=True, text=True, cwd=self.codigo,
+                               env=dict(AMBIENTE, HOME=str(self.tmp / "home")), timeout=120)
+            self.assertEqual(r.returncode, esperado, r.stdout + r.stderr)
+
+    def test_sem_a_opcao_o_portao_segue_cobrando_o_ci(self):
+        for etapa in self.PORTOES:
+            with self.subTest(etapa=etapa):
+                provas = self.provas("revisor-exemplo", etapa, "E1.2")
+                for texto in ("aprova só com o CI do head", "gh pr checks", "`forge-check docs --base develop`",
+                              "`forge-check pr exemplo --previo --base develop`"):
+                    self.assertIn(texto, provas)
+                for texto in self.DO_PORTAO:
+                    self.assertNotIn(texto, provas)
+                self.assertEqual("PARECER-LE-O-CI" in provas, etapa != "seguranca")
+
+    def test_o_pedido_que_declara_o_proprio_repositorio_nao_muda_nada(self):
+        antes = self.gerar("revisor-exemplo", "review", "E1.2")
+        pedido = self.controle / "docs" / "pedidos" / "exemplo.md"
+        pedido.write_text(PEDIDO.replace("## Escopo", f"Repositório de código: {self.controle}\n\n## Escopo"), encoding="utf-8")
+        self.assertEqual(self.gerar("revisor-exemplo", "review", "E1.2")[:2], antes[:2])
+
+    def test_o_brief_de_codigo_nao_recebe_a_prova_do_portao(self):
+        for extra in ((), ("--codigo-em", self.codigo)):
+            with self.subTest(extra=extra):
+                provas = self.provas("dev-exemplo", "codigo", "E1.1", *extra)
+                for texto in (*self.DO_PORTAO, "forge-check docs", "--previo"):
+                    self.assertNotIn(texto, provas)
+
+
 class Recusa(Base):
     def test_pasta_que_nao_e_repositorio_recusa(self):
         pasta = self.tmp / "solta"
