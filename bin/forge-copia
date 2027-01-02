@@ -176,8 +176,9 @@ Sai 1, sem cópia: sem base conferida; com o origin fora do GitHub (as refs da b
 estar atrás do commit a revisar); com o destino ocupado, também no meio do clone local (o que está nele fica); e com qualquer falha no clone local ou na conferência dele.
 O git do modo sem rede escreve pela pasta aberta, não pelo nome; o destino trocado por link no meio faz o comando sair 1. O clone nasce ao
 lado do destino, numa pasta <destino>.<sorteio>, e só o .git dela vai ao destino: trocar o destino no meio do clone não leva nada para fora.
-Quem acha a pasta sorteada e a troca por link com o git do clone já rodando ainda faz o git gravar na config, no alternates e nos registros
-(logs/) do repositório para onde o link aponta; o comando sai 1 (v052 E900.1807). O destino que já é link só vale com a rede. Na recusa (com ou sem rede), se a pasta tem arquivo que não é, byte a byte, do
+Resta um caso (v052 E900.1807): com a pasta sorteada trocada por outro processo durante o clone, o git pode gravar em qualquer parte do outro
+repositório, inclusive HEAD e branches, e deixar arquivo `.lock`; o comando sai 1 só se a troca ainda está lá no fim do clone.
+O destino que já é link só vale com a rede. Na recusa (com ou sem rede), se a pasta tem arquivo que não é, byte a byte, do
 commit da cópia, ela fica com tudo, e sai só o .git (v052 E900.1789). O filtro ou a conversão de fim de linha do próprio git também muda os
 bytes: a cópia recusada com eles fica sem o .git, para você apagar.
 COPIA-UNE-ARVORE (clone, v049 E1.4189): depois do `criei`, os arquivos iguais aos do repositório principal (a raiz do projeto ou, no
