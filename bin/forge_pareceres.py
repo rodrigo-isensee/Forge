@@ -3,6 +3,8 @@
 só com a lista fechada da transição na develop do `origin` (C2b, `lista_fechada`). A conta aceita é a dona do `origin` (M1.4), e cada publicação fica registrada na pasta de controle da máquina (M4.1). Erro, saída ilegível ou sem `gh`:
 `Recusa`, nada a mais se grava (falha fechada)."""
 import hashlib
+import importlib.machinery
+import importlib.util
 import json
 import os
 import re
@@ -16,6 +18,7 @@ ESPERAS = (1, 2, 4, 8, 15)  # segundos entre as leituras do comentário recém-c
 CONTEXTOS = {"review": "parecer-review", "qa": "parecer-qa", "revisao-seguranca": "parecer-seguranca",
              "revisao-devops": "parecer-devops"}  # lista fechada, sem barra (ADR 0019, seção 2; M2.1)
 AGREGADO = "pareceres"
+PRAZO_DA_CONFERENCIA = 120  # segundos do git fsck antes de aprovar (E900.1817); numa cópia do Forge leva uns 10
 ESTADOS = {"aprovado": "success", "riscos-aceitos": "success", "reprovado": "failure"}
 TETO_DA_DESCRICAO = 140  # limite do GitHub; acima, recusa (M7.1)
 DESCRICAO_APROVADA = re.compile(r"^(aprovado|riscos-aceitos) · sha256 [0-9a-f]{64} · ")
@@ -460,7 +463,7 @@ def config_repassada(raiz, env):
             **{f"GIT_CONFIG_{nome}_{i}": v for i, par in enumerate(pares) for nome, v in zip(("KEY", "VALUE"), par)}}
 
 
-def git_lido(raiz, *args):
+def git_lido(raiz, *args, prazo=30):
     """(código, stdout) do `git` na cópia, sem as variáveis GIT_* herdadas nem hooks, fsmonitor e `ext::` da cópia (o hook
     parecer roda fora do sandbox; A3 do #947, como `bin/forge-adotar`), nem a config global e de sistema do usuário (um
     `url.<x>.insteadOf` nelas desviaria o `origin` lido; E1.721), salvo as chaves de `config_repassada`, nem os filtros e o
@@ -491,7 +494,7 @@ def git_lido(raiz, *args):
             opcoes, valores = por_ambiente(http)
             zerados, env, trocadas = zerados + opcoes, env | valores, nomes_trocados([], http)
         args = (args[0], *OPCOES_DE_REDE.get(args[0], ()), *args[1:])
-        r = subprocess.run(["git", *SEM_CONFIG_DA_COPIA, *zerados, *args], cwd=raiz, capture_output=True, text=True, timeout=30,
+        r = subprocess.run(["git", *SEM_CONFIG_DA_COPIA, *zerados, *args], cwd=raiz, capture_output=True, text=True, timeout=prazo,
                            env=env)
     except (OSError, subprocess.TimeoutExpired):
         return 128, ""
@@ -741,6 +744,35 @@ def recusar_troca(raiz, repo, sha, tipo, veredito, branch):
                          f"`{veredito}`: para aprovar, faça um commit novo e publique a nova revisão nele")
 
 
+def conferir_historico(raiz):
+    """E900.1904: Recusa aprovar de uma cópia cujo histórico mostrado pode diferir do gravado, pela regra `historico_trocado` do
+    bin/forge-copia vizinho. O git dela roda sem as `GIT_*` herdadas, para ler esta cópia; a do enxerto recusa só por existir, como a
+    regra já faz com a do espaço das trocas."""
+    carregador = importlib.machinery.SourceFileLoader("forge_copia_do_publicar", str(Path(__file__).resolve().parent / "forge-copia"))
+    regra = importlib.util.module_from_spec(importlib.util.spec_from_loader(carregador.name, carregador))
+    try:
+        carregador.exec_module(regra)
+    except OSError as e:
+        raise Recusa(f"não li a regra do histórico em bin/forge-copia ({type(e).__name__}): atualize o Forge e publique de novo") from None
+    sem_herdadas = [f"--unset={nome}" for nome in os.environ if nome.startswith("GIT_")]
+    lido = ["/usr/bin/env", *sem_herdadas, "git", *SEM_CONFIG_DA_COPIA, "-C", str(raiz)]
+    if "GIT_GRAFT_FILE" in os.environ or regra.historico_trocado(lido, str(raiz)):
+        raise Recusa("a cópia tem objeto substituto ou enxerto, ou o git não conseguiu ler se tem: o que ela mostra pode não ser o que "
+                     "está gravado. Veja `git replace -l`, o arquivo info/grafts do git dela e as variáveis GIT_REPLACE_REF_BASE e "
+                     "GIT_GRAFT_FILE; tire as variáveis, crie outra cópia com forge-copia clone, refaça a revisão nela e publique de lá. "
+                     "Em máquina sem /proc, essa leitura falha sempre: publique de outra que o tenha")
+
+
+def conferir_copia(raiz):
+    """E900.1817: Recusa aprovar de uma cópia que o git fsck não dá por íntegra, ou que ele não confere no prazo."""
+    conferir_historico(raiz)
+    cod = git_lido(raiz, "fsck", "--full", "--no-dangling", prazo=PRAZO_DA_CONFERENCIA)[0]
+    if cod:
+        raise Recusa(f"a cópia não passou na conferência do git (git fsck --full --no-dangling, código {cod}; 128: sem resposta em "
+                     f"{PRAZO_DA_CONFERENCIA} s ou erro do git). Rode o comando na cópia: se ele sair com 0, publique de novo; se acusar "
+                     "erro, crie outra cópia com forge-copia clone, refaça a revisão nela e publique de lá")
+
+
 def sem_status(raiz, repo, pr, sha, texto):
     """E900.556: o comentário que uma publicação interrompida deixou no PR: da conta aceita, com o `texto`, a URL deste PR e nenhum
     status do `sha` apontado para ele (dois status no mesmo comentário não valem: `repetido`). Sem nenhum, ou com a lista ou os
@@ -774,6 +806,7 @@ def publicar(raiz, tipo, veredito, texto, sha, branch, bloqueantes, recomendados
     try:
         if ESTADOS[veredito] == "success":  # reprovar nunca espera a leitura nem é recusado pelo veredito anterior (E1.4197)
             recusar_troca(raiz, repo, sha, tipo, veredito, branch)
+            conferir_copia(raiz)
         criado = sem_status(raiz, repo, pr, sha, texto)
         if criado is None:
             criado = gh(raiz, ["api", "--hostname", repo[0], "-X", "POST",

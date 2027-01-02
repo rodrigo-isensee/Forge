@@ -1,0 +1,16 @@
+{
+  "pedido": "v052",
+  "executor": "unittest",
+  "mutantes": [
+    {
+      "id": "M1878A",
+      "guarda": "E900.1878 a lista fechada se lê no objeto original",
+      "arquivo": "hooks/conformidade.py",
+      "de": "\"GIT_NO_LAZY_FETCH\": \"1\"} | parecer.SEM_SUBSTITUICAO",
+      "para": "\"GIT_NO_LAZY_FETCH\": \"1\"}",
+      "testes": [
+        "tests.test_hook_objeto_original.ObjetoOriginal.test_objeto_trocado_nao_esconde_a_lista"
+      ]
+    }
+  ]
+}

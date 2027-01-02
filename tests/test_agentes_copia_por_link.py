@@ -215,7 +215,9 @@ class Bordas(CopiaClone):
         self.assertFalse(agentes.tem_link(str(Path(tempfile.gettempdir()) / "forge-pasta-que-nao-existe")))
 
     def test_pasta_listada_que_some_antes_de_ser_lida_nao_recusa(self):
-        """A corrida inteira: cada pasta de objetos soltos some entre a listagem do pai e a leitura dela, sem erro registrado."""
+        """A corrida inteira: cada pasta de objetos soltos some entre a listagem do pai e a leitura dela, sem erro registrado.
+        O nome do commit muda com a data e pode cair na pasta da árvore vazia (4b); o objeto de conteúdo fixo garante a segunda."""
+        git(self.copia, "hash-object", "-w", str(self.projeto / ".forge" / "versao"))
         abrir, somem = os.scandir, []
 
         def corrida(pasta):

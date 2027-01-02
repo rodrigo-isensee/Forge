@@ -139,6 +139,7 @@ class BriefSemBash(unittest.TestCase):
 ARQUITETO = "forge:software-architect"
 DE_COMANDO = ("forge-check proximo", "forge-copia", "pgrep", "Código de saída:", "- logs do PQ da entrega: ", "- grave a rodada")
 DE_QUEM_CONDUZ = "- prova de quem conduz a sessão, não deste papel (cmd): "
+SEM_DONO = re.compile(r"^- PQ-\d+ \((?!arquivo\b)(?![^)]*, de quem conduz a sessão)")  # a prova de comando que o papel sem Bash leria como dele
 
 
 def comandos_em(texto):
@@ -189,7 +190,7 @@ class BriefComumSemComando(unittest.TestCase):
 
 class VoltaSemComando(eb.Repo):
     """BRIEF-GERAR-PAPEL-CONTRA-O-HOOK, caso 2a (v052 E900.1883): a volta nunca olhava se o papel tem Bash e mandava a ele as provas de
-    comando, as novas e as copiadas do brief anterior, sem avisar."""
+    comando, as novas e as copiadas do brief anterior, sem avisar. E900.1933: a prova segue `PQ-n (<tipo>)`, com o dono no rótulo."""
     LER = ("- comece por `forge-check proximo exemplo --etapa E1.1` (passo)\n- cópia só sua (novo) (CLONE-NOME-UNICO): `/x/copia`, criada com "
            "`forge-copia clone /x/copia`\n- scratchpad: use só a pasta exemplo-codigo dentro do scratchpad da sessão e pgrep só pelo seu caminho\n")
     PROVA = "- PQ-2 (cmd): `python3 -m unittest tests.test_x` · na raiz · espera: contém 'OK'\n"
@@ -205,14 +206,15 @@ class VoltaSemComando(eb.Repo):
 
     def conferir(self, saida):
         self.assertEqual(comandos_em(saida), [])
-        self.assertEqual(provas_de_comando(saida), [])
+        self.assertEqual([p for p in provas_de_comando(saida) if SEM_DONO.match(p)], [])
         self.assertEqual(saida.count(fc.LINHA_SEM_BASH), 1)
         self.assertIn("- o pedido.\n", saida)
         self.assertIn("- cópia só sua (novo) (CLONE-NOME-UNICO): `/x/copia`, que quem conduz a sessão cria e limpa; ", saida)
-        self.assertIn(DE_QUEM_CONDUZ + "`python3 -m unittest tests.test_x` · espera: contém 'OK'\n", saida)
-        self.assertIn("não deste papel (push): `git ls-remote origin refs/heads/melhoria/x` igual ao head local.\n", saida)
-        self.assertIn(DE_QUEM_CONDUZ + "`bin/forge-mutante --cobertura --base ", saida)
-        self.assertRegex(saida, "(?m)^" + re.escape(DE_QUEM_CONDUZ) + r"`forge-check entrega [^`]+` · espera: rc=0$")
+        self.assertIn(self.PROVA.replace("(cmd)", "(cmd, de quem conduz a sessão)"), saida)
+        self.assertIn("- PQ-1 (push, de quem conduz a sessão): `git ls-remote origin refs/heads/melhoria/x` igual ao head local.\n", saida)
+        self.assertRegex(saida, r"(?m)^- PQ-3 \(cmd, de quem conduz a sessão, não do autor\): `forge-check entrega [^`]+` · espera: rc=0")
+        self.assertNotIn("não espere o CI", saida)
+        self.assertIn("- PQ-4 (cmd, de quem conduz a sessão, não do autor): `bin/forge-mutante --cobertura --base ", saida)
         self.assertRegex(saida, r"(?m)^- PQ-\d+ \(arquivo\): `test -e <caminho>` · PREENCHER$")
 
     def test_volta_a_papel_sem_bash_no_forge(self):
@@ -227,8 +229,39 @@ class VoltaSemComando(eb.Repo):
         with mock.patch.object(type(self), "ANTERIOR", self.ANTERIOR.replace(self.PROVA, "- PQ-2 (arquivo): `test -e src/app.py`\n")):
             saida = self.volta(ARQUITETO, ler=fc.LINHA_SEM_BASH + "\n")
         self.assertEqual(saida.count(fc.LINHA_SEM_BASH), 1)
-        self.assertEqual(re.findall(r"(?m)^- PQ-\d+ \(.*$", saida), ["- PQ-2 (arquivo): `test -e src/app.py`",
+        self.assertEqual(re.findall(r"(?m)^- PQ-\d+ \(arquivo.*$", saida), ["- PQ-2 (arquivo): `test -e src/app.py`",
                                                                          "- PQ-5 (arquivo): `test -e <caminho>` · PREENCHER"])
+
+    DE_CADA_TIPO = ("- PQ-2 (cmd): `python3 -m unittest tests.test_que_nao_existe` · espera: rc=0\n"
+                    "- PQ-5 (sha): " + "1" * 40 + "\n- PQ-6 (arquivo): `test -e nao-existe.txt`\n- PQ-7 (pr): `gh pr view 1`\n"
+                    "- PQ-8 (cmd, do autor): `grep -c 'a · b' src/app.py` · na raiz · espera: rc=0 · cobre: C-1\n")
+
+    def test_a_conferencia_cobra_do_papel_sem_bash_o_que_cobra_do_papel_com_bash(self):
+        """E900.1933 (sondas S1 a S3 do review e da segurança): a volta gerada passa pela `conferir_provas` e pelo `conferir_pq`, e as
+        recusas de `push`, `cmd`, `sha` e `arquivo` são as da mesma volta a quem tem Bash."""
+        with mock.patch.object(type(self), "ANTERIOR", self.ANTERIOR.replace(self.PROVA, self.DE_CADA_TIPO)):
+            sem_bash = self.volta(ARQUITETO)
+        rc, com_bash, erro = self.rodar("brief", "gerar", "--pedido", "exemplo", "--destino", "forge:tech-lead",
+                                        "--volta", "docs/briefs/exemplo-dev-exemplo-1.md", "--ref", "melhoria/x")
+        self.assertEqual(rc, 0, com_bash + erro)
+        sem_bash = re.sub(r"(?m)^- PQ-\d+ \(arquivo\): `test -e <caminho>`.*\n", "", sem_bash)  # a prova a preencher, só dele
+        head = eb.git("rev-parse", "HEAD", cwd=self.repo)
+        lidas = [fc.conferir_provas(self.repo, texto, "melhoria/x", head, self.repo) for texto in (com_bash, sem_bash)]
+        self.assertEqual(lidas[0], lidas[1])
+        reprovadas = [linha.split(":")[1].strip() for linha, reprova in lidas[1] if reprova]
+        self.assertEqual(reprovadas, ["PQ-1 (push)", "PQ-2 (cmd)", "PQ-5 (sha)", "PQ-6 (arquivo)"])
+        self.assertEqual(*(fc.conferir_pq(fc.secoes_por(texto, fc.CABECALHO_BRIEF)["Pronto quando"]) for texto in (com_bash, sem_bash)))
+        self.assertIn("(cmd, de quem conduz a sessão, não do autor): `grep -c 'a · b' src/app.py` · na raiz · espera: rc=0 · cobre: C-1\n", sem_bash)
+        self.assertEqual(fc.sem_ordem_de_comando(sem_bash), sem_bash, "a volta da volta não repete o dono")
+
+    def test_o_escrito_a_mao_no_comece_por_e_o_objetivo_ficam(self):
+        comeco = "- comece por `forge-check proximo exemplo --etapa E1.1` (passo, dono, bloqueios); " + fc.LINHA_DO_PROXIMO
+        objetivo = "## Objetivo\nCódigo de saída: a tela mostra.\n"
+        with mock.patch.object(type(self), "ANTERIOR", self.ANTERIOR.replace("## Objetivo\n", objetivo)):
+            saida = self.volta(ARQUITETO, ler=f"{comeco}\n{comeco}; e leia docs/z.md\n")
+        self.assertIn(objetivo, saida)
+        self.assertIn(f"## Ler\n{fc.LINHA_SEM_BASH}\n- leia docs/z.md\n- o pedido.\n", saida)
+        self.assertEqual(comandos_em(saida.replace(objetivo, "")), [])
 
     def test_volta_a_papel_com_bash_segue_igual(self):
         saida = self.volta("forge:tech-lead")
