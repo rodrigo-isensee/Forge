@@ -15,8 +15,8 @@
     {
       "id": "AE28",
       "guarda": "AE2 (v0481 E10.5): o movimento usa o predicado: cabeçalho não é cartão",
-      "arquivo": "bin/forge-check",
-      "de": "elif secao and (c := celulas_de_cartao(l)) and",
+      "arquivo": "bin/forge_check_quadro.py",
+      "de": "elif secao and (c := fc.celulas_de_cartao(l)) and",
       "para": "elif secao and (c := [x.strip() for x in l.strip().strip(\"|\").split(\"|\")]) and",
       "testes": [
         "tests.test_sobreposicao_quadro.MovimentoMoveALinha.test_cartao_com_nome_de_cabecalho_ou_separador_nao_casa_a_moldura"
@@ -45,7 +45,7 @@
     {
       "id": "AE31",
       "guarda": "AE2 (v0481 E10.5): a última linha achada do cartão é a que anda",
-      "arquivo": "bin/forge-check",
+      "arquivo": "bin/forge_check_quadro.py",
       "de": "c = achadas[-1][1] if achadas else",
       "para": "c = achadas[0][1] if achadas else",
       "testes": [
@@ -55,7 +55,7 @@
     {
       "id": "AE32",
       "guarda": "AE2 (v0481 E10.5): cartão achado guarda título, pedido, responsável e Entrou",
-      "arquivo": "bin/forge-check",
+      "arquivo": "bin/forge_check_quadro.py",
       "de": "c = achadas[-1][1] if achadas else",
       "para": "c = achadas[-1][1] if False else",
       "testes": [
