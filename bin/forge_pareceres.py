@@ -759,7 +759,8 @@ def conferir_historico(raiz):
     if "GIT_GRAFT_FILE" in os.environ or regra.historico_trocado(lido, str(raiz)):
         raise Recusa("a cópia tem objeto substituto ou enxerto, ou o git não conseguiu ler se tem: o que ela mostra pode não ser o que "
                      "está gravado. Veja `git replace -l`, o arquivo info/grafts do git dela e as variáveis GIT_REPLACE_REF_BASE e "
-                     "GIT_GRAFT_FILE; tire as variáveis, crie outra cópia com forge-copia clone, refaça a revisão nela e publique de lá")
+                     "GIT_GRAFT_FILE; tire as variáveis, crie outra cópia com forge-copia clone, refaça a revisão nela e publique de lá. "
+                     "Em máquina sem /proc, essa leitura falha sempre: publique de outra que o tenha")
 
 
 def conferir_copia(raiz):

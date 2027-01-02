@@ -163,6 +163,16 @@ class HistoricoOriginal(CopiaComArquivo):
         falso.chmod(0o755)
         self.recusa_o_historico()
 
+    def test_sem_proc_recusa_e_a_mensagem_diz(self):
+        ler = Path.read_text
+
+        def sem_proc(caminho, *args, **opcoes):
+            if str(caminho).startswith("/proc/"):
+                raise FileNotFoundError(caminho)
+            return ler(caminho, *args, **opcoes)
+        with mock.patch.object(Path, "read_text", sem_proc):
+            self.assertIn("Em máquina sem /proc, essa leitura falha sempre", self.recusa_o_historico())
+
     def test_sem_o_forge_copia_ao_lado_recusa(self):
         with mock.patch.object(fp(), "__file__", str(self.tmp / "forge_pareceres.py")):
             self.recusa(motivo="não li a regra do histórico.*já gravado: nada$")
