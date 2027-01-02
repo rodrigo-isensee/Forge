@@ -254,5 +254,44 @@ class EsperaDoSelo(se.Repositorio):
         self.assertIn("prova: PQ-4 (cmd): diverge de 'igual 'nada''", saida)
 
 
+class ProvaSoDeCd(se.Repositorio):
+    """BRIEF-CONFERENCIA-ARTEFATOS-DO-GERADOR, ponto 3d (v052 E900.1901): a prova `cmd` que só troca de pasta passa sempre; o selo a recusa."""
+    ENSINO = "é só `cd`: passa sempre e não prova nada; junte o `cd` e o comando na mesma prova, `cd <pasta> && <comando>` (R-PROVA)"
+    SO_CD = ("`cd /tmp/exemplo`", "`cd`", "` cd  bin `", "`cd bin && cd ..`", "`cd bin; cd ..;`", "`cd bin &&`", "cd /tmp/exemplo",
+             "`cd bin` e `git status`")
+    COM_COMANDO = ("`cd bin && git status`", "`cd bin; git status`", "`cd bin || git status`", "`git status && cd bin`", "`git -C bin status`",
+                   "`cd-exemplo bin`", "`cdrecord bin`", "na pasta `bin`, cd antes")
+
+    def reprovas(self, linha):
+        return [texto for texto, reprova in fc.conferir_pq([linha])[0] if reprova]
+
+    def test_a_prova_que_so_troca_de_pasta_reprova_e_ensina(self):
+        for prova in self.SO_CD:
+            with self.subTest(prova):
+                self.assertEqual(self.reprovas(f"- PQ-9 (cmd): {prova} · espera: rc=0"), [f"forma: PQ-9 {self.ENSINO}"])
+
+    def test_cd_com_comando_e_prova_de_outro_tipo_passam(self):
+        for prova in self.COM_COMANDO:
+            with self.subTest(prova):
+                self.assertEqual(self.reprovas(f"- PQ-9 (cmd): {prova} · espera: rc=0"), [])
+        for tipo in sorted(set(fc.TIPOS_PROVA) - {"cmd", "arquivo"}):
+            with self.subTest(tipo):
+                self.assertEqual(self.reprovas(f"- PQ-9 ({tipo}): `cd bin`"), [])
+
+    def test_o_selo_recusa_e_nao_grava(self):
+        self.brief(pq_extra="- PQ-9 (cmd): `cd bin` · espera: rc=0\n")
+        rc, saida = self.selar()
+        self.assertEqual(rc, 1, saida)
+        self.assertIn(f"forma: PQ-9 {self.ENSINO}", saida)
+        self.assertEqual(self.pedido(), se.PEDIDO)
+
+    def test_o_selo_aceita_cd_com_comando_e_texto_fora_do_pronto_quando(self):
+        arq = self.brief(pq_extra="- PQ-9 (cmd): `cd bin && git status` · espera: rc=0\n")
+        arq.write_text(se.trocar(arq.read_text(encoding="utf-8"), "Fazer X (E1).", "Fazer X (E1). Use `cd bin` numa chamada."), encoding="utf-8")
+        rc, saida = self.selar()
+        self.assertEqual(rc, 0, saida)
+        self.assertNotEqual(self.pedido(), se.PEDIDO)
+
+
 if __name__ == "__main__":
     unittest.main()
