@@ -1,0 +1,106 @@
+{
+  "pedido": "v052",
+  "executor": "unittest",
+  "mutantes": [
+    {
+      "id": "M1721A",
+      "guarda": "E900.1721 tirar só linhas em branco passa pelo Edit",
+      "arquivo": "hooks/conformidade.py",
+      "de": "and not all(so_linhas_em_branco(texto, depois) for texto, depois in pares)",
+      "para": "and True",
+      "testes": [
+        "tests.test_historico_sem_remover_selo.HistoricoSemRemoverSelo.test_tirar_so_linhas_em_branco_antes_da_decisao_passa"
+      ]
+    },
+    {
+      "id": "M1721G",
+      "guarda": "E900.1721 a exceção vale só se toda leitura da edição muda só linhas em branco",
+      "arquivo": "hooks/conformidade.py",
+      "de": "and not all(so_linhas_em_branco(texto, depois) for texto, depois in pares)",
+      "para": "and not any(so_linhas_em_branco(texto, depois) for texto, depois in pares)",
+      "testes": [
+        "tests.test_historico_sem_remover_selo.HistoricoSemRemoverSelo.test_tirar_ou_mudar_a_linha_depois_da_em_branco_recusa"
+      ]
+    },
+    {
+      "id": "M1721B",
+      "guarda": "E900.1721 tirar só linhas em branco passa pelo Write",
+      "arquivo": "hooks/conformidade.py",
+      "de": "and not so_linhas_em_branco(antes, depois)",
+      "para": "and True",
+      "testes": [
+        "tests.test_historico_sem_remover_selo.HistoricoSemRemoverSelo.test_tirar_so_linhas_em_branco_antes_da_decisao_passa"
+      ]
+    },
+    {
+      "id": "M1721C",
+      "guarda": "E900.1721 o texto que o hook não lê não conta como linhas em branco",
+      "arquivo": "hooks/conformidade.py",
+      "de": "return isinstance(depois, str) and [*filter(",
+      "para": "return not isinstance(depois, str) or [*filter(",
+      "testes": [
+        "tests.test_historico_sem_remover_selo.HistoricoSemRemoverSelo.test_cada_caminho_de_escrita_que_tira_a_linha_recusa"
+      ]
+    },
+    {
+      "id": "M1721D",
+      "guarda": "E900.1721 linha é a do LF: outra quebra conta como mudança",
+      "arquivo": "hooks/conformidade.py",
+      "de": "[*filter(str.strip, antes.split(\"\\n\"))] == [*filter(str.strip, depois.split(\"\\n\"))]",
+      "para": "[*filter(str.strip, antes.splitlines())] == [*filter(str.strip, depois.splitlines())]",
+      "testes": [
+        "tests.test_historico_sem_remover_selo.HistoricoSemRemoverSelo.test_tirar_ou_mudar_a_linha_depois_da_em_branco_recusa"
+      ]
+    },
+    {
+      "id": "M1721E",
+      "guarda": "E900.1721 as outras linhas ficam na mesma ordem",
+      "arquivo": "hooks/conformidade.py",
+      "de": "[*filter(str.strip, antes.split(\"\\n\"))] == [*filter(str.strip, depois.split(\"\\n\"))]",
+      "para": "{*filter(str.strip, antes.split(\"\\n\"))} == {*filter(str.strip, depois.split(\"\\n\"))}",
+      "testes": [
+        "tests.test_historico_sem_remover_selo.HistoricoSemRemoverSelo.test_tirar_ou_mudar_a_linha_depois_da_em_branco_recusa"
+      ]
+    },
+    {
+      "id": "M1721F",
+      "guarda": "E900.1721 a linha não se junta a outra",
+      "arquivo": "hooks/conformidade.py",
+      "de": "[*filter(str.strip, antes.split(\"\\n\"))] == [*filter(str.strip, depois.split(\"\\n\"))]",
+      "para": "antes.split() == depois.split()",
+      "testes": [
+        "tests.test_historico_sem_remover_selo.HistoricoSemRemoverSelo.test_tirar_ou_mudar_a_linha_depois_da_em_branco_recusa"
+      ]
+    },
+    {
+      "id": "M1721H",
+      "guarda": "E900.1721 o texto que não é str não chega à comparação",
+      "arquivo": "hooks/conformidade.py",
+      "de": "return isinstance(depois, str) and [*filter(",
+      "para": "return True and [*filter(",
+      "testes": [
+        "tests.test_historico_sem_remover_selo.HistoricoSemRemoverSelo.test_cada_caminho_de_escrita_que_tira_a_linha_recusa"
+      ]
+    },
+    {
+      "id": "M1721I",
+      "guarda": "E900.1721 a edição que não tira linha protegida segue livre",
+      "arquivo": "hooks/conformidade.py",
+      "de": "any(linhas_protegidas(texto) - linhas_protegidas(depois) for texto, depois in pares)",
+      "para": "True",
+      "testes": [
+        "tests.test_historico_sem_remover_selo.HistoricoSemRemoverSelo.test_acrescentar_ler_e_gravar_fora_seguem_livres"
+      ]
+    },
+    {
+      "id": "M1721J",
+      "guarda": "E900.1721 o Write que não tira linha protegida segue livre",
+      "arquivo": "hooks/conformidade.py",
+      "de": "return bool(protegidas - linhas_protegidas(depois))",
+      "para": "return True",
+      "testes": [
+        "tests.test_historico_sem_remover_selo.HistoricoSemRemoverSelo.test_acrescentar_ler_e_gravar_fora_seguem_livres"
+      ]
+    }
+  ]
+}
