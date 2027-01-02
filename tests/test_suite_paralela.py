@@ -683,6 +683,15 @@ class T(unittest.TestCase):
         self.assertIn("ausente", erro)
         self.assertTrue(saida.strip().splitlines()[-1].startswith("FAILED"))
 
+    def test_teste_que_troca_o_getppid_nao_derruba_o_processo(self):  # v052 E900.1854
+        # O `mock.patch` de `os.getppid` vale no processo inteiro: o vigia (1 s por volta) lia o pid falso e matava o grupo.
+        self.modulo("b", modulo_de_teste(
+            "b", 'with mock.patch.object(os, "getppid", return_value=100):\n            time.sleep(2.5)',
+            "import time\nfrom unittest import mock\n"))
+        codigo, saida, erro = self.roda()
+        self.assertEqual(codigo, 0, saida + erro)
+        self.assertIn("Ran 3 tests", saida)
+
     def test_pre_push_com_processo_morto_nao_anota_prova_nem_carimbo(self):  # versao-046 E2c/C-3 (MAQ-A2)
         # O OOM killer mata um processo da suíte: o envio reprova, sem a prova `.verde` do pre-push nem o carimbo K6.
         self.modulo("b", modulo_de_teste("b", "os.kill(os.getpid(), signal.SIGKILL)", "import signal\n"))
@@ -1132,6 +1141,26 @@ class T(unittest.TestCase):
         self.assertRegex(erro, r"suite-paralela: rodando test_b há \d+\.\d s \(processo \d\)")
         self.assertNotIn("rodando test_a", erro)  # o que terminou não entra no resumo de quem rodava
         self.assertTrue(saida.strip().splitlines()[-1].startswith("FAILED"))
+
+    def test_orquestrador_morto_encerra_o_processo_orfao(self):  # v052 E900.1854: o vigia segue valendo
+        p = self.sobe_com_b_bloqueado()
+        self.addCleanup((self.marcas / "liberar").write_text, "")  # se o vigia falhar, o test_b não fica rodando
+        fim = time.monotonic() + 30
+        while time.monotonic() < fim and not any(n.name.startswith("b-") for n in self.marcas.iterdir()):
+            time.sleep(0.05)
+        (marca,) = [n for n in self.marcas.iterdir() if n.name.startswith("b-")]
+        estado = Path("/proc") / marca.name.rsplit("-", 1)[1] / "stat"
+        p.kill()
+        self.termina(p)
+        fim = time.monotonic() + 15
+        while time.monotonic() < fim:
+            try:
+                if estado.read_text().rsplit(")", 1)[1].split()[0] == "Z":  # morto, à espera de quem o colha
+                    return
+            except (FileNotFoundError, ProcessLookupError):
+                return
+            time.sleep(0.1)
+        self.fail("o processo órfão seguiu vivo 15 s depois de o orquestrador morrer")
 
 
 class TetoDePulados(unittest.TestCase):

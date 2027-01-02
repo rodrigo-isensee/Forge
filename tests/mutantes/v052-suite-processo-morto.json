@@ -1,0 +1,26 @@
+{
+  "pedido": "v052-suite-processo-morto",
+  "executor": "unittest",
+  "mutantes": [
+    {
+      "id": "M1",
+      "guarda": "suite-paralela: o vigia lê o pai pela função presa na importação, não pela trocada por mock",
+      "arquivo": "scripts/suite-paralela.py",
+      "de": "if ler_pai() != pai:",
+      "para": "if os.getppid() != pai:",
+      "testes": [
+        "tests.test_suite_paralela.Brinquedo.test_teste_que_troca_o_getppid_nao_derruba_o_processo"
+      ]
+    },
+    {
+      "id": "M2",
+      "guarda": "suite-paralela: orquestrador morto, o filho encerra o próprio grupo",
+      "arquivo": "scripts/suite-paralela.py",
+      "de": "if ler_pai() != pai:",
+      "para": "if False:",
+      "testes": [
+        "tests.test_suite_paralela.Brinquedo.test_orquestrador_morto_encerra_o_processo_orfao"
+      ]
+    }
+  ]
+}
