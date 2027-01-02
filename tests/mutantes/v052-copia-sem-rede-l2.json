@@ -77,7 +77,7 @@
       "guarda": "sem ponto de partida, nada na pasta é da ferramenta",
       "arquivo": "bin/forge-copia",
       "de": "if not ponto or ler([*g, \"read-tree\", ponto])[0]:",
-      "para": "if ler([*g, \"read-tree\", ponto or \"origin/develop\"])[0]:",
+      "para": "if ler([*g, \"read-tree\", ponto])[0]:",
       "testes": [
         "tests.test_forge_copia_local.Alheio.test_arquivo_alheio_fica_quando_nao_ha_ref_de_partida"
       ]
