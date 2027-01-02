@@ -14,6 +14,7 @@ from unittest import mock
 sys.path.insert(0, str(Path(__file__).resolve().parent))
 import test_pq_entrega_do_head as pq  # noqa: E402  (os módulos, não as classes: os testes deles não rodariam de novo aqui)
 import test_pre_envio_brief as base  # noqa: E402
+import test_selo_e_entrega as se  # noqa: E402
 from guarda_git import setUpModule, tearDownModule  # noqa: E402,F401
 from test_forge import ambiente_limpo  # noqa: E402
 
@@ -172,6 +173,45 @@ class ChecksEParecer(unittest.TestCase):
                 self.assertIn("- PQ-N (sha): `git log -1 --format=%H` na sua cópia, o commit só do parecer, sem push; só se o envio foi seu, "
                               "`git ls-remote origin refs/heads/melhoria/x` igual a ele", saida)
         self.assertIn("- PQ-N (push): `git ls-remote origin refs/heads/melhoria/x` igual ao head local", self.gerar("codigo", "E1.1"))
+
+
+class ProvaSoDeCd(se.Repositorio):
+    """BRIEF-CONFERENCIA-ARTEFATOS-DO-GERADOR, ponto 3d (v052 E900.1901): a prova `cmd` que só troca de pasta passa sempre; o selo a recusa."""
+    ENSINO = "é só `cd`: passa sempre e não prova nada; junte o `cd` e o comando na mesma prova, `cd <pasta> && <comando>` (R-PROVA)"
+    SO_CD = ("`cd /tmp/exemplo`", "`cd`", "` cd  bin `", "`cd bin && cd ..`", "`cd bin; cd ..;`", "`cd bin &&`", "cd /tmp/exemplo",
+             "`cd bin` e `git status`")
+    COM_COMANDO = ("`cd bin && git status`", "`cd bin; git status`", "`cd bin || git status`", "`git status && cd bin`", "`git -C bin status`",
+                   "`cd-exemplo bin`", "`cdrecord bin`", "na pasta `bin`, cd antes")
+
+    def reprovas(self, linha):
+        return [texto for texto, reprova in fc.conferir_pq([linha])[0] if reprova]
+
+    def test_a_prova_que_so_troca_de_pasta_reprova_e_ensina(self):
+        for prova in self.SO_CD:
+            with self.subTest(prova):
+                self.assertEqual(self.reprovas(f"- PQ-9 (cmd): {prova} · espera: rc=0"), [f"forma: PQ-9 {self.ENSINO}"])
+
+    def test_cd_com_comando_e_prova_de_outro_tipo_passam(self):
+        for prova in self.COM_COMANDO:
+            with self.subTest(prova):
+                self.assertEqual(self.reprovas(f"- PQ-9 (cmd): {prova} · espera: rc=0"), [])
+        for tipo in sorted(set(fc.TIPOS_PROVA) - {"cmd", "arquivo"}):
+            with self.subTest(tipo):
+                self.assertEqual(self.reprovas(f"- PQ-9 ({tipo}): `cd bin`"), [])
+
+    def test_o_selo_recusa_e_nao_grava(self):
+        self.brief(pq_extra="- PQ-9 (cmd): `cd bin` · espera: rc=0\n")
+        rc, saida = self.selar()
+        self.assertEqual(rc, 1, saida)
+        self.assertIn(f"forma: PQ-9 {self.ENSINO}", saida)
+        self.assertEqual(self.pedido(), se.PEDIDO)
+
+    def test_o_selo_aceita_cd_com_comando_e_texto_fora_do_pronto_quando(self):
+        arq = self.brief(pq_extra="- PQ-9 (cmd): `cd bin && git status` · espera: rc=0\n")
+        arq.write_text(se.trocar(arq.read_text(encoding="utf-8"), "Fazer X (E1).", "Fazer X (E1). Use `cd bin` numa chamada."), encoding="utf-8")
+        rc, saida = self.selar()
+        self.assertEqual(rc, 0, saida)
+        self.assertNotEqual(self.pedido(), se.PEDIDO)
 
 
 if __name__ == "__main__":

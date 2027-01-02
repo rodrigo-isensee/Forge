@@ -429,6 +429,91 @@ with m.parada():
 """)
         self.assertEqual(r.returncode, -signal.SIGTERM, r.stderr)
 
+    def test_o_com_teto_diz_o_rc_e_mata_no_teto_e_na_excecao(self):
+        """E900.1993: a espera que não passa pelo `wait(teto)` guarda o que ele dava: o rc do comando, o 124 e ninguém vivo."""
+        abertos, abrir = [], subprocess.Popen
+
+        def popen(*a, **mais):
+            abertos.append(abrir(*a, **mais))
+            return abertos[-1]
+        with mock.patch.object(MOD.subprocess, "Popen", popen):
+            self.assertEqual(MOD.com_teto(["/bin/sh", "-c", "exit 7"], 60), 7)
+            self.assertEqual((MOD.com_teto(["sleep", "20"], 0.2), abertos[-1].returncode), (124, -signal.SIGKILL))
+            with mock.patch.object(MOD.time, "sleep", side_effect=ZeroDivisionError), self.assertRaises(ZeroDivisionError):
+                MOD.com_teto(["sleep", "20"], 60)
+            self.assertEqual(abertos[-1].returncode, -signal.SIGKILL)
+
+    def test_o_sinal_com_a_trava_do_popen_tomada_ainda_encerra(self):
+        """E900.1993: o sinal entre o Popen tomar a trava da espera e entrar no `try` que a solta. A trava de mentira o manda nessa hora,
+        pelos dois jeitos de tomá-la; o alarme mata o roteiro que ficou preso, e a saída vira a dele."""
+        casos = [(["true"], 60, s) for s in SINAIS] + [(["sleep", "300"], 0.2, signal.SIGTERM)]
+        for cmd, teto, sinal in casos:
+            with self.subTest(cmd=cmd, sinal=sinal):
+                r = self.roteiro(f"""signal.alarm(20)
+abertos = []
+class Trava:
+    def __init__(self, trava):
+        self.trava, self.release = trava, trava.release
+    def acquire(self, *a):
+        tomou = self.trava.acquire(*a)
+        signal.raise_signal({int(sinal)})
+        return tomou
+    __enter__ = acquire
+    def __exit__(self, *_):
+        self.release()
+class Popen(subprocess.Popen):
+    def __init__(self, *a, **mais):
+        super().__init__(*a, **mais)
+        self._waitpid_lock = Trava(self._waitpid_lock)
+        abertos.append(self)
+subprocess.Popen = Popen
+with m.parada():
+    try:
+        m.com_teto({cmd!r}, {teto})
+    finally:
+        print(abertos[0].returncode is not None, flush=True)
+""")
+                self.assertEqual((r.returncode, r.stdout), (-sinal, "True\n"), r.stderr)
+
+    def test_o_com_teto_com_o_sigchld_ignorado_por_quem_chama(self):
+        """E900.2008: ignorado (herdado de quem chama), o núcleo recolhe o filho sozinho: sem rc, e com o número já solto. Vale dentro e fora
+        do `parada`, e o tratador de quem chama volta a ser o dele, também na exceção."""
+        for onde in ("m.parada()", "contextlib.nullcontext()"):
+            with self.subTest(onde=onde):
+                r = self.roteiro(f"""import contextlib
+signal.signal(signal.SIGCHLD, signal.SIG_IGN)
+mortos, dar, dormir = [], os.killpg, time.sleep
+def killpg(pid, sinal):
+    mortos.append(os.waitid(os.P_PID, pid, os.WEXITED | os.WNOHANG | os.WNOWAIT) is None)
+    dar(pid, sinal)
+def quebra(_):
+    raise ZeroDivisionError
+def ignorado():
+    return signal.getsignal(signal.SIGCHLD) == signal.SIG_IGN
+os.killpg = killpg
+with {onde}:
+    print(m.com_teto(["/bin/sh", "-c", "exit 7"], 60), mortos, ignorado())
+    print(m.com_teto(["sleep", "20"], 0.2), mortos, ignorado())
+    m.time.sleep = quebra
+    try:
+        m.com_teto(["sleep", "20"], 60)
+    except ZeroDivisionError:
+        print("subiu", mortos, ignorado())
+    m.time.sleep = dormir
+    m.com_teto(["/bin/sh", "-c", f"kill -TERM {{os.getpid()}}; exec sleep 20"], 60)
+""")
+                self.assertEqual(r.stdout, "7 [] True\n124 [True] True\nsubiu [True, True] True\n", r.stderr)
+                self.assertEqual(r.returncode, -signal.SIGTERM if "parada" in onde else 128 + signal.SIGTERM, r.stderr)
+
+    def test_o_com_teto_nao_toca_no_sigchld_que_nao_e_ignorado(self):
+        r = self.roteiro("""vistos = []
+def meu(sinal, _):
+    vistos.append(sinal)
+signal.signal(signal.SIGCHLD, meu)
+print(m.com_teto(["/bin/sh", "-c", "exit 7"], 60), signal.getsignal(signal.SIGCHLD) is meu, vistos == [signal.SIGCHLD])
+""")
+        self.assertEqual((r.returncode, r.stdout), (0, "7 True True\n"), r.stderr)
+
     def test_o_que_ja_foi_dito_nao_se_perde(self):
         r = self.roteiro("with m.parada():\n    print('apagada')\n    signal.raise_signal(signal.SIGINT)\n")
         self.assertEqual((r.returncode, r.stdout), (-signal.SIGINT, "apagada\n"), r.stderr)

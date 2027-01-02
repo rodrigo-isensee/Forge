@@ -24,6 +24,10 @@ Evidência: a evidência não muda para caber (`reproduzido` não vira `visto`);
 
 Avisos (o pre-push e o `forge-check docs` barram): cite o ID da regra, sem copiar a frase dela; cada achado em até 300 caracteres de texto (conta o que vem depois do ` · `; o prefixo `A<n> (...) <arquivo>:<linha>` não conta).
 
+Linha do afrouxamento (no Forge, `R-CONTRIB`; fora dele, opcional): `sim` ou `não`, pela definição da `R-DECISAO`, e o motivo na mesma linha.
+
+afrouxamento real: <sim|não>. <motivo>
+
 Linha de prova do CI (no Forge, PARECER-LE-O-CI; fora dele, opcional): o `gh pr checks` do `commit:` verde, numa linha só, sem nada depois de `verde` (o `forge-check pr` a recusa); o comentário na linha de baixo.
 
 Run do `commit:` cancelado pelo envio de outro parecer: no lugar dela, `- ci: <sha40> verde via <sha40>` (o 2.º, do descendente que só acrescenta pareceres).
