@@ -1,0 +1,158 @@
+{
+  "pedido": "v052",
+  "executor": "unittest",
+  "mutantes": [
+    {
+      "id": "M1",
+      "guarda": "E900.1852 movimento: --titulo com um cartão só é aceito",
+      "arquivo": "bin/forge_check_quadro.py",
+      "de": "    if len(nomes) > 1 and atributos.get(\"titulo\") is not None:",
+      "para": "    if atributos.get(\"titulo\") is not None:",
+      "testes": [
+        "tests.test_sobreposicao_quadro.MovimentoGeraQuadro.test_atributos_vao_na_marca_sempre_por_ultimo"
+      ]
+    },
+    {
+      "id": "M2",
+      "guarda": "E900.1852 movimento: vários cartões sem --titulo são aceitos",
+      "arquivo": "bin/forge_check_quadro.py",
+      "de": "    if len(nomes) > 1 and atributos.get(\"titulo\") is not None:",
+      "para": "    if len(nomes) > 1:",
+      "testes": [
+        "tests.test_sobreposicao_quadro.MovimentoVarios.test_varios_cartoes_numa_chamada_movem_todos"
+      ]
+    },
+    {
+      "id": "M3",
+      "guarda": "E900.1852 movimento: raiz sem KANBAN.md recusa com a mensagem",
+      "arquivo": "bin/forge_check_quadro.py",
+      "de": "    if not (raiz / \"KANBAN.md\").is_file():",
+      "para": "    if False:",
+      "testes": [
+        "tests.test_forge.SaidaSanitizada.test_raiz_sem_quadro_nao_forja_linha"
+      ]
+    },
+    {
+      "id": "M4",
+      "guarda": "E900.1852 movimento: coluna fora do quadro recusa antes de gravar",
+      "arquivo": "bin/forge_check_quadro.py",
+      "de": "        if valor not in extra and fc._sem_acento(valor) not in validas:",
+      "para": "        if False:",
+      "testes": [
+        "tests.test_sobreposicao_quadro.Movimento.test_coluna_fora_do_quadro_recusa_sem_gravar"
+      ]
+    },
+    {
+      "id": "M5",
+      "guarda": "E900.1852 movimento: histórico por link simbólico recusa sem escrever",
+      "arquivo": "bin/forge_check_quadro.py",
+      "de": "    if arq.is_symlink():",
+      "para": "    if False:",
+      "testes": [
+        "tests.test_sobreposicao_quadro.Movimento.test_link_simbolico_e_recusado_sem_escrever"
+      ]
+    },
+    {
+      "id": "M6",
+      "guarda": "E900.1852 movimento: as linhas do KANBAN.md lido entram na conta do ID",
+      "arquivo": "bin/forge_check_quadro.py",
+      "de": "fc._ler_regular(raiz / \"KANBAN.md\", estrito=True)[0] or \"\"",
+      "para": "\"\"",
+      "testes": [
+        "tests.test_sobreposicao_quadro.MovimentoVarios.test_id_em_duas_secoes_recusa_sem_fundir"
+      ]
+    },
+    {
+      "id": "M7",
+      "guarda": "E900.1852 movimento: KANBAN.md que não se lê segue até o aviso do quadro, sem derrubar",
+      "arquivo": "bin/forge_check_quadro.py",
+      "de": "fc._ler_regular(raiz / \"KANBAN.md\", estrito=True)[0] or \"\"",
+      "para": "fc._ler_regular(raiz / \"KANBAN.md\", estrito=True)[0]",
+      "testes": [
+        "tests.test_sobreposicao_quadro.MovimentoMoveALinha.test_quadro_por_link_nao_e_escrito"
+      ]
+    },
+    {
+      "id": "M8",
+      "guarda": "E900.1852 movimento: linha de cartão antes da primeira seção não conta",
+      "arquivo": "bin/forge_check_quadro.py",
+      "de": "        if secao and (c := fc.celulas_de_cartao(l)):",
+      "para": "        if (c := fc.celulas_de_cartao(l)):",
+      "testes": [
+        "tests.test_sobreposicao_quadro.MovimentoVarios.test_linha_antes_da_primeira_secao_nao_conta_como_id_repetido"
+      ]
+    },
+    {
+      "id": "M9",
+      "guarda": "E900.1852 movimento: linha que não é de cartão não conta",
+      "arquivo": "bin/forge_check_quadro.py",
+      "de": "        if secao and (c := fc.celulas_de_cartao(l)):",
+      "para": "        if secao:",
+      "testes": [
+        "tests.test_sobreposicao_quadro.MovimentoVarios.test_varios_cartoes_numa_chamada_movem_todos"
+      ]
+    },
+    {
+      "id": "M10",
+      "guarda": "E900.1852 movimento: vários cartões que estão no quadro são aceitos",
+      "arquivo": "bin/forge_check_quadro.py",
+      "de": "        if not achadas and len(nomes) > 1 and de != \"—\":",
+      "para": "        if len(nomes) > 1 and de != \"—\":",
+      "testes": [
+        "tests.test_sobreposicao_quadro.MovimentoVarios.test_varios_cartoes_numa_chamada_movem_todos"
+      ]
+    },
+    {
+      "id": "M11",
+      "guarda": "E900.1852 movimento: um cartão só, fora do quadro, é aceito",
+      "arquivo": "bin/forge_check_quadro.py",
+      "de": "        if not achadas and len(nomes) > 1 and de != \"—\":",
+      "para": "        if not achadas and de != \"—\":",
+      "testes": [
+        "tests.test_sobreposicao_quadro.MovimentoVarios.test_um_cartao_inexistente_sozinho_segue_como_antes"
+      ]
+    },
+    {
+      "id": "M12",
+      "guarda": "E900.1852 movimento: o motivo dado vai à linha do histórico",
+      "arquivo": "bin/forge_check_quadro.py",
+      "de": "\" · \".join(t for t in (motivo, custo) if t) or \"—\"",
+      "para": "\"—\"",
+      "testes": [
+        "tests.test_sobreposicao_quadro.MovimentoVarios.test_varios_cartoes_numa_chamada_movem_todos"
+      ]
+    }
+  ],
+  "isentas": [
+    {
+      "arquivo": "bin/forge-check",
+      "trecho": "len({chave_do_cartao(n) for n in nomes}) < len(nomes)",
+      "motivo": "função movida para bin/forge_check_quadro.py: a mesma condição, com o prefixo fc., tem mutante lá (v048-movimento-varios M2)"
+    },
+    {
+      "arquivo": "bin/forge-check",
+      "trecho": "(erro := erro_dos_atributos(motivo, atributos))",
+      "motivo": "função movida para bin/forge_check_quadro.py: a mesma condição, com o prefixo fc., tem mutante lá (v048-movimento-varios M4)"
+    },
+    {
+      "arquivo": "bin/forge-check",
+      "trecho": "valor not in extra and _sem_acento(valor) not in validas",
+      "motivo": "função movida para bin/forge_check_quadro.py: a mesma condição, com o prefixo fc., tem mutante lá (M4 desta spec)"
+    },
+    {
+      "arquivo": "bin/forge-check",
+      "trecho": "_ler_regular(raiz / 'KANBAN.md', estrito=True)[0] or ''",
+      "motivo": "função movida para bin/forge_check_quadro.py: a mesma condição, com o prefixo fc., tem mutante lá (M6 e M7 desta spec)"
+    },
+    {
+      "arquivo": "bin/forge-check",
+      "trecho": "secao and (c := celulas_de_cartao(l))",
+      "motivo": "função movida para bin/forge_check_quadro.py: a mesma condição, com o prefixo fc., tem mutante lá (M8 e M9 desta spec)"
+    },
+    {
+      "arquivo": "bin/forge-check",
+      "trecho": "(recusa := sem_entrada_em_bloqueado(arq, nome, de))",
+      "motivo": "função movida para bin/forge_check_quadro.py: a mesma condição, com o prefixo fc., tem mutante lá (v0478-k170-movimento M4)"
+    }
+  ]
+}

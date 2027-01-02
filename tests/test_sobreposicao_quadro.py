@@ -611,6 +611,12 @@ class MovimentoVarios(unittest.TestCase):  # M2-MOVER-VARIOS e MOVIMENTO-ID-REPE
         self.quadro.write_text(trocar(self.quadro.read_text(encoding="utf-8"), "| K-2 | dois |", "| K-1 | dois |"), encoding="utf-8")
         self.recusa("K-1", "--de", "Em andamento", "--para", "Pronto", trecho='cartão "K-1": ID em 2 linhas do KANBAN.md ("Em andamento");')
 
+    def test_linha_antes_da_primeira_secao_nao_conta_como_id_repetido(self):
+        solta = "| K-1 | solta | p1 | forge:qa | 2026-11-01 | 2026-11-01 | — |\n"
+        self.quadro.write_text(trocar(self.quadro.read_text(encoding="utf-8"), "# Q\n", "# Q\n\n" + CAB + solta), encoding="utf-8")
+        rc, saida = self.mover("K-1", "--de", "Em andamento", "--para", "Code review")
+        self.assertEqual(rc, 0, saida)
+
     def test_cartao_repetido_na_chamada_recusa(self):
         self.recusa("K-1", "k-1", "--de", "Em andamento", "--para", "Pronto", trecho="cartão repetido na chamada")
 
