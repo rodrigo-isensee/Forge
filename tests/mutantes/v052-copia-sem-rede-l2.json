@@ -16,7 +16,7 @@
       "id": "M2",
       "guarda": "com arquivo alheio, só o .git sai",
       "arquivo": "bin/forge-copia",
-      "de": "shutil.rmtree(\".git\" if so_git else \".\"",
+      "de": "shutil.rmtree(\".git\" if self.so_git else \".\"",
       "para": "shutil.rmtree(\".git\" if False else \".\"",
       "testes": [
         "tests.test_forge_copia_local.Alheio.test_arquivo_alheio_que_entra_antes_do_switch_fica"
@@ -26,7 +26,7 @@
       "id": "M3",
       "guarda": "sem arquivo alheio, a pasta sai inteira",
       "arquivo": "bin/forge-copia",
-      "de": "shutil.rmtree(\".git\" if so_git else \".\"",
+      "de": "shutil.rmtree(\".git\" if self.so_git else \".\"",
       "para": "shutil.rmtree(\".git\" if True else \".\"",
       "testes": [
         "tests.test_forge_copia_local.Alheio.test_o_que_o_switch_gravou_antes_de_falhar_sai"
@@ -36,7 +36,7 @@
       "id": "M4",
       "guarda": "o que fica é dito, sem mandar apagar",
       "arquivo": "bin/forge-copia",
-      "de": "if so_git and \".git\" not in os.listdir(self.fd):",
+      "de": "if self.so_git and \".git\" not in os.listdir(self.fd):",
       "para": "if False and \".git\" not in os.listdir(self.fd):",
       "testes": [
         "tests.test_forge_copia_local.Alheio.test_arquivo_alheio_que_entra_antes_do_switch_fica"
@@ -46,7 +46,7 @@
       "id": "M5",
       "guarda": "sem arquivo alheio, a limpeza insiste no que volta",
       "arquivo": "bin/forge-copia",
-      "de": "if so_git and \".git\" not in os.listdir(self.fd):",
+      "de": "if self.so_git and \".git\" not in os.listdir(self.fd):",
       "para": "if True and \".git\" not in os.listdir(self.fd):",
       "testes": [
         "tests.test_forge_copia_local.Alheio.test_o_que_volta_enquanto_a_pasta_sai_e_apagado_na_volta_seguinte"
@@ -56,8 +56,8 @@
       "id": "M6",
       "guarda": "com arquivo alheio, a limpeza insiste no .git que volta",
       "arquivo": "bin/forge-copia",
-      "de": "if so_git and \".git\" not in os.listdir(self.fd):",
-      "para": "if so_git and True:",
+      "de": "if self.so_git and \".git\" not in os.listdir(self.fd):",
+      "para": "if self.so_git and True:",
       "testes": [
         "tests.test_forge_copia_local.Alheio.test_o_que_volta_enquanto_a_pasta_sai_e_apagado_na_volta_seguinte"
       ]
@@ -77,7 +77,7 @@
       "guarda": "sem ponto de partida, nada na pasta é da ferramenta",
       "arquivo": "bin/forge-copia",
       "de": "if not ponto or ler([*g, \"read-tree\", ponto])[0]:",
-      "para": "if False or ler([*g, \"read-tree\", ponto or \"origin/develop\"])[0]:",
+      "para": "if ler([*g, \"read-tree\", ponto or \"origin/develop\"])[0]:",
       "testes": [
         "tests.test_forge_copia_local.Alheio.test_arquivo_alheio_fica_quando_nao_ha_ref_de_partida"
       ]
@@ -126,8 +126,8 @@
       "id": "M13",
       "guarda": "a cópia recusada confere de quem é o que há na pasta",
       "arquivo": "bin/forge-copia",
-      "de": "so_git=tem_alheio(criada.fd, ponto)",
-      "para": "so_git=False",
+      "de": "criada.so_git = tem_alheio(criada.fd, ponto)",
+      "para": "criada.so_git = False",
       "testes": [
         "tests.test_forge_copia_local.Alheio.test_arquivo_alheio_que_entra_antes_do_switch_fica"
       ]

@@ -447,6 +447,7 @@ class Criacao:
     def __init__(self, real):
         self.real, self.fd, self.trava, self.nova, self.branch, self.registro = real, None, None, False, None, ""
         self.do_registro, self.de_cima = None, []  # o fd do registro: aberto, o número da pasta não se repete; as pastas de cima, criadas aqui
+        self.so_git = False  # da pasta, apagar só o .git: o resto não provo ser desta chamada
 
     def abrir(self):
         """Cria a pasta, ou abre a vazia que já existia. Devolve 2 se é de outro processo; o que não abre fica para o git dizer: None."""
@@ -464,29 +465,28 @@ class Criacao:
                 self.fd = None if os.listdir(self.trava) else self.trava  # sem fd, nada ali é desta chamada
             return None if self.fd is not None else recusa(f"outro processo ocupou {self.real} ou cria uma cópia ali agora")
 
-    def tirar_pasta(self, com_conteudo, so_git=False):
+    def tirar_pasta(self, com_conteudo):
         if not mesma(self.real, ".", self.fd):
             raise OSError(f"{self.real} não é mais a pasta que criei, e não apaguei nada dela")
         for _ in range(20):  # quem ainda morre pode gravar no meio
             if com_conteudo:
-                shutil.rmtree(".git" if so_git else ".", ignore_errors=True, dir_fd=self.fd)  # só o conteúdo: o `.` o sistema não apaga
+                shutil.rmtree(".git" if self.so_git else ".", ignore_errors=True, dir_fd=self.fd)  # só o conteúdo: o `.` o sistema não apaga
             with contextlib.suppress(OSError):  # com algo dentro, o rmdir recusa
                 if self.nova:
                     os.rmdir(self.real)
             if not com_conteudo or not os.listdir(self.fd):
                 return
-            if so_git and ".git" not in os.listdir(self.fd):
+            if self.so_git and ".git" not in os.listdir(self.fd):
                 raise OSError(f"{self.real} fica, sem o .git e com o que não provo ser desta chamada")
             time.sleep(0.05)
         raise OSError(f"não consegui apagar tudo de {self.real}; apague o que sobrou antes de repetir")
 
-    def desfazer(self, git_falhou=False, so_git=False):
-        """Apaga a pasta (com `so_git`, só o .git dela), o registro e a branch, nesta ordem: o que falha segura os seguintes. Devolve o
-        que ficou, ou ""."""
+    def desfazer(self, git_falhou=False):
+        """Apaga a pasta, o registro e a branch, nesta ordem: o que falha segura os seguintes. Devolve o que ficou, ou ""."""
         try:
             if self.fd is not None:
                 if os.fstat(self.fd).st_nlink:  # sem nome nenhum, o git já a apagou
-                    self.tirar_pasta(self.registro or not (git_falhou or self.branch), so_git)  # na worktree, só o registro prova que o conteúdo é desta chamada
+                    self.tirar_pasta(self.registro or not (git_falhou or self.branch))  # na worktree, só o registro prova que o conteúdo é desta chamada
                     if not git_falhou and os.listdir(self.fd):
                         raise OSError(f"{self.real} tem algo que não provo ser desta chamada, e não apaguei nada dela")
                 if mesma(self.registro, ".", self.do_registro):  # sem registro, ou com o nome já de outra worktree, não
@@ -3433,8 +3433,8 @@ def criar(a, real, criada):
     if onde != real and not mesma(real, ".", criada.fd):
         falha = f"{real} mudou de lugar no meio da criação"
     if falha:
-        fica = criada.desfazer(so_git=tem_alheio(criada.fd, ponto))
-        print(f"forge-copia: não criei {a.branch or 'o clone D2'}: {falha}; {fica or 'apaguei a cópia'}", file=sys.stderr)
+        criada.so_git = tem_alheio(criada.fd, ponto)
+        print(f"forge-copia: não criei {a.branch or 'o clone D2'}: {falha}; {criada.desfazer() or 'apaguei a cópia'}", file=sys.stderr)
         return 1
     sha = ler(["git", "-C", onde, "rev-parse", "HEAD"])[1].strip()  # COPIA-SHA: o commit de fato em que a branch nasceu
     print(f"forge-copia: criei {a.branch or 'o clone D2 destacado'} em {sha} (de {ponto.removeprefix('refs/remotes/')}) em {real}{de_onde}", file=sys.stderr)
