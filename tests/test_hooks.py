@@ -761,7 +761,7 @@ def onde_bifurcar(comando, env):
     """`_DIRETO` (só a linha principal, sem outra viva), o soquete do servidor de fork (linhas de um pool) ou None."""
     def partida(ambiente):
         return {k: v for k, v in ambiente.items() if k.startswith(_LIDO_NA_PARTIDA)}
-    if not (hasattr(os, "fork") and hasattr(socket, "send_fds") and comando[2] == _LANCADOR_ORIGINAL
+    if not (hasattr(os, "fork") and hasattr(socket, "send_fds") and comando[:3] == [sys.executable, "-c", _LANCADOR_ORIGINAL]
             and subprocess.run is _RUN and subprocess.Popen is _POPEN and partida(env) == partida(os.environ)):
         return None
     if threading.current_thread() is threading.main_thread() and threading.active_count() == 1:
