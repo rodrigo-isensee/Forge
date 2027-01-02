@@ -9,7 +9,7 @@
       "de": "ponto = None if falha else ponto_de_partida(",
       "para": "ponto = None if False else ponto_de_partida(",
       "testes": [
-        "tests.test_forge_copia_local.Conferencia.test_set_url_que_falha"
+        "tests.test_forge_copia_local.Conferencia.test_a_branch_que_o_clone_ja_traz_nao_esconde_a_falha"
       ]
     },
     {

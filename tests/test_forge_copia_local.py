@@ -78,7 +78,7 @@ class Nasce(SemRede):
         self.assertEqual((self.destino / ".git/objects/info/alternates").read_text(), f"{self.base}/objects\n")
         self.assertEqual(self.da_copia("remote", "get-url", "origin"), URL, "o envio vai ao origin, nunca à base")
         self.assertNotEqual(self.da_copia("cat-file", "-t", plantado), "commit")
-        self.assertEqual((self.da_copia("config", "gc.auto"), self.da_copia("config", "maintenance.auto")), ("0", "false"))
+        self.assertEqual(tuple(self.da_copia("config", "--local", c) for c in ("gc.auto", "maintenance.auto")), ("0", "false"))
         with mock.patch.dict(os.environ, self.env, clear=True):
             self.assertEqual(MOD.config_da_copia(["git", "-C", str(self.destino)]), (None, URL), "o varrer a lê como as outras")
 
@@ -201,6 +201,9 @@ class Conferencia(SemRede):
 
     def test_set_url_que_falha(self):
         self.assertSemCopia(*self.clonar(falha="set-url"), "como origin da cópia", 1)
+
+    def test_a_branch_que_o_clone_ja_traz_nao_esconde_a_falha(self):
+        self.assertSemCopia(*self.clonar("--branch", "develop", falha="set-url"), "como origin da cópia", 1)
 
     def test_set_url_que_diz_que_gravou_e_nao_gravou(self):
         def desfaz():
