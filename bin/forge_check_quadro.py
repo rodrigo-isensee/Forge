@@ -7,6 +7,13 @@ import re
 CUSTO_NA_OBS = re.compile(r"custo (do trecho|total): (lacuna|\d+ tokens( \(\d+ trechos em lacuna\))?)")  # o texto do `custo_do_movimento`
 
 
+def kanban_de_fora(raiz):
+    """A recusa (sem o nome do comando) de gravar em docs/kanban, ou None: a conferência única de quem grava ali (A03 e A15)."""
+    if not (raiz / "docs" / "kanban").resolve().is_relative_to(raiz.resolve()):
+        return "docs/kanban aponta para fora da raiz do projeto; nada gravado: troque o link por uma pasta do projeto e repita"
+    return None
+
+
 def cmd_movimento(fc, raiz, cartoes, de, para, motivo, atributos, topo=False):
     """Anota um movimento do quadro em docs/kanban/historico.md (PA-9): hora real ISO 8601 com fuso, cartão,
     coluna de origem e de destino. Só acrescenta; cria o arquivo com o cabeçalho se não existir. Ao parar o cartão (EXT-3), o motivo leva
@@ -37,8 +44,8 @@ def cmd_movimento(fc, raiz, cartoes, de, para, motivo, atributos, topo=False):
     arq = raiz / "docs" / "kanban" / "historico.md"
     if arq.is_symlink():
         return ["movimento: docs/kanban/historico.md é link simbólico; não escrevo através dele"]
-    if not arq.parent.resolve().is_relative_to(raiz.resolve()):  # A03
-        return ["movimento: docs/kanban aponta para fora da raiz do projeto; nada gravado: troque o link por uma pasta do projeto e repita"]
+    if fora := kanban_de_fora(raiz):  # A03
+        return [f"movimento: {fora}"]
     linhas_do_id, secao = {}, None
     for l in (fc._ler_regular(raiz / "KANBAN.md", estrito=True)[0] or "").split("\n"):  # ilegível: o aviso do mover_no_quadro diz
         secao = fc.nome_da_secao(l[3:]) if l.startswith("## ") else secao
