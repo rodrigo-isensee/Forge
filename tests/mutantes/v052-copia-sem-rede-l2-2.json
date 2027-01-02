@@ -3,7 +3,7 @@
   "executor": "unittest",
   "mutantes": [
     {
-      "id": "M1",
+      "id": "M16",
       "guarda": "o git da comparação nunca sobe ao repositório em volta",
       "arquivo": "bin/forge-copia",
       "de": "pasta_aberta(fd), \"--git-dir=.git\", \"ls-tree\"",
@@ -13,17 +13,17 @@
       ]
     },
     {
-      "id": "M2",
+      "id": "M17",
       "guarda": "sem ponto de partida, nada na pasta é da ferramenta",
       "arquivo": "bin/forge-copia",
-      "de": "\"--full-tree\", ponto])[1] if ponto else \"\"",
-      "para": "\"--full-tree\", ponto or \"HEAD\"])[1]",
+      "de": "ponto])[1] if ponto else \"\"",
+      "para": "ponto])[1] if True else \"\"",
       "testes": [
         "tests.test_forge_copia_local.Alheio.test_arquivo_alheio_fica_quando_nao_ha_ref_de_partida"
       ]
     },
     {
-      "id": "M3",
+      "id": "M18",
       "guarda": "a pasta que não se lista segura a cópia",
       "arquivo": "bin/forge-copia",
       "de": "onerror=sobe, dir_fd=fd",
@@ -33,7 +33,7 @@
       ]
     },
     {
-      "id": "M4",
+      "id": "M19",
       "guarda": "o link para pasta não passa por pasta",
       "arquivo": "bin/forge-copia",
       "de": "if stat.S_ISDIR(os.stat(nome, dir_fd=aberta, follow_symlinks=False)",
@@ -43,7 +43,7 @@
       ]
     },
     {
-      "id": "M5",
+      "id": "M20",
       "guarda": "só o .git da raiz fica fora da comparação",
       "arquivo": "bin/forge-copia",
       "de": "if rel == \".git\":\n                        subs.remove(nome)",
@@ -53,7 +53,7 @@
       ]
     },
     {
-      "id": "M6",
+      "id": "M21",
       "guarda": "as outras pastas entram na comparação",
       "arquivo": "bin/forge-copia",
       "de": "if rel == \".git\":\n                        subs.remove(nome)",
@@ -63,7 +63,7 @@
       ]
     },
     {
-      "id": "M7",
+      "id": "M22",
       "guarda": "o .git da cópia não conta como alheio",
       "arquivo": "bin/forge-copia",
       "de": "if rel == \".git\":\n                        subs.remove(nome)",
@@ -73,17 +73,17 @@
       ]
     },
     {
-      "id": "M8",
+      "id": "M23",
       "guarda": "o arquivo que não é do commit segura a cópia",
       "arquivo": "bin/forge-copia",
       "de": "elif rel not in blobs or not igual",
-      "para": "elif rel in blobs and not igual",
+      "para": "elif False or not igual",
       "testes": [
         "tests.test_forge_copia_local.Alheio.test_arquivo_novo_que_a_config_esconde_fica"
       ]
     },
     {
-      "id": "M9",
+      "id": "M24",
       "guarda": "o arquivo do commit com outros bytes segura a cópia",
       "arquivo": "bin/forge-copia",
       "de": "elif rel not in blobs or not igual_ao_blob(nome, aberta, *blobs[rel][::2]):",
@@ -93,7 +93,7 @@
       ]
     },
     {
-      "id": "M10",
+      "id": "M25",
       "guarda": "o que não se lê segura a cópia",
       "arquivo": "bin/forge-copia",
       "de": "    except OSError:  # o que não se lê ou mudou no meio\n        return True",
@@ -103,7 +103,7 @@
       ]
     },
     {
-      "id": "M11",
+      "id": "M26",
       "guarda": "o link do commit é comparado pelo alvo",
       "arquivo": "bin/forge-copia",
       "de": "if modo == \"120000\":",
@@ -113,13 +113,23 @@
       ]
     },
     {
-      "id": "M12",
+      "id": "M27",
       "guarda": "o hash segue o formato do repositório",
       "arquivo": "bin/forge-copia",
-      "de": "\"sha1\" if len(oid) == 40 else \"sha256\"",
-      "para": "\"sha1\"",
+      "de": "\"sha1\" if len(oid) == 40 else",
+      "para": "\"sha1\" if True else",
       "testes": [
         "tests.test_forge_copia_local.Alheio.test_o_hash_segue_o_formato_do_repositorio"
+      ]
+    },
+    {
+      "id": "M35",
+      "guarda": "só os bytes iguais aos do commit valem",
+      "arquivo": "bin/forge-copia",
+      "de": "return h.hexdigest() == oid",
+      "para": "return True",
+      "testes": [
+        "tests.test_forge_copia_local.Alheio.test_arquivo_que_so_difere_no_fim_de_linha_fica"
       ]
     }
   ]

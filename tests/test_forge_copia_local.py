@@ -174,6 +174,7 @@ class Recusa(SemRede):
     def test_clone_local_que_falha_nao_deixa_pasta(self):
         self.com_base()
         self.assertSemCopia(*self.clonar(falha="--shared"), "falhou (rc 128); a pasta não ficou", 1)
+        self.assertEqual(list(self.destino.parent.iterdir()), [], "nem a pasta de nome sorteado")
 
     def test_arquivo_alheio_que_entra_antes_do_clone_local_fica(self):
         self.com_base()
@@ -357,8 +358,9 @@ class Alheio(SemRede):
                 self.destino, voltas = self.destino.with_name(f"copia-{alheio}"), []
 
                 def apaga(alvo, *a, _voltas=voltas, _nome=".git" if alheio else "resto", **kw):
+                    do_destino = (self.destino / "f.txt").exists()  # não a pasta do clone, que sai antes do switch
                     de_verdade(alvo, *a, **kw)
-                    if alvo in (".", ".git") and not _voltas:
+                    if do_destino and not _voltas:
                         _voltas.append(alvo)
                         (self.destino / _nome).mkdir()
                 with mock.patch.object(MOD.shutil, "rmtree", apaga):
@@ -614,7 +616,13 @@ class Conferencia(SemRede):
     def setUp(self):
         super().setUp()
         self.com_base()
-        self.lista = self.destino / ".git/objects/info/alternates"
+
+    def ao_lado(self):
+        """A pasta de nome sorteado em que o clone local nasce."""
+        return next(self.destino.parent.glob("copia.*"))
+
+    def lista(self):
+        return self.ao_lado() / ".git/objects/info/alternates"
 
     def atacar(self, ataque, motivo, palavra="--shared"):
         self.depois = {palavra: ataque}
@@ -666,6 +674,55 @@ class Conferencia(SemRede):
                 self.assertEqual(self.retrato(outro), retrato, "nada escrito nem apagado fora")
                 self.destino.unlink()
 
+    def test_o_git_do_clone_nunca_ve_o_nome_do_destino(self):
+        """O git do clone volta ao nome da pasta em que está: troca o destino no meio dele, depois de o .git nascer, e grava pelo nome."""
+        fora = self.outro_repo("meio")
+        retrato, nomes = self.retrato(fora), []
+
+        def troca():
+            nomes.extend(sorted(p.name for p in self.destino.parent.iterdir()))
+            self.assertEqual(list(self.destino.iterdir()), [], "o clone não nasce no destino")
+            self.trocar_por(fora, "meio")
+        self.depois = {"--shared": troca}
+        rc, err = self.clonar()
+        self.assertEqual(rc, 1, err)
+        self.assertRegex(" ".join(nomes), r"^copia copia\.[0-9a-f]{16}$")
+        self.assertEqual(self.retrato(fora), retrato)
+        self.assertEqual([p.name for p in self.destino.parent.iterdir()], ["copia"], "a pasta sorteada não sobra")
+
+    def test_pasta_do_clone_que_vira_link_nao_vale_e_a_saida_diz_o_que_ficou(self):
+        fora = self.tmp / "vazia"
+        fora.mkdir()
+        vista = []
+
+        def troca():
+            vista.append(self.ao_lado())
+            vista[0].rename(self.tmp / "a-sorteada")
+            vista[0].symlink_to(fora)
+        self.depois = {"--shared": troca}
+        rc, err = self.clonar()
+        self.assertEqual(rc, 1, err)
+        self.assertIn("a pasta do clone, mudou de lugar no meio dele", err)
+        self.assertIn(f"aviso: {vista[0]} não é mais a pasta que criei, e não apaguei nada dela", err)
+        self.assertEqual((os.path.lexists(self.destino), list(fora.iterdir())), (False, []))
+
+    def test_pasta_do_clone_nao_deixa_descritor_aberto(self):
+        antes = len(os.listdir("/proc/self/fd"))
+        rc, err = self.clonar()
+        self.assertEqual(rc, 0, err)
+        self.assertEqual(len(os.listdir("/proc/self/fd")), antes)
+
+    def test_arquivo_alheio_que_entra_no_meio_do_clone_local_fica(self):
+        self.depois = {"--shared": lambda: (self.destino / "alheio").write_text("x")}
+        rc, err = self.clonar()
+        self.assertEqual(rc, 1, err)
+        self.assertIn("não é mais a pasta vazia que criei", err)
+        self.assertEqual([p.name for p in self.destino.parent.rglob("*")], ["copia", "alheio"])
+
+    def test_git_que_some_antes_de_ir_ao_destino_nao_deixa_pasta(self):
+        self.atacar(lambda: (self.ao_lado() / ".git").rename(self.tmp / "git-que-saiu"), "não consegui levar o .git ao destino")
+        self.assertEqual(list(self.destino.parent.iterdir()), [])
+
     def test_destino_que_vira_link_para_pasta_vazia_nao_recebe_o_clone(self):
         fora = self.tmp / "vazia"
         fora.mkdir()
@@ -693,12 +750,12 @@ class Conferencia(SemRede):
 
     def test_alternates_com_outra_pasta(self):
         def acrescenta():
-            with open(self.lista, "a", encoding="utf-8") as f:
+            with open(self.lista(), "a", encoding="utf-8") as f:
                 f.write(f"{self.principal}/.git/objects\n")
         self.atacar(acrescenta, "só da base")
 
     def test_alternates_que_nao_se_le(self):
-        self.atacar(lambda: self.lista.unlink(), "não consegui conferir a cópia")
+        self.atacar(lambda: self.lista().unlink(), "não consegui conferir a cópia")
 
     def test_set_url_que_falha(self):
         self.assertSemCopia(*self.clonar(falha="set-url"), "como origin da cópia", 1)

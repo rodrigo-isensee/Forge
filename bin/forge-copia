@@ -174,9 +174,10 @@ conferida (clone --shared, com ambiente positivo e o protocolo file só nessa ch
 as refs são as da última atualização da base, e a linha do `criei` diz isso e a data. O origin da cópia volta a ser a URL, conferida.
 Sai 1, sem cópia: sem base conferida; com o origin fora do GitHub (as refs da base dele vêm do principal); no --revisao e no --d2 (a base pode
 estar atrás do commit a revisar); com o destino ocupado, também no meio do clone local (o que está nele fica); e com qualquer falha no clone local ou na conferência dele.
-O git do modo sem rede escreve pela pasta aberta, não pelo nome; o destino trocado por link no meio faz o comando sair 1. Se a troca vem com
-o git do clone já rodando, ele ainda pode gravar linhas nos registros (logs/) do repositório para onde o link aponta. O destino que já é link
-só vale com a rede. Na recusa (com ou sem rede), se a pasta tem arquivo que não é, byte a byte, do
+O git do modo sem rede escreve pela pasta aberta, não pelo nome; o destino trocado por link no meio faz o comando sair 1. O clone nasce ao
+lado do destino, numa pasta <destino>.<sorteio>, e só o .git dela vai ao destino: trocar o destino no meio do clone não leva nada para fora.
+Quem acha a pasta sorteada e a troca por link com o git do clone já rodando ainda faz o git gravar na config, no alternates e nos registros
+(logs/) do repositório para onde o link aponta; o comando sai 1 (v052 E900.1807). O destino que já é link só vale com a rede. Na recusa (com ou sem rede), se a pasta tem arquivo que não é, byte a byte, do
 commit da cópia, ela fica com tudo, e sai só o .git (v052 E900.1789). O filtro ou a conversão de fim de linha do próprio git também muda os
 bytes: a cópia recusada com eles fica sem o .git, para você apagar.
 COPIA-UNE-ARVORE (clone, v049 E1.4189): depois do `criei`, os arquivos iguais aos do repositório principal (a raiz do projeto ou, no
@@ -3211,8 +3212,32 @@ def sem_a_base(real, criada, url, sem, do_sha):
 
 def pasta_aberta(fd):
     """COPIA-SEM-REDE: o caminho da pasta do fd para os git desta chamada: o nome do destino pode virar link no meio, e por aqui a
-    escrita vai à pasta que ela criou (a exceção, os registros na troca durante o clone, está no topo). Sem /proc, o git falha."""
+    escrita vai à pasta que ela criou (a exceção, a troca da pasta sorteada durante o clone, está no topo). Sem /proc, o git falha."""
     return os.path.join(os.path.realpath("/proc/self"), "fd", str(fd))
+
+
+def clonar_ao_lado(base, real, criada):
+    """COPIA-SEM-REDE: clona a `base` numa pasta de nome sorteado ao lado do destino e, com ele ainda vazio, leva só o .git à pasta dele, pelos
+    fds. No meio do clone o git passa a usar o nome da pasta em que está, e o do destino, conhecido, pode ter virado link. Devolve por que
+    não deu, ou ""."""
+    ao_lado = Criacao(f"{real}.{secrets.token_hex(8)}")
+    try:
+        ao_lado.abrir()
+        if rc := git_fora("-C", pasta_aberta(ao_lado.fd), "clone", *SEM_GC, "--shared", "--no-checkout", "--", base, ".", protocolo="file"):
+            return f"o clone da base {base} falhou (rc {rc})"
+        if not mesma(ao_lado.real, ".", ao_lado.fd):
+            return f"{ao_lado.real}, a pasta do clone, mudou de lugar no meio dele"
+        if os.listdir(criada.fd):
+            return f"{real} não é mais a pasta vazia que criei"
+        os.rename(".git", ".git", src_dir_fd=ao_lado.fd, dst_dir_fd=criada.fd)
+        return ""
+    except OSError as erro:
+        return f"não consegui levar o .git ao destino ({erro})"
+    finally:
+        if sobra := ao_lado.desfazer():
+            print(f"forge-copia: aviso: {sobra}", file=sys.stderr)
+        if ao_lado.trava is not None:
+            os.close(ao_lado.trava)
 
 
 def conferir_local(base, onde, url):
@@ -3446,8 +3471,7 @@ def criar(a, real, criada):
     if git("clone", *SEM_GC, "--no-checkout", *(["--reference-if-able", base] if base else []), "--", origem, real):
         motivo = sem_a_base(real, criada, url, sem, a.revisao or a.d2)
         onde = pasta_aberta(criada.fd)
-        if not motivo and (rc := git_fora("-C", onde, "clone", *SEM_GC, "--shared", "--no-checkout", "--", base, ".", protocolo="file")):
-            motivo = f"o clone da base {base} falhou (rc {rc})"
+        motivo = motivo or clonar_ao_lado(base, real, criada)
         if motivo:  # o git que falha apaga o que criou: o que há na pasta pode ser de outro processo, e fica
             fica = criada.desfazer(git_falhou=True) or (f"{real} fica, com o que há nela" if os.path.lexists(real) else "a pasta não ficou")
             print(f"forge-copia: o clone pela rede falhou, e a cópia não nasce sem ela: {motivo}; {fica}", file=sys.stderr)
