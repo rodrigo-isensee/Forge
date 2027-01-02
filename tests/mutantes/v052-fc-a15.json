@@ -6,7 +6,7 @@
       "id": "A15M1",
       "guarda": "E900.2009 kanban_de_fora: A15",
       "arquivo": "bin/forge_check_quadro.py",
-      "de": "not (raiz / \"docs\" / \"kanban\").resolve().is_relative_to(raiz.resolve())",
+      "de": "not Path(os.path.realpath(kanban)).is_relative_to(os.path.realpath(raiz))",
       "para": "False",
       "testes": [
         "tests.test_conferencia_registrar.RegistrarA15.test_a15_conferencia"
