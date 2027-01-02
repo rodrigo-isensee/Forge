@@ -1,0 +1,16 @@
+{
+  "pedido": "v052-fc-d12",
+  "executor": "unittest",
+  "mutantes": [
+    {
+      "id": "D12-M1",
+      "guarda": "BRIEF-GERAR-DEFEITOS D12 (E900.2051): só a URL pública e simples do origin vai ao brief",
+      "arquivo": "bin/forge-check",
+      "de": "if URL_NO_BRIEF.fullmatch(url) else (\"\", FALTA_A_ORIGEM)",
+      "para": "if url else (\"\", FALTA_A_ORIGEM)",
+      "testes": [
+        "tests.test_brief_scratchpad_proprio.OrigemNaLinhaDaCopia.test_url_duvidosa_nao_entra_e_a_linha_diz_o_que_preencher"
+      ]
+    }
+  ]
+}

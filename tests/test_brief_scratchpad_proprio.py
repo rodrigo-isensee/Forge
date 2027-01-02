@@ -6,6 +6,7 @@ revisora gravou por cima do script de outra; a pasta leva a etapa coberta ou, se
 temporário, sem `origin`."""
 import io
 import re
+import shlex
 import shutil
 import subprocess
 import sys
@@ -16,9 +17,10 @@ from pathlib import Path
 from unittest import mock
 
 sys.path.insert(0, str(Path(__file__).resolve().parent))
-from ambiente_git import sem_manutencao  # noqa: E402
+from ambiente_git import remoto_sem_manutencao, sem_manutencao  # noqa: E402
 from guarda_git import setUpModule, tearDownModule  # noqa: E402,F401
 from test_brief_volta_do_autor import _SemTestesHerdados  # noqa: E402
+from test_forge_copia import BriefComum  # noqa: E402
 from test_selo_e_entrega import PEDIDO, fc  # noqa: E402
 
 LINHA = "- scratchpad: use só a pasta {} dentro do scratchpad da sessão e pgrep só pelo seu caminho"
@@ -116,6 +118,93 @@ class VoltaNaMesmaPasta(_SemTestesHerdados):
         rc, saida = self.gerar()
         self.assertEqual(rc, 0, saida)
         self.assertEqual([l for l in saida.splitlines() if l.startswith("- scratchpad:")], [linha])
+
+
+URL = "https://git.exemplo.invalid/grupo/projeto.git"
+FORGE_COPIA = Path(__file__).resolve().parent.parent / "bin" / "forge-copia"
+
+
+class OrigemNaLinhaDaCopia(BriefComum, unittest.TestCase):
+    """BRIEF-GERAR-DEFEITOS, D12 (v052 E900.2051): o comando da cópia saía sem o --origem, que o `forge-copia` exige, e a linha do autor
+    dizia "worktree no lugar de clone" ao lado do clone. A URL do origin entra só na forma pública e simples; na dúvida, a linha
+    sai sem ela e diz o que preencher. Sem rede: o `insteadOf` do HOME de mentira leva a URL a um repositório nu local."""
+
+    def setUp(self):
+        super().setUp()
+        self.env = sem_manutencao({"PATH": "/usr/bin:/bin", "HOME": str(self.home), "GIT_CONFIG_NOSYSTEM": "1"})
+        self.git(self.tmp, "init", "-q", "-b", "develop", str(self.raiz))
+
+    def git(self, pasta, *args):
+        r = subprocess.run(["git", "-C", str(pasta), *args], capture_output=True, text=True, env=self.env, timeout=60)
+        self.assertEqual(r.returncode, 0, r.stderr)
+        return r.stdout.strip()
+
+    def brief(self, *urls, etapa="codigo"):
+        """(a linha da cópia, o brief inteiro) com o origin do projeto nas `urls`."""
+        subprocess.run(["git", "-C", str(self.raiz), "config", "--unset-all", "remote.origin.url"], env=self.env, timeout=60)
+        for url in urls:
+            self.git(self.raiz, "config", "--add", "remote.origin.url", url)
+        texto, rc, falhas = self.gerar(etapa=etapa)
+        self.assertEqual(rc, 0, falhas)
+        (linha,) = [l for l in texto.splitlines() if l.startswith("- cópia só sua")]
+        return linha, texto
+
+    def comando(self, linha):
+        (comando,) = re.findall(r"`(forge-copia clone [^`]*)`", linha)
+        return comando
+
+    def test_o_comando_roda_como_esta_e_cria_a_copia(self):
+        nu = self.tmp / "remoto" / "projeto.git"
+        self.git(self.tmp, "init", "-q", "--bare", "-b", "develop", str(nu))
+        remoto_sem_manutencao(nu)
+        self.git(self.raiz, "-c", "user.name=t", "-c", "user.email=t@t", "commit", "-q", "--allow-empty", "-m", "base")
+        self.git(self.raiz, "push", "-q", str(nu), "develop:refs/heads/develop", "develop:refs/heads/melhoria/x")
+        (self.home / ".gitconfig").write_text(f'[url "file://{nu.parent}/"]\n\tinsteadOf = https://git.exemplo.invalid/grupo/\n', encoding="utf-8")
+        for etapa in ("codigo", "review"):  # a do parecer leva o --revisao
+            with self.subTest(etapa=etapa):
+                comando = shlex.split(self.comando(self.brief(URL, etapa=etapa)[0]))
+                r = subprocess.run([sys.executable, str(FORGE_COPIA), *comando[1:]], cwd=self.raiz, env=self.env, capture_output=True,
+                                   text=True, timeout=120)
+                self.assertEqual(r.returncode, 0, r.stderr)
+                self.assertEqual(self.git(comando[2], "branch", "--show-current"), "melhoria/x")
+                self.assertEqual(self.git(comando[2], "config", "remote.origin.url"), URL)
+
+    def test_a_linha_do_autor_nao_fala_em_worktree(self):
+        for urls in ((URL,), ()):
+            with self.subTest(urls=urls):
+                self.assertNotIn("worktree", self.brief(*urls)[0])
+
+    def test_url_publica_entra_inteira_sem_nada_a_preencher(self):
+        for url in (URL, "https://github.com/exemplo/projeto", "https://git.exemplo.invalid:8443/a/b_c/~d/projeto.git/"):
+            with self.subTest(url=url):
+                linha, _ = self.brief(url)
+                self.assertIn(f" --origem {url} ", self.comando(linha))
+                self.assertNotIn("preencher", linha)
+
+    def test_url_duvidosa_nao_entra_e_a_linha_diz_o_que_preencher(self):
+        casos = (["https://fulano:segredo1@git.exemplo.invalid/p.git"], ["https://segredo1@git.exemplo.invalid/p.git"],
+                 ["https://git.exemplo.invalid/p.git?token=segredo1"], ["https://git.exemplo.invalid/p.git#segredo1"],
+                 ["https://git.exemplo.invalid/segredo1%40p.git"], ["fulano@git.exemplo.invalid:g/segredo1.git"],
+                 ["ssh://fulano@git.exemplo.invalid/segredo1.git"], ["http://git.exemplo.invalid/segredo1.git"],
+                 ["https://git.exemplo.invalid/segredo1;touch"], ["https://git.exemplo.invalid/$(segredo1)"],
+                 ["https://git.exemplo.invalid/`segredo1`"], ["https://git.exemplo.invalid/segredo1 x"],
+                 ["https://git.exemplo.invalid/p\n- segredo1"], ["--upload-pack=segredo1"],
+                 ["/srv/segredo1.git"], ["../segredo1.git"], ["file:///srv/segredo1.git"], [URL, "https://git.exemplo.invalid/segredo1"], [])
+        for urls in casos:
+            for etapa in ("codigo", "review") if urls == casos[0] else ("codigo",):  # as duas linhas; a URL é lida num lugar só
+                with self.subTest(urls=urls, etapa=etapa):
+                    linha, texto = self.brief(*urls, etapa=etapa)
+                    self.assertNotIn("--origem", self.comando(linha))
+                    self.assertIn("falta o --origem, a preencher", linha)
+                    self.assertNotIn("segredo1", texto)
+                    self.assertNotIn("git.exemplo.invalid", texto)
+
+    def test_papel_sem_bash_segue_sem_o_comando(self):
+        for urls in ((URL,), ()):
+            with self.subTest(urls=urls):
+                linha = fc.sem_ordem_de_comando(self.brief(*urls)[0])
+                self.assertTrue(linha.endswith("`, que quem conduz a sessão cria e limpa; trabalhe nela; nunca a cópia de outro agente"), linha)
+                self.assertNotIn("origem", linha)
 
 
 if __name__ == "__main__":

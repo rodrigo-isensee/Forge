@@ -12607,6 +12607,19 @@ DEPS_DA_COPIA = "as dependências vêm pelo --instalar: nunca as instale nem as 
 SAIDA_DA_COPIA = "a sua cópia sai só pelo `forge-copia limpar`, nunca por `rm`, que no sandbox deixa a pasta com o arquivo protegido"
 
 
+# BRIEF-GERAR-DEFEITOS, D12 (v052 E900.2051): a única URL que vai ao brief: https, sem usuário, senha, consulta nem caractere de shell
+URL_NO_BRIEF = re.compile(r"https://[A-Za-z0-9][A-Za-z0-9.-]*(?::[0-9]+)?(?:/[A-Za-z0-9._~-]+)+/?")
+FALTA_A_ORIGEM = ("; falta o --origem, a preencher com a pasta local do repositório (o forge-copia lê o origin dela) ou a URL do remoto, "
+                  "sem usuário nem senha")
+
+
+def origem_da_copia(raiz):
+    """(a opção `--origem <url>` do comando da cópia, ''), com a URL do `origin` como está na config de `raiz`; ('', o aviso do que
+    preencher) sem `origin`, com mais de uma URL ou com a que não cabe na `URL_NO_BRIEF`, que nunca vai ao brief."""
+    url = git(raiz, "config", "--get-all", "remote.origin.url")[1]
+    return (f" --origem {url}", "") if URL_NO_BRIEF.fullmatch(url) else ("", FALTA_A_ORIGEM)
+
+
 def linha_da_copia_local(codigo_em, copia, branch, base, parecer):
     """A cópia no repositório do código, sem clone: a do autor cria a branch da base; a do parecer, `parecer` = (branch, Revisar-sha),
     cria a branch própria dele no sha revisado, onde cai o commit do parecer (E1.2342). Sha e `refs/heads/`: tag homônima não sombreia."""
@@ -12758,6 +12771,7 @@ def montar_brief(raiz, pedido, destino, branch, base, etapa=None, volta=None, co
                      "nunca o pedido inteiro (docs/economia-de-tokens.md, regra 4)")
         reusar = etapa not in ETAPAS_DE_PARECER  # o revisor parte do head remoto, num clone novo (COPIA-REVISAO)
         copia = copia_sugerida(raiz, branch, papel_destino, reusar) if branch else None
+        origem, falta = origem_da_copia(raiz)
         if copia and codigo_em and valor_de_shell_seguro("raiz", copia):  # E1.2326: sem clone, a worktree no repositório do código
             saida.append(linha_da_copia_local(codigo_em, copia, branch, base, (ramo_do_parecer, revisar) if etapa in ETAPAS_DE_PARECER else None))
         elif copia and valor_de_shell_seguro("raiz", copia) and copia_ja_criada(copia, branch, raiz):  # BRIEF-COPIA-JA-CRIADA
@@ -12765,11 +12779,11 @@ def montar_brief(raiz, pedido, destino, branch, base, etapa=None, volta=None, co
                          f"sem criar outra; nunca a cópia de outro agente; {SAIDA_DA_COPIA}")
         elif copia and valor_de_shell_seguro("raiz", copia) and etapa in ETAPAS_DE_PARECER:  # COPIA-REVISAO: o revisor parte do head remoto
             saida.append(f"- cópia só sua {NOVO} (CLONE-NOME-UNICO): `{copia}`, criada com `forge-copia clone {copia} --branch {branch} "
-                         f"--papel {papel_destino} --revisao --instalar` e o --origem do repositório (o head remoto da branch, nunca git clone à mão); "
+                         f"--papel {papel_destino}{origem} --revisao --instalar` (o head remoto da branch, nunca git clone à mão){falta}; "
                          f"{DEPS_DA_COPIA}; nunca a cópia de outro agente; {SAIDA_DA_COPIA}")
         elif copia and valor_de_shell_seguro("raiz", copia):  # CLONE-NOME-UNICO: dois agentes nunca na mesma cópia
             saida.append(f"- cópia só sua {NOVO} (CLONE-NOME-UNICO): `{copia}`, criada com `forge-copia clone {copia} --branch {branch} "
-                         f"--papel {papel_destino} --instalar` e o --origem do repositório (no Forge, worktree no lugar de clone); "
+                         f"--papel {papel_destino}{origem} --instalar`{falta}; "
                          f"{DEPS_DA_COPIA}; nunca a cópia de outro agente; {SAIDA_DA_COPIA}")
         if revalidacao:
             saida.append(revalidacao)

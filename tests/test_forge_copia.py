@@ -1538,7 +1538,7 @@ class BriefSugereACopia(BriefComum, unittest.TestCase):
         self.assertEqual(rc, 0, erros)
         copia = self.home / ".forge-contrib" / "wt" / "x-dev-exemplo"
         self.assertIn(f"- cópia só sua (novo) (CLONE-NOME-UNICO): `{copia}`, criada com `forge-copia clone {copia} --branch melhoria/x "
-                      "--papel dev-exemplo --instalar` e o --origem do repositório (no Forge, worktree no lugar de clone); "
+                      f"--papel dev-exemplo --instalar`{self.fc.FALTA_A_ORIGEM}; "
                       "as dependências vêm pelo --instalar: nunca as instale nem as copie à mão; nunca a cópia de outro agente", saida.split("## Ler", 1)[1].split("\n## ", 1)[0])
 
     def test_brief_de_parecer_cria_o_clone_de_revisao(self):
@@ -1549,8 +1549,8 @@ class BriefSugereACopia(BriefComum, unittest.TestCase):
                 saida, rc, erros = self.gerar(etapa=etapa)
                 self.assertEqual(rc, 0, erros)
                 ler = saida.split("## Ler", 1)[1].split("\n## ", 1)[0]
-                self.assertIn(f"`forge-copia clone {copia} --branch melhoria/x --papel dev-exemplo --revisao --instalar` e o --origem do repositório "
-                              "(o head remoto da branch, nunca git clone à mão)", ler)
+                self.assertIn(f"`forge-copia clone {copia} --branch melhoria/x --papel dev-exemplo --revisao --instalar` "
+                              f"(o head remoto da branch, nunca git clone à mão){self.fc.FALTA_A_ORIGEM}; ", ler)
                 self.assertNotIn("worktree no lugar de clone", ler)
         self.assertNotIn("--revisao", self.gerar(etapa="codigo")[0])
 
