@@ -800,6 +800,18 @@ def forge_init(*args, cwd, env=None):
                           check=True, capture_output=True, text=True)
 
 
+def projeto_iniciado(destino, ramo, *args):
+    """E900.1803: o projeto de partida (`git init` no `ramo` e o `forge-init *args`) para os testes que não conferem o forge-init,
+    montado uma vez por processo e copiado para `destino`."""
+    def montar(pasta):
+        git("init", "-q", "-b", ramo, str(pasta), cwd=pasta)
+        for k, v in (("user.email", "t@t"), ("user.name", "t"), ("commit.gpgsign", "false")):
+            git("config", k, v, cwd=pasta)
+        forge_init(*args, str(pasta), cwd=pasta)
+
+    copiar_modelo(("forge-init", ramo, *args), destino, montar)
+
+
 class ForgeInit(unittest.TestCase):
     def setUp(self):
         self.tmp = Path(tempfile.mkdtemp(prefix="forge-init-"))
@@ -1499,10 +1511,7 @@ class HookPrePush(unittest.TestCase):
         self.repo = self.tmp / "repo"
         git("init", "-q", "--bare", str(self.remoto), cwd=self.tmp)
         remoto_sem_manutencao(self.remoto)  # o receive-pack local não herda GIT_CONFIG_* (ver ambiente_git.py)
-        git("init", "-q", "-b", "main", str(self.repo), cwd=self.tmp)
-        for k, v in (("user.email", "t@t"), ("user.name", "t"), ("commit.gpgsign", "false")):
-            git("config", k, v, cwd=self.repo)
-        forge_init("--nome", "H", str(self.repo), cwd=self.repo)
+        projeto_iniciado(self.repo, "main", "--nome", "H")
         git("add", "-A", cwd=self.repo)
         git("commit", "-q", "-m", "inicio", cwd=self.repo)
         git("remote", "add", "origin", str(self.remoto), cwd=self.repo)
@@ -1634,7 +1643,8 @@ class PreEnvioDoModelo(unittest.TestCase):
 
     def projeto_existente(self, stack="python"):
         """Projeto criado antes da 0.47.1: sem o modelo de PR nem o pre-push.local."""
-        forge_init("--nome", "P", "--stack", stack, str(self.repo), cwd=self.repo)
+        self.repo = self.tmp / "iniciado"
+        projeto_iniciado(self.repo, "develop", "--nome", "P", "--stack", stack)
         for rel in (self.PR, self.LOCAL):
             (self.repo / rel).unlink(missing_ok=True)
         (self.repo / ".forge/versao").write_text("0.46.0\n", encoding="utf-8")
