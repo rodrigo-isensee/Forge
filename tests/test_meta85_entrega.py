@@ -2,6 +2,7 @@
 autor) só passa com os logs da mutação (`--mutantes`) e do pronto (`--pronto`) da stack: `head=<sha40>` do head entregue na 1.ª
 linha e `rc=0` na última. Sem código no escopo, ou fora da etapa codigo, nada muda."""
 import hashlib
+import json
 import subprocess
 import sys
 from pathlib import Path
@@ -173,6 +174,52 @@ class ProvasDaEntrega(Repositorio):
         rc, saida = self.entregar("--mutantes", self.mutacao(antes="só os ids: M1\n"), "--pronto", self.verde("p.log"))
         self.assertEqual(rc, 1, saida)
         self.assertIn("(--mutantes <log>: rodada parcial (`só os ids:`)", saida)
+
+    def spec_com(self, mutantes, pedido="p-certo"):
+        """E900.1720: commita a spec com os `mutantes` e devolve a linha `forge-mutante:` da rodada dela no head novo."""
+        texto = json.dumps({"pedido": pedido, "mutantes": mutantes})
+        self.commitar({"src/app.py": f"x = '{pedido}'\n", f"tests/mutantes/{pedido}.json": texto})
+        return lambda: f"forge-mutante: pedido={pedido} rev={self.head()[:12]} spec={hashlib.sha256(texto.encode()).hexdigest()}\n"
+
+    def entregar_mutacao(self, corpo):
+        log = self.log("m.log", f"head={self.head()}\nbranch=melhoria/x\n{corpo}rc=0\n")
+        return self.entregar("--mutantes", log, "--pronto", self.verde("p.log"))
+
+    def test_cada_id_da_spec_com_a_linha_de_resultado_passa(self):  # E900.1720: as quatro formas que o forge-mutante grava
+        linha = self.spec_com([{"id": i} for i in ("M1", "M-2", "m_3", "M4")])
+        rc, saida = self.entregar_mutacao(
+            linha() + "M1 · morreu · src/app.py:1\nM-2 · morreu · src/app.py:1 (par com src/app.py:2) · (erro) caiu\n"
+            "m_3 · equivalente · src/app.py:1\nequivalente: M4 · a troca não muda o resultado\n")
+        self.assertEqual(rc, 0, saida)
+
+    def test_id_da_spec_sem_a_linha_de_resultado_reprova(self):  # E900.1720
+        linha = self.spec_com([{"id": "M1"}, {"id": "M2"}])
+        m1 = "M1 · morreu · src/app.py:1\n"
+        for caso, resto in (("sem linha", ""), ("outro id", "M21 · morreu · src/app.py:1\n"),
+                            ("outra classe", "M2 · inválido · src/app.py · morreu · \n"),
+                            ("citado na justificativa", "equivalente: M1 · o M2 · morreu · também\n")):
+            with self.subTest(caso):
+                rc, saida = self.entregar_mutacao(linha() + m1 + resto)
+                self.assertEqual(rc, 1, saida)
+                self.assertIn("(--mutantes <log>: falta a linha de resultado do mutante na rodada da spec "
+                              "(M2 de tests/mutantes/p-certo.json))", saida)
+
+    def test_o_mesmo_id_vale_so_na_rodada_da_sua_spec(self):  # E900.1720
+        certo, alheio = self.spec_com([{"id": "M1"}]), self.spec_com([{"id": "M1"}], pedido="alheio")
+        m1 = "M1 · morreu · src/app.py:1\n"
+        rc, saida = self.entregar_mutacao(certo() + m1 + alheio())
+        self.assertEqual(rc, 1, saida)
+        self.assertIn("(M1 de tests/mutantes/alheio.json)", saida)
+        rc, saida = self.entregar_mutacao(certo() + m1 + alheio() + m1)
+        self.assertEqual(rc, 0, saida)
+
+    def test_spec_com_mutantes_fora_do_formato_reprova_sem_erro(self):  # E900.1720
+        for caso, mutantes in (("sem id", [{}]), ("texto", ["M1"]), ("nulo", None)):
+            with self.subTest(caso):
+                linha = self.spec_com(mutantes)
+                rc, saida = self.entregar_mutacao(linha() + "M1 · morreu · src/app.py:1\n")
+                self.assertEqual(rc, 1, saida)
+                self.assertIn("(id ilegível de tests/mutantes/p-certo.json)", saida)
 
     def test_outra_spec_do_mesmo_pedido_sem_rodada_reprova(self):  # E14.773 (segurança A2)
         self.com_spec()

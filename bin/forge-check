@@ -4905,11 +4905,13 @@ RODADA_PARCIAL = r"(?m)^só os ids: "  # E14.773: o `--ids` roda só parte da sp
 RODADA_DIRIGIDA = r"(?m)^base=\S+ mb="  # E1.781: o `--base` dirige a rodada (mutante `fora do diff:`, testes cortados)
 TESTES_RODADOS = r"^Ran [1-9]\d* tests?\b|\b[1-9]\d* (?:tests? )?passed\b"
 SUITE_NAO_RODOU = r"suíte não roda|sem testes locais|nenhum teste afetado"
+# E900.1720: a linha de resultado que o `forge-mutante` grava por id: `<id> · morreu|equivalente · <onde>` ou `equivalente: <id> · <por quê>`
+RESULTADO_DO_ID = r"(?m)^(?:equivalente: |(?=\S+ · (?:morreu|equivalente) · ))([A-Za-z0-9_-]{1,32}) · "
 PASTA_DAS_SPECS = "tests/mutantes/"
 
 
 def specs_da_branch(raiz, head, base_sha, base):
-    """E14.728: {sha256 do blob no head: (pedido, caminho)} de cada spec de mutante (`tests/mutantes/*.json`) mudada na branch; a apagada
+    """E14.728: {sha256 do blob no head: (pedido, caminho, ids dos mutantes)} de cada spec de mutante (`tests/mutantes/*.json`) mudada na branch; a apagada
     ou ilegível fica fora. E14.773: a branch inteira (`base_sha...head`), nunca o delta do `--desde`: na volta a spec não some. I-212:
     a spec que o merge da base trouxe sem mudança do autor (`vindos_do_remoto_da_base`, o `git ls-remote`) é de PR já
     integrado e sai; sem rede, nada sai."""
@@ -4924,7 +4926,11 @@ def specs_da_branch(raiz, head, base_sha, base):
             except ValueError:
                 dados = {}
             if isinstance(dados, dict) and isinstance(dados.get("pedido"), str):
-                specs[hashlib.sha256(bruto).hexdigest()] = (dados["pedido"], nome)
+                try:
+                    ids = [str(m["id"]) for m in dados["mutantes"]]
+                except (KeyError, TypeError):  # fora do formato do forge-mutante: nenhuma linha de resultado serve
+                    ids = ["id ilegível"]
+                specs[hashlib.sha256(bruto).hexdigest()] = (dados["pedido"], nome, ids)
     return specs
 
 
@@ -4968,9 +4974,10 @@ def motivo_da_mutacao(linhas, head, specs):
     """E14.728: toda linha `forge-mutante: pedido= rev=` do log é do head entregue (`rev` = head[:12]) e de uma spec da branch; com spec na
     branch, a linha é obrigatória. Sem spec e sem a linha (mutação de outra stack), vale só o head= (o log do PR 1051 era de outro pedido).
     E14.773: cada spec da branch rodada inteira no head (o `spec=<sha256>` do blob dela numa linha; sem `só os ids:`); E1.781: nem
-    rodada dirigida pelo `--base` (a linha `base= mb=`: deixa mutante `fora do diff:` e corta os testes do mutante)."""
+    rodada dirigida pelo `--base` (a linha `base= mb=`: deixa mutante `fora do diff:` e corta os testes do mutante).
+    E900.1720: cada id da spec tem a linha de resultado na rodada dela (da linha `forge-mutante:` com o sha256 até a seguinte)."""
     texto = "\n".join(linhas)
-    achadas, pedidos = re.findall(LINHA_DO_MUTANTE, texto), {pedido for pedido, _ in specs.values()}
+    achadas, pedidos = re.findall(LINHA_DO_MUTANTE, texto), {pedido for pedido, *_ in specs.values()}
     if specs and not achadas:
         return f"sem a linha `forge-mutante: pedido= rev=` da spec do diff ({caminho_impresso(', '.join(sorted(pedidos)))[:120]})"
     if re.search(RODADA_PARCIAL, texto):
@@ -4983,8 +4990,13 @@ def motivo_da_mutacao(linhas, head, specs):
         if pedido not in pedidos:
             return f"a linha do forge-mutante é de outro pedido (pedido={caminho_impresso(pedido)[:80]}, fora das specs do diff)"
     rodadas = set(re.findall(HASH_DA_SPEC, " ".join(resto for _, _, resto in achadas)))
-    if faltam := sorted(nome for sha, (_, nome) in specs.items() if sha not in rodadas):
+    if faltam := sorted(nome for sha, (_, nome, _) in specs.items() if sha not in rodadas):
         return f"sem a rodada da spec no head (spec=<sha256> de {caminho_impresso(', '.join(faltam))[:120]})"
+    partes = re.split(LINHA_DO_MUTANTE, texto)  # [antes, pedido, rev, resto, corpo, pedido, rev, resto, corpo, ...]
+    provados = {(sha, i) for resto, corpo in zip(partes[3::4], partes[4::4])
+                for sha in re.findall(HASH_DA_SPEC, resto) for i in re.findall(RESULTADO_DO_ID, corpo)}
+    if faltam := [f"{i} de {nome}" for sha, (_, nome, ids) in specs.items() for i in ids if (sha, i) not in provados]:
+        return f"falta a linha de resultado do mutante na rodada da spec ({caminho_impresso(', '.join(faltam))[:120]})"
     return None
 
 
