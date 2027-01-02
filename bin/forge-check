@@ -12390,13 +12390,24 @@ TIPO_DO_PORTAO = {"review": "review", "seguranca": "revisao-seguranca", "qa": "q
 PARECER_A_REVALIDAR = re.compile(r"^(docs/[a-z]+/[^:\s]+\.md): (?:commit: desatualizado|parecer: o último parecer não é aprovado)")
 
 
-def portao_na_branch(raiz, pedido_id, etapa, branch, base):
+def tipo_do_destino(destino, etapa):
+    """BRIEF-GERAR-DEFEITOS, D2 (v052 E900.2012): o tipo de parecer que o `parecer publicar` aceita do papel de `destino` (a política do hook e
+    `PAPEL_DO_PARECER`), seja qual for a etapa de portão: o devops não tem etapa própria e recebe a `review`. None: o agente do plugin não dá
+    parecer nenhum. Nome que não é agente do plugin (ou sem destino): o tipo da etapa, como antes."""
+    nome = nome_do_papel(destino)
+    if nome not in agentes_conhecidos():
+        return TIPO_DO_PORTAO.get(etapa)
+    papel = papel_do_ator(f"forge:{nome}", carregar_politica())
+    return next((tipo for tipo, dono in PAPEL_DO_PARECER.items() if dono == papel), None)
+
+
+def portao_na_branch(raiz, pedido_id, etapa, branch, base, tipo=None):
     """(linha do `## Ler` ou None, aviso ou None) do brief de portão: com o parecer da branch desatualizado no domínio ou reprovado, a
     revalidação lê só o `forge-check parecer delta` dele (H3 c); exigido, aprovado e em dia (H3), ou não exigido pela classe e sem parecer
-    que reprove (H8), o aviso de que a etapa não precisa de agente."""
+    que reprove (H8), o aviso de que a etapa não precisa de agente. `tipo`: o do destino (`tipo_do_destino`); sem ele, o da etapa."""
     if etapa not in TIPO_DO_PORTAO or not branch or not (sha_do_commit(raiz, branch) or sha_do_commit(raiz, f"origin/{branch}")):
         return None, None
-    tipo, nome = TIPO_DO_PORTAO[etapa], base.removeprefix("origin/")
+    tipo, nome = tipo or TIPO_DO_PORTAO[etapa], base.removeprefix("origin/")
     if nome not in BASES_DO_FLUXO:  # a recusa de uso do pr_da_cli não é parecer em dia: sem base do fluxo, nada se afirma
         return None, None
     pasta = PASTA_E_REGRA[tipo][0]
@@ -12662,6 +12673,11 @@ def montar_brief(raiz, pedido, destino, branch, base, etapa=None, volta=None, co
     if sem_bash and etapa in ETAPAS_DE_PARECER + ETAPAS_DE_BRANCH_INTEIRA:  # BRIEF-PAPEL-SEM-BASH: git, forge-check e envio pedem o Bash
         return None, 1, [f"brief gerar: recusado: {destino} não tem Bash em `tools:` e a etapa {etapa} roda git, forge-check ou envio; "
                          "passe-a a um papel com Bash (BRIEF-PAPEL-SEM-BASH)"]
+    tipo_do_parecer = tipo_do_destino(destino, etapa)
+    if etapa in ETAPAS_DE_PARECER and tipo_do_parecer is None:  # D2: o `parecer publicar` recusaria qualquer tipo a este papel
+        dono = PAPEL_DO_BRIEF_DO_PARECER[TIPO_DO_PORTAO[etapa]]
+        return None, 1, [f"brief gerar: recusado: {sem_controle(destino)} não dá parecer (o `parecer publicar` o recusa) e a etapa {etapa} é de "
+                         f"portão; use `--destino forge:{dono} --etapa {etapa}`"]
     m = re.search(r"^id:\s*(\S+)", pedido_txt, re.M)
     pedido_id = m.group(1) if m else caminho_do_pedido(raiz, pedido).stem
     id_impresso = pedido_id  # BRIEF-PEDIDO-ID-CRU: o id ia cru (crase forja comando) ao `comece por`, às `decisões:` e ao `forge-fechar`
@@ -12688,7 +12704,7 @@ def montar_brief(raiz, pedido, destino, branch, base, etapa=None, volta=None, co
             print(linha, file=sys.stderr)
         if recusas:
             return None, 1, recusas
-    revalidacao, aviso_do_portao = portao_na_branch(raiz, pedido_id, etapa, branch, base)
+    revalidacao, aviso_do_portao = portao_na_branch(raiz, pedido_id, etapa, branch, base, tipo_do_parecer)
     if aviso_do_portao:
         print(f"brief gerar: aviso: {aviso_do_portao}", file=sys.stderr)
     saida = [f"<!-- forge-check brief gerar: blocos fixos de {caminho_impresso(caminho_pedido.name)}; complete e apague toda linha com {PREENCHER} -->"]
@@ -12773,7 +12789,7 @@ def montar_brief(raiz, pedido, destino, branch, base, etapa=None, volta=None, co
         saida += [LINHA_DE_PARALELO, LINHA_DOS_ACHADOS]
         if branch and interpolacao_segura(pedido=pedido_id, branch=branch):  # G-5: só valor na forma fechada vai ao comando
             saida.append((ENVIO_LOCAL if codigo_em else ENVIO_DO_PARECER).format(
-                pedido=pedido_id, branch=branch, ramo=ramo_do_parecer, tipo=TIPO_DO_PORTAO[etapa]))
+                pedido=pedido_id, branch=branch, ramo=ramo_do_parecer, tipo=tipo_do_parecer))
     if citar:
         saida += bloco_de_citacoes(raiz, citar)
     saida += ["", TITULO_DO_FORA]

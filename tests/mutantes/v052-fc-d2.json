@@ -1,0 +1,86 @@
+{
+  "pedido": "v052",
+  "executor": "unittest",
+  "mutantes": [
+    {
+      "id": "D2M1",
+      "guarda": "E900.2012 tipo_do_destino: nome fora do plugin segue o tipo da etapa",
+      "arquivo": "bin/forge-check",
+      "de": "    if nome not in agentes_conhecidos():\n",
+      "para": "    if False:\n",
+      "testes": [
+        "tests.test_brief_envio_do_parecer.TipoDoDestino.test_nome_fora_do_plugin_ou_sem_destino_segue_a_etapa"
+      ]
+    },
+    {
+      "id": "D2M2",
+      "guarda": "E900.2012 tipo_do_destino: o papel do plugin recebe o tipo dele, não o da etapa",
+      "arquivo": "bin/forge-check",
+      "de": "    if nome not in agentes_conhecidos():\n",
+      "para": "    if True:\n",
+      "testes": [
+        "tests.test_brief_envio_do_parecer.TipoDoDestino.test_todo_papel_que_da_parecer_publica_o_seu_em_qualquer_portao"
+      ]
+    },
+    {
+      "id": "D2M3",
+      "guarda": "E900.2012 tipo_do_destino: só o tipo cujo dono é o papel",
+      "arquivo": "bin/forge-check",
+      "de": "in PAPEL_DO_PARECER.items() if dono == papel), None)",
+      "para": "in PAPEL_DO_PARECER.items() if True), None)",
+      "testes": [
+        "tests.test_brief_envio_do_parecer.TipoDoDestino.test_todo_papel_que_da_parecer_publica_o_seu_em_qualquer_portao"
+      ]
+    },
+    {
+      "id": "D2M4",
+      "guarda": "E900.2012 montar_brief: só a etapa de portão recusa o papel sem parecer",
+      "arquivo": "bin/forge-check",
+      "de": "    if etapa in ETAPAS_DE_PARECER and tipo_do_parecer is None:",
+      "para": "    if tipo_do_parecer is None:",
+      "testes": [
+        "tests.test_brief_envio_do_parecer.PapelSemParecer.test_etapa_que_nao_e_portao_segue_saindo"
+      ]
+    },
+    {
+      "id": "D2M5",
+      "guarda": "E900.2012 montar_brief: o papel sem parecer não recebe brief de portão",
+      "arquivo": "bin/forge-check",
+      "de": "    if etapa in ETAPAS_DE_PARECER and tipo_do_parecer is None:",
+      "para": "    if etapa in ETAPAS_DE_PARECER and False:",
+      "testes": [
+        "tests.test_brief_envio_do_parecer.PapelSemParecer.test_portao_recusado_com_o_motivo_e_o_comando_certo"
+      ]
+    },
+    {
+      "id": "D2M6",
+      "guarda": "E900.2012 portao_na_branch: o estado lido é o do parecer do destino",
+      "arquivo": "bin/forge-check",
+      "de": "tipo or TIPO_DO_PORTAO[etapa], base",
+      "para": "TIPO_DO_PORTAO[etapa], base",
+      "testes": [
+        "tests.test_brief_envio_do_parecer.EstadoDoPortao.test_o_aviso_e_do_parecer_do_destino"
+      ]
+    },
+    {
+      "id": "D2M7",
+      "guarda": "E900.2012 montar_brief: o portao_na_branch recebe o tipo do destino",
+      "arquivo": "bin/forge-check",
+      "de": "branch, base, tipo_do_parecer)",
+      "para": "branch, base)",
+      "testes": [
+        "tests.test_brief_envio_do_parecer.EstadoDoPortao.test_o_aviso_e_do_parecer_do_destino"
+      ]
+    },
+    {
+      "id": "D2M8",
+      "guarda": "E900.2012 montar_brief: a linha de envio traz o tipo do destino",
+      "arquivo": "bin/forge-check",
+      "de": "ramo=ramo_do_parecer, tipo=tipo_do_parecer))",
+      "para": "ramo=ramo_do_parecer, tipo=TIPO_DO_PORTAO[etapa]))",
+      "testes": [
+        "tests.test_brief_envio_do_parecer.TipoDoDestino.test_todo_papel_que_da_parecer_publica_o_seu_em_qualquer_portao"
+      ]
+    }
+  ]
+}
