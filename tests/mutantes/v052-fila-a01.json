@@ -1,0 +1,149 @@
+{
+  "pedido": "v052-fila-a01",
+  "executor": "unittest",
+  "mutantes": [
+    {
+      "id": "FA1-M1",
+      "guarda": "E900.1720: o id sem linha de resultado reprova",
+      "arquivo": "bin/forge-check",
+      "de": "for i in ids if (sha, i) not in provados]",
+      "para": "for i in ids if False]",
+      "testes": [
+        "tests.test_meta85_entrega.ProvasDaEntrega.test_id_da_spec_sem_a_linha_de_resultado_reprova",
+        "tests.test_forge_mutante_log_branch.LogPorBranch.test_o_log_de_cada_forma_que_a_ferramenta_grava_serve_a_entrega"
+      ]
+    },
+    {
+      "id": "FA1-M2",
+      "guarda": "E900.1720: o id com a linha de resultado passa",
+      "arquivo": "bin/forge-check",
+      "de": "for i in ids if (sha, i) not in provados]",
+      "para": "for i in ids if True]",
+      "testes": [
+        "tests.test_meta85_entrega.ProvasDaEntrega.test_cada_id_da_spec_com_a_linha_de_resultado_passa"
+      ]
+    },
+    {
+      "id": "FA1-M3",
+      "guarda": "E900.1720: o motivo da falta sai",
+      "arquivo": "bin/forge-check",
+      "de": "if faltam := [f\"{i} de {nome}\" for sha,",
+      "para": "if False and [f\"{i} de {nome}\" for sha,",
+      "testes": [
+        "tests.test_meta85_entrega.ProvasDaEntrega.test_id_da_spec_sem_a_linha_de_resultado_reprova"
+      ]
+    },
+    {
+      "id": "FA1-M4",
+      "guarda": "E900.1720: o resultado vale só para a spec da rodada",
+      "arquivo": "bin/forge-check",
+      "de": "if (sha, i) not in provados]",
+      "para": "if i not in {x for _, x in provados}]",
+      "testes": [
+        "tests.test_meta85_entrega.ProvasDaEntrega.test_o_mesmo_id_vale_so_na_rodada_da_sua_spec"
+      ]
+    },
+    {
+      "id": "FA1-M5",
+      "guarda": "E900.1720: o corpo da rodada vai da linha dela até a seguinte",
+      "arquivo": "bin/forge-check",
+      "de": "zip(partes[3::4], partes[4::4])",
+      "para": "((r, texto) for r in partes[3::4])",
+      "testes": [
+        "tests.test_meta85_entrega.ProvasDaEntrega.test_o_mesmo_id_vale_so_na_rodada_da_sua_spec"
+      ]
+    },
+    {
+      "id": "FA1-M6",
+      "guarda": "E900.1720: só morreu ou equivalente servem",
+      "arquivo": "bin/forge-check",
+      "de": "(?:morreu|equivalente) · ))",
+      "para": "(?:morreu|equivalente|inválido) · ))",
+      "testes": [
+        "tests.test_meta85_entrega.ProvasDaEntrega.test_id_da_spec_sem_a_linha_de_resultado_reprova"
+      ]
+    },
+    {
+      "id": "FA1-M7",
+      "guarda": "E900.1720: o equivalente com testes serve",
+      "arquivo": "bin/forge-check",
+      "de": "(?:morreu|equivalente) · ))",
+      "para": "(?:morreu) · ))",
+      "testes": [
+        "tests.test_meta85_entrega.ProvasDaEntrega.test_cada_id_da_spec_com_a_linha_de_resultado_passa",
+        "tests.test_forge_mutante_log_branch.LogPorBranch.test_o_log_de_cada_forma_que_a_ferramenta_grava_serve_a_entrega"
+      ]
+    },
+    {
+      "id": "FA1-M8",
+      "guarda": "E900.1720: o equivalente sem testes serve",
+      "arquivo": "bin/forge-check",
+      "de": "^(?:equivalente: |(?=",
+      "para": "^(?:(?=",
+      "testes": [
+        "tests.test_meta85_entrega.ProvasDaEntrega.test_cada_id_da_spec_com_a_linha_de_resultado_passa",
+        "tests.test_forge_mutante_log_branch.LogPorBranch.test_o_log_de_cada_forma_que_a_ferramenta_grava_serve_a_entrega"
+      ]
+    },
+    {
+      "id": "FA1-M9",
+      "guarda": "E900.1720: o id se compara inteiro",
+      "arquivo": "bin/forge-check",
+      "de": "([A-Za-z0-9_-]{1,32}) · \"",
+      "para": "([A-Za-z0-9_-]{1,2})\"",
+      "testes": [
+        "tests.test_meta85_entrega.ProvasDaEntrega.test_id_da_spec_sem_a_linha_de_resultado_reprova"
+      ]
+    },
+    {
+      "id": "FA1-M10",
+      "guarda": "E900.1720: a linha de resultado começa pelo id",
+      "arquivo": "bin/forge-check",
+      "de": "RESULTADO_DO_ID = r\"(?m)^(?:",
+      "para": "RESULTADO_DO_ID = r\"(?m)(?:",
+      "testes": [
+        "tests.test_meta85_entrega.ProvasDaEntrega.test_id_da_spec_sem_a_linha_de_resultado_reprova"
+      ]
+    },
+    {
+      "id": "FA1-M11",
+      "guarda": "E900.1720: a spec com mutante sem id não derruba a entrega",
+      "arquivo": "bin/forge-check",
+      "de": "except (KeyError, TypeError):  # fora do formato",
+      "para": "except TypeError:  # fora do formato",
+      "testes": [
+        "tests.test_meta85_entrega.ProvasDaEntrega.test_spec_com_mutantes_fora_do_formato_reprova_sem_erro"
+      ]
+    },
+    {
+      "id": "FA1-M12",
+      "guarda": "E900.1720: a spec com mutantes que não são objetos não derruba a entrega",
+      "arquivo": "bin/forge-check",
+      "de": "except (KeyError, TypeError):  # fora do formato",
+      "para": "except KeyError:  # fora do formato",
+      "testes": [
+        "tests.test_meta85_entrega.ProvasDaEntrega.test_spec_com_mutantes_fora_do_formato_reprova_sem_erro"
+      ]
+    },
+    {
+      "id": "FA1-M13",
+      "guarda": "E900.1720: a spec fora do formato reprova",
+      "arquivo": "bin/forge-check",
+      "de": "ids = [\"id ilegível\"]",
+      "para": "ids = []",
+      "testes": [
+        "tests.test_meta85_entrega.ProvasDaEntrega.test_spec_com_mutantes_fora_do_formato_reprova_sem_erro"
+      ]
+    },
+    {
+      "id": "FA1-M14",
+      "guarda": "E900.1720: a spec sem rodada no head segue com o motivo próprio",
+      "arquivo": "bin/forge-check",
+      "de": "for sha, (_, nome, _) in specs.items() if sha not in rodadas)",
+      "para": "for sha, (_, nome, _) in specs.items() if False)",
+      "testes": [
+        "tests.test_meta85_entrega.ProvasDaEntrega.test_outra_spec_do_mesmo_pedido_sem_rodada_reprova"
+      ]
+    }
+  ]
+}
