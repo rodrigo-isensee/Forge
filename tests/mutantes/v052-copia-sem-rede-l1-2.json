@@ -56,8 +56,8 @@
       "id": "M22",
       "guarda": "a cópia local nasce sem gc automático",
       "arquivo": "bin/forge-copia",
-      "de": "git_fora(\"clone\", *SEM_GC, \"--shared\"",
-      "para": "git_fora(\"clone\", \"--shared\"",
+      "de": "\"clone\", *SEM_GC, \"--shared\"",
+      "para": "\"clone\", \"--shared\"",
       "testes": [
         "tests.test_forge_copia_local.Nasce.test_a_copia_nasce_da_base_e_nada_vem_do_principal"
       ]
@@ -70,6 +70,86 @@
       "para": "\"origin\", url, protocolo=\"file\")",
       "testes": [
         "tests.test_forge_copia_local.Nasce.test_a_config_e_o_ambiente_de_quem_chama_nao_mudam_o_clone_local"
+      ]
+    },
+    {
+      "id": "M24",
+      "guarda": "o arquivo alheio que entra antes do clone local fica",
+      "arquivo": "bin/forge-copia",
+      "de": "fica = criada.desfazer(git_falhou=True) or",
+      "para": "fica = criada.desfazer() or",
+      "testes": [
+        "tests.test_forge_copia_local.Recusa.test_arquivo_alheio_que_entra_antes_do_clone_local_fica"
+      ]
+    },
+    {
+      "id": "M25",
+      "guarda": "a recusa do clone local para a criação",
+      "arquivo": "bin/forge-copia",
+      "de": "        if motivo:  # o git que falha",
+      "para": "        if False:  # o git que falha",
+      "testes": [
+        "tests.test_forge_copia_local.Recusa.test_arquivo_alheio_que_entra_antes_do_clone_local_fica"
+      ]
+    },
+    {
+      "id": "M26",
+      "guarda": "o git do modo sem rede escreve pela pasta aberta, não pelo nome",
+      "arquivo": "bin/forge-copia",
+      "de": "a.revisao or a.d2), pasta_aberta(criada.fd)",
+      "para": "a.revisao or a.d2), real + \"/.\"",
+      "testes": [
+        "tests.test_forge_copia_local.Conferencia.test_destino_que_vira_link_no_meio_nao_escreve_fora"
+      ]
+    },
+    {
+      "id": "M27",
+      "guarda": "com a rede, o destino que já era link segue valendo",
+      "arquivo": "bin/forge-copia",
+      "de": "if onde != real and not mesma(real, \".\", criada.fd):",
+      "para": "if not mesma(real, \".\", criada.fd):",
+      "testes": [
+        "tests.test_forge_copia_local.Recusa.test_destino_que_ja_era_link_vale_com_a_rede_e_nao_sem_ela"
+      ]
+    },
+    {
+      "id": "M28",
+      "guarda": "os hooks são ligados pela pasta aberta",
+      "arquivo": "bin/forge-copia",
+      "de": "ligar_hooks(real, a.revisao, onde)",
+      "para": "ligar_hooks(real, a.revisao, real)",
+      "testes": [
+        "tests.test_forge_copia_local.Conferencia.test_destino_que_vira_link_antes_dos_hooks_nao_liga_os_de_fora"
+      ]
+    },
+    {
+      "id": "M29",
+      "guarda": "o switch é na pasta aberta",
+      "arquivo": "bin/forge-copia",
+      "de": "git(\"switch\", *alvo, ponto, cwd=onde)",
+      "para": "git(\"switch\", *alvo, ponto, cwd=real)",
+      "testes": [
+        "tests.test_forge_copia_local.Conferencia.test_destino_que_vira_link_no_meio_nao_escreve_fora"
+      ]
+    },
+    {
+      "id": "M30",
+      "guarda": "sem rede, a saída não diz que a branch está no remoto",
+      "arquivo": "bin/forge-copia",
+      "de": "a.revisao, lugar)",
+      "para": "a.revisao)",
+      "testes": [
+        "tests.test_forge_copia_local.Nasce.test_sem_rede_a_branch_que_ja_existe_e_dita_da_base_nao_do_remoto"
+      ]
+    },
+    {
+      "id": "M31",
+      "guarda": "a mensagem diz se a pasta ficou",
+      "arquivo": "bin/forge-copia",
+      "de": "if os.path.lexists(real) else \"a pasta não ficou\"",
+      "para": "if True else \"a pasta não ficou\"",
+      "testes": [
+        "tests.test_forge_copia_local.Recusa.test_clone_local_que_falha_nao_deixa_pasta"
       ]
     }
   ]
