@@ -134,6 +134,16 @@
       "testes": [
         "tests.test_meta85_entrega.ProvasDaEntrega.test_spec_com_mutantes_fora_do_formato_reprova_sem_erro"
       ]
+    },
+    {
+      "id": "FA1-M14",
+      "guarda": "E900.1720: a spec sem rodada no head segue com o motivo próprio",
+      "arquivo": "bin/forge-check",
+      "de": "for sha, (_, nome, _) in specs.items() if sha not in rodadas)",
+      "para": "for sha, (_, nome, _) in specs.items() if False)",
+      "testes": [
+        "tests.test_meta85_entrega.ProvasDaEntrega.test_outra_spec_do_mesmo_pedido_sem_rodada_reprova"
+      ]
     }
   ]
 }
