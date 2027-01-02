@@ -6,8 +6,8 @@
       "id": "A03M1",
       "guarda": "E900.1969 cmd_movimento: A03",
       "arquivo": "bin/forge_check_quadro.py",
-      "de": "not arq.parent.resolve().is_relative_to(raiz.resolve())",
-      "para": "False",
+      "de": "fora := kanban_de_fora(raiz)",
+      "para": "(fora := kanban_de_fora(raiz)) and False",
       "testes": [
         "tests.test_sobreposicao_quadro.MovimentoA03.test_a03_recusa_sem_gravar"
       ]
