@@ -36,8 +36,8 @@
       "id": "M4",
       "guarda": "E900.1745: o contexto sem linha nenhuma sai da divisão",
       "arquivo": "bin/forge_tamanho.py",
-      "de": "in funcoes.items() if linhas}",
-      "para": "in funcoes.items()}",
+      "de": "funcoes.items() if linhas}",
+      "para": "funcoes.items() if True}",
       "testes": [
         "tests.test_forge_tamanho.CorteSugerido.test_metodo_de_classe_nova_fica_na_classe"
       ]
