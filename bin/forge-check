@@ -4001,6 +4001,9 @@ def parecer_ancorado(raiz, base_sha, head, nome, tipo, branch, slug, pedidos):
                                            lambda t, p=p, c=c, x=x: revisados_selados(raiz, c, x, branch, p, t)) for p, c, x in pedidos)
 
 
+SEM_CONFIRMACAO = ""  # E900.2078: o falso do `parecer_publicado_na_volta` na recusa pela publicação, cuja causa o stderr já disse
+
+
 def parecer_publicado_na_volta(raiz, base_sha, head, nome, tipo, branch, pedidos, autores, ultimos):
     """E1.2137 (v049, PRs 1462, 1473 e 1480): na volta com o portão retomado (H2), sem brief selado com o `Revisar-sha:` novo, o
     parecer do head com `commit: X` ancora como o selado quando X é trabalho da branch (`trabalho_da_branch`: sha40 ancestral do
@@ -4008,8 +4011,9 @@ def parecer_publicado_na_volta(raiz, base_sha, head, nome, tipo, branch, pedidos
     contexto do `tipo` e o sha256 do texto do head; nenhuma versão da pasta troca o veredito de X (com o parecer trazido, as
     do próprio arquivo só do `parecer conferido` P em diante: PRs 1561 e 1578); e o papel autor da volta (E50.6)
     só vale com o parecer trazido; volta 1 (segurança A1 e A2): nem o superado (`superado_na_pasta`) nem o de frontmatter que o retorno de
-    carro (CR) muda. O resto segue o do selado (o `parecer_sobre_o_codigo` do M2). O git ou o registro que falha não
-    vale."""
+    carro (CR) muda. O resto segue o do selado (o `parecer_sobre_o_codigo` do M2). E900.1902: e o GitHub confirma a
+    publicação (`confirmado_no_github`). O git, o registro ou o GitHub que falha não vale. E900.2078: recusado só pela
+    confirmação, ou com o registro ilegível, devolve `SEM_CONFIRMACAO`, também falso."""
     pareceres = modulo_do_bin("forge_pareceres")
     bruto = git(raiz, "cat-file", "blob", f"{head}:{nome}", bruto=True)[1].decode("utf-8", "replace")  # o git que falha: "" não casa
     texto = pareceres.normalizar(bruto)  # volta 1 (segurança A2): o frontmatter e o selo leem o mesmo texto
@@ -4028,6 +4032,8 @@ def parecer_publicado_na_volta(raiz, base_sha, head, nome, tipo, branch, pedidos
     try:
         if selo not in {r[:3] for r in pareceres.publicados(raiz)}:
             return False
+    except pareceres.RegistroIlegivel as e:
+        return pareceres.recusar_por_erro(selo, e) or SEM_CONFIRMACAO
     except pareceres.Recusa:
         return False
     if superado_na_pasta(raiz, base_sha, head, x, branch, tipo):
@@ -4037,7 +4043,8 @@ def parecer_publicado_na_volta(raiz, base_sha, head, nome, tipo, branch, pedidos
     # desde o Base-sha (PR 1578, segurança A1). Sem P, tudo desde o Base-sha.
     if trazido and veredito_trocado(raiz, trazido, head, nome, x, fm["parecer"], branch, tipo):
         return False
-    return not veredito_trocado(raiz, base_sha, head, nome, x, fm["parecer"], branch, tipo, fora=nome if trazido else None)
+    return not veredito_trocado(raiz, base_sha, head, nome, x, fm["parecer"], branch, tipo, fora=nome if trazido else None) \
+        and (pareceres.confirmado_no_github(raiz, selo) or SEM_CONFIRMACAO)  # E900.1902: por último, só lê a rede se o resto vale
 
 
 def superado_na_pasta(raiz, de, head, x, branch, tipo):
@@ -9654,6 +9661,7 @@ def le_head_sem_sha(fonte, linha):
 
 FORMA_DA_PROVA_DE_ARQUIVO = "use `test -e|-f|-d|-s <caminho>`, um caminho por PQ (R-PROVA)"
 COMANDO_TEST = re.compile(r"(?<![\w.-])test\s+(?:!\s*)?-")  # na linha da prova; `pytest -q` não conta
+SO_CD = r"(?:\s*cd(?![^\s;&|])[^;&|]*(?:[;&|]+|$))+\s*"  # todo comando da linha é `cd`; texto, compilado só no uso
 PROVA_TIPADA = r"PQ-(\d+)[\s*_`]*\(([^),]*)"  # texto, compilado só no uso (os hooks carregam este módulo: custo do corpus)
 
 
@@ -9715,6 +9723,9 @@ def conferir_pq(linhas_pq, tipo_brief=None):
         if tipo == "cmd":
             comando = re.search(r"`([^`]+)`", resto)
             fonte = comando.group(1) if comando else ""
+            if re.fullmatch(SO_CD, fonte or resto.partition("·")[0].lstrip(" :")):  # v052 E900.1901: a prova sem crase também
+                saida.append((f"forma: PQ-{n} é só `cd`: passa sempre e não prova nada; junte o `cd` e o comando na mesma prova, "
+                              "`cd <pasta> && <comando>` (R-PROVA)", True))
             if grep_c_sem_arquivo(fonte):  # L10
                 saida.append((f"aviso: PQ-{n} `grep -c` sem arquivo (lê o terminal, não o que se quer contar); passe o arquivo", False))
             if tipo_brief in ("review", "qa") and le_head_sem_sha(fonte, linha):  # E3: só informa
@@ -12719,7 +12730,8 @@ def montar_brief(raiz, pedido, destino, branch, base, etapa=None, volta=None, co
                          f"{DEPS_DA_COPIA}; nunca a cópia de outro agente; {SAIDA_DA_COPIA}")
         if revalidacao:
             saida.append(revalidacao)
-        pasta = f"{sem_controle(pedido_id)}-{etapa}"  # issue 1514: o scratchpad da sessão é de todos os agentes em paralelo (o cov2.txt de outro)
+        propria = re.sub(r"[^A-Za-z0-9.]+|\.{2,}", "-", coberta or os.path.basename(copia or branch or ""))  # E900.1895: uma por delegação
+        pasta = f"{sem_controle(pedido_id)}-{etapa}-{propria}".replace("_", "-").rstrip("-")  # issue 1514: o scratchpad da sessão é de todos
         if etapa and (tipo == "codigo" or etapa in ETAPAS_DE_PARECER) and interpolacao_segura(pedido=pasta):  # G-5: só a forma fechada
             saida.append(f"- scratchpad: use só a pasta {pasta} dentro do scratchpad da sessão e pgrep só pelo seu caminho")
         if existe_achados:
@@ -13463,44 +13475,7 @@ def spec_realinhada(raiz, base, head, nome, direto):
 
 
 def le_a_pasta_de_casos(fonte, pasta):
-    """O teste `fonte` lê `tests/hooks/<pasta>/` numa expressão de caminho da árvore sintática (A1 da segurança, PR 1032; comentário,
-    docstring e string de dado não contam): a âncora (`Path(__file__)` com um só `.parent` / `"hooks"`, `X / "tests" / "hooks"`,
-    `X / "tests/hooks"` ou o nome atribuído a uma delas) seguida de `/ "<pasta>…"` ou `.glob("<pasta>/…")` (todas: `.glob("*/*.json")`),
-    ou `X / "tests/hooks/<pasta>/…"`. Fonte que não compila não lê."""
-    try:
-        arvore = ast.parse(fonte)
-    except (SyntaxError, ValueError):
-        return False
-    texto = lambda n: n.value if isinstance(n, ast.Constant) and isinstance(n.value, str) else None  # noqa: E731
-    barra = lambda n: isinstance(n, ast.BinOp) and isinstance(n.op, ast.Div)  # noqa: E731
-
-    def do_arquivo(n):  # Path(__file__) ou Path(__file__).resolve()
-        if isinstance(n, ast.Call) and isinstance(n.func, ast.Attribute) and n.func.attr == "resolve":
-            n = n.func.value
-        return isinstance(n, ast.Call) and [getattr(a, "id", None) for a in n.args] == ["__file__"]
-
-    nomes = set()
-
-    def ancora(n):
-        if isinstance(n, ast.Name):
-            return n.id in nomes
-        if not barra(n):
-            return False
-        if texto(n.right) in ("tests/hooks", "tests/hooks/"):
-            return True
-        return texto(n.right) == "hooks" and ((isinstance(n.left, ast.Attribute) and n.left.attr == "parent" and do_arquivo(n.left.value))
-                                             or (barra(n.left) and texto(n.left.right) == "tests"))
-    for _ in range(3):  # o nome atribuído a outro nome-âncora
-        nomes |= {n.targets[0].id for n in ast.walk(arvore) if isinstance(n, ast.Assign) and len(n.targets) == 1
-                  and isinstance(n.targets[0], ast.Name) and ancora(n.value)}
-    da_pasta = lambda s: s is not None and (s == pasta or s.startswith(f"{pasta}/"))  # noqa: E731
-    for n in ast.walk(arvore):
-        if barra(n) and ((ancora(n.left) and da_pasta(texto(n.right))) or (texto(n.right) or "").startswith(f"tests/hooks/{pasta}/")):
-            return True
-        if isinstance(n, ast.Call) and isinstance(n.func, ast.Attribute) and n.func.attr in ("glob", "rglob") and ancora(n.func.value) \
-                and n.args and (texto(n.args[0]) == "*/*.json" or da_pasta(texto(n.args[0]))):
-            return True
-    return False
+    return modulo_do_bin("forge_check_entrega").le_a_pasta_de_casos(fonte, pasta)  # v052 E900.2060
 
 
 def prova_do_arquivo(raiz, head, resto):

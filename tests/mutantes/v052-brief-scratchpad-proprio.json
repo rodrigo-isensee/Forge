@@ -1,0 +1,86 @@
+{
+  "pedido": "v052-brief-scratchpad-proprio",
+  "executor": "unittest",
+  "mutantes": [
+    {
+      "id": "SP-M1",
+      "guarda": "BRIEF-CONFERENCIA-ARTEFATOS-DO-GERADOR (E900.1895): a pasta leva a etapa coberta",
+      "arquivo": "bin/forge-check",
+      "de": "\"-\", coberta or os.path.basename(copia or branch or \"\"))",
+      "para": "\"-\", None or os.path.basename(copia or branch or \"\"))",
+      "testes": [
+        "tests.test_brief_scratchpad_proprio.ScratchpadProprio.test_duas_etapas_em_paralelo_tem_pastas_diferentes"
+      ]
+    },
+    {
+      "id": "SP-M2",
+      "guarda": "BRIEF-CONFERENCIA-ARTEFATOS-DO-GERADOR (E900.1895): sem etapa coberta, vale o nome da cópia",
+      "arquivo": "bin/forge-check",
+      "de": "coberta or os.path.basename(copia or branch or \"\"))",
+      "para": "coberta or os.path.basename(None or branch or \"\"))",
+      "testes": [
+        "tests.test_brief_scratchpad_proprio.ScratchpadProprio.test_sem_etapa_coberta_vale_o_nome_da_copia"
+      ]
+    },
+    {
+      "id": "SP-M3",
+      "guarda": "BRIEF-CONFERENCIA-ARTEFATOS-DO-GERADOR (E900.1895): sem cópia sugerida, vale a branch",
+      "arquivo": "bin/forge-check",
+      "de": "coberta or os.path.basename(copia or branch or \"\"))",
+      "para": "coberta or os.path.basename(copia or None or \"\"))",
+      "testes": [
+        "tests.test_brief_scratchpad_proprio.ScratchpadProprio.test_branch_ou_pedido_de_nome_estranho_da_um_nome_simples"
+      ]
+    },
+    {
+      "id": "SP-M4",
+      "guarda": "BRIEF-CONFERENCIA-ARTEFATOS-DO-GERADOR (E900.1895): sem etapa coberta nem branch, o brief ainda sai",
+      "arquivo": "bin/forge-check",
+      "de": "coberta or os.path.basename(copia or branch or \"\"))",
+      "para": "coberta or os.path.basename(copia or branch or None))",
+      "testes": [
+        "tests.test_brief_scratchpad_proprio.ScratchpadProprio.test_brief_de_parecer_traz_a_pasta_da_etapa"
+      ]
+    },
+    {
+      "id": "SP-M5",
+      "guarda": "BRIEF-CONFERENCIA-ARTEFATOS-DO-GERADOR (E900.1895): sem subida de pasta no nome",
+      "arquivo": "bin/forge-check",
+      "de": "propria = re.sub(r\"[^A-Za-z0-9.]+|\\.{2,}\", \"-\", coberta",
+      "para": "propria = re.sub(r\"[^A-Za-z0-9.]+\", \"-\", coberta",
+      "testes": [
+        "tests.test_brief_scratchpad_proprio.ScratchpadProprio.test_branch_ou_pedido_de_nome_estranho_da_um_nome_simples"
+      ]
+    },
+    {
+      "id": "SP-M6",
+      "guarda": "BRIEF-CONFERENCIA-ARTEFATOS-DO-GERADOR (E900.1895): o caractere fora de letra, número, ponto e hífen sai do nome",
+      "arquivo": "bin/forge-check",
+      "de": "propria = re.sub(r\"[^A-Za-z0-9.]+|\\.{2,}\", \"-\", coberta",
+      "para": "propria = re.sub(r\"\\.{2,}\", \"-\", coberta",
+      "testes": [
+        "tests.test_brief_scratchpad_proprio.ScratchpadProprio.test_branch_ou_pedido_de_nome_estranho_da_um_nome_simples"
+      ]
+    },
+    {
+      "id": "SP-M7",
+      "guarda": "BRIEF-CONFERENCIA-ARTEFATOS-DO-GERADOR (E900.1895): o sublinhado do id do pedido vira hífen",
+      "arquivo": "bin/forge-check",
+      "de": "-{etapa}-{propria}\".replace(\"_\", \"-\").rstrip(\"-\")",
+      "para": "-{etapa}-{propria}\".rstrip(\"-\")",
+      "testes": [
+        "tests.test_brief_scratchpad_proprio.ScratchpadProprio.test_branch_ou_pedido_de_nome_estranho_da_um_nome_simples"
+      ]
+    },
+    {
+      "id": "SP-M8",
+      "guarda": "BRIEF-CONFERENCIA-ARTEFATOS-DO-GERADOR (E900.1895): sem parte própria, o nome não acaba em hífen",
+      "arquivo": "bin/forge-check",
+      "de": "-{etapa}-{propria}\".replace(\"_\", \"-\").rstrip(\"-\")",
+      "para": "-{etapa}-{propria}\".replace(\"_\", \"-\")",
+      "testes": [
+        "tests.test_brief_scratchpad_proprio.ScratchpadProprio.test_brief_de_parecer_traz_a_pasta_da_etapa"
+      ]
+    }
+  ]
+}

@@ -5,7 +5,7 @@
     {
       "id": "M25",
       "guarda": "o teste lê tests/hooks/<pasta>/ numa expressão de caminho (A1 da segurança, volta 2): só a barra de caminho junta âncora e pasta",
-      "arquivo": "bin/forge-check",
+      "arquivo": "bin/forge_check_entrega.py",
       "de": "barra = lambda n: isinstance(n, ast.BinOp) and isinstance(n.op, ast.Div)",
       "para": "barra = lambda n: isinstance(n, ast.BinOp)",
       "testes": [
@@ -15,7 +15,7 @@
     {
       "id": "M26",
       "guarda": "o teste lê tests/hooks/<pasta>/ numa expressão de caminho (A1 da segurança, volta 2): o nome é âncora pelo que lhe foi atribuído",
-      "arquivo": "bin/forge-check",
+      "arquivo": "bin/forge_check_entrega.py",
       "de": "        if isinstance(n, ast.Name):\n            return n.id in nomes",
       "para": "        if isinstance(n, ast.Starred):\n            return n.id in nomes",
       "testes": [
@@ -25,7 +25,7 @@
     {
       "id": "M27",
       "guarda": "o teste lê tests/hooks/<pasta>/ numa expressão de caminho (A1 da segurança, volta 2): só a barra de caminho forma a âncora",
-      "arquivo": "bin/forge-check",
+      "arquivo": "bin/forge_check_entrega.py",
       "de": "        if not barra(n):\n            return False",
       "para": "        if not isinstance(n, ast.BinOp):\n            return False",
       "testes": [

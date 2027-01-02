@@ -5,7 +5,7 @@
     {
       "id": "M17",
       "guarda": "o teste lê tests/hooks/<pasta>/ numa expressão de caminho (A1 da segurança, volta 2): \"hooks\" só depois de \"tests\"",
-      "arquivo": "bin/forge-check",
+      "arquivo": "bin/forge_check_entrega.py",
       "de": "or (barra(n.left) and texto(n.left.right) == \"tests\"))",
       "para": "or barra(n.left))",
       "testes": [
@@ -15,7 +15,7 @@
     {
       "id": "M18",
       "guarda": "o teste lê tests/hooks/<pasta>/ numa expressão de caminho (A1 da segurança, volta 2): nome atribuído só a uma âncora",
-      "arquivo": "bin/forge-check",
+      "arquivo": "bin/forge_check_entrega.py",
       "de": "isinstance(n.targets[0], ast.Name) and ancora(n.value)}",
       "para": "isinstance(n.targets[0], ast.Name)}",
       "testes": [
@@ -25,7 +25,7 @@
     {
       "id": "M19",
       "guarda": "o teste lê tests/hooks/<pasta>/ numa expressão de caminho (A1 da segurança, volta 2): a pasta exata, não o prefixo",
-      "arquivo": "bin/forge-check",
+      "arquivo": "bin/forge_check_entrega.py",
       "de": "(s == pasta or s.startswith(f\"{pasta}/\"))",
       "para": "s.startswith(pasta)",
       "testes": [
@@ -35,7 +35,7 @@
     {
       "id": "M20",
       "guarda": "o teste lê tests/hooks/<pasta>/ numa expressão de caminho (A1 da segurança, volta 2): / \"<pasta>\" só depois da âncora",
-      "arquivo": "bin/forge-check",
+      "arquivo": "bin/forge_check_entrega.py",
       "de": "if barra(n) and ((ancora(n.left) and da_pasta(texto(n.right)))",
       "para": "if barra(n) and ((da_pasta(texto(n.right)))",
       "testes": [
@@ -45,7 +45,7 @@
     {
       "id": "M21",
       "guarda": "o teste lê tests/hooks/<pasta>/ numa expressão de caminho (A1 da segurança, volta 2): caminho com a pasta exata",
-      "arquivo": "bin/forge-check",
+      "arquivo": "bin/forge_check_entrega.py",
       "de": ".startswith(f\"tests/hooks/{pasta}/\")):",
       "para": ".startswith(\"tests/hooks/\")):",
       "testes": [
@@ -55,7 +55,7 @@
     {
       "id": "M22",
       "guarda": "o teste lê tests/hooks/<pasta>/ numa expressão de caminho (A1 da segurança, volta 2): glob só da âncora",
-      "arquivo": "bin/forge-check",
+      "arquivo": "bin/forge_check_entrega.py",
       "de": "n.func.attr in (\"glob\", \"rglob\") and ancora(n.func.value) \\",
       "para": "n.func.attr in (\"glob\", \"rglob\") \\",
       "testes": [
@@ -65,7 +65,7 @@
     {
       "id": "M23",
       "guarda": "o teste lê tests/hooks/<pasta>/ numa expressão de caminho (A1 da segurança, volta 2): glob de todas ou da pasta",
-      "arquivo": "bin/forge-check",
+      "arquivo": "bin/forge_check_entrega.py",
       "de": "and n.args and (texto(n.args[0]) == \"*/*.json\" or da_pasta(texto(n.args[0]))):",
       "para": "and n.args:",
       "testes": [
@@ -75,7 +75,7 @@
     {
       "id": "M24",
       "guarda": "o teste lê tests/hooks/<pasta>/ numa expressão de caminho (A1 da segurança, volta 2): só string conta como texto de caminho",
-      "arquivo": "bin/forge-check",
+      "arquivo": "bin/forge_check_entrega.py",
       "de": "isinstance(n, ast.Constant) and isinstance(n.value, str) else None",
       "para": "isinstance(n, ast.Constant) else None",
       "testes": [

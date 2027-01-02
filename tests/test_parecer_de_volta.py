@@ -14,6 +14,7 @@ from unittest import mock
 
 sys.path.insert(0, str(Path(__file__).resolve().parent))  # tests/ no caminho também no modo `tests.<módulo>`
 import test_selo_e_entrega as base  # noqa: E402
+from test_forge_check_entrega import GithubDeMentira  # noqa: E402
 
 sys.path.insert(0, str(base.RAIZ / "bin"))
 import forge_parecer_de_volta as volta  # noqa: E402
@@ -216,7 +217,7 @@ class Selo(ComParecerDaVersao):
         self.assertIn("melhoria/v [31m resultado: selado", linha)
 
 
-class EntregaNaoAfrouxa(ComParecerDaVersao):
+class EntregaNaoAfrouxa(GithubDeMentira, ComParecerDaVersao):
     """T10 e T11: um repositório por teste, e a branch volta ao código X entre os casos."""
 
     FORA = 'escopo: fora do declarado no brief "{}"'
@@ -229,8 +230,10 @@ class EntregaNaoAfrouxa(ComParecerDaVersao):
         self.brief()
         self.assertEqual(self.selar()[0], 0)
         self.x = self.entregar()
+        self.ligar_github()
 
     def publicar(self, texto):
+        self.status("parecer-qa", texto, self.x)
         linha = {"sha": self.x, "contexto": "parecer-qa", "sha256": hashlib.sha256(texto.strip().encode()).hexdigest(), "comentario": 1}
         registro = self.gravar(".forge/run/pareceres-publicados.jsonl", "")
         registro.write_text(json.dumps(linha) + "\n", encoding="utf-8")

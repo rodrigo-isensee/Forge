@@ -1,0 +1,36 @@
+{
+  "pedido": "v052-publicacao-com-status",
+  "executor": "unittest",
+  "mutantes": [
+    {
+      "id": "PS17",
+      "guarda": "o registro ilegível diz a causa e a correção dele",
+      "arquivo": "bin/forge-check",
+      "de": "return pareceres.recusar_por_erro(selo, e) or SEM_CONFIRMACAO",
+      "para": "return False or SEM_CONFIRMACAO",
+      "testes": [
+        "tests.test_forge_check_entrega.VoltaComPortaoRetomado.test_registro_ilegivel_manda_conferir_o_registro"
+      ]
+    },
+    {
+      "id": "PS18",
+      "guarda": "a causa do brief selado não sai para o registro ilegível",
+      "arquivo": "bin/forge-check",
+      "de": "return pareceres.recusar_por_erro(selo, e) or SEM_CONFIRMACAO",
+      "para": "return pareceres.recusar_por_erro(selo, e) or False",
+      "testes": [
+        "tests.test_forge_check_entrega.VoltaComPortaoRetomado.test_registro_ilegivel_manda_conferir_o_registro"
+      ]
+    },
+    {
+      "id": "PS19",
+      "guarda": "a causa da recusa é a da forma que casa com o motivo",
+      "arquivo": "bin/forge_pareceres.py",
+      "de": "for forma, causa, correcao in CORRECOES if forma.search(motivo))",
+      "para": "for forma, causa, correcao in CORRECOES if True)",
+      "testes": [
+        "tests.test_forge_check_entrega.VoltaComPortaoRetomado.test_recusa_do_github_manda_conferir_a_conta"
+      ]
+    }
+  ]
+}

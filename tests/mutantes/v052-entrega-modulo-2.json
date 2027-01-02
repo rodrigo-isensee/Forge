@@ -1,0 +1,96 @@
+{
+  "pedido": "v052",
+  "executor": "unittest",
+  "mutantes": [
+    {
+      "id": "M1",
+      "guarda": "E900.2060 pasta dos casos: só constante tem texto",
+      "arquivo": "bin/forge_check_entrega.py",
+      "de": "isinstance(n, ast.Constant) and isinstance(n.value, str)",
+      "para": "True and isinstance(n.value, str)",
+      "testes": [
+        "tests.test_entrega_modulo_2.LeAPasta.test_ancora_com_outra_pasta_ou_sem_texto"
+      ]
+    },
+    {
+      "id": "M2",
+      "guarda": "E900.2060 pasta dos casos: só a operação binária é barra",
+      "arquivo": "bin/forge_check_entrega.py",
+      "de": "isinstance(n, ast.BinOp) and isinstance(n.op, ast.Div)",
+      "para": "True and isinstance(n.op, ast.Div)",
+      "testes": [
+        "tests.test_entrega_modulo_2.LeAPasta.test_so_a_barra_junta"
+      ]
+    },
+    {
+      "id": "M3",
+      "guarda": "E900.2060 pasta dos casos: só a divisão é barra",
+      "arquivo": "bin/forge_check_entrega.py",
+      "de": "isinstance(n, ast.BinOp) and isinstance(n.op, ast.Div)",
+      "para": "isinstance(n, ast.BinOp) and True",
+      "testes": [
+        "tests.test_entrega_modulo_2.LeAPasta.test_so_a_barra_junta"
+      ]
+    },
+    {
+      "id": "M4",
+      "guarda": "E900.2060 pasta dos casos: o resolve é de uma chamada",
+      "arquivo": "bin/forge_check_entrega.py",
+      "de": "isinstance(n, ast.Call) and isinstance(n.func, ast.Attribute) and n.func.attr == \"resolve\"",
+      "para": "True and isinstance(n.func, ast.Attribute) and n.func.attr == \"resolve\"",
+      "testes": [
+        "tests.test_entrega_modulo_2.LeAPasta.test_so_o_parent_do_proprio_arquivo"
+      ]
+    },
+    {
+      "id": "M5",
+      "guarda": "E900.2060 pasta dos casos: o resolve é de um atributo",
+      "arquivo": "bin/forge_check_entrega.py",
+      "de": "isinstance(n, ast.Call) and isinstance(n.func, ast.Attribute) and n.func.attr == \"resolve\"",
+      "para": "isinstance(n, ast.Call) and True and n.func.attr == \"resolve\"",
+      "testes": [
+        "tests.test_entrega_modulo_2.LeAPasta.test_ancora_e_a_pasta_ou_o_que_esta_dentro"
+      ]
+    },
+    {
+      "id": "M6",
+      "guarda": "E900.2060 pasta dos casos: o arquivo vem de uma chamada",
+      "arquivo": "bin/forge_check_entrega.py",
+      "de": "return isinstance(n, ast.Call) and [getattr(a, \"id\", None) for a in n.args] == [\"__file__\"]",
+      "para": "return True and [getattr(a, \"id\", None) for a in n.args] == [\"__file__\"]",
+      "testes": [
+        "tests.test_entrega_modulo_2.LeAPasta.test_so_o_parent_do_proprio_arquivo"
+      ]
+    },
+    {
+      "id": "M7",
+      "guarda": "E900.2060 pasta dos casos: a chamada é com __file__",
+      "arquivo": "bin/forge_check_entrega.py",
+      "de": "return isinstance(n, ast.Call) and [getattr(a, \"id\", None) for a in n.args] == [\"__file__\"]",
+      "para": "return isinstance(n, ast.Call) and True",
+      "testes": [
+        "tests.test_entrega_modulo_2.LeAPasta.test_so_o_parent_do_proprio_arquivo"
+      ]
+    },
+    {
+      "id": "M8",
+      "guarda": "E900.2060 pasta dos casos: a âncora termina em hooks",
+      "arquivo": "bin/forge_check_entrega.py",
+      "de": "return texto(n.right) == \"hooks\" and ((isinstance(n.left, ast.Attribute) and n.left.attr == \"parent\" and",
+      "para": "return True and ((isinstance(n.left, ast.Attribute) and n.left.attr == \"parent\" and",
+      "testes": [
+        "tests.test_entrega_modulo_2.LeAPasta.test_so_a_pasta_hooks_de_tests"
+      ]
+    },
+    {
+      "id": "M9",
+      "guarda": "E900.2060 pasta dos casos: a âncora do arquivo é um atributo",
+      "arquivo": "bin/forge_check_entrega.py",
+      "de": "return texto(n.right) == \"hooks\" and ((isinstance(n.left, ast.Attribute) and n.left.attr == \"parent\" and",
+      "para": "return texto(n.right) == \"hooks\" and ((True and n.left.attr == \"parent\" and",
+      "testes": [
+        "tests.test_entrega_modulo_2.LeAPasta.test_so_a_pasta_hooks_de_tests"
+      ]
+    }
+  ]
+}
