@@ -372,7 +372,8 @@ SEM_TRANSPORTE = ("-c", "protocol.allow=never", "-c", "protocol.file.allow=never
 # helper roda como `git remote-<nome>`, que acha o `alias.remote-<nome>` da cópia sem nada no PATH (A1 da segurança, #995).
 # Quem fecha é o `GIT_NO_LAZY_FETCH=1`: sem busca preguiçosa, nenhum transporte é lançado; a lista e a `SEM_TRANSPORTE`
 # ficam como segunda camada.
-SEM_PROTOCOLO = {"GIT_ALLOW_PROTOCOL": "", "GIT_NO_LAZY_FETCH": "1"}
+# A mesma leitura pega o objeto original, como o remoto o tem (v052 E900.1878).
+SEM_PROTOCOLO = {"GIT_ALLOW_PROTOCOL": "", "GIT_NO_LAZY_FETCH": "1"} | parecer.SEM_SUBSTITUICAO
 CONFIG_NO_AMBIENTE = re.compile(r"^GIT_CONFIG_(COUNT|KEY_\d+|VALUE_\d+|PARAMETERS)$")
 REFSPEC_NA_CONFIG = re.compile(r"remote\..+\.(fetch|push)", re.I)
 # IMPL-FURO-HOOK-N, N5 (L22, C-22-1): na branch de integração a única entrada é o `git merge` com parecer; o que grava
