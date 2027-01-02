@@ -1,0 +1,56 @@
+{
+  "pedido": "v052-brief-sem-pr-para-quem-nao-abre",
+  "executor": "unittest",
+  "mutantes": [
+    {
+      "id": "SP-M1",
+      "guarda": "BRIEF-GERAR-PAPEL-CONTRA-O-HOOK (E900.1877): o papel que a política não deixa abrir PR não recebe a ordem de abrir",
+      "arquivo": "bin/forge-check",
+      "de": "    if papel_do_ator(destino, politica) in politica.get(\"acoes\", {}).get(\"pr_criar\", []):",
+      "para": "    if True:",
+      "testes": [
+        "tests.test_brief_rascunho_primeiro_commit.RascunhoNoPrimeiroCommit.test_papel_que_o_hook_nao_deixa_abrir_pr_nao_recebe_a_ordem"
+      ]
+    },
+    {
+      "id": "SP-M2",
+      "guarda": "BRIEF-GERAR-PAPEL-CONTRA-O-HOOK (E900.1877): o papel que a política deixa abrir PR segue com a ordem",
+      "arquivo": "bin/forge-check",
+      "de": "    if papel_do_ator(destino, politica) in politica.get(\"acoes\", {}).get(\"pr_criar\", []):",
+      "para": "    if False:",
+      "testes": [
+        "tests.test_brief_rascunho_primeiro_commit.RascunhoNoPrimeiroCommit.test_brief_de_codigo_manda_abrir_no_primeiro_commit_uma_vez"
+      ]
+    },
+    {
+      "id": "SP-M3",
+      "guarda": "BRIEF-GERAR-PAPEL-CONTRA-O-HOOK (E900.1877): quem abre PR vem da política do hook, não de uma segunda lista",
+      "arquivo": "bin/forge-check",
+      "de": "in politica.get(\"acoes\", {}).get(\"pr_criar\", []):",
+      "para": "in [\"tech-lead\"]:",
+      "testes": [
+        "tests.test_brief_rascunho_primeiro_commit.RascunhoNoPrimeiroCommit.test_quem_abre_vem_da_politica_do_hook"
+      ]
+    },
+    {
+      "id": "SP-M4",
+      "guarda": "BRIEF-GERAR-PAPEL-CONTRA-O-HOOK (E900.1877): a prova da descrição do PR segue a frase do destino",
+      "arquivo": "bin/forge-check",
+      "de": "pqs_de_pre_envio(raiz, etapa, branch=branch, corpo_de=corpo_de)",
+      "para": "pqs_de_pre_envio(raiz, etapa, branch=branch)",
+      "testes": [
+        "tests.test_brief_rascunho_primeiro_commit.RascunhoNoPrimeiroCommit.test_papel_que_o_hook_nao_deixa_abrir_pr_nao_recebe_a_ordem"
+      ]
+    },
+    {
+      "id": "SP-M5",
+      "guarda": "BRIEF-GERAR-PAPEL-CONTRA-O-HOOK (E900.1877): a prova do CI segue a frase do destino",
+      "arquivo": "bin/forge-check",
+      "de": "PQ_DO_CI.replace(NAO_ABRE_O_PR[0], ordem_do_pr)]",
+      "para": "PQ_DO_CI]",
+      "testes": [
+        "tests.test_brief_rascunho_primeiro_commit.RascunhoNoPrimeiroCommit.test_brief_de_codigo_manda_abrir_no_primeiro_commit_uma_vez"
+      ]
+    }
+  ]
+}
