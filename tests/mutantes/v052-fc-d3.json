@@ -82,5 +82,12 @@
         "tests.test_brief_prova_possivel.EsperaDoSelo"
       ]
     }
+  ],
+  "isentas": [
+    {
+      "arquivo": "bin/forge-check",
+      "trecho": "SAIDA_DE.search(resto)",
+      "motivo": "D3: o ramo saiu sem condição nova no lugar (cai no `else` de `sem espera`), e não há condição no head para um mutante trocar; o D3-M8 desta spec devolve o ramo e o teste o reprova"
+    }
   ]
 }
