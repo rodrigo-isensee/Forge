@@ -6,8 +6,8 @@
       "id": "D6M1",
       "guarda": "E900.2029 gerar_volta: a Branch fora da forma não vai ao gh",
       "arquivo": "bin/forge-check",
-      "de": "    valida = branch_de_trabalho_valida(raiz, branch)  # a `Branch:` vem do texto do brief e vai ao `gh` como argumento\n    pr, motivo = pr_da_branch(raiz, valida) if valida else",
-      "para": "    valida = branch_de_trabalho_valida(raiz, branch)  # a `Branch:` vem do texto do brief e vai ao `gh` como argumento\n    pr, motivo = pr_da_branch(raiz, valida) if True else",
+      "de": "    ao_gh = branch_de_trabalho_valida(raiz, branch)  # a `Branch:` vem do texto do brief e vai ao `gh` como argumento\n    pr, motivo = pr_da_branch(raiz, ao_gh) if ao_gh else",
+      "para": "    ao_gh = branch_de_trabalho_valida(raiz, branch)  # a `Branch:` vem do texto do brief e vai ao `gh` como argumento\n    pr, motivo = pr_da_branch(raiz, ao_gh) if True else",
       "testes": [
         "tests.test_forge_check_volta.VoltaSobrePrMesclado.test_branch_fora_da_forma_nao_vai_ao_gh"
       ]

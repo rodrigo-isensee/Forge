@@ -6348,8 +6348,8 @@ def gerar_volta(raiz, caminho_pedido, pedido_txt, a):
     voltas, sucessores, _ = voltas_da_branch(arquivo.parent, do_item, arquivo, selos=selos)
     if sucessores:  # G1.1: a volta sai do último brief do item
         return None, 1, [f"brief gerar --volta: {caminho_impresso(rel_volta)} já tem volta; Corrigir: gere a partir do último brief da branch"]
-    valida = branch_de_trabalho_valida(raiz, branch)  # a `Branch:` vem do texto do brief e vai ao `gh` como argumento
-    pr, motivo = pr_da_branch(raiz, valida) if valida else (None, "Branch inválida")
+    ao_gh = branch_de_trabalho_valida(raiz, branch)  # a `Branch:` vem do texto do brief e vai ao `gh` como argumento
+    pr, motivo = pr_da_branch(raiz, ao_gh) if ao_gh else (None, "Branch inválida")
     if pr is None and "github" in git(raiz, "remote", "-v")[1].lower():  # projeto sem GitHub não tem PR a verificar
         print(f"brief gerar: aviso: não deu para verificar se o PR de {caminho_impresso(branch)} já foi mesclado ({motivo})", file=sys.stderr)
     if pr and pr["state"] == "MERGED":  # D6 (v052 E900.2029): o commit da volta ficaria numa branch que já entrou
