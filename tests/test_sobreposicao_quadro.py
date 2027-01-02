@@ -768,18 +768,18 @@ class MovimentoNaMesmaColuna(unittest.TestCase):  # v052 E900.1963 (K24): a Obs.
 
     def test_motivo_novo_soma_a_obs_e_o_historico_grava_so_o_motivo(self):
         self.na_mesma("K-1", "--motivo", "reordenar")
-        self.assertEqual(self.obs("K-1"), "depende do K-9 · PR #12 · reordenar")
+        self.assertEqual(self.obs("K-1"), "reordenar · depende do K-9 · PR #12")
         self.assertRegex(self.arq.read_text(encoding="utf-8").splitlines()[-1], rf"^\| {ISO} \| K-1 \| Em andamento \| Em andamento \| reordenar \|$")
 
     def test_trecho_ja_escrito_nao_se_repete(self):
         self.na_mesma("K-1", "--motivo", "PR #12 · reordenar · reordenar")
-        self.assertEqual(self.obs("K-1"), "depende do K-9 · PR #12 · reordenar")
+        self.assertEqual(self.obs("K-1"), "PR #12 · reordenar · depende do K-9")
         self.na_mesma("K-1", "--motivo", "reordenar")
-        self.assertEqual(self.obs("K-1"), "depende do K-9 · PR #12 · reordenar")
+        self.assertEqual(self.obs("K-1"), "reordenar · PR #12 · depende do K-9")
 
     def test_trecho_so_parecido_com_o_escrito_entra(self):  # compara o trecho inteiro, não pedaço dele
         self.na_mesma("K-1", "--motivo", "PR #1")
-        self.assertEqual(self.obs("K-1"), "depende do K-9 · PR #12 · PR #1")
+        self.assertEqual(self.obs("K-1"), "PR #1 · depende do K-9 · PR #12")
 
     def test_sem_motivo_a_obs_nao_muda(self):
         self.na_mesma("K-1")
@@ -803,7 +803,7 @@ class MovimentoNaMesmaColuna(unittest.TestCase):  # v052 E900.1963 (K24): a Obs.
         self.assertIn("| custo do trecho: lacuna |", self.arq.read_text(encoding="utf-8"))
         self.assertEqual(self.obs("K-5"), "espera o dono")
         self.na_mesma("K-5", "--motivo", "cobrado de novo", coluna="Bloqueado")
-        self.assertEqual(self.obs("K-5"), "espera o dono · cobrado de novo")
+        self.assertEqual(self.obs("K-5"), "cobrado de novo · espera o dono")
 
     def test_formas_do_custo_fora_da_obs(self):
         for custo in ("custo do trecho: 10 tokens", "custo total: lacuna", "custo total: 10 tokens", "custo total: 10 tokens (2 trechos em lacuna)"):
@@ -816,12 +816,12 @@ class MovimentoNaMesmaColuna(unittest.TestCase):  # v052 E900.1963 (K24): a Obs.
         rc, saida = self.mover("K-2", "K-1", "--de", "Em andamento", "--para", "Em andamento", "--motivo", "prioridade", "--topo")
         self.assertEqual(rc, 0, saida)
         self.assertEqual(self.ids_em("Em andamento"), ["K-2", "K-1"])
-        self.assertEqual([self.obs("K-2"), self.obs("K-1")], ["nota do dois · prioridade", "depende do K-9 · PR #12 · prioridade"])
+        self.assertEqual([self.obs("K-2"), self.obs("K-1")], ["prioridade · nota do dois", "prioridade · depende do K-9 · PR #12"])
 
     def test_vale_a_secao_da_linha_e_nao_o_de_escrito(self):
         rc, saida = self.mover("K-1", "--de", "Code review", "--para", "Em andamento", "--motivo", "volta")  # já estava lá
         self.assertEqual(rc, 0, saida)
-        self.assertEqual(self.obs("K-1"), "depende do K-9 · PR #12 · volta")
+        self.assertEqual(self.obs("K-1"), "volta · depende do K-9 · PR #12")
         rc, saida = self.mover("K-2", "--de", "Code review", "--para", "Code review", "--motivo", "entrou")  # estava em outra
         self.assertEqual(rc, 0, saida)
         self.assertEqual(self.ids_em("Code review"), ["K-3", "K-2"])
@@ -831,6 +831,47 @@ class MovimentoNaMesmaColuna(unittest.TestCase):  # v052 E900.1963 (K24): a Obs.
         rc, saida = self.mover("K-1", "--de", "Em andamento", "--para", "Code review")
         self.assertEqual(rc, 0, saida)
         self.assertEqual(self.obs("K-1"), "—")
+
+    def worktrees(self, *nomes):  # E900.1975: cartões do mesmo agente, WIP 1 por agente, cada um com o `worktree:` dado na Obs.
+        (self.raiz / ".forge").mkdir()
+        (self.raiz / ".forge" / "config.json").write_text('{"teto_agentes": 3}', encoding="utf-8")  # não depende da máquina
+        self.quadro.write_text("# Q\n\n## Em andamento (WIP 1 por agente)\n" + CAB + "".join(
+            f"| K-{n} | c | p1 | forge:qa | 2026-11-01 | 2026-11-01 | nota {n} · worktree: {nome} |\n" for n, nome in enumerate(nomes, 1)), encoding="utf-8")
+
+    def kanban(self, rc_esperado):
+        env = {"PATH": "/usr/bin:/bin", "HOME": str(self.raiz / "home"), "LANG": "C.UTF-8"}
+        r = subprocess.run([sys.executable, "-I", str(FERRAMENTA), "--raiz", str(self.raiz), "kanban"], capture_output=True, text=True, env=env)
+        self.assertEqual(r.returncode, rc_esperado, r.stdout + r.stderr)
+        if rc_esperado:
+            self.assertIn("`worktree: <nome>` distinto na Obs. de cada cartão (R-WIP)", r.stdout + r.stderr)
+
+    def test_worktree_que_passa_a_repetir_e_recusado_pelo_kanban(self):  # S1 da segurança
+        self.worktrees("a", "b")
+        self.kanban(0)
+        self.na_mesma("K-2", "--motivo", "worktree: a")
+        self.kanban(1)
+        self.assertEqual(self.obs("K-2"), "worktree: a · nota 2 · worktree: b")
+
+    def test_worktree_corrigido_pelo_movimento_passa_no_kanban(self):  # S2 da segurança
+        self.worktrees("a", "a")
+        self.kanban(1)
+        self.na_mesma("K-2", "--motivo", "worktree: b")
+        self.kanban(0)
+
+    def test_volta_ao_worktree_ja_escrito_vale_o_do_ultimo_motivo(self):  # só inverter a ordem não basta: o `a` já está na Obs.
+        self.worktrees("a", "a")
+        self.na_mesma("K-2", "--motivo", "worktree: b")
+        self.kanban(0)
+        self.na_mesma("K-2", "--motivo", "worktree: a")
+        self.kanban(1)
+        self.assertEqual(self.obs("K-2"), "worktree: a · worktree: b · nota 2")
+
+    def test_dono_do_ultimo_motivo_e_o_do_painel(self):  # S3 do review
+        self.quadro.write_text("# Q\n\n## Aguardando o dono\n" + CAB +
+                               "| K-1 | um | p1 | forge:qa | 2026-11-01 | 2026-11-01 | dono: trava; origem: x |\n", encoding="utf-8")
+        for motivo, classe in (("dono: main", "main"), ("dono: trava; origem: x", "trava")):  # o 2.º volta ao valor já escrito
+            self.na_mesma("K-1", "--motivo", motivo, coluna="Aguardando o dono")
+            self.assertEqual(fc.cartoes_do_painel(self.raiz, {"p1"}), [("Aguardando o dono", "K-1", classe)])
 
 
 class MovimentoA03(unittest.TestCase):  # A03 (v052 E900.1969)

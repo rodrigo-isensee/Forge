@@ -1,0 +1,69 @@
+{
+  "pedido": "v052-publicar-sem-objeto-trocado",
+  "executor": "unittest",
+  "mutantes": [
+    {
+      "id": "M1",
+      "guarda": "E900.1904: a cópia de histórico trocado recusa",
+      "arquivo": "bin/forge_pareceres.py",
+      "de": "    if \"GIT_GRAFT_FILE\" in os.environ or regra.historico_trocado(lido, str(raiz)):",
+      "para": "    if \"GIT_GRAFT_FILE\" in os.environ:",
+      "testes": [
+        "tests.test_publicar_copia_integra.HistoricoOriginal.test_objeto_substituto_solto_recusa_e_diz_o_que_fazer",
+        "tests.test_publicar_copia_integra.HistoricoOriginal.test_objeto_substituto_empacotado_recusa",
+        "tests.test_publicar_copia_integra.HistoricoOriginal.test_leitura_que_falha_recusa"
+      ]
+    },
+    {
+      "id": "M2",
+      "guarda": "E900.1904: a variável do enxerto recusa só por existir",
+      "arquivo": "bin/forge_pareceres.py",
+      "de": "    if \"GIT_GRAFT_FILE\" in os.environ or regra",
+      "para": "    if regra",
+      "testes": [
+        "tests.test_publicar_copia_integra.HistoricoOriginal.test_variavel_do_ambiente_recusa"
+      ]
+    },
+    {
+      "id": "M3",
+      "guarda": "E900.1904: a leitura não herda as GIT_* de quem chama",
+      "arquivo": "bin/forge_pareceres.py",
+      "de": "*sem_herdadas, \"git\"",
+      "para": "\"git\"",
+      "testes": [
+        "tests.test_publicar_copia_integra.HistoricoOriginal.test_a_leitura_e_da_propria_copia_com_outra_no_ambiente"
+      ]
+    },
+    {
+      "id": "M4",
+      "guarda": "E900.1904: sem o forge-copia ao lado, recusa",
+      "arquivo": "bin/forge_pareceres.py",
+      "de": "    except OSError as e:\n        raise Recusa(f\"não li a regra do histórico",
+      "para": "    except ZeroDivisionError as e:\n        raise Recusa(f\"não li a regra do histórico",
+      "testes": [
+        "tests.test_publicar_copia_integra.HistoricoOriginal.test_sem_o_forge_copia_ao_lado_recusa"
+      ]
+    },
+    {
+      "id": "M5",
+      "guarda": "E900.1904: a conferência da cópia inclui a do histórico",
+      "arquivo": "bin/forge_pareceres.py",
+      "de": "    conferir_historico(raiz)\n    cod",
+      "para": "    cod",
+      "testes": [
+        "tests.test_publicar_copia_integra.HistoricoOriginal.test_enxerto_recusa",
+        "tests.test_publicar_copia_integra.HistoricoOriginal.test_objeto_substituto_solto_recusa_e_diz_o_que_fazer"
+      ]
+    },
+    {
+      "id": "M6",
+      "guarda": "E900.1904: a leitura só perde as GIT_*, e o resto do ambiente (PATH) fica",
+      "arquivo": "bin/forge_pareceres.py",
+      "de": "nome.startswith(\"GIT_\")",
+      "para": "True",
+      "testes": [
+        "tests.test_publicar_copia_integra.HistoricoOriginal.test_leitura_que_falha_recusa"
+      ]
+    }
+  ]
+}
