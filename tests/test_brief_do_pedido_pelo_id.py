@@ -93,6 +93,15 @@ class BriefPeloId(unittest.TestCase):
                 self.pedido("v9-local", texto)
                 self.assertEqual(self.em_voo("v9-local"), ["v9-local-review-1.md"])
 
+    def test_id_vazio_antes_do_id_de_outro_pedido_segue_pelo_argumento(self):
+        self.pedido("v9-local", com_id("\nid: v9"))
+        self.brief("v9-review-1", "v9")
+        self.brief("v9-local-review-1", "v9-local")
+        for caso, texto in {"outro sem id": CORPO, "outro com id": com_id("v9")}.items():
+            with self.subTest(caso=caso):
+                self.pedido("v9", texto)  # com o arquivo do outro na pasta, só o cabeçalho segura a dúvida
+                self.assertEqual(self.em_voo("v9-local"), ["v9-local-review-1.md"])
+
     def test_pedido_que_nao_se_le_segue_pelo_argumento(self):
         self.pedido("v9-local", com_id("v9"))
         self.brief("v9-review-1", "v9")

@@ -89,7 +89,7 @@
       "de": "ID_NO_CABECALHO = re.compile(r\"---\\s*\\n(?:(?!---|id:).*\\n)*id:",
       "para": "ID_NO_CABECALHO = re.compile(r\"---\\s*\\n(?:(?!---).*\\n)*id:",
       "testes": [
-        "tests.test_brief_do_pedido_pelo_id.BriefPeloId.test_id_ausente_ou_invalido_segue_pelo_argumento"
+        "tests.test_brief_do_pedido_pelo_id.BriefPeloId.test_id_vazio_antes_do_id_de_outro_pedido_segue_pelo_argumento"
       ]
     },
     {
