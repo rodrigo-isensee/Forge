@@ -1,6 +1,7 @@
-"""o escopo da `entrega` (v052 E900.1998, DIVIDIR-FORGE-CHECK-EM-MODULOS): `linhas_dos_arquivos`, chamada pela `linhas_de_entrega` do `forge-check`.
+"""o escopo da `entrega` (v052 E900.1998 e E900.2060, DIVIDIR-FORGE-CHECK-EM-MODULOS): `linhas_dos_arquivos` e `le_a_pasta_de_casos`, só para o `forge-check`.
 
-O primeiro parâmetro, `fc`, traz os nomes do `forge-check` que a função lê; o módulo não o importa."""
+O primeiro parâmetro da `linhas_dos_arquivos`, `fc`, traz os nomes do `forge-check` que ela lê; o módulo não o importa."""
+import ast
 
 
 def linhas_dos_arquivos(fc, linhas, arquivos, *, raiz, pedido_id, caminho, texto, branch, etapa, base_sha, base_ref, head, de, valido, slug,
@@ -79,3 +80,44 @@ def linhas_dos_arquivos(fc, linhas, arquivos, *, raiz, pedido_id, caminho, texto
             linhas.append(isencao or escopo_resolvido(declarado, nome, mostrado) or (f"escopo: confira {mostrado} +{acrescidas} -{removidas}", False))
         linhas += volta.causa_do_parecer_recusado(linhas[-1], raiz, (base_sha, head), nome,  # E900.1607: a última linha é a deste arquivo
                                                   (branch, slug, reconhecidos() if de_portao else []), da_volta)
+
+
+def le_a_pasta_de_casos(fonte, pasta):
+    """O teste `fonte` lê `tests/hooks/<pasta>/` numa expressão de caminho da árvore sintática (A1 da segurança, PR 1032; comentário,
+    docstring e string de dado não contam): a âncora (`Path(__file__)` com um só `.parent` / `"hooks"`, `X / "tests" / "hooks"`,
+    `X / "tests/hooks"` ou o nome atribuído a uma delas) seguida de `/ "<pasta>…"` ou `.glob("<pasta>/…")` (todas: `.glob("*/*.json")`),
+    ou `X / "tests/hooks/<pasta>/…"`. Fonte que não compila não lê."""
+    try:
+        arvore = ast.parse(fonte)
+    except (SyntaxError, ValueError):
+        return False
+    texto = lambda n: n.value if isinstance(n, ast.Constant) and isinstance(n.value, str) else None  # noqa: E731
+    barra = lambda n: isinstance(n, ast.BinOp) and isinstance(n.op, ast.Div)  # noqa: E731
+
+    def do_arquivo(n):  # Path(__file__) ou Path(__file__).resolve()
+        if isinstance(n, ast.Call) and isinstance(n.func, ast.Attribute) and n.func.attr == "resolve":
+            n = n.func.value
+        return isinstance(n, ast.Call) and [getattr(a, "id", None) for a in n.args] == ["__file__"]
+
+    nomes = set()
+
+    def ancora(n):
+        if isinstance(n, ast.Name):
+            return n.id in nomes
+        if not barra(n):
+            return False
+        if texto(n.right) in ("tests/hooks", "tests/hooks/"):
+            return True
+        return texto(n.right) == "hooks" and ((isinstance(n.left, ast.Attribute) and n.left.attr == "parent" and do_arquivo(n.left.value))
+                                             or (barra(n.left) and texto(n.left.right) == "tests"))
+    for _ in range(3):  # o nome atribuído a outro nome-âncora
+        nomes |= {n.targets[0].id for n in ast.walk(arvore) if isinstance(n, ast.Assign) and len(n.targets) == 1
+                  and isinstance(n.targets[0], ast.Name) and ancora(n.value)}
+    da_pasta = lambda s: s is not None and (s == pasta or s.startswith(f"{pasta}/"))  # noqa: E731
+    for n in ast.walk(arvore):
+        if barra(n) and ((ancora(n.left) and da_pasta(texto(n.right))) or (texto(n.right) or "").startswith(f"tests/hooks/{pasta}/")):
+            return True
+        if isinstance(n, ast.Call) and isinstance(n.func, ast.Attribute) and n.func.attr in ("glob", "rglob") and ancora(n.func.value) \
+                and n.args and (texto(n.args[0]) == "*/*.json" or da_pasta(texto(n.args[0]))):
+            return True
+    return False
