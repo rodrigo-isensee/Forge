@@ -532,6 +532,20 @@ class MovimentoMoveALinha(unittest.TestCase):  # AE2 (v0481 E10.1): gravado o hi
         self.assertEqual(novo.count("| K-1 | três |"), 1)  # a última linha achada é a que anda
         self.assertNotIn("| K-1 | um |", novo)
 
+    def test_linha_movida_deixa_a_linha_que_vem_antes_da_primeira_secao(self):  # v052 E900.1860
+        solta = "| K-1 | solta | p1 | forge:qa | 2026-11-01 | 2026-11-01 | — |\n"
+        texto = trocar(self.quadro.read_text(encoding="utf-8"), "# Q\n", "# Q\n\n" + CAB + solta)
+        novo, aviso = fc.linha_movida(texto, "K-1", "Pronto", "2026-11-05T10:00:00+00:00", "—", {})
+        self.assertIsNone(aviso)
+        self.assertIn(solta, novo)
+        self.assertIn("| K-1 | um |", novo.split("\n## Pronto\n", 1)[1])
+
+    def test_linha_movida_so_entra_depois_do_titulo_da_secao(self):  # v052 E900.1860: o nome da seção num item de lista não é a seção
+        texto = trocar(self.quadro.read_text(encoding="utf-8"), "# Q\n", "# Q\n\n1. Pronto\n")
+        novo, aviso = fc.linha_movida(texto, "K-1", "Pronto", "2026-11-05T10:00:00+00:00", "—", {})
+        self.assertIsNone(aviso)
+        self.assertTrue(novo.split("\n## Pronto\n", 1)[1].startswith(CAB + "| K-1 | um |"), novo)
+
     def test_quadro_com_utf8_invalido_nao_e_reescrito(self):  # A4 da segurança
         dados = trocar(self.quadro.read_bytes(), b"nota da se", b"nota \xff da se")
         self.quadro.write_bytes(dados)
