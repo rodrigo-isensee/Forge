@@ -1,0 +1,156 @@
+{
+  "pedido": "v052-copia-sem-rede-l2",
+  "executor": "unittest",
+  "mutantes": [
+    {
+      "id": "M1",
+      "guarda": "sem rede, o destino que é link é recusado com o motivo certo",
+      "arquivo": "bin/forge-copia",
+      "de": "    if os.path.islink(real):\n        return f\"{real} é link, e",
+      "para": "    if False:\n        return f\"{real} é link, e",
+      "testes": [
+        "tests.test_forge_copia_local.Recusa.test_destino_que_ja_era_link_vale_com_a_rede_e_nao_sem_ela"
+      ]
+    },
+    {
+      "id": "M2",
+      "guarda": "com arquivo alheio, só o .git sai",
+      "arquivo": "bin/forge-copia",
+      "de": "shutil.rmtree(\".git\" if so_git else \".\"",
+      "para": "shutil.rmtree(\".git\" if False else \".\"",
+      "testes": [
+        "tests.test_forge_copia_local.Alheio.test_arquivo_alheio_que_entra_antes_do_switch_fica"
+      ]
+    },
+    {
+      "id": "M3",
+      "guarda": "sem arquivo alheio, a pasta sai inteira",
+      "arquivo": "bin/forge-copia",
+      "de": "shutil.rmtree(\".git\" if so_git else \".\"",
+      "para": "shutil.rmtree(\".git\" if True else \".\"",
+      "testes": [
+        "tests.test_forge_copia_local.Alheio.test_o_que_o_switch_gravou_antes_de_falhar_sai"
+      ]
+    },
+    {
+      "id": "M4",
+      "guarda": "o que fica é dito, sem mandar apagar",
+      "arquivo": "bin/forge-copia",
+      "de": "if so_git and \".git\" not in os.listdir(self.fd):",
+      "para": "if False and \".git\" not in os.listdir(self.fd):",
+      "testes": [
+        "tests.test_forge_copia_local.Alheio.test_arquivo_alheio_que_entra_antes_do_switch_fica"
+      ]
+    },
+    {
+      "id": "M5",
+      "guarda": "sem arquivo alheio, a limpeza insiste no que volta",
+      "arquivo": "bin/forge-copia",
+      "de": "if so_git and \".git\" not in os.listdir(self.fd):",
+      "para": "if True and \".git\" not in os.listdir(self.fd):",
+      "testes": [
+        "tests.test_forge_copia_local.Alheio.test_o_que_volta_enquanto_a_pasta_sai_e_apagado_na_volta_seguinte"
+      ]
+    },
+    {
+      "id": "M6",
+      "guarda": "com arquivo alheio, a limpeza insiste no .git que volta",
+      "arquivo": "bin/forge-copia",
+      "de": "if so_git and \".git\" not in os.listdir(self.fd):",
+      "para": "if so_git and True:",
+      "testes": [
+        "tests.test_forge_copia_local.Alheio.test_o_que_volta_enquanto_a_pasta_sai_e_apagado_na_volta_seguinte"
+      ]
+    },
+    {
+      "id": "M7",
+      "guarda": "o git da conferência nunca sobe ao repositório em volta",
+      "arquivo": "bin/forge-copia",
+      "de": "\"-C\", pasta_aberta(fd), \"--git-dir=.git\", \"--work-tree=.\"]",
+      "para": "\"-C\", pasta_aberta(fd)]",
+      "testes": [
+        "tests.test_forge_copia_local.Alheio.test_sem_o_git_da_copia_o_repositorio_em_volta_nao_muda"
+      ]
+    },
+    {
+      "id": "M8",
+      "guarda": "sem ponto de partida, nada na pasta é da ferramenta",
+      "arquivo": "bin/forge-copia",
+      "de": "if not ponto or ler([*g, \"read-tree\", ponto])[0]:",
+      "para": "if False or ler([*g, \"read-tree\", ponto or \"origin/develop\"])[0]:",
+      "testes": [
+        "tests.test_forge_copia_local.Alheio.test_arquivo_alheio_fica_quando_nao_ha_ref_de_partida"
+      ]
+    },
+    {
+      "id": "M9",
+      "guarda": "read-tree que falha: não sei, e fica",
+      "arquivo": "bin/forge-copia",
+      "de": "if not ponto or ler([*g, \"read-tree\", ponto])[0]:",
+      "para": "if not ponto or (ler([*g, \"read-tree\", ponto])[0] and False):",
+      "testes": [
+        "tests.test_forge_copia_local.Alheio.test_sem_saber_de_quem_e_o_arquivo_fica"
+      ]
+    },
+    {
+      "id": "M10",
+      "guarda": "status que falha: não sei, e fica",
+      "arquivo": "bin/forge-copia",
+      "de": "return rc != 0 or any(",
+      "para": "return False or any(",
+      "testes": [
+        "tests.test_forge_copia_local.Alheio.test_sem_saber_de_quem_e_o_arquivo_fica"
+      ]
+    },
+    {
+      "id": "M11",
+      "guarda": "o arquivo que não é do ponto segura a pasta",
+      "arquivo": "bin/forge-copia",
+      "de": "any(x[1] not in \" D\" for x",
+      "para": "any(False for x",
+      "testes": [
+        "tests.test_forge_copia_local.Alheio.test_o_que_mudou_ou_entrou_junto_do_que_o_switch_gravou_fica"
+      ]
+    },
+    {
+      "id": "M12",
+      "guarda": "o arquivo que falta ou é igual não segura a pasta",
+      "arquivo": "bin/forge-copia",
+      "de": "any(x[1] not in \" D\" for x",
+      "para": "any(True for x",
+      "testes": [
+        "tests.test_forge_copia_local.Alheio.test_o_que_o_switch_gravou_antes_de_falhar_sai"
+      ]
+    },
+    {
+      "id": "M13",
+      "guarda": "a cópia recusada confere de quem é o que há na pasta",
+      "arquivo": "bin/forge-copia",
+      "de": "so_git=tem_alheio(criada.fd, ponto)",
+      "para": "so_git=False",
+      "testes": [
+        "tests.test_forge_copia_local.Alheio.test_arquivo_alheio_que_entra_antes_do_switch_fica"
+      ]
+    },
+    {
+      "id": "M14",
+      "guarda": "o desligar avisa que a cópia local viva para",
+      "arquivo": "bin/forge-copia",
+      "de": "apagada); {SEM_A_BASE}\"",
+      "para": "apagada)\"",
+      "testes": [
+        "tests.test_forge_copia_local.Desligada.test_desligar_sem_ver_a_copia_avisa_e_sem_a_base_ela_para_de_fato"
+      ]
+    },
+    {
+      "id": "M15",
+      "guarda": "a recusa do desligar diz que a cópia para sem a base",
+      "arquivo": "bin/forge-copia",
+      "de": ", e sem ela param de funcionar:\"",
+      "para": ":\"",
+      "testes": [
+        "tests.test_forge_copia_local.Desligada.test_desligar_com_a_copia_local_viva_recusa_e_diz_que_ela_para"
+      ]
+    }
+  ]
+}

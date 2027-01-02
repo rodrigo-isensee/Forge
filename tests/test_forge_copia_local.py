@@ -5,11 +5,14 @@ A rede que falta é o clone na URL do origin desviado para um repositório que n
 O resto roda de verdade, pelo apoio do test_forge_copia_base (ambiente limpo, pasta de estado temporária, remoto nu local)."""
 import os
 import sys
+import time
 import unittest
 from pathlib import Path
 from unittest import mock
 
 sys.path.insert(0, str(Path(__file__).resolve().parent))
+import proc_legivel  # noqa: E402
+import test_forge_copia  # noqa: E402 - só o gh falso
 import test_forge_copia_base as apoio  # noqa: E402 - o módulo, não as classes: os testes dele não rodam aqui de novo
 
 MOD, REAL, URL = apoio.MOD, apoio.REAL, apoio.URL
@@ -336,6 +339,24 @@ class Alheio(SemRede):
                 self.assertEqual((self.destino / nome).read_text(), "de outro\n")
                 self.assertFalse((self.destino / ".git").exists())
 
+    def test_o_que_volta_enquanto_a_pasta_sai_e_apagado_na_volta_seguinte(self):
+        """Quem ainda morre pode gravar no meio: o .git que volta (com arquivo alheio) e o resto (sem ele) não param a limpeza."""
+        self.com_base()
+        de_verdade = MOD.shutil.rmtree
+        for alheio in (False, True):
+            with self.subTest(alheio=alheio):
+                self.destino, voltas = self.destino.with_name(f"copia-{alheio}"), []
+
+                def apaga(alvo, *a, _voltas=voltas, _nome=".git" if alheio else "resto", **kw):
+                    de_verdade(alvo, *a, **kw)
+                    if alvo in (".", ".git") and not _voltas:
+                        _voltas.append(alvo)
+                        (self.destino / _nome).mkdir()
+                with mock.patch.object(MOD.shutil, "rmtree", apaga):
+                    rc, err = self.falha_depois_do_switch(lambda a=alheio: a and (self.destino / "novo").write_text("x"))
+                self.assertEqual((rc, voltas), (1, [".git" if alheio else "."]), err)
+                self.assertEqual(sorted(os.listdir(self.destino)) if alheio else os.path.lexists(self.destino), ["f.txt", "novo"] if alheio else False)
+
     def test_sem_o_git_da_copia_o_repositorio_em_volta_nao_muda(self):
         self.com_base()
         em_volta = self.home / ".forge-contrib"
@@ -359,6 +380,96 @@ class Alheio(SemRede):
                     rc, err = self.falha_depois_do_switch()
                 self.assertEqual(rc, 1, err)
                 self.assertTrue((self.destino / "f.txt").exists())
+
+
+class Limpeza(SemRede):
+    """O varrer e o limpar tratam a cópia nascida da base como as outras: ela sai limpa e com o item acabado, e fica com trabalho.
+    A ferramenta roda como processo; a URL do origin vai ao remoto local pela config global de quem chama, e o gh é falso."""
+
+    def setUp(self):
+        super().setUp()
+        self.com_base()
+        self.destino = self.home / ".forge-contrib" / "wt" / "c1"
+        rc, err = self.clonar()
+        self.assertEqual(rc, 0, err)
+        self.assertEqual(len(self.locais()), 1, "nasceu sem rede")
+        falsos, config = self.tmp / "falsos", self.tmp / "gitconfig"
+        falsos.mkdir()
+        (falsos / "gh").write_text(test_forge_copia.GH_ESTADOS)
+        (falsos / "gh").chmod(0o755)
+        (self.tmp / "estados").write_text("CLOSED false\n")
+        config.write_text(f'[url "file://{self.remoto}"]\n\tinsteadOf = {URL}.git\n\tinsteadOf = {URL}\n')
+        self.env.update(PATH=f"{falsos}:{self.env['PATH']}", GIT_CONFIG_GLOBAL=str(config), GH_ESTADOS=str(self.tmp / "estados"),
+                        GH_FALHA=str(self.tmp / "gh-falha"), GH_MESCLADOS=str(self.tmp / "mesclados"))
+
+    def ferramenta(self, *a):
+        for nome in ("HEAD", "index", "logs/HEAD"):  # o uso recente segura qualquer cópia
+            os.utime(self.destino / ".git" / nome, (time.time() - 7200,) * 2)
+        r = REAL([sys.executable, *proc_legivel.programa(apoio.BIN), *a], cwd=self.principal, env=self.env, capture_output=True, text=True)
+        return r.returncode, r.stdout + r.stderr
+
+    def assertFica(self, motivo):
+        """Os quatro caminhos dão o mesmo veredito, e a cópia segue no lugar."""
+        for args in (("varrer", "--seco"), ("varrer", "--apagar"), ("limpar", str(self.destino), "--seco"), ("limpar", str(self.destino))):
+            with self.subTest(args=args[:1] + args[-1:]):
+                rc, saida = self.ferramenta(*args)
+                self.assertEqual(rc, 2 if args[0] == "limpar" else 0, saida)
+                self.assertIn(motivo, saida)
+                self.assertTrue((self.destino / ".git").is_dir())
+
+    def test_limpa_e_com_o_item_acabado_sai_pelo_varrer(self):
+        rc, saida = self.ferramenta("varrer", "--seco")
+        self.assertEqual(rc, 0, saida)
+        self.assertIn("sairia 'c1': o item de 'melhoria/x' acabou", saida)
+        rc, saida = self.ferramenta("varrer", "--apagar")
+        self.assertEqual(rc, 0, saida)
+        self.assertIn("apagada 'c1'", saida)
+        self.assertFalse(self.destino.exists())
+        self.assertEqual(self.na_base("cat-file", "-t", self.c2).stdout.strip(), "commit", "a base fica inteira")
+
+    def test_limpa_e_com_o_item_acabado_sai_pelo_limpar(self):
+        rc, saida = self.ferramenta("limpar", str(self.destino), "--seco")
+        self.assertEqual(rc, 0, saida)
+        self.assertTrue(self.destino.exists())
+        rc, saida = self.ferramenta("limpar", str(self.destino))
+        self.assertEqual(rc, 0, saida)
+        self.assertFalse(self.destino.exists())
+        self.assertEqual(self.na_base("cat-file", "-t", self.c2).stdout.strip(), "commit", "a base fica inteira")
+
+    def test_com_dois_pontos_no_caminho_sai_igual(self):
+        novo = self.destino.with_name("c:1")
+        self.destino.rename(novo)
+        self.destino = novo
+        self.assertIn("sairia 'c:1'", self.ferramenta("varrer", "--seco")[1])
+        rc, saida = self.ferramenta("limpar", str(novo))
+        self.assertEqual(rc, 0, saida)
+        self.assertFalse(novo.exists())
+
+    def test_com_arquivo_novo_fica(self):
+        (self.destino / "novo").write_text("x")
+        self.assertFica("mudança ou arquivo novo")
+
+    def test_com_commit_que_so_ela_tem_fica(self):
+        self.commit(self.destino, "só aqui")
+        self.assertFica("commit fora da origem")
+
+    def test_com_a_base_desligada_fica(self):
+        self.base.rename(self.tmp / "base-que-saiu")
+        self.assertFica("unable to normalize alternate object path")
+
+    def test_com_o_item_aberto_fica(self):
+        (self.tmp / "estados").write_text("OPEN false\n")
+        self.assertFica("a branch tem PR aberto")
+
+    def test_alternates_reescrito_nao_solta_a_copia_com_trabalho(self):
+        """O commit só dela passa a existir também numa pasta que o alternates dela cita: segue fora da origem."""
+        so_dela = self.commit(self.destino, "só aqui")
+        outro = self.tmp / "outro"
+        self.git(self.tmp, "clone", "-q", "--bare", str(self.destino), str(outro))
+        self.git(outro, "cat-file", "-e", so_dela)
+        with open(self.destino / ".git/objects/info/alternates", "a", encoding="utf-8") as f:
+            f.write(f"{outro}/objects\n")
+        self.assertFica("commit fora da origem")
 
 
 class Conferencia(SemRede):

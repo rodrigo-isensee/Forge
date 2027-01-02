@@ -3233,8 +3233,6 @@ def conferir_local(base, onde, url):
 def tem_alheio(fd, ponto):
     """Se a pasta da cópia recusada tem, fora do .git, algo que não é arquivo do `ponto` (o switch que falha no meio já gravou alguns), ou
     se não deu para saber. Sem `ponto`, o switch nem rodou: nada ali é desta chamada."""
-    if set(os.listdir(fd)) <= {".git"}:
-        return False
     g = ["git", *BLINDADO, "-C", pasta_aberta(fd), "--git-dir=.git", "--work-tree=."]  # sem o .git, nunca o repositório em volta
     if not ponto or ler([*g, "read-tree", ponto])[0]:
         return True
@@ -3435,7 +3433,7 @@ def criar(a, real, criada):
     if onde != real and not mesma(real, ".", criada.fd):
         falha = f"{real} mudou de lugar no meio da criação"
     if falha:
-        fica = criada.desfazer(so_git=criada.fd is not None and tem_alheio(criada.fd, ponto))
+        fica = criada.desfazer(so_git=tem_alheio(criada.fd, ponto))
         print(f"forge-copia: não criei {a.branch or 'o clone D2'}: {falha}; {fica or 'apaguei a cópia'}", file=sys.stderr)
         return 1
     sha = ler(["git", "-C", onde, "rev-parse", "HEAD"])[1].strip()  # COPIA-SHA: o commit de fato em que a branch nasceu
