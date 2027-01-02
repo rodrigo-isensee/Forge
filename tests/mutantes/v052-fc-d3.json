@@ -17,7 +17,7 @@
       "guarda": "BRIEF-GERAR-DEFEITOS D3 (E900.2036): sem o script da reexecução o selo recusa, sem exceção",
       "arquivo": "bin/forge-check",
       "de": "certa = espera_do_script(script, e.group(1)) if script else None",
-      "para": "certa = espera_do_script(script, e.group(1)) if script else e.group(1)",
+      "para": "certa = espera_do_script(script, e.group(1)) if True else None",
       "testes": [
         "tests.test_brief_prova_possivel.EsperaDoSelo"
       ]
@@ -58,6 +58,16 @@
       "arquivo": "bin/forge-check",
       "de": "espera: rc=0 | rc=0 e contém '<t>'",
       "para": "espera: rc=0 | contém '<t>'",
+      "testes": [
+        "tests.test_brief_prova_possivel.EsperaDoSelo"
+      ]
+    },
+    {
+      "id": "D3-M7",
+      "guarda": "BRIEF-GERAR-DEFEITOS D3 (E900.2036): a recusa ensina a espera do autor com o rc=0 na frente",
+      "arquivo": "bin/forge-check",
+      "de": "sem_controle(certa or 'rc=0')",
+      "para": "sem_controle(False or 'rc=0')",
       "testes": [
         "tests.test_brief_prova_possivel.EsperaDoSelo"
       ]
