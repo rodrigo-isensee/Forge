@@ -59,10 +59,17 @@ def na_raiz(f):
 PLANOS_DA_RAIZ = {}  # v049 E1.204: o plano de um caminho na árvore real, um por execução do módulo, entre as classes
 
 
+# E900.1847: cada plano relia e reconferia hooks/ e tests/ inteiros (`fecho_de_importacao`)
+LER_DA_RAIZ, E_ARQUIVO_NA_RAIZ = functools.cache(Path.read_text), functools.cache(Path.is_file)
+
+
 def plano_na_raiz(f, caminho):
-    """O `planejar([caminho], RAIZ)`, calculado uma vez: a árvore e o script não mudam durante a execução."""
+    """O `planejar([caminho], RAIZ)`, calculado uma vez: a árvore e o script não mudam durante a execução, e por isso
+    cada arquivo também é lido e conferido uma vez só, enquanto o plano é calculado."""
     if caminho not in PLANOS_DA_RAIZ:
-        PLANOS_DA_RAIZ[caminho] = f.planejar([caminho], RAIZ)
+        with mock.patch.multiple(Path, read_text=lambda p, *a, **k: LER_DA_RAIZ(p, *a, **k),
+                                 is_file=lambda p, *a, **k: E_ARQUIVO_NA_RAIZ(p, *a, **k)):
+            PLANOS_DA_RAIZ[caminho] = f.planejar([caminho], RAIZ)
     return PLANOS_DA_RAIZ[caminho]
 
 
