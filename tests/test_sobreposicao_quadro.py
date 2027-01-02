@@ -20,6 +20,7 @@ from apoio_carregar import carregar  # noqa: E402
 from apoio_jarvis import texto_do_jarvis  # noqa: E402
 from trocar_texto import trocar  # noqa: E402
 
+COBRE = ("bin/forge_check_quadro.py",)
 RAIZ = Path(__file__).resolve().parent.parent
 FERRAMENTA = RAIZ / "bin" / "forge-check"
 AMBIENTE = sem_manutencao({**os.environ, "GIT_CONFIG_GLOBAL": "/dev/null", "GIT_CONFIG_SYSTEM": "/dev/null",
@@ -531,6 +532,20 @@ class MovimentoMoveALinha(unittest.TestCase):  # AE2 (v0481 E10.1): gravado o hi
         self.assertEqual(novo.count("| K-1 | três |"), 1)  # a última linha achada é a que anda
         self.assertNotIn("| K-1 | um |", novo)
 
+    def test_linha_movida_deixa_a_linha_que_vem_antes_da_primeira_secao(self):  # v052 E900.1860
+        solta = "| K-1 | solta | p1 | forge:qa | 2026-11-01 | 2026-11-01 | — |\n"
+        texto = trocar(self.quadro.read_text(encoding="utf-8"), "# Q\n", "# Q\n\n" + CAB + solta)
+        novo, aviso = fc.linha_movida(texto, "K-1", "Pronto", "2026-11-05T10:00:00+00:00", "—", {})
+        self.assertIsNone(aviso)
+        self.assertIn(solta, novo)
+        self.assertIn("| K-1 | um |", novo.split("\n## Pronto\n", 1)[1])
+
+    def test_linha_movida_so_entra_depois_do_titulo_da_secao(self):  # v052 E900.1860: o nome da seção num item de lista não é a seção
+        texto = trocar(self.quadro.read_text(encoding="utf-8"), "# Q\n", "# Q\n\n1. Pronto\n")
+        novo, aviso = fc.linha_movida(texto, "K-1", "Pronto", "2026-11-05T10:00:00+00:00", "—", {})
+        self.assertIsNone(aviso)
+        self.assertTrue(novo.split("\n## Pronto\n", 1)[1].startswith(CAB + "| K-1 | um |"), novo)
+
     def test_quadro_com_utf8_invalido_nao_e_reescrito(self):  # A4 da segurança
         dados = trocar(self.quadro.read_bytes(), b"nota da se", b"nota \xff da se")
         self.quadro.write_bytes(dados)
@@ -610,6 +625,12 @@ class MovimentoVarios(unittest.TestCase):  # M2-MOVER-VARIOS e MOVIMENTO-ID-REPE
         self.quadro.write_text(trocar(self.quadro.read_text(encoding="utf-8"), "| K-2 | dois |", "| K-1 | dois |"), encoding="utf-8")
         self.recusa("K-1", "--de", "Em andamento", "--para", "Pronto", trecho='cartão "K-1": ID em 2 linhas do KANBAN.md ("Em andamento");')
 
+    def test_linha_antes_da_primeira_secao_nao_conta_como_id_repetido(self):
+        solta = "| K-1 | solta | p1 | forge:qa | 2026-11-01 | 2026-11-01 | — |\n"
+        self.quadro.write_text(trocar(self.quadro.read_text(encoding="utf-8"), "# Q\n", "# Q\n\n" + CAB + solta), encoding="utf-8")
+        rc, saida = self.mover("K-1", "--de", "Em andamento", "--para", "Code review")
+        self.assertEqual(rc, 0, saida)
+
     def test_cartao_repetido_na_chamada_recusa(self):
         self.recusa("K-1", "k-1", "--de", "Em andamento", "--para", "Pronto", trecho="cartão repetido na chamada")
 
@@ -630,6 +651,15 @@ class MovimentoVarios(unittest.TestCase):  # M2-MOVER-VARIOS e MOVIMENTO-ID-REPE
         rc, saida = self.mover("K-1", " ", "--de", "Em andamento", "--para", "Pronto")
         self.assertEqual(rc, 1, saida)
         self.assertIn("não podem ser vazios", saida)
+        self.assertFalse(self.arq.exists())
+
+    def test_copia_sem_o_modulo_do_quadro_sai_com_2_e_nada_grava(self):  # v052 E900.1852: o comando mora em bin/forge_check_quadro.py
+        copia, antes = self.raiz / "copia" / "bin", self.quadro.read_bytes()
+        shutil.copytree(RAIZ / "bin", copia, ignore=shutil.ignore_patterns("forge_check_quadro.py", "__pycache__"))
+        with mock.patch(f"{__name__}.FERRAMENTA", copia / "forge-check"):
+            rc, saida = self.mover("K-1", "--de", "Em andamento", "--para", "Pronto")
+        self.assertEqual((rc, saida), (2, "forge-check: bin/forge_check_quadro.py ausente ao lado do forge-check; nada feito\n"))
+        self.assertEqual(self.quadro.read_bytes(), antes)
         self.assertFalse(self.arq.exists())
 
 
@@ -950,7 +980,7 @@ def secao(titulo, *cartoes):
     return f"## {titulo}\n| {' | '.join(fc.COLUNAS)} |\n|---|---|---|---|---|---|---|\n" + "".join(f"| {c} |\n" for c in cartoes)
 
 
-fc = carregar("forge_check_quadro", FERRAMENTA)
+fc = carregar("forge_check_do_quadro", FERRAMENTA)  # nome livre: forge_check_quadro é o do módulo de bin/ (v052 E900.1860)
 NOTA = "# Quadro\n\n> nota do agile-coach: fica byte a byte\n\n"
 QUADRO = NOTA + secao("Em andamento (WIP 1 por agente)", "K-1 | Da ponte | p-1 | forge:dev | 2026-09-01 | x | y",
                       "K-9 | Sem movimento | p-1 | forge:qa | 2026-09-01 | x | y", "K-3 | Ponte ruim | p-1 | forge:X Y | 2026-09-01 | x | y") + \

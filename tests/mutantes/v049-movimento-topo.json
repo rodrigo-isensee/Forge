@@ -5,7 +5,7 @@
     {
       "id": "M1",
       "guarda": "a posição 0 (o primeiro cartão do --topo) ainda é topo: compara com None, não com a verdade (o fim sem --topo é o AE8 da v0481)",
-      "arquivo": "bin/forge-check",
+      "arquivo": "bin/forge_check_quadro.py",
       "de": "tabela[-1] + 1 if topo is None else min(",
       "para": "tabela[-1] + 1 if not topo else min(",
       "testes": [
@@ -15,7 +15,7 @@
     {
       "id": "M2",
       "guarda": "o --topo chega ao quadro: sem ele a linha vai ao fim",
-      "arquivo": "bin/forge-check",
+      "arquivo": "bin/forge_check_quadro.py",
       "de": "posicao if topo else None)",
       "para": "posicao if False else None)",
       "testes": [
@@ -26,7 +26,7 @@
     {
       "id": "M4",
       "guarda": "a posição além das linhas para no fim da tabela, sem invadir a seção seguinte",
-      "arquivo": "bin/forge-check",
+      "arquivo": "bin/forge_check_quadro.py",
       "de": "else min(tabela[0] + 2 + topo, tabela[-1] + 1), nova)",
       "para": "else tabela[0] + 2 + topo, nova)",
       "testes": [
@@ -36,7 +36,7 @@
     {
       "id": "M5",
       "guarda": "vários cartões com --topo: cada um na sua posição, na ordem dada",
-      "arquivo": "bin/forge-check",
+      "arquivo": "bin/forge_check_quadro.py",
       "de": "                                posicao if topo else None)",
       "para": "                                0 if topo else None)",
       "testes": [

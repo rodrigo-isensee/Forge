@@ -25,7 +25,7 @@
     {
       "id": "AE21",
       "guarda": "AE2 (v0481 E10.5): o cartão em duas seções sai das duas",
-      "arquivo": "bin/forge-check",
+      "arquivo": "bin/forge_check_quadro.py",
       "de": "for i, _ in reversed(achadas):",
       "para": "for i, _ in achadas[-1:]:",
       "testes": [
