@@ -215,13 +215,10 @@ class Conferencia(SemRede):
         with mock.patch.object(self, "no_grupo", sai_com_erro):
             self.assertSemCopia(*self.clonar(), "como origin da cópia", 1)
 
-    def test_excecao_no_meio_sobe_e_apaga_a_copia(self):
+    def test_excecao_no_meio_apaga_a_copia(self):
         def explode():
             raise RuntimeError("no meio")
-        self.depois = {"--shared": explode}
-        with self.assertRaisesRegex(RuntimeError, "no meio"):
-            self.clonar()
-        self.assertFalse(os.path.lexists(self.destino))
+        self.atacar(explode, "não consegui conferir a cópia (RuntimeError: no meio)")
 
 
 if __name__ == "__main__":

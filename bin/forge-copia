@@ -2998,7 +2998,8 @@ def com_teto(cmd, teto):
 
 
 def git_fora(*args, protocolo="https"):
-    """COPIA-BASE-OBJETOS: o git da base, fora do sandbox, e o do COPIA-SEM-REDE, dentro dele: ambiente positivo, um só protocolo, sem hook, fsmonitor nem ext:: (AR-3)."""
+    """COPIA-BASE-OBJETOS: o git da base, fora do sandbox, e o do COPIA-SEM-REDE, dentro dele: ambiente positivo, um só
+    protocolo, sem hook, fsmonitor nem ext:: (AR-3)."""
     return com_teto(["/usr/bin/env", "-i", *AMBIENTE, "HOME=/dev/null", f"GIT_ALLOW_PROTOCOL={protocolo}", "git", *BLINDADO,
                      *SEM_GC, *args], TETO_BASE_S)
 
@@ -3183,44 +3184,39 @@ def base_conferida(url, *topos):
     return base, None
 
 
+def sem_a_base(real, criada, url, sem, do_sha):
+    """COPIA-SEM-REDE: por que a cópia não pode nascer da base depois que o clone pela rede falhou, ou "". `sem`: o motivo do
+    base_conferida; `do_sha`: o --revisao e o --d2."""
+    if do_sha:
+        return "a cópia de revisão e a D2 pedem o commit do brief, e a base pode estar atrás dele"
+    if sem:
+        return f"{sem}; abra a sessão pelo atalho (jarvis-forge ou jarvis) para criar a base"
+    if modo_da_base(url) != "rede":
+        return "as refs da base de um origin fora do GitHub vêm do repositório principal"
+    if not mesma(criada.real, ".", criada.fd) or os.listdir(criada.fd):
+        return f"{real} não é mais a pasta vazia que criei"
+    return ""
+
+
 def clone_local(base, real, url, conferido):
     """COPIA-SEM-REDE: clona da `base` conferida em `real`, confere a cópia e devolve o origin dela à `url`. `conferido`: o caminho real do
-    destino, do destino_dentro. Devolve por que não vale, ou "". Quem chama apaga a cópia que não vale."""
-    if rc := git_fora("clone", *SEM_GC, "--shared", "--no-checkout", "--", base, real, protocolo="file"):
-        return f"o clone da base {base} falhou (rc {rc})"
+    destino, do destino_dentro. Devolve por que a cópia não vale, e quem chama a apaga, ou ""."""
     objetos = os.path.join(base, "objects")
-    if any(os.path.realpath(p) != p for p in (objetos, os.path.join(base, "HEAD"))):
-        return f"a base {base} virou link no meio do clone"
-    if os.path.realpath(real) != conferido:
-        return f"{real} mudou de lugar no meio do clone"
-    if Path(real, ".git", "objects", "info", "alternates").read_bytes() != os.fsencode(f"{objetos}\n"):
-        return "a cópia não lê os objetos só da base"
-    rc = git_fora("-C", real, "remote", "set-url", "origin", url, protocolo="none")
-    lida = ler(["/usr/bin/env", "-i", *AMBIENTE, "HOME=/dev/null", "git", "config", "--file", os.path.join(real, ".git", "config"),
-                "--get-all", "remote.origin.url"])[1]
-    return f"não consegui gravar {url} como origin da cópia" if rc or lida != f"{url}\n" else ""
-
-
-def sem_rede(real, criada, url, base, sem, do_sha):
-    """COPIA-SEM-REDE: o clone pela rede falhou; cria a cópia pela base conferida, na pasta que esta chamada criou e travou. `do_sha`: o
-    --revisao e o --d2. Devolve "" ou por que não há cópia, já sem ela."""
-    motivo = ("a cópia de revisão e a D2 pedem o commit do brief, e a base pode estar atrás dele" if do_sha
-              else f"{sem}; abra a sessão pelo atalho (jarvis-forge ou jarvis) para criar a base" if sem
-              else "as refs da base de um origin fora do GitHub vêm do repositório principal" if modo_da_base(url) != "rede"
-              else f"{real} não é mais a pasta vazia que criei" if not mesma(criada.real, ".", criada.fd) or os.listdir(criada.fd)
-              else "")
-    if motivo:
-        criada.desfazer(git_falhou=True)  # só a pasta vazia: o que há nela não é desta chamada
-        return motivo
-    motivo = "parei no meio"
     try:
-        motivo = clone_local(base, real, url, criada.real)
-    except OSError as erro:
-        motivo = f"não consegui conferir a cópia ({erro})"
-    finally:  # também na exceção que sobe
-        if motivo:
-            motivo += f"; {criada.desfazer() or 'apaguei a cópia'}"
-    return motivo
+        if rc := git_fora("clone", *SEM_GC, "--shared", "--no-checkout", "--", base, real, protocolo="file"):
+            return f"o clone da base {base} falhou (rc {rc})"
+        if any(os.path.realpath(p) != p for p in (objetos, os.path.join(base, "HEAD"))):
+            return f"a base {base} virou link no meio do clone"
+        if os.path.realpath(real) != conferido:
+            return f"{real} mudou de lugar no meio do clone"
+        if Path(real, ".git", "objects", "info", "alternates").read_bytes() != os.fsencode(f"{objetos}\n"):
+            return "a cópia não lê os objetos só da base"
+        rc = git_fora("-C", real, "remote", "set-url", "origin", url, protocolo="none")
+        lida = ler(["/usr/bin/env", "-i", *AMBIENTE, "HOME=/dev/null", "git", "config", "--file", os.path.join(real, ".git", "config"),
+                    "--get-all", "remote.origin.url"])[1]
+        return f"não consegui gravar {url} como origin da cópia" if rc or lida != f"{url}\n" else ""
+    except Exception as erro:  # qualquer uma: a cópia sem conferência, com o origin na base, nunca fica
+        return f"não consegui conferir a cópia ({type(erro).__name__}: {erro})"
 
 
 def data_da_base(base):
@@ -3395,17 +3391,19 @@ def criar(a, real, criada):
         print(f"forge-copia: aviso: clono sem a base de objetos ({sem}); o histórico vem todo do origin", file=sys.stderr)
     if criada.abrir():
         return 2
-    de_onde = ""
+    url, falha, de_onde = url_normal(origem), "", ""
     if git("clone", *SEM_GC, "--no-checkout", *(["--reference-if-able", base] if base else []), "--", origem, real):
-        if motivo := sem_rede(real, criada, url_normal(origem), base, sem, a.revisao or a.d2):
+        if motivo := sem_a_base(real, criada, url, sem, a.revisao or a.d2):
             print(f"forge-copia: o clone pela rede falhou, e não criei a cópia sem ela: {motivo}", file=sys.stderr)
+            criada.desfazer(git_falhou=True)
             return 1
+        falha = clone_local(base, real, url, criada.real)
         de_onde = f" (sem rede: da base de objetos, {data_da_base(base)})"
-    ponto = ponto_de_partida(real, a.branch, a.base, a.revisao)
+    ponto = None if falha else ponto_de_partida(real, a.branch, a.base, a.revisao)
     alvo = ["--detach"] if a.d2 else ["--no-track", "-c", a.branch]
     if ponto and a.branch and existe(real, f"refs/heads/{a.branch}"):
         falha = seguir_a_branch(real, a.branch, ponto)
-    else:
+    elif not falha:
         falha = "" if ponto and not git("switch", *alvo, ponto, cwd=real) else falha_do_ponto(a.branch, a.base, ponto, a.revisao)
     if falha:
         print(f"forge-copia: não criei {a.branch or 'o clone D2'}: {falha}; {criada.desfazer() or 'apaguei a cópia'}", file=sys.stderr)

@@ -6,8 +6,8 @@
       "id": "M1",
       "guarda": "a saída do clone local que falha",
       "arquivo": "bin/forge-copia",
-      "de": "    if rc := git_fora(\"clone\", *SEM_GC, \"--shared\", \"--no-checkout\", \"--\", base, real, protocolo=\"file\"):\n        return",
-      "para": "    if (rc := git_fora(\"clone\", *SEM_GC, \"--shared\", \"--no-checkout\", \"--\", base, real, protocolo=\"file\")) and False:\n        return",
+      "de": "if rc := git_fora(\"clone\", *SEM_GC, \"--shared\", \"--no-checkout\", \"--\", base, real, protocolo=\"file\"):",
+      "para": "if (rc := git_fora(\"clone\", *SEM_GC, \"--shared\", \"--no-checkout\", \"--\", base, real, protocolo=\"file\")) and False:",
       "testes": [
         "tests.test_forge_copia_local.Recusa.test_clone_local_que_falha_nao_deixa_pasta"
       ]
@@ -36,8 +36,8 @@
       "id": "M4",
       "guarda": "destino trocado por link",
       "arquivo": "bin/forge-copia",
-      "de": "    if os.path.realpath(real) != conferido:",
-      "para": "    if False:",
+      "de": "if os.path.realpath(real) != conferido:",
+      "para": "if False:",
       "testes": [
         "tests.test_forge_copia_local.Conferencia.test_destino_que_virou_link_nao_vale"
       ]
@@ -46,8 +46,8 @@
       "id": "M5",
       "guarda": "alternates só com a base",
       "arquivo": "bin/forge-copia",
-      "de": "    if Path(real, \".git\", \"objects\", \"info\", \"alternates\").read_bytes() != os.fsencode(f\"{objetos}\\n\"):",
-      "para": "    if not Path(real, \".git\", \"objects\", \"info\", \"alternates\").read_bytes().startswith(os.fsencode(f\"{objetos}\\n\")):",
+      "de": ".read_bytes() != os.fsencode(f\"{objetos}\\n\"):",
+      "para": ".read_bytes().startswith(os.fsencode(f\"{objetos}\\n\")) is False:",
       "testes": [
         "tests.test_forge_copia_local.Conferencia.test_alternates_com_outra_pasta"
       ]
@@ -74,92 +74,92 @@
     },
     {
       "id": "M8",
-      "guarda": "recusa do --revisao e do --d2",
+      "guarda": "qualquer exceção apaga a cópia",
       "arquivo": "bin/forge-copia",
-      "de": "pode estar atrás dele\" if do_sha\n",
-      "para": "pode estar atrás dele\" if False\n",
+      "de": "except Exception as erro:  # qualquer uma",
+      "para": "except OSError as erro:  # qualquer uma",
       "testes": [
-        "tests.test_forge_copia_local.Recusa.test_revisao_e_d2_saem_1_sem_pasta"
+        "tests.test_forge_copia_local.Conferencia.test_excecao_no_meio_apaga_a_copia"
       ]
     },
     {
       "id": "M9",
-      "guarda": "o --d2 conta como revisão",
+      "guarda": "recusa do --revisao e do --d2",
       "arquivo": "bin/forge-copia",
-      "de": "base, sem, a.revisao or a.d2):",
-      "para": "base, sem, a.revisao):",
+      "de": "if do_sha:",
+      "para": "if False:",
       "testes": [
         "tests.test_forge_copia_local.Recusa.test_revisao_e_d2_saem_1_sem_pasta"
       ]
     },
     {
       "id": "M10",
-      "guarda": "o --revisao conta como revisão",
+      "guarda": "o --d2 conta como revisão",
       "arquivo": "bin/forge-copia",
-      "de": "base, sem, a.revisao or a.d2):",
-      "para": "base, sem, a.d2):",
+      "de": "url, sem, a.revisao or a.d2):",
+      "para": "url, sem, a.revisao):",
       "testes": [
         "tests.test_forge_copia_local.Recusa.test_revisao_e_d2_saem_1_sem_pasta"
       ]
     },
     {
       "id": "M11",
+      "guarda": "o --revisao conta como revisão",
+      "arquivo": "bin/forge-copia",
+      "de": "url, sem, a.revisao or a.d2):",
+      "para": "url, sem, a.d2):",
+      "testes": [
+        "tests.test_forge_copia_local.Recusa.test_revisao_e_d2_saem_1_sem_pasta"
+      ]
+    },
+    {
+      "id": "M12",
       "guarda": "recusa sem base conferida",
       "arquivo": "bin/forge-copia",
-      "de": "para criar a base\" if sem\n",
-      "para": "para criar a base\" if False\n",
+      "de": "if sem:\n        return f\"{sem}; abra",
+      "para": "if False:\n        return f\"{sem}; abra",
       "testes": [
         "tests.test_forge_copia_local.Recusa.test_sem_base_sai_1_com_o_motivo"
       ]
     },
     {
-      "id": "M12",
+      "id": "M13",
       "guarda": "origin fora do GitHub",
       "arquivo": "bin/forge-copia",
-      "de": "if modo_da_base(url) != \"rede\"\n",
-      "para": "if False\n",
+      "de": "if modo_da_base(url) != \"rede\":",
+      "para": "if False:",
       "testes": [
         "tests.test_forge_copia_local.Recusa.test_origin_fora_do_github_nao_usa_a_base_que_vem_do_principal"
       ]
     },
     {
-      "id": "M13",
+      "id": "M14",
       "guarda": "a pasta ainda é a que criei",
       "arquivo": "bin/forge-copia",
-      "de": "if not mesma(criada.real, \".\", criada.fd) or os.listdir(criada.fd)\n",
-      "para": "if os.listdir(criada.fd)\n",
-      "testes": [
-        "tests.test_forge_copia_local.Recusa.test_destino_ocupado_ou_trocado_depois_da_falha_fica_como_esta"
-      ]
-    },
-    {
-      "id": "M14",
-      "guarda": "a pasta segue vazia",
-      "arquivo": "bin/forge-copia",
-      "de": "if not mesma(criada.real, \".\", criada.fd) or os.listdir(criada.fd)\n",
-      "para": "if not mesma(criada.real, \".\", criada.fd)\n",
+      "de": "if not mesma(criada.real, \".\", criada.fd) or os.listdir(criada.fd):",
+      "para": "if os.listdir(criada.fd):",
       "testes": [
         "tests.test_forge_copia_local.Recusa.test_destino_ocupado_ou_trocado_depois_da_falha_fica_como_esta"
       ]
     },
     {
       "id": "M15",
-      "guarda": "o erro de leitura vira motivo",
+      "guarda": "a pasta segue vazia",
       "arquivo": "bin/forge-copia",
-      "de": "    except OSError as erro:\n        motivo = f\"não consegui conferir a cópia ({erro})\"\n",
-      "para": "",
+      "de": "if not mesma(criada.real, \".\", criada.fd) or os.listdir(criada.fd):",
+      "para": "if not mesma(criada.real, \".\", criada.fd):",
       "testes": [
-        "tests.test_forge_copia_local.Conferencia.test_alternates_que_nao_se_le"
+        "tests.test_forge_copia_local.Recusa.test_destino_ocupado_ou_trocado_depois_da_falha_fica_como_esta"
       ]
     },
     {
       "id": "M16",
-      "guarda": "a exceção que sobe apaga a cópia",
+      "guarda": "o motivo para antes do clone local",
       "arquivo": "bin/forge-copia",
-      "de": "    motivo = \"parei no meio\"\n",
-      "para": "    motivo = \"\"\n",
+      "de": "if motivo := sem_a_base(real, criada, url, sem, a.revisao or a.d2):",
+      "para": "if (motivo := sem_a_base(real, criada, url, sem, a.revisao or a.d2)) and False:",
       "testes": [
-        "tests.test_forge_copia_local.Conferencia.test_excecao_no_meio_sobe_e_apaga_a_copia"
+        "tests.test_forge_copia_local.Recusa.test_revisao_e_d2_saem_1_sem_pasta"
       ]
     }
   ]
