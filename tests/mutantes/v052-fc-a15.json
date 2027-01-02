@@ -46,8 +46,8 @@
       "id": "A15M5",
       "guarda": "E900.2009 ao_anotar, trava: A15",
       "arquivo": "bin/forge_erros.py",
-      "de": "None if (fora := fc.kanban_de_fora(raiz)) else",
-      "para": "None if (fora := fc.kanban_de_fora(raiz)) and False else",
+      "de": "fora := fc.kanban_de_fora(raiz)",
+      "para": "(fora := fc.kanban_de_fora(raiz)) and False",
       "testes": [
         "tests.test_forge_erros.CartaoA15.test_a15_recusa_sem_gravar"
       ]
@@ -56,8 +56,8 @@
       "id": "A15M6",
       "guarda": "E900.2009 ao_anotar, recusa: A15",
       "arquivo": "bin/forge_erros.py",
-      "de": "            if fora:\n",
-      "para": "            if False:\n",
+      "de": "            if fora:\n                return None, f\"{fora}",
+      "para": "            if False:\n                return None, f\"{fora}",
       "testes": [
         "tests.test_forge_erros.CartaoA15.test_a15_recusa_sem_gravar"
       ]
