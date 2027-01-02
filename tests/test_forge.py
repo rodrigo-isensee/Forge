@@ -14,6 +14,7 @@ import json
 import os
 import re
 import shutil
+import signal
 import subprocess
 import sys
 import tempfile
@@ -36,6 +37,7 @@ from apoio_copia_forge_check import copiar_forge_check  # noqa: E402
 from apoio_conferida import gravar_conferida  # noqa: E402  (E7: a conferida do head nos testes que não tratam dela)
 from modelo_git import copiar_modelo, pasta_temporaria  # noqa: E402  (S-SUITE-RAPIDA: repositório de partida montado uma vez)
 from apoio_forge_check_rapido import comando_do_forge_check  # noqa: E402  (S-SUITE-RAPIDA: o forge-check sem recompilar)
+from apoio_forge_check_fork import rodar_forge_check  # noqa: E402  (E900.1803: o forge-check sem partir um interpretador)
 from catraca import FORMA_COMPILADA  # noqa: E402  (NEUTRO-PYCACHE: a lista única do K10-CAT, sem cópia no teste)
 from trocar_texto import trocar  # noqa: E402  (TROCAR-QUE-FALHA: a variante cujo trecho não existe derruba o teste)
 
@@ -750,6 +752,35 @@ def ambiente_limpo():
     env.update(GIT_CONFIG_NOSYSTEM="1", GIT_CONFIG_GLOBAL=os.devnull)
     env["FORGE_MAQUINA"] = tempfile.mkdtemp(prefix="maquina-", dir=MAQUINAS.name)  # MP4: a fila pesada da máquina, uma por chamada
     return sem_manutencao(env)  # sem manutenção automática do git (ver ambiente_git.py)
+
+
+_RUN = subprocess.run
+_PRAZO = [0]  # segundos do alarme do filho em curso; 0 = fora de uma chamada com prazo
+
+
+def _armar_o_prazo():
+    if _PRAZO[0]:  # no filho do fork: passado o prazo, o SIGALRM o mata, como o `timeout` do `subprocess.run`
+        signal.signal(signal.SIGALRM, signal.SIG_DFL)
+        signal.alarm(_PRAZO[0])
+
+
+os.register_at_fork(after_in_child=_armar_o_prazo)
+
+
+def forge_check(args, env, cwd=None, prazo=0):
+    """E900.1803: o `bin/forge-check args` com o ambiente `env`, num fork do teste. Com o `subprocess.run` trocado por quem espia
+    as chamadas, vai por subprocesso, para a espia continuar a vê-las."""
+    if subprocess.run is not _RUN:
+        return subprocess.run([*comando_do_forge_check(), *args], capture_output=True, text=True, env=env, cwd=cwd,
+                              timeout=prazo or None)
+    _PRAZO[0] = prazo
+    try:
+        r = rodar_forge_check(args, env, cwd)
+    finally:
+        _PRAZO[0] = 0
+    if prazo and r.returncode == -signal.SIGALRM:
+        raise subprocess.TimeoutExpired(r.args, prazo, r.stdout, r.stderr)
+    return r
 
 
 def git(*args, cwd):
@@ -3831,8 +3862,7 @@ class ForgeCheck(unittest.TestCase):
             self.addCleanup(shutil.rmtree, casa, ignore_errors=True)
             gravar_conferida(casa, self.tmp, args[1], args[args.index("--ref") + 1] if "--ref" in args else "HEAD")
             env["HOME"] = str(casa)
-        r = subprocess.run([*comando_do_forge_check(), "--raiz", str(self.tmp), *args],
-                           env=env, capture_output=True, text=True)
+        r = forge_check(["--raiz", str(self.tmp), *args], env)
         return r.returncode, r.stdout
 
     def test_pastas_do_teste_fora_do_clone_e_apagadas_no_fim(self):
@@ -6448,8 +6478,7 @@ def rodar_fc(*args, raiz, home, cwd=None, env_extra=None, conferir=True):
     if conferir and args[:1] == ("pr",) and "--pr" not in args and len(args) > 1:
         gravar_conferida(home, raiz, args[1], args[args.index("--ref") + 1] if "--ref" in args else "HEAD")
     env = dict(ambiente_limpo(), HOME=str(home), **(env_extra or {}))
-    return subprocess.run([*comando_do_forge_check(), "--raiz", str(raiz), *args], capture_output=True, text=True, env=env,
-                          cwd=cwd, timeout=60)
+    return forge_check(["--raiz", str(raiz), *args], env, cwd, prazo=60)
 
 
 class SaidaSanitizada(Raiz):
