@@ -1,0 +1,126 @@
+{
+  "pedido": "v052-copia-limpa-deps-3",
+  "executor": "unittest",
+  "mutantes": [
+    {
+      "id": "LD32",
+      "guarda": "a cópia sem pasta do modelo não vai ao registro",
+      "arquivo": "bin/forge-copia",
+      "de": "if deps and not registrar(real, motivo=\"dependencias\", **deps):",
+      "para": "if not registrar(real, motivo=\"dependencias\", **deps):",
+      "testes": [
+        "tests.test_copia_limpa_deps.Registra.test_sem_a_pasta_do_modelo_nada_muda"
+      ]
+    },
+    {
+      "id": "LD33",
+      "guarda": "sem gravar a linha, a cópia fica",
+      "arquivo": "bin/forge-copia",
+      "de": "if deps and not registrar(real, motivo=\"dependencias\", **deps):",
+      "para": "if deps and registrar(real, motivo=\"dependencias\", **deps) is None:",
+      "testes": [
+        "tests.test_copia_limpa_deps.Registra.test_sem_gravar_a_linha_a_copia_fica"
+      ]
+    },
+    {
+      "id": "LD34",
+      "guarda": "o limpar grava a linha antes de apagar",
+      "arquivo": "bin/forge-copia",
+      "de": "if fica := deps_sem_registro(",
+      "para": "if False and deps_sem_registro(",
+      "testes": [
+        "tests.test_copia_limpa_deps.Registra.test_limpar_grava_a_linha_no_clone_e_na_worktree"
+      ]
+    },
+    {
+      "id": "LD35",
+      "guarda": "o varrer grava a linha antes de apagar",
+      "arquivo": "bin/forge-copia",
+      "de": "    sujou = sujou or deps_sem_registro(real, dentro)",
+      "para": "    sujou = sujou or None",
+      "testes": [
+        "tests.test_copia_limpa_deps.Registra.test_varrer_simples_grava_a_linha_e_o_seco_nao"
+      ]
+    },
+    {
+      "id": "LD36",
+      "guarda": "o motivo que já segurava a cópia não se perde nem vai ao registro",
+      "arquivo": "bin/forge-copia",
+      "de": "    sujou = sujou or deps_sem_registro(real, dentro)",
+      "para": "    sujou = None or deps_sem_registro(real, dentro)",
+      "testes": [
+        "tests.test_copia_limpa_deps.Registra.test_a_copia_que_fica_no_lixo_nao_ganha_linha"
+      ]
+    },
+    {
+      "id": "LD37",
+      "guarda": "a linha leva o HEAD da cópia",
+      "arquivo": "bin/forge-copia",
+      "de": "DEPS_SOLTAS[real][\"head\"] = ler([*g, \"rev-parse\", \"--verify\", \"-q\", \"HEAD\"])[1].strip()",
+      "para": "DEPS_SOLTAS[real][\"head\"] = \"\"",
+      "testes": [
+        "tests.test_copia_limpa_deps.Registra.test_limpar_grava_a_linha_no_clone_e_na_worktree"
+      ]
+    },
+    {
+      "id": "LD38",
+      "guarda": "só a cópia com pasta do modelo lê o HEAD do registro",
+      "arquivo": "bin/forge-copia",
+      "de": "    if real in DEPS_SOLTAS:",
+      "para": "    if True:",
+      "testes": [
+        "tests.test_copia_limpa_deps.Registra.test_sem_a_pasta_do_modelo_nada_muda"
+      ]
+    },
+    {
+      "id": "LD39",
+      "guarda": "o arquivo da âncora não conta como de fora",
+      "arquivo": "bin/forge-copia",
+      "de": "if rel not in era and tem[rel][0] == \"f\")",
+      "para": "if tem[rel][0] == \"f\")",
+      "testes": [
+        "tests.test_copia_limpa_deps.Registra.test_varrer_simples_grava_a_linha_e_o_seco_nao"
+      ]
+    },
+    {
+      "id": "LD40",
+      "guarda": "a pasta do cache não conta como arquivo de fora",
+      "arquivo": "bin/forge-copia",
+      "de": "if rel not in era and tem[rel][0] == \"f\")",
+      "para": "if rel not in era)",
+      "testes": [
+        "tests.test_copia_limpa_deps.Registra.test_limpar_grava_a_linha_no_clone_e_na_worktree"
+      ]
+    },
+    {
+      "id": "LD41",
+      "guarda": "a linha tem teto de nomes",
+      "arquivo": "bin/forge-copia",
+      "de": "for n in fora[:NOMES_FORA]]",
+      "para": "for n in fora]",
+      "testes": [
+        "tests.test_copia_limpa_deps.Registra.test_nome_estranho_e_muitos_arquivos_cabem_numa_linha"
+      ]
+    },
+    {
+      "id": "LD42",
+      "guarda": "cada nome da linha tem teto",
+      "arquivo": "bin/forge-copia",
+      "de": "[n[:NOME_FORA] for n",
+      "para": "[n for n",
+      "testes": [
+        "tests.test_copia_limpa_deps.Registra.test_nome_estranho_e_muitos_arquivos_cabem_numa_linha"
+      ]
+    },
+    {
+      "id": "LD43",
+      "guarda": "só a última conferência vale para o registro",
+      "arquivo": "bin/forge-copia",
+      "de": "    DEPS_SOLTAS.pop(real, None)",
+      "para": "    DEPS_SOLTAS.get(real)",
+      "testes": [
+        "tests.test_copia_limpa_deps.Registra.test_so_vale_a_ultima_conferencia"
+      ]
+    }
+  ]
+}
