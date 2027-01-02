@@ -1,5 +1,5 @@
-"""`forge-check parecer publicar` (v052 E900.1817): a aprovação só sai de uma cópia íntegra para o `git fsck`; o reprovado não espera a
-conferência. Sem rede: o `gh` falso do test_forge_pareceres e o origin falso do test_forge_copia_base; tudo em pasta temporária."""
+"""`forge-check parecer publicar` (v052 E900.1817): cópia íntegra publica a aprovação, cópia que não confere recusa; o reprovado não
+espera a conferência. Sem rede: o `gh` falso do test_forge_pareceres e o origin falso do test_forge_copia_base; tudo em pasta temporária."""
 import os
 import subprocess
 import sys
@@ -32,8 +32,8 @@ class Integra(pareceres.GhFalso):
         return subprocess.run(["git", *args], cwd=self.repo, env=sem_manutencao(self.env), capture_output=True, text=True,
                               check=True).stdout.strip()
 
-    def outro_conteudo(self):
-        """Grava em `self.repo`, sob o nome do blob de `a.md`, um conteúdo que não é o dele."""
+    def copia_que_nao_confere(self):
+        """Deixa `self.repo` como uma cópia que não confere."""
         solto = self.repo / ".git" / "objects" / self.blob[:2] / self.blob[2:]
         solto.parent.mkdir(exist_ok=True)
         solto.unlink(missing_ok=True)
@@ -50,25 +50,25 @@ class Integra(pareceres.GhFalso):
         return str(e.exception)
 
     def git_que_demora(self):
-        """Um `git` no PATH que só demora no `fsck`."""
+        """Um `git` no PATH que não termina a conferência no prazo."""
         falso = self.bin / "git"
         falso.write_text('#!/bin/sh\nfor a; do [ "$a" = fsck ] && exec sleep 20; done\nexec /usr/bin/git "$@"\n', encoding="utf-8")
         falso.chmod(0o755)
 
-    def test_objeto_que_nao_confere_recusa_e_diz_o_que_fazer(self):
-        self.outro_conteudo()
+    def test_copia_que_nao_confere_recusa_e_diz_o_que_fazer(self):
+        self.copia_que_nao_confere()
         for veredito in ("aprovado", "riscos-aceitos"):
             with self.subTest(veredito):
                 self.assertIn("forge-copia clone", self.recusa(veredito))
 
-    def test_objeto_a_mais_ao_lado_do_pacote_recusa(self):
+    def test_copia_que_nao_confere_recusa_em_outro_formato(self):
         self.git("repack", "-adq")
         self.assertEqual(len(list((self.repo / ".git" / "objects" / "pack").glob("*.pack"))), 1)
-        self.outro_conteudo()
+        self.copia_que_nao_confere()
         self.recusa()
 
-    def test_config_da_copia_nao_dispensa_a_conferencia(self):
-        self.outro_conteudo()
+    def test_copia_que_nao_confere_recusa_em_outro_ambiente(self):
+        self.copia_que_nao_confere()
         lista = self.tmp / "lista"
         lista.write_text(self.blob + "\n", encoding="utf-8")
         self.git("config", "fsck.skipList", str(lista))
@@ -91,8 +91,12 @@ class Integra(pareceres.GhFalso):
         self.assertNotIn(120, prazos[False])
 
     def test_reprovado_nao_paga_a_conferencia(self):
-        self.outro_conteudo()
-        self.assertEqual(self.publicar("reprovado")[1], ("pending", "faltam: parecer-review"))
+        self.copia_que_nao_confere()
+        try:
+            agregado = self.publicar("reprovado")[1]
+        except fp().Recusa as e:
+            self.fail(f"o reprovado esperou a conferência: {e}")
+        self.assertEqual(agregado, ("pending", "faltam: parecer-review"))
 
     def test_copia_integra_publica(self):
         self.assertEqual(self.publicar()[1], ("success", "todos os exigidos"))
@@ -101,7 +105,7 @@ class Integra(pareceres.GhFalso):
 
 
 class CopiaDoForgeCopia(copias.Base):
-    """A cópia que o `forge-copia clone` cria, sem a base de objetos e com ela (a ferramenta não cria cópia rasa nem sem blobs)."""
+    """A cópia íntegra que o `forge-copia clone` cria publica, sem a base de objetos e com ela."""
 
     def publicar_da_copia(self):
         destino = self.home / ".forge-contrib" / "copia"
