@@ -17,6 +17,7 @@ from unittest import mock
 sys.path.insert(0, str(Path(__file__).resolve().parent))
 from ambiente_git import sem_manutencao  # noqa: E402
 
+COBRE = ("bin/forge_check_quadro.py",)
 RAIZ = Path(__file__).resolve().parent.parent
 MARCA = "conserta" + ": "  # partida: a marca inteira neste arquivo contaria como conserto real na origin/develop do Forge
 _SPEC = importlib.util.spec_from_file_location("forge_erros", RAIZ / "bin" / "forge_erros.py")

@@ -6491,7 +6491,7 @@ class SaidaSanitizada(Raiz):
             return None
 
         crus, poucos = [], []
-        for script, minimo in (("bin/forge-check", 8), ("bin/forge_check_provas.py", 4)):
+        for script, minimo in (("bin/forge-check", 8), ("bin/forge_check_provas.py", 4), ("bin/forge_check_quadro.py", 1)):
             fonte = (RAIZ / script).read_text(encoding="utf-8")
             if fonte.count("caminho_impresso(") < minimo:
                 poucos.append(script)

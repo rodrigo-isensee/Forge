@@ -5,7 +5,7 @@
     {
       "id": "AE1",
       "guarda": "AE2 (v0481 E10.1): o aviso do quadro sai na saída do movimento",
-      "arquivo": "bin/forge-check",
+      "arquivo": "bin/forge_check_quadro.py",
       "de": "(kanban --gerar refaz o quadro)\"] if aviso else [])",
       "para": "(kanban --gerar refaz o quadro)\"] if False else [])",
       "testes": [
