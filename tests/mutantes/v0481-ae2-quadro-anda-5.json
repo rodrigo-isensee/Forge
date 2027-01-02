@@ -5,9 +5,9 @@
     {
       "id": "AE35",
       "guarda": "AE2 (v0481 E10.10): a linha que abre seção (## ) muda a seção corrente",
-      "arquivo": "bin/forge-check",
-      "de": "    for i, l in enumerate(linhas):\n        secao = nome_da_secao(l[3:]) if l.startswith(\"## \") else secao",
-      "para": "    for i, l in enumerate(linhas):\n        secao = nome_da_secao(l[3:]) if l.startswith(\"##  \") else secao",
+      "arquivo": "bin/forge_check_quadro.py",
+      "de": "    for i, l in enumerate(linhas):\n        secao = fc.nome_da_secao(l[3:]) if l.startswith(\"## \") else secao",
+      "para": "    for i, l in enumerate(linhas):\n        secao = fc.nome_da_secao(l[3:]) if l.startswith(\"##  \") else secao",
       "testes": [
         "tests.test_sobreposicao_quadro.MovimentoMoveALinha.test_linha_sai_da_origem_e_entra_no_fim_da_tabela_do_destino"
       ]
@@ -15,7 +15,7 @@
     {
       "id": "AE36",
       "guarda": "AE2 (v0481 E10.10): toda seção do quadro entra no conjunto de destinos",
-      "arquivo": "bin/forge-check",
+      "arquivo": "bin/forge_check_quadro.py",
       "de": "        if l.startswith(\"## \"):\n            secoes.add(secao)",
       "para": "        if l.startswith(\"##  \"):\n            secoes.add(secao)",
       "testes": [
@@ -25,9 +25,9 @@
     {
       "id": "AE37",
       "guarda": "AE2 (v0481 E10.10): a inserção começa na seção de destino",
-      "arquivo": "bin/forge-check",
-      "de": "if l.startswith(\"## \") and nome_da_secao(l[3:]) == destino)",
-      "para": "if l.startswith(\"## \") and nome_da_secao(l[3:]) != destino)",
+      "arquivo": "bin/forge_check_quadro.py",
+      "de": "if l.startswith(\"## \") and fc.nome_da_secao(l[3:]) == destino)",
+      "para": "if l.startswith(\"## \") and fc.nome_da_secao(l[3:]) != destino)",
       "testes": [
         "tests.test_sobreposicao_quadro.MovimentoMoveALinha.test_linha_sai_da_origem_e_entra_no_fim_da_tabela_do_destino"
       ]
@@ -35,7 +35,7 @@
     {
       "id": "AE38",
       "guarda": "AE2 (v0481 E10.10): a seção de destino acaba na próxima seção",
-      "arquivo": "bin/forge-check",
+      "arquivo": "bin/forge_check_quadro.py",
       "de": "fim = next((i for i in range(inicio + 1, len(linhas)) if linhas[i].startswith(\"## \")), len(linhas))\n    tabela = ",
       "para": "fim = next((i for i in range(inicio + 1, len(linhas)) if linhas[i].startswith(\"##  \")), len(linhas))\n    tabela = ",
       "testes": [
@@ -45,7 +45,7 @@
     {
       "id": "AE39",
       "guarda": "AE2 (v0481 E10.10): a linha nova entra depois da última linha da tabela da seção",
-      "arquivo": "bin/forge-check",
+      "arquivo": "bin/forge_check_quadro.py",
       "de": "range(inicio + 1, fim) if linhas[i].startswith(\"|\")]",
       "para": "range(inicio + 1, fim) if linhas[i].startswith(\"||\")]",
       "testes": [

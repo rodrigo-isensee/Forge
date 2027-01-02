@@ -15,9 +15,9 @@
     {
       "id": "AE2",
       "guarda": "AE2 (v0481 E10.1): estado sem seção vai à seção do estado (C-5)",
-      "arquivo": "bin/forge-check",
-      "de": "return canonicas.get(_sem_acento(para)) or canonicas.get(",
-      "para": "return canonicas.get(_sem_acento(para)) or None and canonicas.get(",
+      "arquivo": "bin/forge_check_quadro.py",
+      "de": "return canonicas.get(fc._sem_acento(para)) or canonicas.get(",
+      "para": "return canonicas.get(fc._sem_acento(para)) or None and canonicas.get(",
       "testes": [
         "tests.test_sobreposicao_quadro.MovimentoMoveALinha.test_estado_fora_do_quadro_vai_a_secao_do_estado"
       ]
@@ -25,8 +25,8 @@
     {
       "id": "AE3",
       "guarda": "AE2 (v0481 E10.1): só a linha do próprio cartão é a achada",
-      "arquivo": "bin/forge-check",
-      "de": "and chave_do_cartao(c[0]) == chave_do_cartao(cartao):\n            achadas.append((i, c))",
+      "arquivo": "bin/forge_check_quadro.py",
+      "de": "and fc.chave_do_cartao(c[0]) == fc.chave_do_cartao(cartao):\n            achadas.append((i, c))",
       "para": ":\n            achadas.append((i, c))",
       "testes": [
         "tests.test_sobreposicao_quadro.MovimentoMoveALinha.test_linha_sai_da_origem_e_entra_no_fim_da_tabela_do_destino"
@@ -35,9 +35,9 @@
     {
       "id": "AE4",
       "guarda": "AE2 (v0481 E10.1): sem seção de destino nem Bloqueado, a linha fica e avisa",
-      "arquivo": "bin/forge-check",
-      "de": "    if destino is None:\n        return None, f\"{nome_seguro(para)} sem seção",
-      "para": "    if False:\n        return None, f\"{nome_seguro(para)} sem seção",
+      "arquivo": "bin/forge_check_quadro.py",
+      "de": "    if destino is None:\n        return None, f\"{fc.nome_seguro(para)} sem seção",
+      "para": "    if False:\n        return None, f\"{fc.nome_seguro(para)} sem seção",
       "testes": [
         "tests.test_sobreposicao_quadro.MovimentoMoveALinha.test_sem_secao_nem_bloqueado_avisa_e_o_quadro_fica"
       ]
@@ -45,7 +45,7 @@
     {
       "id": "AE5",
       "guarda": "AE2 (v0481 E10.1): a linha achada guarda título, pedido, responsável e Entrou",
-      "arquivo": "bin/forge-check",
+      "arquivo": "bin/forge_check_quadro.py",
       "de": "c = achadas[-1][1] if achadas else [cartao,",
       "para": "c = [cartao, \"—\", \"—\", \"—\", hora[:10]] if achadas else [cartao,",
       "testes": [
@@ -55,7 +55,7 @@
     {
       "id": "AE6",
       "guarda": "AE2 (v0481 E10.1): o atributo dado troca a célula",
-      "arquivo": "bin/forge-check",
+      "arquivo": "bin/forge_check_quadro.py",
       "de": "c[n] = atributos.get(chave) or c[n]",
       "para": "c[n] = c[n]",
       "testes": [
@@ -65,7 +65,7 @@
     {
       "id": "AE7",
       "guarda": "AE2 (v0481 E10.1): a linha sai da origem (sem duplicar)",
-      "arquivo": "bin/forge-check",
+      "arquivo": "bin/forge_check_quadro.py",
       "de": "    for i, _ in reversed(achadas):  # o cartão repetido",
       "para": "    for i, _ in reversed(achadas[:0]):  # o cartão repetido",
       "testes": [
@@ -75,7 +75,7 @@
     {
       "id": "AE8",
       "guarda": "AE2 (v0481 E10.1): seção com tabela recebe a linha no fim dela",
-      "arquivo": "bin/forge-check",
+      "arquivo": "bin/forge_check_quadro.py",
       "de": "    if tabela:\n        linhas.insert(",
       "para": "    if False:\n        linhas.insert(",
       "testes": [

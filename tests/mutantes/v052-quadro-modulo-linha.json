@@ -1,0 +1,78 @@
+{
+  "pedido": "v052",
+  "executor": "unittest",
+  "mutantes": [
+    {
+      "id": "M1",
+      "guarda": "E900.1860 linha_movida: a seção de mesmo nome do destino recebe a linha",
+      "arquivo": "bin/forge_check_quadro.py",
+      "de": "    return canonicas.get(fc._sem_acento(para)) or canonicas.get(",
+      "para": "    return None or canonicas.get(",
+      "testes": [
+        "tests.test_sobreposicao_quadro.MovimentoMoveALinha.test_linha_sai_da_origem_e_entra_no_fim_da_tabela_do_destino"
+      ]
+    },
+    {
+      "id": "M2",
+      "guarda": "E900.1860 linha_movida: linha de cartão antes da primeira seção fica onde está",
+      "arquivo": "bin/forge_check_quadro.py",
+      "de": "        elif secao and (c := fc.celulas_de_cartao(l))",
+      "para": "        elif (c := fc.celulas_de_cartao(l))",
+      "testes": [
+        "tests.test_sobreposicao_quadro.MovimentoMoveALinha.test_linha_movida_deixa_a_linha_que_vem_antes_da_primeira_secao"
+      ]
+    },
+    {
+      "id": "M3",
+      "guarda": "E900.1860 linha_movida: o atributo dado entra na célula",
+      "arquivo": "bin/forge_check_quadro.py",
+      "de": "        c[n] = atributos.get(chave) or c[n]",
+      "para": "        c[n] = None or c[n]",
+      "testes": [
+        "tests.test_sobreposicao_quadro.MovimentoMoveALinha.test_atributo_dado_troca_a_celula_e_o_resto_fica"
+      ]
+    },
+    {
+      "id": "M4",
+      "guarda": "E900.1860 linha_movida: sem atributo, a célula fica",
+      "arquivo": "bin/forge_check_quadro.py",
+      "de": "        c[n] = atributos.get(chave) or c[n]",
+      "para": "        c[n] = atributos.get(chave) or None",
+      "testes": [
+        "tests.test_sobreposicao_quadro.MovimentoMoveALinha.test_linha_sai_da_origem_e_entra_no_fim_da_tabela_do_destino"
+      ]
+    },
+    {
+      "id": "M5",
+      "guarda": "E900.1860 linha_movida: só o título `## ` abre a seção de destino",
+      "arquivo": "bin/forge_check_quadro.py",
+      "de": "if l.startswith(\"## \") and fc.nome_da_secao(l[3:]) == destino)",
+      "para": "if fc.nome_da_secao(l[3:]) == destino)",
+      "testes": [
+        "tests.test_sobreposicao_quadro.MovimentoMoveALinha.test_linha_movida_so_entra_depois_do_titulo_da_secao"
+      ]
+    }
+  ],
+  "isentas": [
+    {
+      "arquivo": "bin/forge-check",
+      "trecho": "l.startswith(\"## \") and nome_da_secao(l[3:]) == destino",
+      "motivo": "função movida para bin/forge_check_quadro.py: a mesma condição, com o prefixo fc., tem mutante lá (M5 desta spec e v0481-ae2-quadro-anda-5 AE37)"
+    },
+    {
+      "arquivo": "bin/forge-check",
+      "trecho": "atributos.get(chave) or c[n]",
+      "motivo": "função movida para bin/forge_check_quadro.py: a mesma condição, com o prefixo fc., tem mutante lá (M3 e M4 desta spec)"
+    },
+    {
+      "arquivo": "bin/forge-check",
+      "trecho": "secao and (c := celulas_de_cartao(l)) and chave_do_cartao(c[0]) == chave_do_cartao(cartao)",
+      "motivo": "função movida para bin/forge_check_quadro.py: a mesma condição, com o prefixo fc., tem mutante lá (M2 desta spec, v0481-ae2-quadro-anda AE3 e v0481-ae2-quadro-anda-4 AE28)"
+    },
+    {
+      "arquivo": "bin/forge-check",
+      "trecho": "canonicas.get(_sem_acento(para)) or canonicas.get(_sem_acento(COLUNA_DO_ESTADO.get(_sem_acento(para), \"Bloqueado\")))",
+      "motivo": "função movida para bin/forge_check_quadro.py: a mesma condição, com o prefixo fc., tem mutante lá (M1 desta spec e v0481-ae2-quadro-anda AE2)"
+    }
+  ]
+}
