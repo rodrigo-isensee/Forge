@@ -4,6 +4,8 @@ O primeiro parâmetro, `fc`, traz os nomes do `forge-check` que cada função l�
 import datetime
 import re
 
+CUSTO_NA_OBS = re.compile(r"custo (do trecho|total): (lacuna|\d+ tokens( \(\d+ trechos em lacuna\))?)")  # o texto do `custo_do_movimento`
+
 
 def cmd_movimento(fc, raiz, cartoes, de, para, motivo, atributos, topo=False):
     """Anota um movimento do quadro em docs/kanban/historico.md (PA-9): hora real ISO 8601 com fuso, cartão,
@@ -71,23 +73,37 @@ def secao_de_destino(fc, secoes, para):
     return canonicas.get(fc._sem_acento(para)) or canonicas.get(fc._sem_acento(fc.COLUNA_DO_ESTADO.get(fc._sem_acento(para), "Bloqueado")))
 
 
+def obs_somada(antiga, nova):
+    """v052 E900.1963, sem IO: a Obs. do cartão que não sai da coluna: os trechos (entre ` · `) do motivo e, atrás, os que ela já tinha e não
+    estão nele. O motivo vem na frente porque as conferências leem o 1.º `worktree:` e o 1.º `dono:` (E900.1975). O custo fica só no
+    histórico; sem motivo, a Obs. volta como estava."""
+    novos = dict.fromkeys(t for t in nova.split(" · ") if t not in ("", "—") and not CUSTO_NA_OBS.fullmatch(t))
+    if not novos:
+        return antiga
+    return " · ".join([*novos, *(t for t in antiga.split(" · ") if t not in ("", "—", *novos))])
+
+
 def linha_movida(fc, texto, cartao, para, hora, obs, atributos, topo=None):
     """AE2, sem IO: (KANBAN.md com as linhas do cartão tiradas de onde estão e a última posta no fim da tabela da seção de destino, ou None; aviso).
-    Cartão sem linha nasce com `—` nos atributos não dados; seção sem tabela ganha a tabela. Entrou fica; Na coluna desde e Obs. mudam.
+    Cartão sem linha nasce com `—` nos atributos não dados; seção sem tabela ganha a tabela. Entrou fica; Na coluna desde e Obs. mudam;
+    se a linha já está na seção de destino, a Obs. soma (`obs_somada`).
     MOVIMENTO-TOPO: com `topo` (0, 1, ...), a linha entra nessa posição entre as linhas de cartão da tabela, sem passar do fim."""
-    linhas, secoes, secao, achadas = texto.split("\n"), set(), None, []
+    linhas, secoes, secao, achadas, origem = texto.split("\n"), set(), None, [], None
     for i, l in enumerate(linhas):
         secao = fc.nome_da_secao(l[3:]) if l.startswith("## ") else secao
         if l.startswith("## "):
             secoes.add(secao)
         elif secao and (c := fc.celulas_de_cartao(l)) and fc.chave_do_cartao(c[0]) == fc.chave_do_cartao(cartao):
             achadas.append((i, c))
+            origem = secao  # onde a linha está de verdade, não o `--de`
     destino = secao_de_destino(fc, secoes, para)
     if destino is None:
         return None, f"{fc.nome_seguro(para)} sem seção no KANBAN.md e o quadro sem \"Bloqueado\"; a linha do cartão fica onde está"
     c = achadas[-1][1] if achadas else [cartao, "—", "—", "—", hora[:10]]
     for n, chave in ((1, "titulo"), (2, "pedido"), (3, "responsavel")):
         c[n] = atributos.get(chave) or c[n]
+    if origem == destino:
+        obs = obs_somada(c[6], obs)
     nova = "| " + " | ".join([*c[:5], hora, obs]) + " |"
     for i, _ in reversed(achadas):  # o cartão repetido em duas seções sai de todas (A2 do review)
         del linhas[i]
