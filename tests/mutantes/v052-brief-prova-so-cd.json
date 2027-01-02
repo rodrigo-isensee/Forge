@@ -1,0 +1,56 @@
+{
+  "pedido": "v052-brief-prova-so-cd",
+  "executor": "unittest",
+  "mutantes": [
+    {
+      "id": "CD-M1",
+      "guarda": "BRIEF-CONFERENCIA-ARTEFATOS-DO-GERADOR (E900.1901): a prova que é só `cd` reprova no selo",
+      "arquivo": "bin/forge-check",
+      "de": "            if re.fullmatch(SO_CD, fonte or resto.partition(\"·\")[0].lstrip(\" :\")):",
+      "para": "            if False:",
+      "testes": [
+        "tests.test_brief_prova_possivel.ProvaSoDeCd.test_o_selo_recusa_e_nao_grava"
+      ]
+    },
+    {
+      "id": "CD-M2",
+      "guarda": "BRIEF-CONFERENCIA-ARTEFATOS-DO-GERADOR (E900.1901): a prova escrita sem crase também é lida",
+      "arquivo": "bin/forge-check",
+      "de": "re.fullmatch(SO_CD, fonte or resto.partition(\"·\")[0].lstrip(\" :\"))",
+      "para": "re.fullmatch(SO_CD, fonte)",
+      "testes": [
+        "tests.test_brief_prova_possivel.ProvaSoDeCd.test_a_prova_que_so_troca_de_pasta_reprova_e_ensina"
+      ]
+    },
+    {
+      "id": "CD-M3",
+      "guarda": "BRIEF-CONFERENCIA-ARTEFATOS-DO-GERADOR (E900.1901): `cd` seguido de comando na mesma prova segue aceito",
+      "arquivo": "bin/forge-check",
+      "de": "re.fullmatch(SO_CD, fonte or",
+      "para": "re.match(SO_CD, fonte or",
+      "testes": [
+        "tests.test_brief_prova_possivel.ProvaSoDeCd.test_cd_com_comando_e_prova_de_outro_tipo_passam"
+      ]
+    },
+    {
+      "id": "CD-M4",
+      "guarda": "BRIEF-CONFERENCIA-ARTEFATOS-DO-GERADOR (E900.1901): comando que só começa por `cd` não é `cd`",
+      "arquivo": "bin/forge-check",
+      "de": "SO_CD = r\"(?:\\s*cd(?![^\\s;&|])",
+      "para": "SO_CD = r\"(?:\\s*cd",
+      "testes": [
+        "tests.test_brief_prova_possivel.ProvaSoDeCd.test_cd_com_comando_e_prova_de_outro_tipo_passam"
+      ]
+    },
+    {
+      "id": "CD-M5",
+      "guarda": "BRIEF-CONFERENCIA-ARTEFATOS-DO-GERADOR (E900.1901): vários `cd` seguidos ainda são só `cd`",
+      "arquivo": "bin/forge-check",
+      "de": "[^;&|]*(?:[;&|]+|$))+\\s*\"  # todo comando",
+      "para": "[^;&|]*(?:[;&|]+|$))\\s*\"  # todo comando",
+      "testes": [
+        "tests.test_brief_prova_possivel.ProvaSoDeCd.test_a_prova_que_so_troca_de_pasta_reprova_e_ensina"
+      ]
+    }
+  ]
+}
