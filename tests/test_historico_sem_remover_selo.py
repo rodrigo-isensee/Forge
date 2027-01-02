@@ -200,6 +200,60 @@ class HistoricoSemRemoverSelo(unittest.TestCase):
             "primeira-ocorrencia-no-comum": (comum, troca('\u201cmanter o selo"', "x")),
         }, 0)
 
+    def rodar_edicoes(self, casos, espera, formas=("edit", "write")):
+        """Cada caso é (pedido de hoje, trecho, texto novo), pelo Edit (que lê o CRLF como quebra simples) e pelo
+        Write; `espera` é o código de saída do hook."""
+        prontos = {}
+        for nome, (pedido, velho, novo) in casos.items():
+            self.assertIn(velho, pedido, nome)
+            prontos[f"{nome}-edit"] = dados("Edit", {"file_path": P1, **troca(velho.replace("\r\n", "\n"),
+                                                                                 novo.replace("\r\n", "\n"))})
+            prontos[f"{nome}-write"] = dados("Write", {"file_path": P1, "content": pedido.replace(velho, novo, 1)})
+            for forma in ("edit", "write"):
+                prontos[f"{nome}-{forma}"]["arquivos"]["docs/pedidos/p1.md"] = pedido
+        prontos = {nome: caso for nome, caso in prontos.items() if nome.endswith(formas)}
+        for nome, (codigo, erro) in self.rodar_todos(prontos).items():
+            with self.subTest(caso=nome):
+                self.assertEqual(codigo, espera, erro)
+                if espera:
+                    self.assertIn(MOTIVO, erro)
+
+    def test_tirar_so_linhas_em_branco_antes_da_decisao_passa(self):
+        """LINHA-PROTEGIDA-ATRAVESSA-LINHA (v052 E900.1721): a linha em branco antes da decisão não é parte dela."""
+        casos = {nome: (PEDIDO.replace(DECISAO, brancas + linha), brancas + linha, linha) for nome, brancas, linha in (
+            ("uma", "\n", DECISAO), ("varias", "\n\n\n", DECISAO), ("com-espacos", "  \t\n \n", DECISAO),
+            ("espaco-rigido", "\u00a0\n", DECISAO), ("com-marcador", "\n", "- " + DECISAO),
+            ("com-recuo", "\n", "  \t" + DECISAO), ("com-data", "\n", "- 2026-11-09 09:00: " + DECISAO))}
+        crlf = PEDIDO.replace(DECISAO, "nota\n\n" + DECISAO).replace("\n", "\r\n")
+        self.rodar_edicoes(casos, 0)
+        # pelo Edit, o trecho de duas linhas num arquivo CRLF para na guarda do acréscimo (`acrescenta_decisao`)
+        self.rodar_edicoes({"crlf": (crlf, "nota\r\n\r\n" + DECISAO, "nota\r\n" + DECISAO)}, 0, ("write",))
+
+    def test_tirar_ou_mudar_a_linha_depois_da_em_branco_recusa(self):
+        """v052 E900.1721: a linha em branco sai, a protegida não: nem com recuo, marcador, data ou quebra fora do comum,
+        nem a linha só de marcador ou de data que a decisão seguinte completa (ela conta com a decisão)."""
+        casos = {}
+        for nome, linha in {"decisao": DECISAO, "marcador": "- " + DECISAO, "citacao": "> * " + DECISAO,
+                            "recuo": "  \t" + DECISAO, "espaco-rigido": "\u00a0" + DECISAO,
+                            "data": "- 2026-11-09 09:00: " + DECISAO, "selo": SELO.replace("p1-dev-1", "p1-dev-2"),
+                            "conferida": CONFERIDA.replace("b", "e"), "parecer": PARECER.replace("c" * 40, "f" * 40)}.items():
+            pedido = PEDIDO.replace(DECISAO, "nota\n\n" + linha)
+            casos[f"{nome}-sai"] = (pedido, "\n" + linha + "\n", "")
+            casos[f"{nome}-muda"] = (pedido, "\n" + linha, linha + " não")
+            casos[f"{nome}-junta"] = (pedido, "nota\n\n" + linha, "nota " + linha)
+        for nome, quebra in {"cr": "\r", "vt": "\x0b", "ff": "\x0c", "fs": "\x1c", "nel": "\x85", "ls": "\u2028",
+                             "ps": "\u2029"}.items():
+            casos[f"{nome}-sai"] = (PEDIDO.replace(DECISAO, "nota" + quebra * 2 + DECISAO), quebra * 2 + DECISAO, "")
+            casos[f"{nome}-muda"] = (PEDIDO.replace(DECISAO, "\n" + quebra + DECISAO), "\n" + quebra + DECISAO, DECISAO + " não")
+        for nome, solta in {"so-marcador": "-", "so-data": "- 2026-11-09 09:00:", "so-data-com-recuo": "  - 2026-11-09 09:00:",
+                            "so-marcador-espaco-rigido": "\u00a0-"}.items():
+            casos[nome] = (PEDIDO.replace(DECISAO, "nota\n\n" + solta + "\n" + DECISAO), solta + "\n", "")
+        crlf = PEDIDO.replace(DECISAO, "nota\n\n" + DECISAO).replace("\n", "\r\n")
+        casos["crlf-sai"] = (crlf, "\r\n" + DECISAO + "\r\n", "")
+        casos["crlf-muda"] = (crlf, "\r\n" + DECISAO, DECISAO + " não")
+        self.assertEqual(len(casos), 47)
+        self.rodar_edicoes(casos, 2)
+
     def test_caminho_nao_normalizado_nao_tira_a_linha(self):
         """I-213 (v049 E1.113): as sondas S3 (Edit que tira a linha `brief selado` com o fim de linha) e S5 (Edit com
         `new_string` vazio sobre ela) e o Write sem a linha, pelo `file_path` com barra dupla, `./` ou `../`: o regex do
