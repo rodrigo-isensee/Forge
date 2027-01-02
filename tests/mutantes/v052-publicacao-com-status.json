@@ -1,0 +1,96 @@
+{
+  "pedido": "v052-publicacao-com-status",
+  "executor": "unittest",
+  "mutantes": [
+    {
+      "id": "PS1",
+      "guarda": "a linha do registro só vale com o status no GitHub",
+      "arquivo": "bin/forge-check",
+      "de": "and pareceres.confirmado_no_github(raiz, selo)",
+      "para": "and True",
+      "testes": [
+        "tests.test_forge_check_entrega.VoltaComPortaoRetomado.test_linha_sem_status_no_github_segue_fora"
+      ]
+    },
+    {
+      "id": "PS2",
+      "guarda": "o GitHub não dispensa a troca de veredito na pasta",
+      "arquivo": "bin/forge-check",
+      "de": "return not veredito_trocado(raiz, base_sha, head, nome, x, fm[\"parecer\"], branch, tipo, fora=nome if trazido else None) \\\n",
+      "para": "return True \\\n",
+      "testes": [
+        "tests.test_forge_check_entrega.VoltaComPortaoRetomado.test_veredito_trocado_sobre_o_mesmo_commit_segue_fora"
+      ]
+    },
+    {
+      "id": "PS3",
+      "guarda": "só as linhas do texto do head contam",
+      "arquivo": "bin/forge_pareceres.py",
+      "de": "[r for r in publicados(raiz) if r[:3] == selo]",
+      "para": "[r for r in publicados(raiz) if True]",
+      "testes": [
+        "tests.test_forge_check_entrega.VoltaComPortaoRetomado.test_reprovado_mais_novo_no_github_segue_fora"
+      ]
+    },
+    {
+      "id": "PS4",
+      "guarda": "o mais novo é o do contexto do papel",
+      "arquivo": "bin/forge_pareceres.py",
+      "de": "if s.get(\"context\") == selo[1] and login(s.get(\"creator\")) in contas]\n        return any",
+      "para": "if login(s.get(\"creator\")) in contas]\n        return any",
+      "testes": [
+        "tests.test_forge_check_entrega.VoltaComPortaoRetomado.test_status_verdadeiro_vale_com_uma_leitura_por_parecer"
+      ]
+    },
+    {
+      "id": "PS5",
+      "guarda": "só o status da conta dona conta",
+      "arquivo": "bin/forge_pareceres.py",
+      "de": "if s.get(\"context\") == selo[1] and login(s.get(\"creator\")) in contas]\n        return any",
+      "para": "if s.get(\"context\") == selo[1]]\n        return any",
+      "testes": [
+        "tests.test_forge_check_entrega.VoltaComPortaoRetomado.test_status_de_outra_conta_nao_vale_nem_tira_o_da_dona"
+      ]
+    },
+    {
+      "id": "PS6",
+      "guarda": "vale só o status mais novo",
+      "arquivo": "bin/forge_pareceres.py",
+      "de": "tem_status(linha, dela[:1])",
+      "para": "tem_status(linha, dela)",
+      "testes": [
+        "tests.test_forge_check_entrega.VoltaComPortaoRetomado.test_reprovado_mais_novo_no_github_segue_fora"
+      ]
+    },
+    {
+      "id": "PS7",
+      "guarda": "a resposta fora do contrato recusa sem quebrar",
+      "arquivo": "bin/forge_pareceres.py",
+      "de": "except (Recusa, TypeError, AttributeError) as e:\n        motivo",
+      "para": "except Recusa as e:\n        motivo",
+      "testes": [
+        "tests.test_forge_check_entrega.VoltaComPortaoRetomado.test_resposta_fora_do_contrato_segue_fora"
+      ]
+    },
+    {
+      "id": "PS8",
+      "guarda": "sem resposta do GitHub, não vale",
+      "arquivo": "bin/forge_pareceres.py",
+      "de": "rode de novo\", file=sys.stderr)\n        return False",
+      "para": "rode de novo\", file=sys.stderr)\n        return True",
+      "testes": [
+        "tests.test_forge_check_entrega.VoltaComPortaoRetomado.test_github_sem_resposta_segue_fora_e_diz_que_faltou_a_rede"
+      ]
+    },
+    {
+      "id": "PS9",
+      "guarda": "o texto do gh sai sem caractere de controle",
+      "arquivo": "bin/forge_pareceres.py",
+      "de": "c if c.isprintable() else \" \"",
+      "para": "c",
+      "testes": [
+        "tests.test_forge_check_entrega.VoltaComPortaoRetomado.test_github_sem_resposta_segue_fora_e_diz_que_faltou_a_rede"
+      ]
+    }
+  ]
+}

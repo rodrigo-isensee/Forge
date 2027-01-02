@@ -361,6 +361,21 @@ def tem_status(registrada, statuses):
     return False
 
 
+def confirmado_no_github(raiz, selo):
+    """E900.1902: uma linha do registro com o `selo` (sha, contexto, sha256) é a do status mais novo do contexto, da conta aceita
+    (filtro antes do mais novo; M1.2, M1.4), no commit dela. Sem resposta do GitHub, ou fora do contrato: False, e o stderr diz."""
+    try:
+        contas, linhas = contas_aceitas(raiz), [r for r in publicados(raiz) if r[:3] == selo]
+        dela = [s for s in statuses_de(raiz, repositorio_do_remoto(raiz), selo[0])
+                if s.get("context") == selo[1] and login(s.get("creator")) in contas]
+        return any(tem_status(linha, dela[:1]) for linha in linhas)
+    except (Recusa, TypeError, AttributeError) as e:
+        motivo = "".join(c if c.isprintable() else " " for c in str(e))  # o texto do `gh` não imita outra linha
+        print(f"parecer: {selo[1]} de {selo[0][:7]}: publicação não confirmada, sem resposta do GitHub ({motivo}); "
+              "Corrigir: confira a rede e rode de novo", file=sys.stderr)
+        return False
+
+
 def vigentes(raiz, pr, head, pedido):
     """C2a (herança na leitura, ADR 0019 emendada): {tipo: (veredito, url, origem, sha256, corpo, anterior) ou (None, motivo,
     origem, None, None, None)} do status mais novo de cada contexto (o sha256 é o da descrição, conferido contra o comentário;

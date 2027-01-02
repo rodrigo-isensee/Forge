@@ -2,14 +2,18 @@
 8 mutantes, o fragmento `changelog.d/*.md` apagado pela branch de marca e o caso `tests/hooks/<pasta>/*.json` de um teste declarado
 que lê a pasta. Nada além disso fica isento. Repositório temporário (o de `test_selo_e_entrega`)."""
 import argparse
+import contextlib
 import hashlib
 import inspect
+import io
 import json
+import os
 import shutil
 import subprocess
 import sys
 import unittest
 from pathlib import Path
+from unittest import mock
 
 sys.path.insert(0, str(Path(__file__).resolve().parent))
 from test_selo_e_entrega import FORGE_CHECK, Repositorio, fc  # noqa: E402
@@ -358,7 +362,50 @@ ANEXO = {"review": 'escopo: ok (anexo do portão: parecer de tech-lead da própr
 FORA_QA = 'escopo: fora do declarado no brief "docs/qa/x.md"'
 
 
-class VoltaComPortaoRetomado(PareceresDepoisDoCodigo):
+# O `gh` só conhece a leitura dos statuses de um commit do dono/repo; `sem-rede` faz toda chamada falhar.
+GH_DE_MENTIRA = r"""#!/bin/sh
+echo "$*" >> '{pasta}/chamadas.log'
+[ ! -e '{pasta}/sem-rede' ] || { printf 'error connecting to api.github.com \033[2K\n' >&2; exit 1; }
+case "$*" in "api --hostname github.com --paginate --slurp repos/dono/repo/commits/"*/statuses) ;; *) exit 1;; esac
+sha=${6%/statuses}; sha=${sha##*/}
+if [ -e "{pasta}/$sha.json" ]; then cat "{pasta}/$sha.json"; else echo '[[]]'; fi
+"""
+
+
+class GithubDeMentira:
+    """O GitHub da volta (E900.1902): o `origin` no dono/repo, que a config do usuário leva ao repositório local, e um `gh` que só lê
+    os statuses gravados em `<tmp>/github`. Nada sai para a rede."""
+
+    def ligar_github(self):
+        self.github = self.tmp / "github"
+        self.github.mkdir()
+        gh = self.github / "gh"
+        gh.write_text(GH_DE_MENTIRA.replace("{pasta}", str(self.github)), encoding="utf-8")
+        gh.chmod(0o755)
+        self.env["PATH"] = f"{self.github}{os.pathsep}{self.env.get('PATH', '/usr/bin:/bin')}"
+        no_processo = mock.patch.dict(os.environ, {"PATH": self.env["PATH"]})
+        no_processo.start()
+        self.addCleanup(no_processo.stop)
+        self.git("remote", "set-url", "origin", "https://github.com/dono/repo")
+        self.env["GIT_CONFIG_GLOBAL"] = str(self.home / ".gitconfig")
+        self.git("config", "--global", f"url.{self.tmp / 'origem.git'}.insteadOf", "https://github.com/dono/repo")
+
+    def status(self, contexto, texto, commit, conta="dono", comentario=1):
+        """O status do `parecer publicar` para o `texto`, o mais novo do `commit`."""
+        veredito = "reprovado" if "\nparecer: reprovado\n" in texto else "aprovado"
+        pareceres, arq = fc.modulo_do_bin("forge_pareceres"), self.github / f"{commit}.json"
+        antes = json.loads(arq.read_text(encoding="utf-8"))[0] if arq.exists() else []
+        novo = {"context": contexto, "state": pareceres.ESTADOS[veredito], "creator": {"login": conta},
+                "description": pareceres.descricao(veredito, texto, 0, 0),
+                "target_url": f"https://github.com/dono/repo/pull/7#issuecomment-{comentario}"}
+        arq.write_text(json.dumps([[novo, *antes]]), encoding="utf-8")
+
+    def chamadas(self):
+        arq = self.github / "chamadas.log"
+        return arq.read_text(encoding="utf-8").splitlines() if arq.exists() else []
+
+
+class VoltaComPortaoRetomado(GithubDeMentira, PareceresDepoisDoCodigo):
     """E1.2137 (v049, PRs 1462, 1473 e 1480): a 1.ª rodada com os briefs dos portões selados sobre X1 (o QA reprova); a volta X2
     revisada pelos portões retomados (H2), sem brief selado novo, com os pareceres `commit: X2` publicados (o registro do `parecer
     publicar`). Na develop, `parecer não conferido ou superado` (review e segurança) e `fora do declarado no brief` (QA)."""
@@ -375,6 +422,7 @@ class VoltaComPortaoRetomado(PareceresDepoisDoCodigo):
         self.parecer("qa", "docs/qa", veredito="reprovado")
         self.primeira = self.parecer("revisao-seguranca", "docs/security")
         self.x2 = self.codigo_depois()
+        self.ligar_github()
 
     def autor(self, papel):
         self.selar_copia(f"exemplo-{papel}-2.md", {"Agente destino: forge:node-backend": f"Agente destino: forge:{papel}"}, selar=False)
@@ -396,8 +444,13 @@ class VoltaComPortaoRetomado(PareceresDepoisDoCodigo):
         return sha
 
     def publicar(self, tipo, texto, commit, controle=None):
+        """Como o `parecer publicar`: o status no GitHub e a linha no registro."""
+        self.status(CONTEXTO_DO_TIPO[tipo], texto, commit)
+        self.registrar(tipo, texto, commit, controle)
+
+    def registrar(self, tipo, texto, commit, controle=None, comentario=1):
         linha = {"sha": commit, "contexto": CONTEXTO_DO_TIPO[tipo], "sha256": hashlib.sha256(texto.strip().encode()).hexdigest(),
-                 "comentario": 1}
+                 "comentario": comentario}
         with open((controle or self.controle) / "pareceres-publicados.jsonl", "a", encoding="utf-8") as f:
             f.write(json.dumps(linha) + "\n")
 
@@ -706,6 +759,88 @@ class VoltaComPortaoRetomado(PareceresDepoisDoCodigo):
         self.publicar("qa", publicado, self.x2)
         self.volta("qa", publicar=False, texto=publicado.replace("\n", "\r\n"))
         self.assertTrue(self.guarda())
+
+    def texto_da_volta(self, veredito="aprovado", corpo="# parecer da volta\n"):
+        return (f"---\ntipo: qa\ncontrato: 1\npedido: exemplo\nbranch: melhoria/x\ncommit: {self.x2}\nparecer: {veredito}\n---\n"
+                f"{corpo}")
+
+    def so_registrado(self):
+        """O parecer da volta com a linha no registro local e nenhum status no GitHub."""
+        self.volta("qa", publicar=False)
+        self.registrar("qa", self.texto_da_volta(), self.x2)
+
+    def test_linha_sem_status_no_github_segue_fora(self):
+        """E900.1902: a linha do registro local, sozinha, não faz do parecer um publicado."""
+        self.so_registrado()
+        self.assert_qa_fora()
+        self.assertNotIn("sem resposta do GitHub", self.conferir()[1])
+
+    def test_status_de_outro_papel_ou_de_outro_commit_segue_fora(self):
+        self.so_registrado()
+        self.status("parecer-review", self.texto_da_volta(), self.x2)
+        self.status("parecer-qa", self.texto_da_volta(), self.x)
+        self.assertFalse(self.guarda())
+
+    def test_reprovado_mais_novo_no_github_segue_fora(self):
+        """O status do texto do head existe, mas o mais novo do contexto é o de um reprovado, também registrado."""
+        self.volta("qa")
+        self.assertTrue(self.guarda())
+        self.status("parecer-qa", self.texto_da_volta("reprovado"), self.x2, comentario=2)
+        self.registrar("qa", self.texto_da_volta("reprovado"), self.x2, comentario=2)
+        self.assertFalse(self.guarda())
+        self.assert_qa_fora()
+
+    def test_status_de_outra_conta_nao_vale_nem_tira_o_da_dona(self):
+        self.so_registrado()
+        self.status("parecer-qa", self.texto_da_volta(), self.x2, conta="outra")
+        self.assertFalse(self.guarda())
+        self.status("parecer-qa", self.texto_da_volta(), self.x2)
+        self.status("parecer-qa", self.texto_da_volta("reprovado"), self.x2, conta="outra", comentario=2)
+        self.assertTrue(self.guarda())
+
+    def test_republicado_vale_pela_linha_do_status_mais_novo(self):
+        """O mesmo texto publicado duas vezes deixa duas linhas; vale a do comentário do status mais novo, e ela tem de existir."""
+        self.volta("qa")
+        self.status("parecer-qa", self.texto_da_volta(), self.x2, comentario=2)
+        self.assertFalse(self.guarda())
+        self.registrar("qa", self.texto_da_volta(), self.x2, comentario=2)
+        self.assertTrue(self.guarda())
+
+    def test_github_sem_resposta_segue_fora_e_diz_que_faltou_a_rede(self):
+        self.volta("qa")
+        (self.github / "sem-rede").touch()
+        self.assert_qa_fora()
+        saida = self.conferir()[1]
+        self.assertIn(f"parecer: parecer-qa de {self.x2[:7]}: publicação não confirmada, sem resposta do GitHub (", saida)
+        self.assertIn("error connecting to api.github.com", saida)
+        self.assertIn("Corrigir: confira a rede e rode de novo", saida)
+        self.assertNotIn("\x1b", saida)
+
+    def test_resposta_fora_do_contrato_segue_fora(self):
+        self.volta("qa")
+        for resposta in ("nada", '{"x": 1}', '[[{"context": "parecer-qa", "creator": [1]}]]',
+                         '[[{"context": "parecer-qa", "creator": {"login": "dono"}, "description": 1}]]'):
+            with self.subTest(resposta):
+                (self.github / f"{self.x2}.json").write_text(resposta, encoding="utf-8")
+                with contextlib.redirect_stderr(io.StringIO()) as erro:
+                    self.assertFalse(self.guarda())
+                self.assertIn("sem resposta do GitHub", erro.getvalue())
+
+    def test_status_verdadeiro_vale_com_uma_leitura_por_parecer(self):
+        self.tres_portoes()
+        rc, saida = self.conferir()
+        self.assertEqual(rc, 0, saida)
+        for linha in ANEXO.values():
+            self.assertIn(linha, saida)
+        leitura = f"api --hostname github.com --paginate --slurp repos/dono/repo/commits/{self.x2}/statuses"
+        self.assertEqual(self.chamadas(), [leitura] * 3)
+
+    def test_o_que_nao_e_volta_publicada_nao_chama_a_rede(self):
+        """Os pareceres da 1.ª rodada, com brief selado, e o da volta sem linha no registro se decidem sem o GitHub."""
+        self.assertIn(ANEXO["review"], self.conferir()[1])
+        self.volta("qa", publicar=False)
+        self.assert_qa_fora()
+        self.assertEqual(self.chamadas(), [])
 
     def assert_qa_fora(self):
         rc, saida = self.conferir()
