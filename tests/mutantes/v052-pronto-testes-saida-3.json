@@ -1,0 +1,16 @@
+{
+  "pedido": "v052-pronto-testes-saida-3",
+  "executor": "unittest",
+  "mutantes": [
+    {
+      "id": "M1",
+      "guarda": "PRONTO-TESTES-SAIDA-3: a saída 3 dos testes sem violação da catraca reprova, não espera o rótulo",
+      "arquivo": "bin/forge_pronto.py",
+      "de": "nome == PASSO_DOS_TESTES and VIOLACAO.search(saida)",
+      "para": "nome == PASSO_DOS_TESTES",
+      "testes": [
+        "tests.test_forge_pronto.Agregador.test_testes_que_saem_3_sem_a_catraca_reprovam"
+      ]
+    }
+  ]
+}

@@ -79,7 +79,8 @@
       "de": "espera = rc == ESPERA_DO_ROTULO and",
       "para": "espera = True and",
       "testes": [
-        "tests.test_forge_pronto.Agregador.test_testes_que_saem_1_seguem_reprovando"
+        "tests.test_forge_pronto.Agregador.test_testes_que_saem_1_seguem_reprovando",
+        "tests.test_forge_pronto.Agregador.test_testes_que_saem_1_com_violacao_da_catraca_reprovam"
       ]
     }
   ]
