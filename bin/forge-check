@@ -13844,7 +13844,7 @@ def conferida_fora_do_origin(raiz, branch, base, head):
     return None
 
 
-def cmd_entrega_conferir(raiz, pedido,branch, etapa, worktree=None, gravar=True, so_leitura=False):
+def cmd_entrega_conferir(raiz, pedido, branch, etapa, worktree=None, gravar=True, so_leitura=False):
     """P2 (0.43.1): a conferência de entrega por ferramenta. Acha o brief selado da branch e da etapa, calcula Base, Base-sha e Desde
     (nada digitado), roda o escopo do `entrega` com o escopo declarado no brief, as provas e a contagem de commits; sem reprovação e com
     o head na ponta da branch no `origin` (`recusa_da_gravacao`), que tem de ser o do projeto (`desvio_do_origin`), grava
