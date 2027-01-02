@@ -126,7 +126,8 @@ class Registra(BaseDeps):
         self.registro = Path(self.env["XDG_STATE_HOME"]) / "forge" / "limpeza.jsonl"
 
     def linhas(self):
-        return [json.loads(lin) for lin in self.registro.read_text().splitlines()]
+        """As linhas do registro; sem ele, nenhuma: a falta é a falha que o teste procura, não um erro dele."""
+        return [json.loads(lin) for lin in self.registro.read_text().splitlines()] if self.registro.is_file() else []
 
     def head(self, d):
         return self.git(d, "rev-parse", "HEAD").stdout.strip()
@@ -239,7 +240,7 @@ class Registra(BaseDeps):
         esperada = self.esperada(d, f'{prefixo}a\n{{"motivo": "falso"}}', f"{prefixo}b\udcff\x1b[2J", f"{prefixo}c\u2028",
                                  (prefixo + "d" * 250)[:200], f"{prefixo}e0", fora=44)
         self.sai(d)
-        self.conferir(esperada)
+        self.conferir(esperada)  # sem o registro, falha aqui
         self.assertEqual(self.registro.read_bytes().count(b"\n"), 1)
         self.assertTrue(self.registro.read_bytes().isascii())
 

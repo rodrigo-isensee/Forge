@@ -7,7 +7,7 @@
       "guarda": "a cópia sem pasta do modelo não vai ao registro",
       "arquivo": "bin/forge-copia",
       "de": "if deps and not registrar(real, motivo=\"dependencias\", **deps):",
-      "para": "if not registrar(real, motivo=\"dependencias\", **(deps or {\"head\": \"\"})):",
+      "para": "if not registrar(real, motivo=\"dependencias\", **deps):",
       "testes": [
         "tests.test_copia_limpa_deps.Registra.test_sem_a_pasta_do_modelo_nada_muda"
       ]
@@ -47,7 +47,7 @@
       "guarda": "o motivo que já segurava a cópia não se perde nem vai ao registro",
       "arquivo": "bin/forge-copia",
       "de": "    sujou = sujou or deps_sem_registro(real, dentro)",
-      "para": "    sujou = deps_sem_registro(real, dentro)",
+      "para": "    sujou = None or deps_sem_registro(real, dentro)",
       "testes": [
         "tests.test_copia_limpa_deps.Registra.test_a_copia_que_fica_no_lixo_nao_ganha_linha"
       ]
