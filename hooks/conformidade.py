@@ -2049,11 +2049,11 @@ def linhas_de_decisao(texto):
 
 
 def decisoes_do_lf(texto):
-    """v052 E900.1844: o multiconjunto das linhas de decisão (`LINHA_DE_DECISAO`) na leitura do LF, com o CRLF valendo LF;
-    conta à parte da do `linhas_de_decisao`. O que não é str vale vazio, e a linha que falta recusa."""
+    """v052 E900.1844: o multiconjunto das linhas de decisão na leitura do LF, como o `linhas_de_decisao` do forge-check
+    (sem os espaços das pontas), à parte da conta daqui. O que não é str vale vazio, e a linha que falta recusa."""
     if not isinstance(texto, str):
         return collections.Counter()
-    return collections.Counter(filter(LINHA_DE_DECISAO.match, LINHA_COM_A_FRASE.findall(quebra_simples(texto))))
+    return collections.Counter(map(str.strip, filter(LINHA_DE_DECISAO.match, LINHA_COM_A_FRASE.findall(texto))))
 
 
 def linhas_protegidas(texto):

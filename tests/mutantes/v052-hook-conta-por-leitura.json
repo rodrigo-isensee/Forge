@@ -6,8 +6,8 @@
       "id": "M1844A",
       "guarda": "E900.1844 o texto que não é str vale vazio",
       "arquivo": "hooks/conformidade.py",
-      "de": "    if not isinstance(texto, str):\n        return collections.Counter()\n    return collections.Counter(filter(",
-      "para": "    if False:\n        return collections.Counter()\n    return collections.Counter(filter(",
+      "de": "    if not isinstance(texto, str):\n        return collections.Counter()\n    return collections.Counter(map(",
+      "para": "    if False:\n        return collections.Counter()\n    return collections.Counter(map(",
       "testes": [
         "tests.test_hook_conta_por_leitura.ContaPorLeitura.test_citacao_da_frase_e_texto_ilegivel_nao_contam"
       ]
@@ -16,8 +16,8 @@
       "id": "M1844B",
       "guarda": "E900.1844 o texto é lido",
       "arquivo": "hooks/conformidade.py",
-      "de": "    if not isinstance(texto, str):\n        return collections.Counter()\n    return collections.Counter(filter(",
-      "para": "    if True:\n        return collections.Counter()\n    return collections.Counter(filter(",
+      "de": "    if not isinstance(texto, str):\n        return collections.Counter()\n    return collections.Counter(map(",
+      "para": "    if True:\n        return collections.Counter()\n    return collections.Counter(map(",
       "testes": [
         "tests.test_hook_conta_por_leitura.ContaPorLeitura.test_a_decisao_conta_em_cada_leitura"
       ]
@@ -26,17 +26,17 @@
       "id": "M1844C",
       "guarda": "E900.1844 a frase só conta no início da linha",
       "arquivo": "hooks/conformidade.py",
-      "de": "collections.Counter(filter(LINHA_DE_DECISAO.match, LINHA_COM_A_FRASE.findall(quebra_simples(texto))))",
-      "para": "collections.Counter(filter(None, LINHA_COM_A_FRASE.findall(quebra_simples(texto))))",
+      "de": "collections.Counter(map(str.strip, filter(LINHA_DE_DECISAO.match, LINHA_COM_A_FRASE.findall(texto))))",
+      "para": "collections.Counter(map(str.strip, filter(None, LINHA_COM_A_FRASE.findall(texto))))",
       "testes": [
         "tests.test_hook_conta_por_leitura.ContaPorLeitura.test_citacao_da_frase_e_texto_ilegivel_nao_contam"
       ]
     },
     {
       "id": "M1844D",
-      "guarda": "E900.1844 o CRLF vale LF",
+      "guarda": "E900.1844 os espaços das pontas não contam, como no leitor (o CRLF vale LF)",
       "arquivo": "hooks/conformidade.py",
-      "de": "collections.Counter(filter(LINHA_DE_DECISAO.match, LINHA_COM_A_FRASE.findall(quebra_simples(texto))))",
+      "de": "collections.Counter(map(str.strip, filter(LINHA_DE_DECISAO.match, LINHA_COM_A_FRASE.findall(texto))))",
       "para": "collections.Counter(filter(LINHA_DE_DECISAO.match, LINHA_COM_A_FRASE.findall(texto)))",
       "testes": [
         "tests.test_hook_conta_por_leitura.ContaPorLeitura.test_edicao_que_nao_muda_a_decisao_segue_livre"
@@ -46,8 +46,8 @@
       "id": "M1844E",
       "guarda": "E900.1844 multiconjunto, não conjunto",
       "arquivo": "hooks/conformidade.py",
-      "de": "collections.Counter(filter(LINHA_DE_DECISAO.match, LINHA_COM_A_FRASE.findall(quebra_simples(texto))))",
-      "para": "collections.Counter({*filter(LINHA_DE_DECISAO.match, LINHA_COM_A_FRASE.findall(quebra_simples(texto)))})",
+      "de": "collections.Counter(map(str.strip, filter(LINHA_DE_DECISAO.match, LINHA_COM_A_FRASE.findall(texto))))",
+      "para": "collections.Counter({*map(str.strip, filter(LINHA_DE_DECISAO.match, LINHA_COM_A_FRASE.findall(texto)))})",
       "testes": [
         "tests.test_hook_conta_por_leitura.ContaPorLeitura.test_a_decisao_repetida_conta_cada_vez"
       ]
