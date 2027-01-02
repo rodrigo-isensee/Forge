@@ -32,6 +32,15 @@ URL_DO_COMENTARIO = re.compile(r"https://([^/]+)/([^/]+)/([^/]+)/pull/([0-9]+)#i
 DESCRICAO = re.compile(r"(aprovado|riscos-aceitos|reprovado) · sha256 ([0-9a-f]{64}) · [0-9]+ bloqueantes · [0-9]+ recomendados")
 REGISTRO = "pareceres-publicados.jsonl"  # M4.1, na pasta de controle
 LISTA_FECHADA = ".github/pareceres-lista-fechada.json"  # M20.1, gravada no C5a; o mesmo nome do hook `conformidade` (C1b-2)
+# E900.2078: (forma do motivo, causa, correção) da publicação não confirmada; vale a primeira que casar
+CORRECOES = tuple((re.compile(forma), causa, correcao) for forma, causa, correcao in (
+    (r"^o `origin` da cópia", "o `origin` não se lê", "aponte o `origin` da cópia para o repositório do PR e rode de novo"),
+    (r"^(registro de publicação|pasta de controle)", "o registro local não se lê",
+     f"confira o arquivo {REGISTRO} na pasta de controle (`.forge/run/`) e rode de novo"),
+    (r"\(HTTP 4[0-9][0-9]\)|gh auth login", "o GitHub recusou a leitura",
+     "confira a conta do `gh` (`gh auth status`) e se o commit foi enviado ao repositório do `origin`, e rode de novo"),
+    (r'error connecting|(Get|Post) "https:|\(TimeoutExpired\)', "sem resposta do GitHub", "confira a rede e rode de novo"),
+    (r"", "sem resposta do GitHub que se leia", "resolva o motivo entre parênteses e rode de novo")))
 SEM_CONFIG_DA_COPIA = ("--no-replace-objects",  # RQ1 da M10.2: o git replace da cópia não troca o commit nem o blob lidos
                        "-c", "core.sshCommand=ssh", "-c", "core.askPass=",  # E1.3504: programas da config da cópia
                        "-c", "core.alternateRefsCommand=true",  # o vazio seria erro no stderr; o `true` não anuncia nenhum ref
@@ -77,6 +86,10 @@ PASTAS_SEM_PARECER = tuple(f"docs/security/{subpasta}/" for subpasta in SUBPASTA
 
 class Recusa(Exception):
     pass
+
+
+class RegistroIlegivel(Recusa):
+    """O registro de publicação existe e não se lê (E900.2078); sem a pasta de controle não há registro, e é só `Recusa`."""
 
 
 class NaoAchado(Recusa):
@@ -158,7 +171,7 @@ def publicados(raiz):
     except FileNotFoundError:
         return set()
     except OSError as e:
-        raise Recusa(f"registro de publicação ilegível ou por link ({type(e).__name__}) (M4.1)") from None
+        raise RegistroIlegivel(f"registro de publicação ilegível ou por link ({type(e).__name__}) (M4.1)") from None
     lidos = set()
     for linha in linhas:
         try:
@@ -360,6 +373,34 @@ def tem_status(registrada, statuses):
         u = URL_DO_COMENTARIO.fullmatch(s.get("target_url") or "")
         if s.get("context") == contexto and d and d[2] == sha256 and u and int(u[5]) == comentario:
             return True
+    return False
+
+
+def confirmado_no_github(raiz, selo):
+    """E900.1902: uma linha do registro com o `selo` (sha, contexto, sha256) é a do status mais novo do contexto, da conta aceita
+    (filtro antes do mais novo; M1.2, M1.4), no commit dela. Senão, ou sem resposta do GitHub que se leia: False, e o stderr diz."""
+    try:
+        contas, linhas = contas_aceitas(raiz), [r for r in publicados(raiz) if r[:3] == selo]
+        dela = [s for s in statuses_de(raiz, repositorio_do_remoto(raiz), selo[0])
+                if s.get("context") == selo[1] and login(s.get("creator")) in contas]
+        if any(tem_status(linha, dela[:1]) for linha in linhas):
+            return True
+    except (Recusa, TypeError, AttributeError, ValueError, RecursionError) as e:  # os dois últimos: número ou aninhamento sem fim
+        return recusar_por_erro(selo, e)
+    causa = "o status mais novo no GitHub é o de outra publicação" if dela else "o GitHub respondeu e não tem o status dela"
+    return nao_confirmado(selo, causa, "publique de novo o parecer deste commit com `forge-check parecer publicar`")
+
+
+def recusar_por_erro(selo, erro):
+    """O `nao_confirmado` do `erro` da leitura, com a causa e a correção dele (`CORRECOES`)."""
+    motivo = "".join(c if c.isprintable() else " " for c in str(erro))  # o texto do `gh` não imita outra linha
+    causa, correcao = next((causa, correcao) for forma, causa, correcao in CORRECOES if forma.search(motivo))
+    return nao_confirmado(selo, f"{causa} ({motivo})", correcao)
+
+
+def nao_confirmado(selo, causa, correcao):
+    """False, com a causa e a correção no stderr (E900.2078)."""
+    print(f"parecer: {selo[1]} de {selo[0][:7]}: publicação não confirmada, {causa}; Corrigir: {correcao}", file=sys.stderr)
     return False
 
 

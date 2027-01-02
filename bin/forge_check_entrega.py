@@ -77,5 +77,6 @@ def linhas_dos_arquivos(fc, linhas, arquivos, *, raiz, pedido_id, caminho, texto
             isencao, avisos = isencao_do_dono(raiz, pedido_id, texto, do_dono.get(nome), nome, base_sha, head, base_ref)
             linhas += avisos
             linhas.append(isencao or escopo_resolvido(declarado, nome, mostrado) or (f"escopo: confira {mostrado} +{acrescidas} -{removidas}", False))
-        linhas += volta.causa_do_parecer_recusado(linhas[-1], raiz, (base_sha, head), nome,  # E900.1607: a última linha é a deste arquivo
-                                                  (branch, slug, reconhecidos() if de_portao else []), da_volta)
+        if ancorado != fc.SEM_CONFIRMACAO:  # E900.2078: a causa é a publicação, não o brief selado
+            linhas += volta.causa_do_parecer_recusado(linhas[-1], raiz, (base_sha, head), nome,  # E900.1607: a última linha é a deste arquivo
+                                                      (branch, slug, reconhecidos() if de_portao else []), da_volta)
