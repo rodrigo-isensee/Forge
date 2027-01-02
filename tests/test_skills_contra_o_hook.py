@@ -3,12 +3,14 @@
 Ordem clara, na mesma frase: o papel (em skills/, o citado antes do verbo; em agents/, o dono do arquivo, sem outro papel
 na frase), o verbo de gravação e o caminho entre crases logo depois dele ou de `em`. Quem decide é
 `conformidade.escrita_barrada`, sem cópia da regra aqui. Todo outro caminho em frase que fala de gravar sai em `não
-conferido` (stderr), nunca como aprovado: com ou sem crases, e também o nome que o padrão não reconhece. Limites: a frase
+conferido`, nunca como aprovado: com ou sem crases, e também o nome que o padrão não reconhece. O arquivo que é link não é
+lido: sai nessa lista. No verde sai só a contagem; a lista inteira, quando o teste do repositório falha. Limites: a frase
 sem palavra de gravação ou partida em duas linhas não é lida; o nome sem barra, ponto, `file` nem maiúsculas só é visto
 entre crases e logo depois do verbo ou de `em`."""
 import re
 import sys
 import tempfile
+import unicodedata
 import unittest
 from pathlib import Path
 
@@ -47,7 +49,9 @@ def ordens(raiz):
     cita = re.compile(r"(?i)(?<![\w/-])(?:" + "|".join(sorted(papeis, key=len, reverse=True)) + r")(?![\w/-])")
     claras, duvidas = [], []
     for arquivo in [*donos, *(a for padrao in SKILLS for a in sorted(raiz.glob(padrao)))]:
-        for n, linha in enumerate(arquivo.read_text(encoding="utf-8").splitlines(), 1):
+        link = arquivo.resolve() != raiz.resolve() / arquivo.relative_to(raiz)  # o próprio arquivo ou uma pasta acima
+        duvidas += [(str(arquivo.relative_to(raiz)), "link", "não seguido")] if link else []
+        for n, linha in enumerate([] if link else arquivo.read_text(encoding="utf-8").splitlines(), 1):
             for frase in filter(FALA_DE_GRAVAR.search, re.split(r"(?<=[.;]) ", linha)):
                 onde, lidos = f"{arquivo.relative_to(raiz)}:{n}", set()
                 for ordem in ORDEM.finditer(frase):
@@ -74,27 +78,35 @@ def contradicoes(claras):
             for raiz, ramo in ((forge, "melhoria/x"), (projeto, "feature/x")):
                 recusa = conformidade.escrita_barrada(f"forge:{papel}", alvo, str(raiz), ramo)
                 if recusa is not None:
-                    achadas.append(f"{onde}: manda {papel} gravar {caminho}, e o hook recusa ({raiz.name}): {recusa[1]}")
+                    achadas.append(f"{onde}: manda {papel} gravar {caminho}, e o hook recusa ({raiz.name}): {recusa[1]}"
+                                   " · se quem grava é outro papel, cite-o logo antes do verbo")
     return achadas
 
 
+def nao_conferidos(duvidas):
+    """Uma linha por caminho não conferido, com o controle de terminal (ESC, bidi) trocado por `?`."""
+    linhas = (f"não conferido: {onde}: {caminho} · {frase[:120]}" for onde, caminho, frase in duvidas)
+    return "".join("\n" + "".join("?" if unicodedata.category(c)[0] == "C" else c for c in linha) for linha in linhas)
+
+
 class SkillsContraOHook(unittest.TestCase):
-    def ler(self, skill, agente=""):
+    def ler(self, skill, agente="", links=()):
         """As ordens de uma pasta temporária com uma skill de mentira e o agente qa-engineer."""
         tmp = tempfile.TemporaryDirectory()
         self.addCleanup(tmp.cleanup)
         for rel, texto in (("skills/mentira/SKILL.md", skill), ("agents/qa-engineer.md", agente), ("agents/tech-lead.md", "")):
             Path(tmp.name, rel).parent.mkdir(parents=True, exist_ok=True)
             Path(tmp.name, rel).write_text(texto + "\n", encoding="utf-8")
+        for alvo in links:
+            Path(tmp.name, "skills", alvo.name).symlink_to(alvo)
         return ordens(Path(tmp.name))
 
     def test_nenhuma_ordem_clara_de_hoje_e_recusada_pelo_hook(self):
         claras, duvidas = ordens(RAIZ)
-        for onde, caminho, frase in duvidas:
-            print(f"não conferido: {onde}: {caminho} · {frase[:120]}", file=sys.stderr)
         print(f"ordens de gravação: {len(claras)} conferidas, {len(duvidas)} não conferidas", file=sys.stderr)
-        self.assertGreaterEqual(len(claras), 10, claras)  # o leitor que deixa de ler não passa por verde
-        self.assertEqual(contradicoes(claras), [])
+        for pasta, piso in (("agents/", 10), ("skills/", 1)):  # o leitor que deixa de ler uma pasta não passa por verde
+            self.assertGreaterEqual(sum(c[0].startswith(pasta) for c in claras), piso, pasta + nao_conferidos(duvidas))
+        self.assertFalse(contradicoes(claras), nao_conferidos(duvidas))
 
     def test_skill_que_manda_gravar_onde_o_papel_nao_pode_reprova(self):
         for skill, agente, onde in (("O `qa-engineer` grava o parecer em `docs/reviews/<pedido>.md`.", "", "skills/mentira/SKILL.md:1"),
@@ -102,7 +114,7 @@ class SkillsContraOHook(unittest.TestCase):
             with self.subTest(onde=onde):
                 achadas = contradicoes(self.ler(skill, agente)[0])
                 self.assertEqual(len(achadas), 2, achadas)  # no Forge e no projeto
-                for parte in (onde, "qa-engineer", "docs/reviews/<pedido>.md"):
+                for parte in (onde, "qa-engineer", "docs/reviews/<pedido>.md", "cite-o logo antes do verbo"):
                     self.assertIn(parte, achadas[0])
 
     def test_ordem_que_o_papel_pode_cumprir_passa(self):
@@ -126,6 +138,12 @@ class SkillsContraOHook(unittest.TestCase):
                                ("O QA grava em docs/reviews/ hoje.", "docs/reviews/")):  # fora do lugar do alvo e sem crases
             with self.subTest(frase=frase):
                 self.assertEqual(self.ler(frase), ([], [("skills/mentira/SKILL.md:1", caminho, frase)]))
+
+    def test_link_nao_e_lido_e_a_lista_sai_sem_controle_de_terminal(self):
+        duvidas = self.ler("Grave \x1b[31m\u202e em `x.md`.", links=[RAIZ / "agents" / "tech-lead.md"])[1]
+        self.assertEqual(nao_conferidos(duvidas).splitlines()[1:], [
+            "não conferido: skills/mentira/SKILL.md:1: x.md · Grave ?[31m? em `x.md`.",
+            "não conferido: skills/tech-lead.md: link · não seguido"])
 
 
 if __name__ == "__main__":
