@@ -41,6 +41,7 @@ Os arquivos versionados de `bin/`, `hooks/` e `scripts/` e o que cada um faz (a 
 | `forge_autorizacao.py` | as autorizações do dono gravadas (ADR 0018, G1.1: formato, integridade e estado; G1.2: gravar). Só biblioteca padrão. |
 | `forge_check_brief_cache.py` | o cache do `brief gerar` só dentro do processo (N1) e a conferência de frescor antes de gravar (v049 E1.1561). |
 | `forge_check_provas.py` | o leitor do pedido com as provas arquivadas e o `arquivar-historico` (v052 E900.907 e E900.1473, ARQUIVAR-REGISTRO-PEDIDO-GRANDE). |
+| `forge_check_quadro.py` | o `movimento` do quadro (v052 E900.1852, DIVIDIR-FORGE-CHECK-EM-MODULOS): `cmd_movimento`, chamado pelo `forge-check`. |
 | `forge_check_transcript.py` | o leitor de cada linha da transcrição para o `forge-check transcricao custo` (v052 E900.1238), fora do script pelo teto de condições. |
 | `forge_comparar.py` | `forge-check comparar <base> <head>` (AE7.1, v0478 E58.30): o "só aperta" medido nos hooks da base e do head. |
 | `forge_controle.py` | salva a pasta de controle (quadro, pedidos, briefs, retros, pareceres) num commit local (AE3.1, v0478 E108.1). |

@@ -20,6 +20,7 @@ from apoio_carregar import carregar  # noqa: E402
 from apoio_jarvis import texto_do_jarvis  # noqa: E402
 from trocar_texto import trocar  # noqa: E402
 
+COBRE = ("bin/forge_check_quadro.py",)
 RAIZ = Path(__file__).resolve().parent.parent
 FERRAMENTA = RAIZ / "bin" / "forge-check"
 AMBIENTE = sem_manutencao({**os.environ, "GIT_CONFIG_GLOBAL": "/dev/null", "GIT_CONFIG_SYSTEM": "/dev/null",
@@ -630,6 +631,15 @@ class MovimentoVarios(unittest.TestCase):  # M2-MOVER-VARIOS e MOVIMENTO-ID-REPE
         rc, saida = self.mover("K-1", " ", "--de", "Em andamento", "--para", "Pronto")
         self.assertEqual(rc, 1, saida)
         self.assertIn("não podem ser vazios", saida)
+        self.assertFalse(self.arq.exists())
+
+    def test_copia_sem_o_modulo_do_quadro_sai_com_2_e_nada_grava(self):  # v052 E900.1852: o comando mora em bin/forge_check_quadro.py
+        copia, antes = self.raiz / "copia" / "bin", self.quadro.read_bytes()
+        shutil.copytree(RAIZ / "bin", copia, ignore=shutil.ignore_patterns("forge_check_quadro.py", "__pycache__"))
+        with mock.patch(f"{__name__}.FERRAMENTA", copia / "forge-check"):
+            rc, saida = self.mover("K-1", "--de", "Em andamento", "--para", "Pronto")
+        self.assertEqual((rc, saida), (2, "forge-check: bin/forge_check_quadro.py ausente ao lado do forge-check; nada feito\n"))
+        self.assertEqual(self.quadro.read_bytes(), antes)
         self.assertFalse(self.arq.exists())
 
 
