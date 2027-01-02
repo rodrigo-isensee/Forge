@@ -76,8 +76,8 @@ class Ambiente(dois_b.Ambiente):
         if not falso.exists():
             git.rename(falso)
         git.unlink(missing_ok=True)
-        armado = any(p.name.startswith(GIT_ARMAVEIS) for p in self.estado.iterdir())
-        git.symlink_to(falso if armado else self.env["REAL_GIT_FALSO"])
+        if any(p.name.startswith(GIT_ARMAVEIS) for p in self.estado.iterdir()):  # sem falha armada não há bin/git: o PATH acha o real
+            git.symlink_to(falso)
         return super().fechar(*args, **extra)
 
     def marca(self, nome, texto=""):
@@ -281,6 +281,7 @@ echo x >> "$ESTADO/prs"; n="$(wc -l < "$ESTADO/prs" | tr -d ' ')"
         self.assertIn("parou no passo 3: o PR #7 foi fechado, e o head dele já está em origin/develop", r.stderr)
 
     def test_a_opcao_interna_sem_numero_de_pr_para(self):
+        self.marca("falha_delete", "0")  # arma o git que registra, sem falhar: o registro vazio prova que nenhuma limpeza rodou
         for valor in ((), ("x",)):
             with self.subTest(valor=valor):
                 r = self.fechar("p1", "--ref", "melhoria/p", "--repetida", *valor)
