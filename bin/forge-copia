@@ -90,6 +90,8 @@ modelo, na raiz ou numa subpasta direta: a marca .forge-deps dela diz uma chave 
 modo, tamanho e mtime (ou alvo do link), sem ler o conteúdo. A mais, só arquivo comum dentro de uma subpasta dos caches `.vite` e `.cache`
 da raiz dela. Item a mais, a menos ou mudado, outra pasta dessas ou qualquer falha de leitura segura, e o motivo diz o arquivo. Perda
 aceita: o que estiver na subpasta de um cache, e a edição que manteve o tamanho e teve o mtime reposto.
+Antes de apagar essa cópia, o limpar e todo modo do varrer gravam no ${XDG_STATE_HOME}/forge/limpeza.jsonl o motivo `dependencias`, o
+caminho, o sha do HEAD, a chave da âncora, quantos arquivos estavam fora dela (`fora`) e os primeiros (`nomes`); sem gravar, ela fica.
 A conferência lê o histórico real, sem o `git replace`, e a cópia com qualquer entrada em refs/replace, com enxerto (info/grafts ou o
 arquivo do GIT_GRAFT_FILE) ou com GIT_REPLACE_REF_BASE no ambiente, mesmo vazio, fica.
 O `git status` que escreve qualquer coisa na saída de erro segura a cópia, mesmo com rc 0: a pasta que ele não abre só aparece ali.
@@ -1859,11 +1861,14 @@ def publicado(g, real, entrada):
 
 MARCA_DAS_DEPS = ".forge-deps"
 CACHES_DAS_DEPS = (".vite", ".cache")  # D1: os dois que a decisão do dono nomeia, e só eles
+NOMES_FORA, NOME_FORA = 5, 200  # o teto da linha do limpeza.jsonl: quantos nomes, e os caracteres de cada um
+DEPS_SOLTAS = {}  # {caminho da cópia: o que a última conferência da pasta do modelo soltou}, para o registro antes de apagar
 
 
 def sem_as_do_modelo(real, entradas):
     """COPIA-LIMPA-DEPS: (as entradas do status que seguem segurando a cópia, o que dizer no motivo). A pasta do modelo só é conferida se
     nada mais segura; uma só vale: a segunda, mesmo com marca, segura. O nome da pasta vem do instalar.json da stack."""
+    DEPS_SOLTAS.pop(real, None)  # só vale a última conferência
     marcas = [e for e in entradas if e.endswith(f"/{MARCA_DAS_DEPS}")]
     nomes = {spec["modelo"]["pasta"] for _, spec in stacks() if spec and "modelo" in spec} if marcas else ()
     pastas = [os.path.dirname(e[3:]) for e in marcas]
@@ -1879,7 +1884,8 @@ def sem_as_do_modelo(real, entradas):
 
 def fora_da_ancora(real, pasta):
     """COPIA-LIMPA-DEPS (D1): None se a `pasta` da cópia é a da âncora da chave da marca dela, pelo stat, mais os caches; senão o motivo,
-    com o arquivo. Tudo pelo fd, sem seguir link; o que não se lê ou vem fora da forma é motivo."""
+    com o arquivo. Tudo pelo fd, sem seguir link; o que não se lê ou vem fora da forma é motivo. A que passa deixa em DEPS_SOLTAS a chave
+    e os arquivos fora da âncora (os dos caches)."""
     try:
         fd = abrir_sem_link([real, *pasta.split("/")])
         try:
@@ -1901,6 +1907,8 @@ def fora_da_ancora(real, pasta):
                 return f"{os.path.join(pasta, rel)!r} a mais"
             if rel in era and tem.get(rel) != era[rel]:
                 return f"{os.path.join(pasta, rel)!r} {'mudou' if rel in tem else 'falta'}"
+        fora = sorted(os.path.join(pasta, rel) for rel in tem if rel not in era and tem[rel][0] == "f")
+        DEPS_SOLTAS[real] = {"chave": chave, "fora": len(fora), "nomes": [n[:NOME_FORA] for n in fora[:NOMES_FORA]]}
     except (OSError, ValueError, TypeError, LookupError, RecursionError) as e:
         return f"não conferi {pasta!r} com a âncora ({type(e).__name__}: {e})"
     return None
@@ -2056,6 +2064,8 @@ def sujeira(g, real, worktree, branch, rede=None, pr_mesclado=True, sombra=False
         rc, _, aviso = ler_com_aviso([*g, "rev-list", "--no-walk", "--reflog", "--all"])  # sem o --all, o reflog vazio é erro de uso
         if rc or aviso:
             return f"o clone {real} tem reflog que cita commit ausente ou que não se lê inteiro; ele fica (confira com `git reflog --all`)"
+    if real in DEPS_SOLTAS:  # o HEAD do registro sai do mesmo git que conferiu a cópia
+        DEPS_SOLTAS[real]["head"] = ler([*g, "rev-parse", "--verify", "-q", "HEAD"])[1].strip()
     return None
 
 
@@ -2250,6 +2260,8 @@ def pelo_lixo(real, marca, branch, admin=".git"):
                 return f"a pasta {nome!r} mudou entre a conferência e a remoção; está em {LIXO}/{'fica-' + novo!r}"
         if fica := mudou_no_lixo(os.path.join(pasta, LIXO, novo), admin, branch):
             return f"{fica}; mudou no rename e {voltar(casa, lixo, novo, nome)}"
+        if fica := deps_sem_registro(real, os.path.join(pasta, LIXO, novo)):
+            return f"{fica}; {voltar(casa, lixo, novo, nome)}"
         sobra = marcar(lixo, novo)
         try:
             shutil.rmtree(sobra, dir_fd=lixo)
@@ -2320,7 +2332,8 @@ def enviada(g, real, worktree, branch, env):
 
 
 def registrar(caminho, head, motivo="enviadas", **mais):
-    """COPIA-VARRER-ENVIADAS: a linha do limpeza.jsonl (motivo `enviadas`, caminho e sha do HEAD), antes de apagar; False se não gravou."""
+    """COPIA-VARRER-ENVIADAS: a linha do limpeza.jsonl (motivo `enviadas`, caminho e sha do HEAD), antes de apagar; False se não gravou.
+    O JSON escapa a quebra de linha e o nome que não é UTF-8."""
     linha = json.dumps({"quando": time.strftime("%Y-%m-%dT%H:%M:%S%z"), "motivo": motivo, "caminho": caminho, "head": head, **mais})
     try:
         with open(os.path.join(estado(), "limpeza.jsonl"), "a", encoding="utf-8",
@@ -2329,6 +2342,15 @@ def registrar(caminho, head, motivo="enviadas", **mais):
     except OSError:
         return False
     return True
+
+
+def deps_sem_registro(real, dentro):
+    """COPIA-LIMPA-DEPS (v052 E900.2084): grava a linha `dependencias` da cópia `real`, conferida em `dentro` (o .lixo/), se ela sai com a
+    pasta do modelo: é por ela que a D1 reabre. None se gravou ou não há o que gravar; senão o motivo para a cópia ficar."""
+    deps = DEPS_SOLTAS.get(dentro)
+    if deps and not registrar(real, motivo="dependencias", **deps):
+        return "não gravei o limpeza.jsonl (registro das dependências do modelo; no sandbox, rode o mesmo comando fora dele)"
+    return None
 
 
 def fila(casa):
@@ -2832,6 +2854,7 @@ def remover(casa, lixo, nome, copia, topo, comum, wt_ok, env=None, pedido=None):
     if pedido and not sujou and (head, marca_de(novo, lixo)) != pedido:
         sujou = "o HEAD ou o inode não é o da entrega na fila"
     sujou = sujou or em_uso(dentro)  # COPIA-EM-USO-FICA: quem entrou depois da primeira conferência; pelo nome, ninguém mais entra
+    sujou = sujou or deps_sem_registro(real, dentro)  # em todo modo, ao lado das linhas `enviadas` e `entregue`
     entregue = {"head": pedido[0], "motivo": "entregue", "relido": head} if pedido else {"head": head}
     if not sujou and env and not registrar(real, **entregue, **({"desfecho": "tentativa"} if pedido else {})):
         sujou = "não gravei o limpeza.jsonl (registro do --enviadas)"

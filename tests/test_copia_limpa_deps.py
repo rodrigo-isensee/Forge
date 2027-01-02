@@ -116,6 +116,142 @@ class Solta(BaseDeps):
         self.sai(d)
 
 
+class Registra(BaseDeps):
+    """v052 E900.2084: a cópia que sai com a pasta do modelo deixa a linha `dependencias` no limpeza.jsonl, antes de apagar: a D1 do dono
+    reabre se ele mostrar cópia apagada com arquivo fora da âncora."""
+    no_processo, lixo = test_forge_copia_varrer.Apagar.no_processo, test_forge_copia_varrer.Apagar.lixo
+
+    def setUp(self):
+        super().setUp()
+        self.registro = Path(self.env["XDG_STATE_HOME"]) / "forge" / "limpeza.jsonl"
+
+    def linhas(self):
+        return [json.loads(lin) for lin in self.registro.read_text().splitlines()]
+
+    def head(self, d):
+        return self.git(d, "rev-parse", "HEAD").stdout.strip()
+
+    def esperada(self, d, *nomes, fora=None):
+        return {"motivo": "dependencias", "caminho": str(d), "head": self.head(d), "chave": CHAVE,
+                "fora": len(nomes) if fora is None else fora, "nomes": list(nomes)}
+
+    def conferir(self, *esperadas):
+        self.assertEqual([{k: v for k, v in lin.items() if k != "quando"} for lin in self.linhas()], list(esperadas))
+
+    def worktree(self, nome):
+        d = self.wt / nome
+        self.assertEqual(self.copia("worktree", str(d), "--branch", f"melhoria/{nome}").returncode, 0)
+        self.do_modelo(self.envelhecer(d))
+        return d
+
+    def test_limpar_grava_a_linha_no_clone_e_na_worktree(self):
+        esperadas = []
+        for d in (self.com_deps("c1")[0], self.worktree("w1")):
+            escrever(d / NM / ".vite" / "deps" / "a.js")
+            escrever(d / NM / ".cache" / "f" / "b.json")
+            (d / NM / ".cache" / "vazia").mkdir()  # a pasta não conta: só arquivo
+            esperadas.append(self.esperada(d, f"{NM}/.cache/f/b.json", f"{NM}/.vite/deps/a.js"))
+            self.sai(d)
+        self.conferir(*esperadas)
+
+    def test_varrer_simples_grava_a_linha_e_o_seco_nao(self):
+        d, _ = self.com_deps("c1", "web")
+        w = self.worktree("w1")
+        esperadas = [self.esperada(d), self.esperada(w)]  # sem arquivo fora da âncora, a linha diz zero
+        self.varrer()
+        self.assertEqual(self.copia("limpar", str(d), "--seco").returncode, 0)
+        self.assertFalse(self.registro.exists(), "o ensaio não grava")
+        r = self.copia("varrer", "--apagar")
+        self.assertEqual(r.returncode, 0, r.stderr)
+        self.assertFalse(d.exists() or w.exists(), r.stdout)
+        self.conferir(*esperadas)
+
+    def test_enviadas_grava_as_duas_linhas(self):
+        (self.home.parent / "falsos" / "gh").write_text(test_forge_copia_varrer.GH_ENVIADAS)
+        self.env["GH_ABERTOS"] = str(self.fora / "abertos")
+        (self.fora / "abertos").write_text("")
+        d, nm = self.com_deps("c1")
+        escrever(nm / ".cache" / "f" / "a")
+        deps_dela, head = self.esperada(d, f"{NM}/.cache/f/a"), self.head(d)
+        r = self.copia("varrer", "--enviadas", "--apagar")
+        self.assertEqual(r.returncode, 0, r.stderr)
+        self.assertFalse(d.exists(), r.stdout)
+        self.conferir(deps_dela, {"motivo": "enviadas", "caminho": str(d), "head": head})
+
+    def test_entregues_grava_a_linha_ao_lado_das_dela(self):
+        entregues = test_forge_copia_varrer.Entregues
+        for n in ("SANDBOX_RUNTIME", "GH_TOKEN", "GITHUB_TOKEN"):
+            self.env.pop(n, None)
+        self.remoto, self.principal = self.home.parent / "remoto.git", self.home.parent / "principal"
+        self.git(self.home.parent, "clone", "-q", "--bare", str(self.origem), str(self.remoto))
+        test_forge_copia_varrer.remoto_sem_manutencao(self.remoto)
+        self.git(self.home.parent, "clone", "-q", str(self.remoto), str(self.principal))
+        d = entregues.nova(self, "c1")
+        self.do_modelo(d)
+        entregues.na_fila(self, entregues.linha(self, d))
+        deps_dela, head = self.esperada(d), self.head(d)
+        r = entregues.copia(self, "varrer", "--apagar", "--entregues", cwd=self.principal)
+        self.assertEqual(r.returncode, 0, r.stderr)
+        self.assertFalse(d.exists(), r.stdout)
+        dela = {"motivo": "entregue", "caminho": str(d), "head": head, "relido": head}
+        self.conferir(deps_dela, {**dela, "desfecho": "tentativa"}, {**dela, "desfecho": "apagada"})
+
+    def test_sem_gravar_a_linha_a_copia_fica(self):
+        c, w = self.com_deps("c1")[0], self.worktree("w1")
+        self.registro.mkdir(parents=True)  # o registro que não se abre para escrever
+        for d in (c, w):
+            r = self.copia("limpar", str(d))
+            self.assertEqual(r.returncode, 1, r.stdout + r.stderr)
+            self.assertIn("não gravei o limpeza.jsonl (registro das dependências do modelo", r.stderr)
+            self.assertIn(f"voltou ao nome {d.name!r}", r.stderr)
+        r = self.copia("varrer", "--apagar")
+        self.assertEqual(r.stdout.count("não gravei o limpeza.jsonl (registro das dependências do modelo"), 2, r.stdout)
+        for d in (c, w):
+            self.assertTrue((d / ".git").exists() and (d / NM / "pacote" / "index.js").is_file())
+        self.assertEqual(self.lixo(), [])
+
+    def test_sem_a_pasta_do_modelo_nada_muda(self):
+        """Nem linha nova, nem recusa com o registro que não abre."""
+        self.registro.mkdir(parents=True)
+        self.sai(self.novo("c1"))
+        d = self.novo("c2")
+        self.assertIn("apagada 'c2': ", self.copia("varrer", "--apagar").stdout)
+        self.assertFalse(d.exists())
+        self.assertEqual(list(self.registro.iterdir()), [])
+
+    def test_a_copia_que_fica_no_lixo_nao_ganha_linha(self):
+        """O processo que entra depois da troca de nome segura a cópia conferida: a linha não pode dizer que ela saiu."""
+        d, _ = self.com_deps("c1")
+        rc, saida, _ = self.no_processo(em_uso=lambda onde: "em uso pelo pid 1" if "/.lixo/" in onde else None)
+        self.assertEqual(rc, 0, saida)
+        self.assertIn("fica 'c1': em uso pelo pid 1", saida)
+        self.assertTrue((d / ".git").is_dir())
+        self.assertFalse(self.registro.exists())
+
+    def test_nome_estranho_e_muitos_arquivos_cabem_numa_linha(self):
+        d, nm = self.com_deps("c1")
+        cache = nm / ".cache" / "f"
+        cache.mkdir(parents=True)
+        for nome in (b"a\n{\"motivo\": \"falso\"}", b"b\xff\x1b[2J", b"c\xe2\x80\xa8", b"d" * 250, *(b"e%d" % i for i in range(40))):
+            with open(os.path.join(os.fsencode(cache), nome), "w"):
+                pass
+        prefixo = f"{NM}/.cache/f/"
+        esperada = self.esperada(d, f'{prefixo}a\n{{"motivo": "falso"}}', f"{prefixo}b\udcff\x1b[2J", f"{prefixo}c\u2028",
+                                 (prefixo + "d" * 250)[:200], f"{prefixo}e0", fora=44)
+        self.sai(d)
+        self.conferir(esperada)
+        self.assertEqual(self.registro.read_bytes().count(b"\n"), 1)
+        self.assertTrue(self.registro.read_bytes().isascii())
+
+    def test_so_vale_a_ultima_conferencia(self):
+        d, _ = self.com_deps("c1")
+        with mock.patch.dict(os.environ, self.env), mock.patch.object(MOD, "casa_das_deps", return_value=[str(self.casa)]):
+            self.assertEqual(MOD.sem_as_do_modelo(str(d), [f"!! {NM}/.forge-deps"]), ([], ""))
+            self.assertEqual(MOD.DEPS_SOLTAS.get(str(d)), {"chave": CHAVE, "fora": 0, "nomes": []})
+            self.assertEqual(MOD.sem_as_do_modelo(str(d), [""]), ([""], ""))
+        self.assertNotIn(str(d), MOD.DEPS_SOLTAS)
+
+
 class Segura(BaseDeps):
     """Cada ataque segura a cópia, no limpar e no varrer, e o motivo diz o arquivo."""
 
