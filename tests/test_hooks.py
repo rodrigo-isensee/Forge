@@ -755,13 +755,14 @@ _LIDO_NA_PARTIDA = ("PYTHON", "LANG", "LC_", "TZ")
 _CODIGO_DO_HOOK = {}
 _SERVIDOR = []  # o soquete do servidor de fork vivo (`servidor_de_fork`), para as linhas de um pool
 _DIRETO = 0  # o `fork` do próprio teste, que é então o pai do hook
+_COM_FORK = sys.platform == "linux"  # `fork` e o soquete `SOCK_SEQPACKET` do servidor; fora dele, tudo por subprocesso
 
 
 def onde_bifurcar(comando, env):
     """`_DIRETO` (só a linha principal, sem outra viva), o soquete do servidor de fork (linhas de um pool) ou None."""
     def partida(ambiente):
         return {k: v for k, v in ambiente.items() if k.startswith(_LIDO_NA_PARTIDA)}
-    if not (hasattr(os, "fork") and hasattr(socket, "send_fds") and comando[:3] == [sys.executable, "-c", _LANCADOR_ORIGINAL]
+    if not (_COM_FORK and comando[:3] == [sys.executable, "-c", _LANCADOR_ORIGINAL]
             and subprocess.run is _RUN and subprocess.Popen is _POPEN and partida(env) == partida(os.environ)):
         return None
     if threading.current_thread() is threading.main_thread() and threading.active_count() == 1:
@@ -873,7 +874,7 @@ def _servir(soquete):
 def servidor_de_fork(hooks):
     """Enquanto dura, as linhas de um pool rodam o hook por `fork` de um processo à parte, sem `fork` de processo com linhas.
     Nasce antes do pool, já com os `hooks` compilados. O pai do hook é o servidor: só para casos que não citam PID."""
-    if not hasattr(os, "fork") or not hasattr(socket, "send_fds") or threading.active_count() != 1:
+    if not _COM_FORK or threading.active_count() != 1:
         yield
         return
     for hook in sorted(hooks):
