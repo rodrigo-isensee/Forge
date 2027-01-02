@@ -12272,9 +12272,12 @@ STATUS_DE_ESPERA = ("os status `bateria (espera parecer)` e `catraca (espera ró
 # ESPERAR-ESTADO-ESPERA, corte 1 (v052 E900.1222): o autor entrega sem esperar o CI; a `prova_do_ci` e o merge seguem exigindo o verde
 PENDENTE_DO_CI = (" · não espere o CI: relate `pendente: CI em curso`, não `não cumprido`, e entregue; a sessão principal acompanha, "
                   "o vermelho volta a você; conferência e merge exigem o CI verde")
-# PR-RASCUNHO-NO-PRIMEIRO-COMMIT (v052 E900.1320, ordem do dono de 30/12): o `PQ_DO_CI` manda abrir o rascunho cedo
+# PR-RASCUNHO-NO-PRIMEIRO-COMMIT (v052 E900.1320, ordem do dono de 30/12): o brief manda abrir o rascunho cedo. Só a quem o hook deixa
+# (BRIEF-GERAR-PAPEL-CONTRA-O-HOOK, v052 E900.1877): cada par é a frase do `PQ_DO_CI`, que nasce com a de quem não abre, e a do corpo do PR
+ABRE_O_PR = (" · abra o PR em rascunho já no primeiro commit: a prova", "`gh pr create --body-file")
+NAO_ABRE_O_PR = (" · o envio da branch é seu e quem abre o PR é o tech-lead: a prova", "PR, que o tech-lead abre com o `--body-file")
 PQ_DO_CI = ("- PQ-N (pr, do autor): `gh pr checks <n>` no head entregue · espera: concluídos e verdes "
-            f"{FORA_DA_LINHA_DO_CI}; {STATUS_DE_ESPERA} · abra o PR em rascunho já no primeiro commit: a prova "
+            f"{FORA_DA_LINHA_DO_CI}; {STATUS_DE_ESPERA}{NAO_ABRE_O_PR[0]} "
             "do pronto é o CI do PR no head, que a conferência da entrega lê (G3-ENTREGA-PELO-CI); o D2 e a bateria local não rodam: "
             f"aqui rode só o teste do próprio item; os outros ficam com o CI do PR{PENDENTE_DO_CI}")
 # BRIEF-SEM-PR-PROVA-PENDENTE (v048 E14.1262): a branch sem PR não cumpre as provas que o leem (o CI do head e a entrega pelo CI)
@@ -12313,6 +12316,15 @@ def forge_check_da_entrega(raiz, texto):
     return "bin/forge-check" if e_o_forge(Path(raiz)) and MUDA_O_FORGE_CHECK.search(texto) else "forge-check"
 
 
+def frases_do_pr(destino):
+    """`ABRE_O_PR` ao destino que a política do hook `conformidade` deixa abrir PR (`pr_criar`); aos outros, e com a política ilegível,
+    que o hook recusa a todos, `NAO_ABRE_O_PR`."""
+    politica = carregar_politica()
+    if papel_do_ator(destino, politica) in politica.get("acoes", {}).get("pr_criar", []):
+        return ABRE_O_PR
+    return NAO_ABRE_O_PR
+
+
 def corpo_do_pr(branch):
     """BRIEF-D2-CORPO-E-CAMINHO-LITERAL (v048 E14.1262): o arquivo do corpo do PR em caminho literal, `~/.forge-contrib/corpo-<branch
     sem prefixo>.md` (o `corpo-*.md` da `AREA_BRANCA`), porque a conformidade recusa o `$TMPDIR` na linha que cita a catraca. None com a
@@ -12323,17 +12335,18 @@ def corpo_do_pr(branch):
     return valor_de_shell_seguro("raiz", caminho)
 
 
-def pqs_de_pre_envio(raiz, etapa, entregar="", branch=None):
+def pqs_de_pre_envio(raiz, etapa, entregar="", branch=None, corpo_de=ABRE_O_PR[1]):
     """PRE-ENVIO-RAPIDO (mp1311, diretriz 23, parte a): a PQ que o autor roda antes do push, no Forge, nos briefs de autor (`codigo` e
     `pr`): a descrição do PR pela catraca (o corpo em `corpo_do_pr(branch)`). Teste de outro item fica com o CI do PR (ENVIO-SO-AFETADOS,
-    v052 E900.1515); o `entregar` não muda nada e só segue na assinatura por quem o passa pela posição. [] fora do Forge."""
+    v052 E900.1515); o `entregar` não muda nada e só segue na assinatura por quem o passa pela posição; `corpo_de`: a
+    frase de `frases_do_pr`. [] fora do Forge."""
     if (etapa or "codigo") not in ("codigo", "pr") or not e_o_forge(Path(raiz)):
         return []
     corpo = corpo_do_pr(branch)
     if corpo:
-        nota = f"o corpo do `gh pr create --body-file {corpo}`"
+        nota = f"o corpo do {corpo_de} {corpo}`"
     else:  # a branch ou o caminho fora da forma de shell: o brief fica com o marcador
-        corpo, nota = "<corpo do PR>", f"{PREENCHER}: o corpo do `gh pr create --body-file`"
+        corpo, nota = "<corpo do PR>", f"{PREENCHER}: o corpo do {corpo_de}`"
     return [f"- PQ-N (cmd, do autor): `bin/forge-check pronto --so-corpo --corpo {corpo}` · espera: rc=0 · {nota}"]
 
 
@@ -12698,7 +12711,8 @@ def montar_brief(raiz, pedido, destino, branch, base, etapa=None, volta=None, co
               f"- PQ-N (arquivo): `test -e <caminho>` · {PREENCHER}"]
     if branch and not codigo_em:  # E1.2326: com o código fora, a entrega é o commit local
         saida.append(PQ_DO_ENVIO.get(etapa, PQ_DO_PUSH).format(branch=branch))
-    saida += pqs_de_pre_envio(raiz, etapa, branch=branch)
+    ordem_do_pr, corpo_de = frases_do_pr(destino)
+    saida += pqs_de_pre_envio(raiz, etapa, branch=branch, corpo_de=corpo_de)
     if branch and etapa in ETAPAS_DE_PARECER:
         saida += linha_do_ci_do_parecer(raiz, branch, etapa)
     if etapa == "codigo" and not branch:  # B1 (E2, versao-075): sem a branch não há o que o executor confira
@@ -12709,7 +12723,7 @@ def montar_brief(raiz, pedido, destino, branch, base, etapa=None, volta=None, co
             comando = forge_check_da_entrega(raiz, dados["etapas"][coberta][1] if coberta else "")
             fora = f"{f' --raiz-pedidos {caminho_impresso(pasta)}' if pasta else ''} "
             if e_o_forge(Path(raiz)):  # G3-ENTREGA-PELO-CI (v0481 E28.6): no lugar do D2 (D2-NO-BRIEF), o CI do PR no head
-                saida += [pq_da_entrega_pelo_ci("PQ-N", comando, pedido_id, branch, fora), PQ_DO_CI]
+                saida += [pq_da_entrega_pelo_ci("PQ-N", comando, pedido_id, branch, fora), PQ_DO_CI.replace(NAO_ABRE_O_PR[0], ordem_do_pr)]
                 if pr_da_branch(raiz, branch)[0] == {}:  # BRIEF-SEM-PR-PROVA-PENDENTE: a entrega e o CI leem o PR; sem gh, nada se afirma
                     saida[-2:] = [linha + PENDENTE_ATE_O_PR for linha in saida[-2:]]
             else:
