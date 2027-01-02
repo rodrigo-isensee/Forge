@@ -57,7 +57,7 @@
       "guarda": "E900.1998 escopo da entrega: sem autoria registrada o parecer não sai isento",
       "arquivo": "bin/forge_check_entrega.py",
       "de": "isento = (ancorado or sem_peso) and fc.autoria_do_parecer(raiz, registros, head, nome, tipo) or sobre_o_codigo",
-      "para": "isento = (ancorado or sem_peso) or sobre_o_codigo",
+      "para": "isento = (ancorado or sem_peso) and True or sobre_o_codigo",
       "testes": [
         "tests.test_entrega_modulo_escopo.Ramos.test_parecer_superado_so_sai_isento_com_autoria_ou_sobre_o_codigo"
       ]
@@ -67,7 +67,7 @@
       "guarda": "E900.1998 escopo da entrega: o parecer sobre o código sai isento sem autoria registrada",
       "arquivo": "bin/forge_check_entrega.py",
       "de": "isento = (ancorado or sem_peso) and fc.autoria_do_parecer(raiz, registros, head, nome, tipo) or sobre_o_codigo",
-      "para": "isento = (ancorado or sem_peso) and fc.autoria_do_parecer(raiz, registros, head, nome, tipo)",
+      "para": "isento = (ancorado or sem_peso) and fc.autoria_do_parecer(raiz, registros, head, nome, tipo) or False",
       "testes": [
         "tests.test_entrega_modulo_escopo.Ramos.test_parecer_superado_so_sai_isento_com_autoria_ou_sobre_o_codigo"
       ]

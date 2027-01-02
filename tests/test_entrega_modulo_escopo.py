@@ -89,9 +89,10 @@ class Ramos(unittest.TestCase):
         self.confere(COMUM, "confira @ +? -?", contagens={})
 
     def test_pasta_parecida_aceite_e_modelo_nao_sao_parecer(self):
-        self.confere("docs/reviewsx/a.md", self.CONFIRA, autoria_do_parecer=True)
-        self.confere("docs/security/aceites/a.md", self.CONFIRA, autoria_do_parecer=True)
-        self.confere(REVIEW, self.CONFIRA, autoria_do_parecer=True, modelo_de_ameacas_declarado=True)
+        registrado = {"autoria_do_parecer": True, "parecer_trazido": TRAZIDO}
+        self.confere("docs/reviewsx/a.md", self.CONFIRA, **registrado)
+        self.confere("docs/security/aceites/a.md", self.CONFIRA, **registrado)
+        self.confere(REVIEW, self.CONFIRA, modelo_de_ameacas_declarado=True, **registrado)
 
     def test_arquivo_comum_nao_roda_as_leituras_adiadas(self):
         self.confere(COMUM, self.CONFIRA, autores={"node-backend"}, parecer_mandado_pelo_portao=True, parecer_mesclado_na_volta=True, valido="v")
