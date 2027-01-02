@@ -14,7 +14,8 @@ RAIZ = Path(__file__).resolve().parent.parent
 sys.path.insert(0, str(RAIZ / "hooks"))
 import conformidade  # noqa: E402
 
-AGENTES, SKILLS = ("agents/*.md", "stacks/*/agents/*.md"), ("skills/**/*.md", "stacks/*/skills/**/*.md")
+COBRE = ("hooks/conformidade.json",)
+AGENTES, SKILLS =("agents/*.md", "stacks/*/agents/*.md"), ("skills/**/*.md", "stacks/*/skills/**/*.md")
 FALA_DE_GRAVAR = re.compile(r"(?i)\b(?:(?:escrev|grav|registr|edit|commit|descrev|acrescent|salv|entreg)\w*"
                             r"|cri(?:a|e|ar|em)|parecer|defeito|retrospectiva)\b")
 CAMINHO = re.compile(r"`((?:~/|\.)?[\w<][\w<>.*-]*(?:/[\w<>.*-]*)+|[\w.-]+\.(?:md|json|py|ya?ml))`")
