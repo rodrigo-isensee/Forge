@@ -12390,7 +12390,7 @@ LINHA_LE_O_CI = ("- G3 (PARECER-LE-O-CI): não rode a suíte inteira; leia `gh p
                  "`Revisar-sha` cancelado pelo envio de outro parecer: `- ci: <sha40 do Revisar-sha> verde via <sha40 do descendente>`, "
                  f"com o diff dele só em {', '.join(PASTAS_DOS_PARECERES)} (G3.7); à mão, só os "
                  "testes que o diff toca e os mutantes declarados; o CI do head basta, sem esperar a conferência da entrega (G3-ENTREGA-PELO-CI)")
-SEM_PR_NO_PORTAO = "- sem PR para a branch: o CI só roda no PR; review e QA não aprovam sem o CI do head verde: peça ao autor o PR em rascunho"
+SEM_PR_NO_PORTAO = "- sem PR para a branch: o CI só roda no PR; review e QA não aprovam sem o CI do head verde: peça ao tech-lead o PR em rascunho"
 
 
 def linha_do_ci_do_parecer(raiz, branch, etapa=None):
