@@ -6,7 +6,7 @@ na frase), o verbo de gravação e o caminho entre crases logo depois dele ou de
 conferido`, nunca como aprovado: com ou sem crases, e também o nome que o padrão não reconhece. O arquivo que é link não é
 lido: sai nessa lista. No verde sai só a contagem; a lista inteira, quando o teste do repositório falha. Limites: a frase
 sem palavra de gravação ou partida em duas linhas não é lida; o nome sem barra, ponto, `file` nem maiúsculas só é visto
-entre crases e logo depois do verbo ou de `em`."""
+entre crases e logo depois do verbo ou de `em`; quem grava e não é papel só é notado colado ao verbo ("o dev grava")."""
 import re
 import sys
 import tempfile
@@ -32,6 +32,7 @@ ORDEM, ALVO = re.compile(ATE_O_ALVO + CAMINHO.pattern), re.compile(ATE_O_ALVO + 
 CARA_DE_ARQUIVO = re.compile(r"/|\.\w|file\b|^[A-Z]{5,}$")  # `.gitignore`, `docs/{a,b}.md`, `Makefile`, `LICENSE`
 SEM_CRASES = re.compile(r"(?<![\w`/.~<>-])([\w.~<>-]+(?:/[\w.~<>-]+)*(?:\.(?:md|json|py|ya?ml|toml|sh)\b|/(?![\w/])))")
 NEGADA = re.compile(r"(?i)\b(?:não|nunca|nem|sem)\b(?: \w+)? ?$")
+SUJEITO = re.compile(r"(?i)\b[oa]s? `?([\w-]+)`? $")  # "o tech-lead confere e o dev grava": o sujeito é o dev
 DE_OUTRO = re.compile(r"(?i)\b(?:autor|usuário|dono|hook)\b")
 
 
@@ -56,9 +57,9 @@ def ordens(raiz):
                 onde, lidos = f"{arquivo.relative_to(raiz)}:{n}", set()
                 for ordem in ORDEM.finditer(frase):
                     antes = frase[:ordem.start()]
-                    citados = {papeis[p.lower()] for p in cita.findall(frase if arquivo in donos else antes)}
-                    citados |= {donos[arquivo]} if arquivo in donos else set()
-                    if len(citados) == 1 and not NEGADA.search(antes) and not DE_OUTRO.search(antes):
+                    citados = {papeis[p.lower()] for p in cita.findall(f"{donos[arquivo]} {frase}" if arquivo in donos else antes)}
+                    outro = any(s.lower() not in papeis for s in SUJEITO.findall(antes)) or DE_OUTRO.search(antes)
+                    if len(citados) == 1 and not NEGADA.search(antes) and not outro:
                         claras.append((onde, citados.pop(), ordem[1]))
                         lidos.add(ordem.start(1))
                 duvidas += [(onde, c, frase.strip()) for pos, c in caminhos(frase).items() if pos not in lidos]
@@ -125,17 +126,16 @@ class SkillsContraOHook(unittest.TestCase):
     def test_o_que_nao_e_ordem_clara_sai_como_nao_conferido(self):
         for frase in ("Grave o parecer em `docs/reviews/x.md`.", "O `qa-engineer` não edita `docs/reviews/x.md`.",
                       "O `qa-engineer` e o `tech-lead`: grave em `docs/reviews/x.md`.", "O autor do QA grava em `docs/reviews/x.md`.",
-                      "O QA escreve os testes do plano (`docs/reviews/x.md`)."):
+                      "O `tech-lead` confere e o dev grava em `docs/reviews/x.md`.", "O QA escreve os testes do plano (`docs/reviews/x.md`)."):
             with self.subTest(frase=frase):
                 self.assertEqual(self.ler(frase), ([], [("skills/mentira/SKILL.md:1", "docs/reviews/x.md", frase)]))
 
     def test_caminho_que_o_padrao_nao_reconhece_sai_como_nao_conferido(self):
-        for caminho in (".gitignore", "Makefile", "LICENSE", "x.toml", "docs/{a,b}.md", "docs/um nome.md", "resumo"):
-            with self.subTest(caminho=caminho):
-                frase = f"O QA grava o resumo em `{caminho}`."
-                self.assertEqual(self.ler(frase), ([], [("skills/mentira/SKILL.md:1", caminho, frase)]))
-        for frase, caminho in (("O QA confere o `.gitignore` e grava.", ".gitignore"), ("O QA grava em docs/reviews/x.md.", "docs/reviews/x.md"),
-                               ("O QA grava em docs/reviews/ hoje.", "docs/reviews/")):  # fora do lugar do alvo e sem crases
+        casos = [(f"O QA grava o resumo em `{c}`.", c) for c in
+                 (".gitignore", "Makefile", "LICENSE", "x.toml", "docs/{a,b}.md", "docs/um nome.md", "resumo")]
+        casos += [("O QA confere o `.gitignore` e grava.", ".gitignore"),  # fora do lugar do alvo; abaixo, sem crases
+                  ("O QA grava em docs/reviews/x.md.", "docs/reviews/x.md"), ("O QA grava em docs/reviews/ hoje.", "docs/reviews/")]
+        for frase, caminho in casos:
             with self.subTest(frase=frase):
                 self.assertEqual(self.ler(frase), ([], [("skills/mentira/SKILL.md:1", caminho, frase)]))
 
