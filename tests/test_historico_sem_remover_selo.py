@@ -224,6 +224,7 @@ class HistoricoSemRemoverSelo(unittest.TestCase):
             ("uma", "\n", DECISAO), ("varias", "\n\n\n", DECISAO), ("com-espacos", "  \t\n \n", DECISAO),
             ("espaco-rigido", "\u00a0\n", DECISAO), ("com-marcador", "\n", "- " + DECISAO),
             ("com-recuo", "\n", "  \t" + DECISAO), ("com-data", "\n", "- 2026-11-09 09:00: " + DECISAO))}
+        casos["depois-do-marcador"] = (PEDIDO.replace(DECISAO, "-\n\n" + DECISAO), "-\n\n" + DECISAO, "-\n" + DECISAO)
         crlf = PEDIDO.replace(DECISAO, "nota\n\n" + DECISAO).replace("\n", "\r\n")
         self.rodar_edicoes(casos, 0)
         # pelo Edit, o trecho de duas linhas num arquivo CRLF para na guarda do acréscimo (`acrescenta_decisao`)
@@ -231,7 +232,8 @@ class HistoricoSemRemoverSelo(unittest.TestCase):
 
     def test_tirar_ou_mudar_a_linha_depois_da_em_branco_recusa(self):
         """v052 E900.1721: a linha em branco sai, a protegida não: nem com recuo, marcador, data ou quebra fora do comum,
-        nem a linha só de marcador ou de data que a decisão seguinte completa (ela conta com a decisão)."""
+        nem a linha só de marcador ou de data que a decisão seguinte completa (ela conta com a decisão). A decisão depois
+        da linha em branco também não troca de lugar, nem outra quebra ou outro texto entra no lugar da linha em branco."""
         casos = {}
         for nome, linha in {"decisao": DECISAO, "marcador": "- " + DECISAO, "citacao": "> * " + DECISAO,
                             "recuo": "  \t" + DECISAO, "espaco-rigido": "\u00a0" + DECISAO,
@@ -244,14 +246,19 @@ class HistoricoSemRemoverSelo(unittest.TestCase):
         for nome, quebra in {"cr": "\r", "vt": "\x0b", "ff": "\x0c", "fs": "\x1c", "nel": "\x85", "ls": "\u2028",
                              "ps": "\u2029"}.items():
             casos[f"{nome}-sai"] = (PEDIDO.replace(DECISAO, "nota" + quebra * 2 + DECISAO), quebra * 2 + DECISAO, "")
+            casos[f"{nome}-no-lugar-da-linha"] = (PEDIDO.replace(DECISAO, "nota\n\n" + DECISAO), "nota\n\n" + DECISAO,
+                                                  "nota" + quebra + DECISAO)
             casos[f"{nome}-muda"] = (PEDIDO.replace(DECISAO, "\n" + quebra + DECISAO), "\n" + quebra + DECISAO, DECISAO + " não")
         for nome, solta in {"so-marcador": "-", "so-data": "- 2026-11-09 09:00:", "so-data-com-recuo": "  - 2026-11-09 09:00:",
                             "so-marcador-espaco-rigido": "\u00a0-"}.items():
             casos[nome] = (PEDIDO.replace(DECISAO, "nota\n\n" + solta + "\n" + DECISAO), solta + "\n", "")
+        duas = "nota\n\n" + DECISAO + "\n" + CURVA
+        casos["troca-de-lugar"] = (PEDIDO.replace(DECISAO, duas), duas, "nota\n\n" + CURVA + "\n" + DECISAO)
+        casos["texto-no-meio"] = (PEDIDO.replace(DECISAO, duas), "nota\n\n", "nota\n\nmais\n")
         crlf = PEDIDO.replace(DECISAO, "nota\n\n" + DECISAO).replace("\n", "\r\n")
         casos["crlf-sai"] = (crlf, "\r\n" + DECISAO + "\r\n", "")
         casos["crlf-muda"] = (crlf, "\r\n" + DECISAO, DECISAO + " não")
-        self.assertEqual(len(casos), 47)
+        self.assertEqual(len(casos), 56)
         self.rodar_edicoes(casos, 2)
 
     def test_caminho_nao_normalizado_nao_tira_a_linha(self):

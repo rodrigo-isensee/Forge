@@ -70,9 +70,8 @@ LINHA_DE_PORTAO = re.compile(r"(?m)^-\s+\d{4}-\d{2}-\d{2} \d{2}:\d{2}: (?:brief 
                              + REFERENCIA_DA_PARTE)
 # HISTORICO-SEM-REMOVER-SELO (v048 E14.1267, A3 da segurança no #1127): a linha inteira que conta voltas ou decide não sai
 # nem muda à mão: a de portão, o `parecer conferido` e a `DECISÃO DO DONO` (com marcador e data antes, como o forge-check lê).
-# A linha em branco antes da decisão não entra (v052 E900.1721); a só de marcador ou de data, que a decisão completa, entra.
 LINHA_PROTEGIDA = re.compile(r"(?m)^-\s+\d{4}-\d{2}-\d{2} \d{2}:\d{2}: (?:brief selado docs/briefs/\S+ [0-9a-f]{64}|entrega "
-                             r"conferida [0-9a-f]{40}|.*\bparecer conferido [0-9a-f]{40}\b).*$|^[^\S\n]*(?:[-*+>]\s*)*"
+                             r"conferida [0-9a-f]{40}|.*\bparecer conferido [0-9a-f]{40}\b).*$|^\s*(?:[-*+>]\s*)*"
                              r"(?:\d{4}-\d{2}-\d{2}(?:[ T]\d{2}:\d{2})?:\s*)?DECISÃO DO DONO\b.*$|" + REFERENCIA_DA_PARTE)
 # DECISAO-A-MAO-RECUSADA-NA-HORA (v049 E1.2657, A6 da segurança): a linha de decisão do dono pelo mesmo predicado do leitor
 # (`ABRE_A_DECISAO` e `e_linha_de_decisao` do forge-check; paridade em tests/test_decisao_a_mao_recusada.py), linha a
@@ -2098,11 +2097,18 @@ def pedidos_no_alvo(alvo, remocao=False):
     return [p for lista in pastas if lista.is_dir() for p in sorted(lista.glob("*.md"))]
 
 
+def so_linhas_em_branco(antes, depois):
+    """v052 E900.1721: True se o `depois` só difere do `antes` em linhas em branco: as outras linhas são as mesmas, na mesma
+    ordem, e nenhuma protegida sai nem muda. Linha é a do LF: outra quebra dentro dela conta como mudança."""
+    return isinstance(depois, str) and [*filter(str.strip, antes.split("\n"))] == [*filter(str.strip, depois.split("\n"))]
+
+
 def remove_linha_protegida(caminho, entrada, pasta):
     """HISTORICO-SEM-REMOVER-SELO: True se o Write/Edit/MultiEdit tira ou muda uma linha de `LINHA_PROTEGIDA` do pedido
     (pelo caminho dado, como o `acrescenta_linha_de_portao`): o Write pelo `content`, o Edit e o MultiEdit aplicados em
     ordem ao arquivo de hoje. I-213 (v049 E1.113): o regex do pedido lê o caminho real (barra dupla, `./`, `../`, link
-    de arquivo ou de pasta resolvidos pela pasta do hook, como no `checar_escrita`; A1 da segurança no PR 1171)."""
+    de arquivo ou de pasta resolvidos pela pasta do hook, como no `checar_escrita`; A1 da segurança no PR 1171). O
+    `LINHA_PROTEGIDA` leva junto as linhas em branco antes da decisão: tirar só elas é livre (`so_linhas_em_branco`)."""
     antes = texto_do_pedido(realpath_pela_pasta(os.path.join(str(pasta), os.path.expanduser(caminho))))
     protegidas = linhas_protegidas(antes)
     if not protegidas:
@@ -2113,9 +2119,11 @@ def remove_linha_protegida(caminho, entrada, pasta):
         # tire a linha já recusa, e o conjunto confere uma vez só as que dão o mesmo texto; cada uma no texto do arquivo
         # e nele com a quebra simples (v052 E900.1181)
         leituras = ((False, False), (True, False), (True, True))
-        return any(linhas_protegidas(texto) - linhas_protegidas(depois) for texto in {antes, quebra_simples(antes)}
+        return any(linhas_protegidas(texto) - linhas_protegidas(depois) and not so_linhas_em_branco(texto, depois)
+                   for texto in {antes, quebra_simples(antes)}
                    for depois in {edicoes_em_ordem(texto, entrada, aspas=a, quebra=q) for a, q in leituras})
-    return bool(protegidas - linhas_protegidas(entrada.get("content")))
+    depois = entrada.get("content")
+    return bool(protegidas - linhas_protegidas(depois)) and not so_linhas_em_branco(antes, depois)
 
 
 def edicoes_em_ordem(depois, entrada, literal=False, aspas=False, quebra=False):
