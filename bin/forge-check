@@ -13845,11 +13845,29 @@ def conferida_fora_do_origin(raiz, branch, base, head):
     return None
 
 
+def head_do_forge(raiz, head):
+    """Se o `head`, lido na cópia `raiz`, é o do Forge (o manifesto do plugin, sem o `.forge/versao` de projeto)."""
+    no_head = [git(raiz, "cat-file", "-e", f"{head}:{nome}")[0] == 0 for nome in (".claude-plugin/plugin.json", ".forge/versao")]
+    forge = no_head == [True, False]  # G3-ENTREGA-PELO-CI: o head do Forge prova pelo CI do PR; o D2 local não roda
+    return forge
+
+
+def origin_desviado(raiz, pasta, forge):
+    """As linhas `origin:`, que reprovam, da `raiz` e da `pasta` cujo `origin` não é o do projeto."""
+    desvios = modulo_do_bin("forge_pareceres").desvio_do_origin((raiz, pasta), copias_de_estado(raiz)[0], forge)  # E900.1362
+    return [(f"origin: {caminho_impresso(copia)}: {motivo}", True) for copia, motivo in desvios]
+
+
 def head_da_copia(raiz, branch, copia):
-    """K13 (v052 E900.2061): o sha da `branch` que só a `copia` (o `--worktree`) tem, ou None. Só vale a ponta da branch lida agora no
-    `origin` da `raiz` (`remoto_da_branch`): a cópia velha, a adiante do envio, a de outro repositório e a leitura sem rede recusam.
-    Os objetos vêm desse `origin`, sem gravar ref nem FETCH_HEAD; sem eles na `raiz` (falha ou prazo vencido), None."""
+    """K13 (v052 E900.2061): o sha da `branch` que só a `copia` (o `--worktree`) tem, ou None. O `origin` da `raiz` e o da `copia` têm de
+    ser o do projeto (`origin_desviado`), e só vale a ponta da branch lida agora nele (`remoto_da_branch`): a cópia velha, a adiante do
+    envio, a de outro repositório e a leitura sem rede recusam. Os objetos vêm desse `origin`, sem gravar ref nem FETCH_HEAD; sem eles
+    na `raiz` (falha ou prazo vencido), None."""
     head = sha_do_commit(copia, f"refs/heads/{branch}")
+    desvios = origin_desviado(raiz, copia, head_do_forge(copia, head))
+    if desvios:
+        print("\n".join(linha for linha, _ in desvios))
+        return None
     if remoto_da_branch(raiz, branch) != (head, True):
         print(f"entrega: a branch {nome_seguro(branch)} da cópia {caminho_impresso(copia)} não é a ponta dela no origin do projeto, "
               "ou o origin não respondeu; envie ou traga a branch")
@@ -13925,10 +13943,8 @@ def cmd_entrega_conferir(raiz, pedido, branch, etapa, worktree=None, gravar=True
         return 2
     pasta, da_worktree = estado_da_worktree(raiz, branch, head, worktree)
     linhas += da_worktree
-    no_head = [git(raiz, "cat-file", "-e", f"{head}:{nome}")[0] == 0 for nome in (".claude-plugin/plugin.json", ".forge/versao")]
-    forge = no_head == [True, False]  # G3-ENTREGA-PELO-CI: o head do Forge prova pelo CI do PR; o D2 local não roda
-    desvios = modulo_do_bin("forge_pareceres").desvio_do_origin((raiz, pasta), copias_de_estado(raiz)[0], forge)  # E900.1362
-    linhas += [(f"origin: {caminho_impresso(copia)}: {motivo}", True) for copia, motivo in desvios]
+    forge = head_do_forge(raiz, head)
+    linhas += origin_desviado(raiz, pasta, forge)
     inicio = valido or base_sha
     cod, contagem = git(raiz, "rev-list", "--count", f"{inicio}..{head}")
     linhas.append((f"commits: {contagem if not cod else '?'} em {inicio[:12]}..{head[:12]}", bool(cod)))

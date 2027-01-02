@@ -575,9 +575,44 @@ class BranchSoNaCopia(Repositorio):
     def test_ref_de_rastreio_sem_rede_nao_prova_a_ponta(self):
         self.git("fetch", "-q", "origin")
         self.assertEqual(self.git("rev-parse", "origin/melhoria/x"), self.head)
-        self.git("remote", "set-url", "origin", str(self.tmp / "sumiu.git"))
+        (self.tmp / "origem.git").rename(self.tmp / "sumiu.git")  # o endereço segue igual nas duas; só a leitura falha
         self.conferida(self.head)
-        self.assertRecusa(self.copia)
+        self.assertIn("ou o origin não respondeu", self.assertRecusa(self.copia))
+
+    def alheio(self):
+        """(pasta, head): outro repositório, com a `melhoria/x` num commit que o `origin` do projeto não tem."""
+        self.git_em(self.tmp, "clone", "-q", "--bare", "origem.git", "alheio.git")
+        head = self.commitar_em(self.copia, "docs/notas/c.md")
+        self.git_em(self.copia, "push", "-q", str(self.tmp / "alheio.git"), "melhoria/x")
+        return self.tmp / "alheio.git", head
+
+    def test_origin_da_raiz_diferente_do_da_copia_recusa_mesmo_conferida(self):
+        pasta, head = self.alheio()
+        self.git("remote", "set-url", "origin", str(pasta))
+        self.conferida(head)
+        self.assertIn(f"origin: {self.copia}: o endereço desta cópia não é o do projeto", self.assertRecusa(self.copia))
+
+    def test_config_da_raiz_que_troca_o_endereco_recusa_mesmo_conferida(self):
+        """Também com a cópia no mesmo endereço a que a troca leva: a raiz é conferida por si."""
+        pasta, head = self.alheio()
+        self.git("config", f"url.{pasta}.insteadOf", str(self.tmp / "origem.git"))
+        self.conferida(head)
+        causa = f"origin: {self.proj}: a config desta cópia troca o endereço dos remotos"
+        self.assertIn(causa, self.assertRecusa(self.copia))
+        self.git_em(self.copia, "remote", "set-url", "origin", str(pasta))
+        saida = self.assertRecusa(self.copia)
+        self.assertIn(causa, saida)
+        self.assertNotIn(f"origin: {self.copia}:", saida)
+
+    def test_no_forge_o_origin_e_o_do_manifesto_mesmo_conferida(self):
+        """O head que só a cópia tem é lido nela para saber se é o do Forge, onde o endereço certo é o do manifesto do plugin."""
+        head = self.commitar_em(self.copia, ".claude-plugin/plugin.json")
+        self.git_em(self.copia, "push", "-q", "origin", "melhoria/x")
+        self.conferida(head)
+        saida = self.assertRecusa(self.copia)
+        for pasta in (self.proj, self.copia):
+            self.assertIn(f"origin: {pasta}: o endereço desta cópia não é o do projeto; nada gravado. Corrigir: git remote set-url origin "
+                          "https://", saida)
 
     def test_copia_sem_a_branch_local_recusa(self):
         """Só no `origin`, ou uma tag com o nome dela na cópia: a branch da cópia é a de `refs/heads/`."""

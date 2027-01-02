@@ -71,6 +71,37 @@
       "testes": [
         "tests.test_forge_check_entrega.BranchSoNaCopia.test_branch_so_na_copia_cumpre_grava_e_nao_cria_ref"
       ]
+    },
+    {
+      "id": "M8",
+      "guarda": "K13: o origin da raiz e o da cópia têm de ser o do projeto",
+      "arquivo": "bin/forge-check",
+      "de": "    if desvios:\n        print(\"\\n\".join(linha for linha, _ in desvios))",
+      "para": "    if False:\n        print(\"\\n\".join(linha for linha, _ in desvios))",
+      "testes": [
+        "tests.test_forge_check_entrega.BranchSoNaCopia.test_origin_da_raiz_diferente_do_da_copia_recusa_mesmo_conferida",
+        "tests.test_forge_check_entrega.BranchSoNaCopia.test_config_da_raiz_que_troca_o_endereco_recusa_mesmo_conferida"
+      ]
+    },
+    {
+      "id": "M9",
+      "guarda": "K13: a cópia também é conferida, não só a raiz",
+      "arquivo": "bin/forge-check",
+      "de": "origin_desviado(raiz, copia, head_do_forge(copia, head))",
+      "para": "origin_desviado(raiz, None, head_do_forge(copia, head))",
+      "testes": [
+        "tests.test_forge_check_entrega.BranchSoNaCopia.test_origin_da_raiz_diferente_do_da_copia_recusa_mesmo_conferida"
+      ]
+    },
+    {
+      "id": "M10",
+      "guarda": "K13: o head que só a cópia tem é lido nela para saber se é o do Forge",
+      "arquivo": "bin/forge-check",
+      "de": "origin_desviado(raiz, copia, head_do_forge(copia, head))",
+      "para": "origin_desviado(raiz, copia, head_do_forge(raiz, head))",
+      "testes": [
+        "tests.test_forge_check_entrega.BranchSoNaCopia.test_no_forge_o_origin_e_o_do_manifesto_mesmo_conferida"
+      ]
     }
   ]
 }
