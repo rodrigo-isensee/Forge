@@ -11,6 +11,7 @@ from unittest import mock
 sys.path.insert(0, str(Path(__file__).resolve().parent))
 import test_forge_copia_base as copias  # noqa: E402 - os módulos, não as classes: os testes deles não rodam aqui de novo
 import test_forge_pareceres as pareceres  # noqa: E402
+from ambiente_git import sem_manutencao  # noqa: E402
 
 fp = pareceres.fp
 RECUSA = "a cópia não passou na conferência do git.*já gravado: nada$"
@@ -28,7 +29,8 @@ class Integra(pareceres.GhFalso):
         self.estado(prs=[self.estado()["prs"][0] | {"headRefOid": self.sha}])
 
     def git(self, *args):
-        return subprocess.run(["git", *args], cwd=self.repo, env=self.env, capture_output=True, text=True, check=True).stdout.strip()
+        return subprocess.run(["git", *args], cwd=self.repo, env=sem_manutencao(self.env), capture_output=True, text=True,
+                              check=True).stdout.strip()
 
     def outro_conteudo(self):
         """Grava em `self.repo`, sob o nome do blob de `a.md`, um conteúdo que não é o dele."""
