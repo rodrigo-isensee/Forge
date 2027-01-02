@@ -61,6 +61,36 @@
       "testes": [
         "tests.test_copia_parada.NoProcesso.test_o_com_teto_diz_o_rc_e_mata_no_teto_e_na_excecao"
       ]
+    },
+    {
+      "id": "PS7",
+      "guarda": "o SIGCHLD ignorado por quem chama sai durante o comando",
+      "arquivo": "bin/forge-copia",
+      "de": "    if solto:  # herdado",
+      "para": "    if False:  # herdado",
+      "testes": [
+        "tests.test_copia_parada.NoProcesso.test_o_com_teto_com_o_sigchld_ignorado_por_quem_chama"
+      ]
+    },
+    {
+      "id": "PS8",
+      "guarda": "o SIGCHLD ignorado volta a quem chama",
+      "arquivo": "bin/forge-copia",
+      "de": "        if solto:\n            signal.signal(signal.SIGCHLD, signal.SIG_IGN)",
+      "para": "        if False:\n            signal.signal(signal.SIGCHLD, signal.SIG_IGN)",
+      "testes": [
+        "tests.test_copia_parada.NoProcesso.test_o_com_teto_com_o_sigchld_ignorado_por_quem_chama"
+      ]
+    },
+    {
+      "id": "PS9",
+      "guarda": "o SIGCHLD que não é ignorado fica como está",
+      "arquivo": "bin/forge-copia",
+      "de": "    solto = signal.getsignal(signal.SIGCHLD) == signal.SIG_IGN\n",
+      "para": "    solto = True\n",
+      "testes": [
+        "tests.test_copia_parada.NoProcesso.test_o_com_teto_nao_toca_no_sigchld_que_nao_e_ignorado"
+      ]
     }
   ]
 }

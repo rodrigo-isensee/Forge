@@ -2978,6 +2978,9 @@ def com_teto(cmd, teto):
     nossos = [s for s in (signal.SIGTERM, signal.SIGHUP) if signal.getsignal(s) == signal.SIG_DFL]
     for s in nossos:
         signal.signal(s, matar)
+    solto = signal.getsignal(signal.SIGCHLD) == signal.SIG_IGN
+    if solto:  # herdado de quem chama: o núcleo recolheria o filho sozinho, sem rc e com o número já livre para outro processo
+        signal.signal(signal.SIGCHLD, signal.SIG_DFL)
     try:
         with encerravel(True) as opcoes, subprocess.Popen(cmd, **opcoes) as p:
             grupo.append(p.pid)
@@ -3002,6 +3005,8 @@ def com_teto(cmd, teto):
     finally:
         for s in nossos:
             signal.signal(s, signal.SIG_DFL)
+        if solto:
+            signal.signal(signal.SIGCHLD, signal.SIG_IGN)
     if sinais:
         sys.exit(128 + sinais[0])
     return rc

@@ -475,6 +475,45 @@ with m.parada():
 """)
                 self.assertEqual((r.returncode, r.stdout), (-sinal, "True\n"), r.stderr)
 
+    def test_o_com_teto_com_o_sigchld_ignorado_por_quem_chama(self):
+        """E900.2008: ignorado (herdado de quem chama), o núcleo recolhe o filho sozinho: sem rc, e com o número já solto. Vale dentro e fora
+        do `parada`, e o tratador de quem chama volta a ser o dele, também na exceção."""
+        for onde in ("m.parada()", "contextlib.nullcontext()"):
+            with self.subTest(onde=onde):
+                r = self.roteiro(f"""import contextlib
+signal.signal(signal.SIGCHLD, signal.SIG_IGN)
+mortos, dar, dormir = [], os.killpg, time.sleep
+def killpg(pid, sinal):
+    mortos.append(os.waitid(os.P_PID, pid, os.WEXITED | os.WNOHANG | os.WNOWAIT) is None)
+    dar(pid, sinal)
+def quebra(_):
+    raise ZeroDivisionError
+def ignorado():
+    return signal.getsignal(signal.SIGCHLD) == signal.SIG_IGN
+os.killpg = killpg
+with {onde}:
+    print(m.com_teto(["/bin/sh", "-c", "exit 7"], 60), mortos, ignorado())
+    print(m.com_teto(["sleep", "20"], 0.2), mortos, ignorado())
+    m.time.sleep = quebra
+    try:
+        m.com_teto(["sleep", "20"], 60)
+    except ZeroDivisionError:
+        print("subiu", mortos, ignorado())
+    m.time.sleep = dormir
+    m.com_teto(["/bin/sh", "-c", f"kill -TERM {{os.getpid()}}; exec sleep 20"], 60)
+""")
+                self.assertEqual(r.stdout, "7 [] True\n124 [True] True\nsubiu [True, True] True\n", r.stderr)
+                self.assertEqual(r.returncode, -signal.SIGTERM if "parada" in onde else 128 + signal.SIGTERM, r.stderr)
+
+    def test_o_com_teto_nao_toca_no_sigchld_que_nao_e_ignorado(self):
+        r = self.roteiro("""vistos = []
+def meu(sinal, _):
+    vistos.append(sinal)
+signal.signal(signal.SIGCHLD, meu)
+print(m.com_teto(["/bin/sh", "-c", "exit 7"], 60), signal.getsignal(signal.SIGCHLD) is meu, vistos == [signal.SIGCHLD])
+""")
+        self.assertEqual((r.returncode, r.stdout), (0, "7 True True\n"), r.stderr)
+
     def test_o_que_ja_foi_dito_nao_se_perde(self):
         r = self.roteiro("with m.parada():\n    print('apagada')\n    signal.raise_signal(signal.SIGINT)\n")
         self.assertEqual((r.returncode, r.stdout), (-signal.SIGINT, "apagada\n"), r.stderr)
