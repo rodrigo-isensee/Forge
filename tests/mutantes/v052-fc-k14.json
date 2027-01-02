@@ -61,6 +61,56 @@
       "testes": [
         "tests.test_brief_do_pedido_pelo_id.BriefPeloId.test_id_ausente_ou_invalido_segue_pelo_argumento"
       ]
+    },
+    {
+      "id": "K14M7",
+      "guarda": "E900.2110 id_dos_briefs: o id de cada pedido da pasta conta, não só o nome do arquivo",
+      "arquivo": "bin/forge-check",
+      "de": "for nome in {p.stem, id_do_pedido_no_texto(p.read_text(encoding=\"utf-8\", errors=\"replace\"), p)})",
+      "para": "for nome in {p.stem, p.read_text(encoding=\"utf-8\", errors=\"replace\")})",
+      "testes": [
+        "tests.test_brief_do_pedido_pelo_id.BriefPeloId.test_arquivo_com_nome_diferente_do_id_acha_o_brief"
+      ]
+    },
+    {
+      "id": "K14M8",
+      "guarda": "E900.2110 ID_NO_CABECALHO: id depois do fim do cabeçalho não vale",
+      "arquivo": "bin/forge-check",
+      "de": "ID_NO_CABECALHO = re.compile(r\"---\\s*\\n(?:(?!---|id:).*\\n)*id:",
+      "para": "ID_NO_CABECALHO = re.compile(r\"---\\s*\\n(?:(?!id:).*\\n)*id:",
+      "testes": [
+        "tests.test_brief_do_pedido_pelo_id.BriefPeloId.test_id_ausente_ou_invalido_segue_pelo_argumento"
+      ]
+    },
+    {
+      "id": "K14M9",
+      "guarda": "E900.2110 ID_NO_CABECALHO: id vazio antes do id válido é dúvida",
+      "arquivo": "bin/forge-check",
+      "de": "ID_NO_CABECALHO = re.compile(r\"---\\s*\\n(?:(?!---|id:).*\\n)*id:",
+      "para": "ID_NO_CABECALHO = re.compile(r\"---\\s*\\n(?:(?!---).*\\n)*id:",
+      "testes": [
+        "tests.test_brief_do_pedido_pelo_id.BriefPeloId.test_id_ausente_ou_invalido_segue_pelo_argumento"
+      ]
+    },
+    {
+      "id": "K14M10",
+      "guarda": "E900.2110 ID_NO_CABECALHO: segundo id no cabeçalho é dúvida",
+      "arquivo": "bin/forge-check",
+      "de": "([A-Za-z0-9._-]+)[ \\t]*\\n(?:(?!---|id:).*\\n)*---[ \\t]*(?:\\n|\\Z)\")",
+      "para": "([A-Za-z0-9._-]+)[ \\t]*\\n(?:(?!---).*\\n)*---[ \\t]*(?:\\n|\\Z)\")",
+      "testes": [
+        "tests.test_brief_do_pedido_pelo_id.BriefPeloId.test_id_ausente_ou_invalido_segue_pelo_argumento"
+      ]
+    },
+    {
+      "id": "K14M11",
+      "guarda": "E900.2110 ID_NO_CABECALHO: cabeçalho sem fechar é dúvida",
+      "arquivo": "bin/forge-check",
+      "de": "([A-Za-z0-9._-]+)[ \\t]*\\n(?:(?!---|id:).*\\n)*---[ \\t]*(?:\\n|\\Z)\")",
+      "para": "([A-Za-z0-9._-]+)[ \\t]*\\n\")",
+      "testes": [
+        "tests.test_brief_do_pedido_pelo_id.BriefPeloId.test_id_ausente_ou_invalido_segue_pelo_argumento"
+      ]
     }
   ]
 }

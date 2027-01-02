@@ -85,7 +85,8 @@ class BriefPeloId(unittest.TestCase):
         self.brief("v9-local-review-1", "v9-local")
         casos = {"sem cabeçalho": CORPO, "sem id": f"---\ntipo: pedido\n---\n{CORPO}", "id vazio": com_id(""),
                  "id só no texto": f"---\ntipo: pedido\n---\n{CORPO}\nid: v9\n", "cabeçalho sem fechar": f"---\nid: v9\n{CORPO}",
-                 "dois ids": com_id("v9\nid: v8"), "com barra": com_id("x/v9"), "sobe de pasta": com_id("../briefs/v9"),
+                 "id no texto entre réguas": f"---\ntipo: pedido\n---\n{CORPO}\n---\nid: v9\n---\n",
+                 "dois ids": com_id("v9\nid: v8"), "dois ids, o primeiro vazio": com_id("\nid: v9"), "com barra": com_id("x/v9"), "sobe de pasta": com_id("../briefs/v9"),
                  "absoluto": com_id("/v9"), "curinga": com_id("v*")}
         for caso, texto in casos.items():
             with self.subTest(caso=caso):
