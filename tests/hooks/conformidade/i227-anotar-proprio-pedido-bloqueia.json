@@ -1,0 +1,20 @@
+{
+  "descricao": "I-227: contraprova: o próprio `pedido.md` de linha protegida segue recusado.",
+  "arquivos": {
+    "src/app.js": "v1\n",
+    "docs/pedidos/pedido.md": "# Pedido\n\n## Histórico\n- 2026-10-30: aberto\n- 2026-11-09 10:00: brief selado docs/briefs/p-dev-1.md aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa\n",
+    "docs/pedidos/v1.md": "# Pedido\n\n## Histórico\n- 2026-10-30: aberto\n"
+  },
+  "entrada": {
+    "tool_name": "Bash",
+    "tool_input": {
+      "command": "forge-check anotar --pedido pedido --tipo historico --literal nota"
+    },
+    "hook_event_name": "PreToolUse",
+    "tool_use_id": "toolu_9"
+  },
+  "esperado": {
+    "codigo": 2,
+    "stderr": "escrita pelo Bash em pedido.md"
+  }
+}

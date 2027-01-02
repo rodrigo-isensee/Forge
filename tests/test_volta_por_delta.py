@@ -15,7 +15,7 @@ from pathlib import Path
 
 sys.path.insert(0, str(Path(__file__).resolve().parent))
 from apoio_jarvis import texto_do_jarvis  # noqa: E402
-from apoio_forge_check_rapido import comando_do_forge_check  # noqa: E402
+from apoio_forge_check_fork import rodar_forge_check  # noqa: E402
 from test_forge import RAIZ, ambiente_limpo, git  # noqa: E402
 from guarda_git import setUpModule, tearDownModule  # noqa: E402,F401
 from ambiente_git import remoto_sem_manutencao  # noqa: E402
@@ -102,8 +102,7 @@ class Repositorio(unittest.TestCase):
                                encoding="utf-8")
 
     def check(self, *args, raiz=None):
-        r = subprocess.run([*comando_do_forge_check(FORGE_CHECK), "--raiz", str(raiz or self.repo), *map(str, args)],
-                           env=dict(ambiente_limpo(), HOME=str(self.home)), capture_output=True, text=True)
+        r = rodar_forge_check(["--raiz", raiz or self.repo, *args], dict(ambiente_limpo(), HOME=str(self.home)))
         return r.returncode, "".join(l for l in r.stdout.splitlines(keepends=True) if self.mostra_origem or not l.startswith("origem: "))  # informativa: o pedido mora fora do repositório
 
     def entrega(self, desde=None, etapa="codigo", base="develop", base_sha=None, branch="melhoria/x"):
@@ -779,8 +778,7 @@ class BriefAnterior(unittest.TestCase):
     def brief(self, texto, *extra, nome="p-dev-exemplo-2.md"):
         arq = self.tmp / "docs" / "briefs" / nome
         arq.write_text(texto, encoding="utf-8")
-        r = subprocess.run([sys.executable, FORGE_CHECK, "--raiz", str(self.tmp), "brief", str(arq), "--pedido", str(self.PEDIDO), *extra],
-                           capture_output=True, text=True)
+        r = rodar_forge_check(["--raiz", self.tmp, "brief", arq, "--pedido", self.PEDIDO, *extra], os.environ)
         return r.returncode, r.stdout
 
     def test_linha_acrescentada_removida_e_nenhuma_mudanca(self):
@@ -826,13 +824,12 @@ class BriefAnterior(unittest.TestCase):
         anterior.write_text(self.texto, encoding="utf-8")
         arq = self.tmp / "docs" / "briefs" / "p-dev-exemplo-2.md"
         arq.write_text(self.texto, encoding="utf-8")
-        cmd = [sys.executable, FORGE_CHECK, "--raiz", str(self.tmp), "brief", str(arq), "--pedido", str(self.PEDIDO)]
-        r = subprocess.run([*cmd, "--anterior", str(anterior)], capture_output=True, text=True, env={**os.environ, "HOME": str(casa)})
+        cmd = ["--raiz", self.tmp, "brief", arq, "--pedido", self.PEDIDO]
+        r = rodar_forge_check([*cmd, "--anterior", anterior], {**os.environ, "HOME": str(casa)})
         self.assertEqual(r.returncode, 0, r.stdout)
         self.assertIn("delta: nenhum", r.stdout)
         (casa / ".forge-contrib" / "docs" / "outro.md").write_text("x\n", encoding="utf-8")  # fora de docs/briefs/ segue recusado
-        r = subprocess.run([*cmd, "--anterior", str(casa / ".forge-contrib" / "docs" / "outro.md")], capture_output=True, text=True,
-                           env={**os.environ, "HOME": str(casa)})
+        r = rodar_forge_check([*cmd, "--anterior", casa / ".forge-contrib" / "docs" / "outro.md"], {**os.environ, "HOME": str(casa)})
         self.assertEqual(r.returncode, 2, r.stdout)
 
 
@@ -846,9 +843,8 @@ class PqDeMerge(unittest.TestCase):
         self.repo = repo_com_remoto(self.home)  # E1.3263: o remoto é do teste, não o origin real, que anda durante o CI
 
     def gerar(self, *extra, rc=0):
-        r = subprocess.run([sys.executable, FORGE_CHECK, "--raiz", str(self.repo), "brief", "gerar", "--pedido", "pedido",
-                            "--destino", "forge:tech-lead", "--branch", "melhoria/a", *extra], capture_output=True, text=True,
-                           cwd=self.repo, env=dict(com_gh_falso(ambiente_limpo()), HOME=str(self.home)))
+        r = rodar_forge_check(["--raiz", self.repo, "brief", "gerar", "--pedido", "pedido", "--destino", "forge:tech-lead",
+                               "--branch", "melhoria/a", *extra], dict(com_gh_falso(ambiente_limpo()), HOME=str(self.home)), cwd=self.repo)
         self.assertEqual(r.returncode, rc, r.stderr)
         return r.stdout
 

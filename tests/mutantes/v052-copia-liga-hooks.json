@@ -36,8 +36,8 @@
       "id": "M4",
       "guarda": "COPIA-LIGA-HOOKS (E900.678): a gravação que falha vira aviso, não um falso `liguei`",
       "arquivo": "bin/forge-copia",
-      "de": "    elif git(\"config\", \"--file\", os.path.join(copia, \".git\", \"config\"), \"core.hooksPath\", GANCHOS_DO_FORGE):",
-      "para": "    elif git(\"config\", \"--file\", os.path.join(copia, \".git\", \"config\"), \"core.hooksPath\", GANCHOS_DO_FORGE) < 0:",
+      "de": "    elif git(\"config\", \"--file\", os.path.join(aberta, \".git\", \"config\"), \"core.hooksPath\", GANCHOS_DO_FORGE):",
+      "para": "    elif git(\"config\", \"--file\", os.path.join(aberta, \".git\", \"config\"), \"core.hooksPath\", GANCHOS_DO_FORGE) < 0:",
       "testes": [
         "tests.test_forge_copia.LigaHooks.test_gravacao_que_falha_avisa_e_a_copia_segue"
       ]
@@ -46,7 +46,7 @@
       "id": "M5",
       "guarda": "COPIA-LIGA-HOOKS (E900.678): o clone novo chama a ligação dos hooks",
       "arquivo": "bin/forge-copia",
-      "de": "    ligar_hooks(real, a.revisao)\n",
+      "de": "    ligar_hooks(real, a.revisao, onde)\n",
       "para": "",
       "testes": [
         "tests.test_forge_copia.LigaHooks.test_clone_nasce_com_os_hooks_ligados_e_o_envio_os_roda",

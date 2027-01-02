@@ -126,8 +126,8 @@
       "id": "CD30",
       "guarda": "o clone que o git recusa não deixa a pasta",
       "arquivo": "bin/forge-copia",
-      "de": "        criada.desfazer(git_falhou=True)\n",
-      "para": "        pass\n",
+      "de": "fica = criada.desfazer(git_falhou=True) or",
+      "para": "fica =",
       "testes": ["tests.test_copia_criacao_desfaz.SoODesta.test_o_clone_que_o_git_recusa_nao_deixa_a_pasta"]
     }
   ]

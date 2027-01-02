@@ -6,7 +6,7 @@
       "id": "M1",
       "guarda": "a branch pedida que o clone já tem segue o caminho dela, não o switch -c",
       "arquivo": "bin/forge-copia",
-      "de": "if ponto and a.branch and existe(real, f\"refs/heads/{a.branch}\"):",
+      "de": "if ponto and a.branch and existe(onde, f\"refs/heads/{a.branch}\"):",
       "para": "if False:",
       "testes": [
         "tests.test_forge_copia_branch_padrao.BranchPadrao.test_branch_padrao_do_clone_segue_nela_no_head_remoto"
@@ -56,8 +56,8 @@
       "id": "M6",
       "guarda": "o switch -c que falha vira falha do clone",
       "arquivo": "bin/forge-copia",
-      "de": "ponto and not git(\"switch\", *alvo, ponto, cwd=real)",
-      "para": "ponto and (git(\"switch\", *alvo, ponto, cwd=real) or True)",
+      "de": "ponto and not git(\"switch\", *alvo, ponto, cwd=onde)",
+      "para": "ponto and (git(\"switch\", *alvo, ponto, cwd=onde) or True)",
       "testes": [
         "tests.test_forge_copia.Cria.test_switch_que_falha_apaga_a_copia"
       ]

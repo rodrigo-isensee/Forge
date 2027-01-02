@@ -1,0 +1,166 @@
+{
+  "pedido": "v052-testes-volta-delta-rapidos",
+  "executor": "unittest",
+  "mutantes": [
+    {
+      "id": "AP1",
+      "guarda": "o filho esquece os módulos do repositório que o pai carregou",
+      "arquivo": "tests/apoio_forge_check_fork.py",
+      "de": "        _esquecer_modulos(list(sys.modules))\n",
+      "para": "",
+      "testes": [
+        "tests.test_apoio_forge_check_fork.IgualAoProcessoNovo.test_o_filho_nao_herda_modulo_caminho_nem_variavel_do_pai"
+      ]
+    },
+    {
+      "id": "AP2",
+      "guarda": "o ambiente do pai não passa ao filho",
+      "arquivo": "tests/apoio_forge_check_fork.py",
+      "de": "        os.environ.clear()\n",
+      "para": "",
+      "testes": [
+        "tests.test_apoio_forge_check_fork.IgualAoProcessoNovo.test_o_filho_nao_herda_modulo_caminho_nem_variavel_do_pai"
+      ]
+    },
+    {
+      "id": "AP3",
+      "guarda": "a pasta temporária é relida do ambiente do filho",
+      "arquivo": "tests/apoio_forge_check_fork.py",
+      "de": "tempfile.tempdir = None",
+      "para": "pass",
+      "testes": [
+        "tests.test_apoio_forge_check_fork.IgualAoScript.test_saida_codigo_ambiente_e_excecao_de_cada_chamada"
+      ]
+    },
+    {
+      "id": "AP4",
+      "guarda": "o sys.path do filho é o de um processo novo",
+      "arquivo": "tests/apoio_forge_check_fork.py",
+      "de": "        sys.path[:] = [str(FORGE_CHECK.parent), *map(os.path.abspath, pythonpath), *_CAMINHO_LIMPO]\n",
+      "para": "",
+      "testes": [
+        "tests.test_apoio_forge_check_fork.IgualAoProcessoNovo.test_o_filho_nao_herda_modulo_caminho_nem_variavel_do_pai"
+      ]
+    },
+    {
+      "id": "AP5",
+      "guarda": "o script roda como o __main__ do processo",
+      "arquivo": "tests/apoio_forge_check_fork.py",
+      "de": "principal = sys.modules[\"__main__\"] = type(sys)(\"__main__\")",
+      "para": "principal = type(sys)(\"__main__\")",
+      "testes": [
+        "tests.test_apoio_forge_check_fork.IgualAoProcessoNovo.test_o_filho_nao_herda_modulo_caminho_nem_variavel_do_pai"
+      ]
+    },
+    {
+      "id": "AP6",
+      "guarda": "a carga devolve o sys.path do pai",
+      "arquivo": "tests/apoio_forge_check_fork.py",
+      "de": "            sys.path[:] = caminho\n",
+      "para": "",
+      "testes": [
+        "tests.test_apoio_forge_check_fork.IgualAoProcessoNovo.test_a_carga_nao_deixa_modulo_nem_caminho_no_pai"
+      ]
+    },
+    {
+      "id": "AP7",
+      "guarda": "a carga não deixa módulo do repositório no pai",
+      "arquivo": "tests/apoio_forge_check_fork.py",
+      "de": "            _esquecer_modulos(set(sys.modules) - modulos)\n",
+      "para": "",
+      "testes": [
+        "tests.test_apoio_forge_check_fork.IgualAoProcessoNovo.test_a_carga_nao_deixa_modulo_nem_caminho_no_pai"
+      ]
+    },
+    {
+      "id": "AP8",
+      "guarda": "o fim de linha sai como no modo texto do subprocess",
+      "arquivo": "tests/apoio_forge_check_fork.py",
+      "de": ".replace(\"\\r\\n\", \"\\n\").replace(\"\\r\", \"\\n\")",
+      "para": "",
+      "testes": [
+        "tests.test_apoio_forge_check_fork.IgualAoProcessoNovo.test_o_filho_nao_herda_modulo_caminho_nem_variavel_do_pai"
+      ]
+    },
+    {
+      "id": "AP9",
+      "guarda": "o filho roda no diretório pedido",
+      "arquivo": "tests/apoio_forge_check_fork.py",
+      "de": "os.chdir(cwd or \".\")",
+      "para": "pass",
+      "testes": [
+        "tests.test_apoio_forge_check_fork.IgualAoScript.test_saida_codigo_ambiente_e_excecao_de_cada_chamada"
+      ]
+    },
+    {
+      "id": "AP10",
+      "guarda": "o atexit do pai não roda no filho",
+      "arquivo": "tests/apoio_forge_check_fork.py",
+      "de": "        atexit._clear()",
+      "para": "        pass",
+      "testes": [
+        "tests.test_apoio_forge_check_fork.IgualAoProcessoNovo.test_a_saida_roda_a_limpeza_do_script_e_nunca_a_do_pai"
+      ]
+    },
+    {
+      "id": "AP11",
+      "guarda": "o finalize do pai não roda no filho",
+      "arquivo": "tests/apoio_forge_check_fork.py",
+      "de": "        weakref.finalize._registry.clear()\n",
+      "para": "",
+      "testes": [
+        "tests.test_apoio_forge_check_fork.IgualAoProcessoNovo.test_a_saida_roda_a_limpeza_do_script_e_nunca_a_do_pai"
+      ]
+    },
+    {
+      "id": "AP12",
+      "guarda": "o finalize do script volta a se registrar",
+      "arquivo": "tests/apoio_forge_check_fork.py",
+      "de": "weakref.finalize._registered_with_atexit = False",
+      "para": "pass",
+      "testes": [
+        "tests.test_apoio_forge_check_fork.IgualAoProcessoNovo.test_a_saida_roda_a_limpeza_do_script_e_nunca_a_do_pai"
+      ]
+    },
+    {
+      "id": "AP13",
+      "guarda": "a limpeza do script roda antes de o filho terminar",
+      "arquivo": "tests/apoio_forge_check_fork.py",
+      "de": "            atexit._run_exitfuncs()\n",
+      "para": "",
+      "testes": [
+        "tests.test_apoio_forge_check_fork.IgualAoProcessoNovo.test_a_saida_roda_a_limpeza_do_script_e_nunca_a_do_pai"
+      ]
+    },
+    {
+      "id": "AP14",
+      "guarda": "o pacote sem __init__ do repositório também sai",
+      "arquivo": "tests/apoio_forge_check_fork.py",
+      "de": ", *getattr(modulo, \"__path__\", ())",
+      "para": "",
+      "testes": [
+        "tests.test_apoio_forge_check_fork.IgualAoProcessoNovo.test_o_pacote_sem_init_do_repositorio_tambem_sai"
+      ]
+    },
+    {
+      "id": "AP15",
+      "guarda": "o PYTHONPATH do ambiente dado entra no sys.path do filho",
+      "arquivo": "tests/apoio_forge_check_fork.py",
+      "de": "*map(os.path.abspath, pythonpath), ",
+      "para": "",
+      "testes": [
+        "tests.test_apoio_forge_check_fork.IgualAoProcessoNovo.test_o_filho_nao_herda_modulo_caminho_nem_variavel_do_pai"
+      ]
+    },
+    {
+      "id": "AP16",
+      "guarda": "o PYTHONPATH relativo vira absoluto, como na partida do interpretador",
+      "arquivo": "tests/apoio_forge_check_fork.py",
+      "de": "map(os.path.abspath, pythonpath)",
+      "para": "pythonpath",
+      "testes": [
+        "tests.test_apoio_forge_check_fork.IgualAoProcessoNovo.test_o_filho_nao_herda_modulo_caminho_nem_variavel_do_pai"
+      ]
+    }
+  ]
+}
