@@ -33,6 +33,16 @@
       ]
     },
     {
+      "id": "D6M7",
+      "guarda": "E900.2029 gerar_volta: o PR lido ou a branch sem PR não sai no aviso",
+      "arquivo": "bin/forge-check",
+      "de": "if pr is None and \"github\" in git(raiz, \"remote\", \"-v\")[1].lower():",
+      "para": "if True and \"github\" in git(raiz, \"remote\", \"-v\")[1].lower():",
+      "testes": [
+        "tests.test_forge_check_volta.VoltaSobrePrMesclado.test_aberto_rascunho_fechado_e_sem_pr_geram_a_mesma_volta_sem_aviso"
+      ]
+    },
+    {
       "id": "D6M4",
       "guarda": "E900.2029 gerar_volta: a branch sem PR gera a volta",
       "arquivo": "bin/forge-check",
