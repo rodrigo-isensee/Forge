@@ -187,11 +187,178 @@ class Recusa(SemRede):
         self.com_base()
         rc, err = self.clonar()
         self.assertEqual(rc, 1, err)
-        self.assertIn("não é mais a pasta vazia que criei", err)
+        self.assertIn(f"{self.destino} é link, e sem rede", err)
         self.assertEqual(self.locais(), [])
+        self.assertTrue(self.destino.is_symlink(), "o link fica como estava")
+        self.assertEqual(list(pasta.iterdir()), [])
         self.rede = True
         rc, err = self.clonar()
         self.assertEqual(rc, 0, err)
+
+
+class Caminho(SemRede):
+    """O caminho difícil, do destino ou da base: a cópia nasce inteira ou não nasce."""
+
+    def assertInteira(self):
+        rc, err = self.clonar()
+        self.assertEqual(rc, 0, err)
+        self.assertEqual(len(self.locais()), 1)
+        self.assertEqual((self.da_copia("rev-parse", "HEAD"), self.da_copia("status", "--porcelain")), (self.c2, ""))
+        self.assertEqual(self.da_copia("remote", "get-url", "origin"), URL)
+        self.assertEqual((self.destino / ".git/objects/info/alternates").read_text(), f"{self.base}/objects\n")
+        return err
+
+    def test_dois_pontos_no_destino(self):
+        self.com_base()
+        for nome in ("a:b/c:d", "maquina:copia"):
+            with self.subTest(nome):
+                self.todos.clear()
+                self.destino = self.home / ".forge-contrib" / nome
+                self.assertInteira()
+
+    def test_dois_pontos_no_destino_e_falha_no_meio_nao_deixa_pasta(self):
+        self.com_base()
+        self.destino = self.home / ".forge-contrib" / "a:b" / "c:d"
+        self.assertSemCopia(*self.clonar(falha="set-url"), "como origin da cópia", 1)
+        self.assertFalse(self.destino.parent.exists(), "nem a pasta de cima que o comando criou")
+
+    def test_dois_pontos_no_caminho_da_base(self):
+        self.base = self.tmp / "es:tado" / "forge" / "objetos" / self.base.name
+        self.env["XDG_STATE_HOME"] = str(self.tmp / "es:tado")
+        self.com_base()
+        self.assertInteira()
+
+    def test_destino_dentro_de_pasta_que_e_link(self):
+        self.com_base()
+        alvo = self.home / ".forge-contrib" / "alvo"
+        alvo.mkdir()
+        self.destino.symlink_to(alvo)
+        self.destino = self.destino / "c1"
+        self.assertInteira()
+        self.assertTrue((alvo / "c1/.git").is_dir())
+
+    def test_link_para_fora_da_pasta_das_copias_e_recusado_antes_de_tudo(self):
+        self.com_base()
+        fora = self.tmp / "fora"
+        fora.mkdir()
+        self.destino.symlink_to(fora)
+        for destino in (self.destino, self.destino / "c1"):
+            with self.subTest(destino=destino.name):
+                self.destino = destino
+                rc, err = self.clonar()
+                self.assertEqual(rc, 2, err)
+                self.assertIn("fica fora de", err)
+        self.assertEqual((self.locais(), list(fora.iterdir())), ([], []))
+
+
+class Desligada(SemRede):
+    def test_desligar_com_a_copia_local_viva_recusa_e_diz_que_ela_para(self):
+        self.com_base()
+        self.assertEqual(self.clonar()[0], 0)
+        rc, err = self.rodar("base", "--desligar")
+        self.assertEqual(rc, 2, err)
+        self.assertIn("dependem dela (1), e sem ela param de funcionar:", err)
+        self.assertIn(repr(str(self.destino)), err)
+        self.assertEqual(self.da_copia("rev-parse", "HEAD"), self.c2)
+
+    def test_desligar_sem_ver_a_copia_avisa_e_sem_a_base_ela_para_de_fato(self):
+        self.com_base()
+        self.assertEqual(self.clonar()[0], 0)
+        self.destino.rename(self.tmp / "longe")  # fora da pasta das cópias, onde a procura não chega
+        rc, err = self.rodar("base", "--desligar")
+        self.assertEqual(rc, 0, err)
+        self.assertIn("a cópia local viva que lia dela e ficou fora da procura (ver --help) para de funcionar", err)
+        self.destino = self.tmp / "longe"
+        self.assertEqual(self.da_copia("log", "-1", "--format=%H"), "")
+
+    def test_com_a_base_desligada_a_copia_nao_nasce(self):
+        self.com_base()
+        self.assertEqual(self.rodar("base", "--desligar")[0], 0)
+        self.assertSemCopia(*self.clonar(), "abra a sessão pelo atalho")
+
+    def test_base_desligada_no_meio_nao_deixa_pasta(self):
+        self.com_base()
+        self.depois = {"--shared": lambda: self.base.rename(self.tmp / "base-que-saiu")}
+        self.assertSemCopia(*self.clonar(), "não criei melhoria/x", 1)
+
+
+class Alheio(SemRede):
+    """A cópia recusada depois do clone: o que é de outro processo fica, com e sem rede, e o que o git gravou sai."""
+
+    def recusada(self, *extra):
+        rc, err = self.clonar(*extra)
+        self.assertEqual(rc, 1, err)
+        self.assertEqual(self.antes, {}, "o ataque rodou")
+        return err
+
+    def test_arquivo_alheio_que_entra_antes_do_switch_fica(self):
+        self.com_base()
+        for rede in (False, True):
+            with self.subTest(rede=rede):
+                self.rede, self.destino = rede, self.destino.with_name(f"copia-{rede}")
+                self.antes = {"switch": lambda: (self.destino / "f.txt").write_text("de outro processo\n")}
+                err = self.recusada()
+                self.assertEqual([p.name for p in self.destino.iterdir()], ["f.txt"])
+                self.assertEqual((self.destino / "f.txt").read_text(), "de outro processo\n")
+                self.assertIn(f"{self.destino} fica, sem o .git", err)
+                self.assertNotIn("apaguei", err)
+
+    def test_arquivo_alheio_fica_quando_nao_ha_ref_de_partida(self):
+        self.com_base()
+        self.antes = {"set-url": lambda: (self.destino / "f.txt").write_text("do remoto\n")}
+        self.recusada("--branch", "melhoria/x", "--base", "nao-existe")
+        self.assertEqual([p.name for p in self.destino.iterdir()], ["f.txt"], "sem switch, nem o arquivo igual é da ferramenta")
+
+    def falha_depois_do_switch(self, estraga=lambda: None):
+        """O switch que grava os arquivos e sai com erro, como o do post-checkout ou do filtro que falha."""
+        de_verdade = MOD.git
+
+        def falho(*args, cwd=None):
+            rc = de_verdade(*args, cwd=cwd)
+            if "switch" in args:
+                estraga()
+                return 1
+            return rc
+        with mock.patch.object(MOD, "git", falho):
+            return self.clonar()
+
+    def test_o_que_o_switch_gravou_antes_de_falhar_sai(self):
+        self.com_base()
+        self.assertSemCopia(*self.falha_depois_do_switch(), "apaguei a cópia", 1)
+
+    def test_o_que_mudou_ou_entrou_junto_do_que_o_switch_gravou_fica(self):
+        self.com_base()
+        for nome in ("f.txt", "novo"):
+            with self.subTest(nome):
+                self.destino = self.destino.with_name(f"copia-{nome}")
+                rc, err = self.falha_depois_do_switch(lambda nome=nome: (self.destino / nome).write_text("de outro\n"))
+                self.assertEqual(rc, 1, err)
+                self.assertEqual((self.destino / nome).read_text(), "de outro\n")
+                self.assertFalse((self.destino / ".git").exists())
+
+    def test_sem_o_git_da_copia_o_repositorio_em_volta_nao_muda(self):
+        self.com_base()
+        em_volta = self.home / ".forge-contrib"
+        self.git(self.tmp, "init", "-q", str(em_volta))
+        (em_volta / "meu").write_text("x")
+        self.git(em_volta, "add", "meu")
+        self.git(em_volta, "fetch", "-q", str(self.remoto), "develop:refs/remotes/origin/develop")
+        indice = (em_volta / ".git/index").read_bytes()
+        rc, err = self.falha_depois_do_switch(lambda: (self.destino / ".git").rename(self.tmp / "git-da-copia"))
+        self.assertEqual(rc, 1, err)
+        self.assertEqual((em_volta / ".git/index").read_bytes(), indice)
+        self.assertEqual([p.name for p in self.destino.iterdir()], ["f.txt"])
+
+    def test_sem_saber_de_quem_e_o_arquivo_fica(self):
+        self.com_base()
+        for palavra in ("read-tree", "status"):
+            with self.subTest(palavra):
+                self.destino = self.destino.with_name(f"copia-{palavra}")
+                ler = MOD.ler
+                with mock.patch.object(MOD, "ler", lambda cmd, *a, **kw: (1, "") if palavra in cmd else ler(cmd, *a, **kw)):
+                    rc, err = self.falha_depois_do_switch()
+                self.assertEqual(rc, 1, err)
+                self.assertTrue((self.destino / "f.txt").exists())
 
 
 class Conferencia(SemRede):
