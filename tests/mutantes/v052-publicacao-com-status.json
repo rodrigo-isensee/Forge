@@ -87,7 +87,7 @@
       "guarda": "o texto do gh sai sem caractere de controle",
       "arquivo": "bin/forge_pareceres.py",
       "de": "c if c.isprintable() else \" \"",
-      "para": "c",
+      "para": "c if True else \" \"",
       "testes": [
         "tests.test_forge_check_entrega.VoltaComPortaoRetomado.test_github_sem_resposta_segue_fora_e_diz_que_faltou_a_rede"
       ]
