@@ -23,6 +23,7 @@ from test_brief_volta_do_autor import _SemTestesHerdados  # noqa: E402
 from test_forge_copia import BriefComum  # noqa: E402
 from test_selo_e_entrega import PEDIDO, fc  # noqa: E402
 
+COBRE = ("bin/forge-check", "bin/forge-copia")
 LINHA = "- scratchpad: use só a pasta {} dentro do scratchpad da sessão e pgrep só pelo seu caminho"
 
 
