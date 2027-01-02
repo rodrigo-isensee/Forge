@@ -6,10 +6,20 @@
       "id": "M1721A",
       "guarda": "E900.1721 tirar só linhas em branco passa pelo Edit",
       "arquivo": "hooks/conformidade.py",
-      "de": "linhas_protegidas(depois) and not so_linhas_em_branco(texto, depois)",
-      "para": "linhas_protegidas(depois)",
+      "de": "and not all(so_linhas_em_branco(texto, depois) for texto, depois in pares)",
+      "para": "and True",
       "testes": [
         "tests.test_historico_sem_remover_selo.HistoricoSemRemoverSelo.test_tirar_so_linhas_em_branco_antes_da_decisao_passa"
+      ]
+    },
+    {
+      "id": "M1721G",
+      "guarda": "E900.1721 a exceção vale só se toda leitura da edição muda só linhas em branco",
+      "arquivo": "hooks/conformidade.py",
+      "de": "and not all(so_linhas_em_branco(texto, depois) for texto, depois in pares)",
+      "para": "and not any(so_linhas_em_branco(texto, depois) for texto, depois in pares)",
+      "testes": [
+        "tests.test_historico_sem_remover_selo.HistoricoSemRemoverSelo.test_tirar_ou_mudar_a_linha_depois_da_em_branco_recusa"
       ]
     },
     {

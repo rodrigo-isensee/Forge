@@ -260,6 +260,9 @@ class HistoricoSemRemoverSelo(unittest.TestCase):
         casos["crlf-muda"] = (crlf, "\r\n" + DECISAO, DECISAO + " não")
         self.assertEqual(len(casos), 56)
         self.rodar_edicoes(casos, 2)
+        # a leitura do Edit que leva a quebra tira só a linha em branco, mas a literal muda a linha comum: recusa
+        leituras = PEDIDO.replace(DECISAO, "no\u00a0ta\n\u00a0\n" + DECISAO)
+        self.rodar_edicoes({"uma-leitura-so": (leituras, "\u00a0", "")}, 2, ("edit",))
 
     def test_caminho_nao_normalizado_nao_tira_a_linha(self):
         """I-213 (v049 E1.113): as sondas S3 (Edit que tira a linha `brief selado` com o fim de linha) e S5 (Edit com
