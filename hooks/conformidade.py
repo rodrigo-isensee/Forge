@@ -5332,11 +5332,40 @@ def autoria(hook, guarda, alvos):
     para parecer gravado em outra worktree do repositório: o caminho é relativo a ela e o registro vai para o `.forge/run/`
     comum. v052 E900.1694: o registro da máquina vem primeiro, e a falha dele recusa com a causa depois de gravar o antigo, que o
     `parecer publicar` também confere; a falha do antigo não desfaz o novo e fica no erros.log. Com a falha da máquina, o antigo tem
-    vigia próprio: a trava dele, presa, não cala a recusa."""
-    registros, sem_maquina = [], []
+    vigia próprio: a trava dele, presa, não cala a recusa. v052 E900.1744: o prazo do hook vencido antes do registro também recusa."""
+    registros, sem_maquina, vistos, prazo = [], [], [Path()], ""
+    try:
+        registrar(hook, guarda, alvos, registros, sem_maquina, vistos)
+    except PrazoVencido:
+        if not pede_autoria(vistos[-1]):
+            raise
+        sem_maquina.append(f"{vistos[-1].parent.name}/{vistos[-1].name}")
+        prazo = "o prazo do hook venceu antes (git ou disco lento). Corrigir: regrave pelo Write"
+    try:
+        with vigia_de_prazo(sem_maquina and PRAZO_DA_SESSAO_S, getattr(signal, "setitimer", None)):
+            falhas = gravar_no_antigo(hook, registros)
+    except PrazoVencido as erro:
+        falhas = [erro]
+    if sem_maquina:
+        bloquear("R-REVIEW", f"{sem_maquina[0]}: a autoria não foi gravada em ~/.forge/maquina; " + (
+            prazo or f"{len(sem_maquina)} parecer(es) sem valor. Corrigir: pasta 0700, com espaço, sem trava presa; regrave pelo Write"))
+    if falhas:
+        raise falhas[0]  # o `executar` a anota no erros.log e libera
+
+
+def pede_autoria(p):
+    """O `.md` numa pasta de parecer, publicado ou a publicar (`PASTAS_DE_AUTORIA`)."""
+    return p.suffix == ".md" and any(par in PASTAS_DE_AUTORIA for par in zip(p.parts, p.parts[1:]))
+
+
+def registrar(hook, guarda, alvos, registros, sem_maquina, vistos):
+    """O laço da `autoria`: acrescenta a `registros` cada (clone ou None, registro) e a `sem_maquina` o que a máquina não recebeu;
+    `vistos` guarda o caminho em curso, para a recusa do prazo que vence no meio."""
     for alvo in alvos:
+        vistos.append(Path(hook.cwd(), alvo))
         p = guarda.resolver(alvo, hook.cwd())
-        if p.suffix != ".md" or not any(par in PASTAS_DE_AUTORIA for par in zip(p.parts, p.parts[1:])) or not p.is_file():
+        vistos.append(p)
+        if not pede_autoria(p) or not p.is_file():
             continue  # só caminho de parecer dispara leitura
         try:  # antes de qualquer outra leitura
             sha = hashlib.sha256(p.read_text(encoding="utf-8").strip().encode()).hexdigest()
@@ -5352,20 +5381,10 @@ def autoria(hook, guarda, alvos):
                         "quando": time.strftime("%Y-%m-%dT%H:%M:%S")}
             if clone:
                 registro["raiz"] = str(raiz)
+            registros.append((raiz if clone else None, registro))  # antes da máquina: o prazo vencido nela não o tira do antigo
             # depois da 1ª falha não tenta de novo: o prazo do hook pode já ter vencido, e a espera não teria fim
             if sem_maquina or not gravar_na_maquina(base_do_clone(raiz) if clone else hook.copia_principal(), registro):
                 sem_maquina.append(f"{p.parent.name}/{p.name}")
-            registros.append((raiz if clone else None, registro))
-    try:
-        with vigia_de_prazo(sem_maquina and PRAZO_DA_SESSAO_S, getattr(signal, "setitimer", None)):
-            falhas = gravar_no_antigo(hook, registros)
-    except PrazoVencido as erro:
-        falhas = [erro]
-    if sem_maquina:
-        bloquear("R-REVIEW", f"{sem_maquina[0]}: a autoria não foi gravada em ~/.forge/maquina; {len(sem_maquina)} parecer(es) sem valor. "
-                             "Corrigir: pasta 0700, com espaço, sem trava presa; regrave pelo Write")
-    if falhas:
-        raise falhas[0]  # o `executar` a anota no erros.log e libera
 
 
 def gravar_no_antigo(hook, registros):

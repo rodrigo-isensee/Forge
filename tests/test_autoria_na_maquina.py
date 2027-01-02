@@ -23,6 +23,7 @@ sys.path.insert(0, str(Path(__file__).resolve().parent))
 from apoio_carregar import carregar  # noqa: E402
 from test_autoria_clone import OUTRO, REL, AutoriaDeClone  # noqa: E402
 from test_forge_pareceres import PEDIDO, RAIZ, _autoria, parecer  # noqa: E402
+from test_hooks import rodar  # noqa: E402
 from trocar_texto import trocar  # noqa: E402
 
 PORTOES = {"review": ("forge:tech-lead", "tech-lead"), "qa": ("forge:qa-engineer", "qa"),
@@ -162,6 +163,44 @@ class AutoriaNaMaquina(AutoriaDeClone):
         self.assertIn("a autoria não foi gravada em ~/.forge/maquina", erros.getvalue())
         self.assertEqual((len(_autoria.ler(proj)), len(self.registros(proj / ".forge" / "run"))), (1, 2))
         self.volta_do_aprovado(proj, aprovado)
+
+    def test_prazo_vencido_antes_de_gravar_recusa_com_a_causa(self):
+        """O hook num processo, com o prazo de produção e um `git` que passa dele ao achar a cópia principal: sai com 2 e diz a causa."""
+        proj, lento = self.projeto(), self.tmp / "git-lento"
+        lento.mkdir()
+        (lento / "git").write_text("#!/bin/sh\nexec sleep 20\n", encoding="utf-8")
+        (lento / "git").chmod(0o755)
+        corpo = {"tool_name": "Write", "tool_input": {"file_path": str(self.gravar(proj))}, "agent_type": PORTOES["review"][0],
+                 "hook_event_name": "PostToolUse", "tool_use_id": "toolu_1", "agent_id": "a1", "cwd": str(proj)}
+        ambiente = {"HOME": str(self.tmp), "CLAUDE_PROJECT_DIR": str(proj), "FORGE_MAQUINA": str(self.maquina),
+                    "PATH": f"{lento}{os.pathsep}{os.environ['PATH']}"}
+        r = rodar("conformidade", corpo, proj, extra=ambiente, producao=True)
+        self.assertEqual(r.returncode, 2, r.stderr)
+        self.assertIn(f"R-REVIEW: {PEDIDO}/review.md: a autoria não foi gravada em ~/.forge/maquina; o prazo do hook venceu", r.stderr)
+        self.assertIn("regrave pelo Write", r.stderr)
+        self.assertFalse(_autoria.ler(proj))
+
+    def test_prazo_vencido_em_cada_passo_antes_de_gravar(self):
+        """Ao achar a cópia principal, o arquivo antigo ainda recebe o reprovado, e o aprovado de antes não volta; nos passos de
+        antes, só a recusa. O caminho que não é de parecer segue com o `executar`."""
+        aprovado, proj, run = parecer(self.sha), self.projeto(), self.tmp / "proj" / ".forge" / "run"
+        nota = proj / "nota.md"
+        nota.write_text("x", encoding="utf-8")
+        for passo, no_antigo in (("resolver", 1), ("raiz_do_parecer", 1), ("copia_principal", 2)):
+            with self.subTest(passo):
+                shutil.rmtree(run, ignore_errors=True)
+                self.em_processo(proj)(self.gravar(proj, aprovado))
+                erros, autoria = io.StringIO(), self.em_processo(proj, vence=passo)
+                arq, atalho = self.gravar(proj, parecer(self.sha, "reprovado")), proj / f"{passo}.md"
+                atalho.symlink_to(arq)  # só o caminho resolvido diz que é parecer
+                with self.assertRaises(SystemExit) as saida, contextlib.redirect_stderr(erros):
+                    autoria(arq if passo == "resolver" else atalho)
+                self.assertEqual(saida.exception.code, 2)
+                self.assertIn(f"{PEDIDO}/review.md: a autoria não foi gravada em ~/.forge/maquina; o prazo do hook", erros.getvalue())
+                self.assertEqual(len(self.registros(run)), no_antigo)
+        self.volta_do_aprovado(proj, aprovado)
+        with self.assertRaises(sys.modules["_comum"].PrazoVencido):
+            self.em_processo(proj, vence="resolver")(nota)
 
     def test_falha_no_arquivo_antigo_nao_perde_o_reprovado(self):
         """O arquivo antigo, a trava ou a pasta dele trocados enquanto o papel reprova, e desfeitos depois: a máquina tem o reprovado."""
@@ -307,12 +346,18 @@ class AutoriaNaMaquina(AutoriaDeClone):
                 fifo.unlink()
                 self.assertEqual(len(_autoria.ler(proj)), n)
 
-    def em_processo(self, proj):
-        """A `autoria` do hook na sessão do projeto `proj`, no processo do teste: recebe os pareceres gravados."""
+    def em_processo(self, proj, vence=None):
+        """A `autoria` do hook na sessão do projeto `proj`, no processo do teste: recebe os pareceres gravados. `vence`: o passo em que
+        o prazo do hook vence, uma vez só."""
         conf = self.conformidade()
         hook = sys.modules["_comum"].Hook("conformidade")
         hook.raiz, hook.entrada = proj, {"cwd": str(proj), "agent_type": "forge:tech-lead"}
         guarda = types.SimpleNamespace(resolver=lambda alvo, _: Path(os.path.realpath(alvo)), so_clone=False, papel="tech-lead")
+        if vence:
+            dono = {"resolver": guarda, "raiz_do_parecer": conf, "copia_principal": hook}[vence]
+            efeito = mock.Mock(side_effect=sys.modules["_comum"].PrazoVencido)
+            original = getattr(dono, vence)
+            setattr(dono, vence, lambda *args: original(*args) if efeito.called else efeito())
         return lambda *arqs: conf.autoria(hook, guarda, [str(arq) for arq in arqs])
 
     def test_parecer_que_nao_se_le_supera_o_anterior(self):
