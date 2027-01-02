@@ -167,7 +167,7 @@ class BriefComumSemComando(unittest.TestCase):
                 self.assertIn("quem conduz a sessão, não deste papel (push): `git ls-remote origin refs/heads/melhoria/x` igual ao head local\n", texto)
                 self.assertNotIn("`<comando>`", texto)
                 self.assertRegex(texto, r"(?m)^- cópia só sua [^`]*`/[^`]+`, que quem conduz a sessão cria e limpa; ")
-                self.assertRegex(texto, r"(?m)^- scratchpad: use só a pasta exemplo-codigo dentro do scratchpad da sessão$")
+                self.assertRegex(texto, r"(?m)^- scratchpad: use só a pasta exemplo-codigo-x-software-architect dentro do scratchpad da sessão$")
                 self.assertEqual("- os logs do PQ da entrega são de quem conduz a sessão" in texto, not forge)
 
     def test_no_forge_a_prova_do_ci_fica_sem_a_ordem_ao_autor(self):

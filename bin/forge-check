@@ -12753,7 +12753,8 @@ def montar_brief(raiz, pedido, destino, branch, base, etapa=None, volta=None, co
                          f"{DEPS_DA_COPIA}; nunca a cópia de outro agente; {SAIDA_DA_COPIA}")
         if revalidacao:
             saida.append(revalidacao)
-        pasta = f"{sem_controle(pedido_id)}-{etapa}"  # issue 1514: o scratchpad da sessão é de todos os agentes em paralelo (o cov2.txt de outro)
+        propria = re.sub(r"[^A-Za-z0-9.]+|\.{2,}", "-", coberta or os.path.basename(copia or branch or ""))  # E900.1895: uma por delegação
+        pasta = f"{sem_controle(pedido_id)}-{etapa}-{propria}".replace("_", "-").rstrip("-")  # issue 1514: o scratchpad da sessão é de todos
         if etapa and (tipo == "codigo" or etapa in ETAPAS_DE_PARECER) and interpolacao_segura(pedido=pasta):  # G-5: só a forma fechada
             saida.append(f"- scratchpad: use só a pasta {pasta} dentro do scratchpad da sessão e pgrep só pelo seu caminho")
         if existe_achados:
