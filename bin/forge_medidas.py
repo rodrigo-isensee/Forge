@@ -65,6 +65,9 @@ def cmd_medida(raiz, pedido, merge, ctx):
     if recusa or fim is None:
         print(f"medida: {recusa or 'commit do --merge ausente no repositório'}; nada gravado", file=sys.stderr)
         return 2
+    if fora := ctx["kanban_de_fora"](raiz):  # A15
+        print(f"medida: {fora}", file=sys.stderr)
+        return 2
     movimentos = sorted((h, c[2], c[3], "|".join(c[4:])) for c in _ler_tabela(raiz / "docs" / "kanban" / "historico.md")
                         if len(c) >= 5 and c[1].casefold() == pedido.casefold() and ISO8601.match(c[0]) and (h := _hora(c[0])))
     ativo = tempo_ativo(movimentos, fim, ctx)
@@ -153,6 +156,8 @@ def cmd_escape_registrar(raiz, pedido, parecer_final, achado_por, gravidade, con
     arq = raiz / "docs" / "kanban" / "escapes.md"
     if arq.is_symlink():
         return ["escape: docs/kanban/escapes.md é link simbólico; não escrevo através dele"]
+    if fora := ctx["kanban_de_fora"](raiz):  # A15
+        return [f"escape: {fora}"]
     arq.parent.mkdir(parents=True, exist_ok=True)
     existe = arq.is_file() and arq.stat().st_size > 0
     falta_quebra = False

@@ -1,0 +1,36 @@
+{
+  "pedido": "v052-brief-seguranca-sem-codigo",
+  "executor": "unittest",
+  "mutantes": [
+    {
+      "id": "SC-M15",
+      "guarda": "BRIEF-GERAR-PAPEL-CONTRA-O-HOOK (E900.2014): onde o hook já barra, a mensagem é a dele",
+      "arquivo": "bin/forge-check",
+      "de": "recusa = recusa or (codigo_a_quem_so_propoe(destino, c, raiz, secoes.get(\"Tipo\")) if c in declarados else None)",
+      "para": "recusa = (codigo_a_quem_so_propoe(destino, c, raiz, secoes.get(\"Tipo\")) if c in declarados else None) or recusa",
+      "testes": [
+        "tests.test_brief_seguranca_sem_codigo.EscritaDaSeguranca.test_onde_o_hook_ja_barra_a_mensagem_e_a_dele"
+      ]
+    },
+    {
+      "id": "SC-M16",
+      "guarda": "BRIEF-GERAR-PAPEL-CONTRA-O-HOOK (E900.2014): o achado de código sai do trabalho de quem só propõe",
+      "arquivo": "bin/forge-check",
+      "de": "conformidade.escrita_barrada(destino, arquivo, raiz, ramo) or codigo_a_quem_so_propoe(destino, arquivo, raiz, \"volta\")",
+      "para": "conformidade.escrita_barrada(destino, arquivo, raiz, ramo) or None",
+      "testes": [
+        "tests.test_brief_seguranca_sem_codigo.VoltaDaSeguranca.test_achado_de_codigo_vai_a_lista_de_outro_papel_com_o_motivo"
+      ]
+    },
+    {
+      "id": "SC-M17",
+      "guarda": "BRIEF-GERAR-PAPEL-CONTRA-O-HOOK (E900.2014): na volta, a resposta do hook segue valendo",
+      "arquivo": "bin/forge-check",
+      "de": "conformidade.escrita_barrada(destino, arquivo, raiz, ramo) or codigo_a_quem_so_propoe(destino, arquivo, raiz, \"volta\")",
+      "para": "None or codigo_a_quem_so_propoe(destino, arquivo, raiz, \"volta\")",
+      "testes": [
+        "tests.test_brief_volta_do_autor.VoltaSoDoAutor.test_bloqueante_barrado_sai_do_autor_e_diz_quem_grava"
+      ]
+    }
+  ]
+}

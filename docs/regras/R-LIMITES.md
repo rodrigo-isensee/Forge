@@ -51,7 +51,7 @@ Medida: 11 pontos de recusa `barrar("R-CONTRIB"` em `hooks/conformidade.py` e 2 
 
 - **Projeto nunca mexe no Forge, só sugere**: a sessão de outro projeto não cria branch, não commita, não envia, não abre PR, não comenta nem rotula no repositório do Forge, nem escreve em `~/.forge-contrib/`. A melhoria vista no projeto vira só sugestão anonimizada, guardada com `forge sugerir --guardar`; vira issue só depois que o dono confirma, no terminal dele. Quem implementa é sempre a sessão do Forge (triagem, PR e merge na `develop`); na `main`, o usuário.
 - **Nenhum portão tem exceção, nem para o dono:** os portões da classe da entrega, os checks e os rótulos valem para todos os autores.
-- **O rótulo `afrouxa-regra` na `main` é só do dono do Forge.** O agente só o aplica, e só cria ou renomeia um rótulo com esse nome, com a conta dona do repositório e decisão do dono registrada. Fora disso, aplicar ou delegar esse rótulo a um agente é **proibido**, e o PR da `main` lista toda regra afrouxada. Na `develop` e na `homolog`, o time o aplica e renova com as três revisões aprovadas no head, só depois do merge do cartão ROTULO-PELO-TIME-FERRAMENTA (`conferencia-da-entrega.md`). O rótulo vale para os arquivos protegidos vistos: push sem arquivo protegido não o derruba.
+- **O rótulo `afrouxa-regra` na `main` é só do dono do Forge.** O agente só o aplica, e só cria ou renomeia um rótulo com esse nome, com a conta dona do repositório e decisão do dono registrada. Fora disso, aplicar ou delegar esse rótulo a um agente é **proibido**, e o PR da `main` lista toda regra afrouxada. Na `develop` e na `homolog`, o time o aplica e renova com as três revisões aprovadas no head, só depois do merge do cartão ROTULO-PELO-TIME-FERRAMENTA (`conferencia-da-entrega.md`). Sem a linha `afrouxamento real: sim|não` nas três, ou com `sim` sem decisão do dono, não o põe. O rótulo vale para os arquivos protegidos vistos: push sem arquivo protegido não o derruba.
 - **O `tech-lead` abre e mescla o PR**, não o Jarvis (FILA-22, hook `conformidade`). **Checklist de merge:** na `develop` e na `homolog`, só com todos os checks verdes (`gh pr checks`), pareceres válidos (`forge-check pr`) e, se a catraca pedir, o rótulo; na `main`, nunca (`R-MAIN`).
 - **O hook `conformidade` barra branch, commit, envio e PR no Forge vindos de sessão de projeto** e todo `gh` no Forge que não só lê (formas em `skills/contribuir-com-o-forge/formas-recusadas.md`). Decide pela raiz da sessão e, na dúvida sobre o alvo, falha fechado; a recusa diz a forma aceita. A sessão do Forge não é afetada.
 
@@ -61,7 +61,7 @@ verificada_por: revisão (a skill `iniciar-projeto` avisa sobre cópias)
 
 Medida: 0 cópias de agentes ou skills em `.claude/` do Forge, conferido por `find . -path '*/.claude/agents'`
 
-- Nunca copie agentes ou skills do Forge para `.claude/agents/` ou `.claude/skills/` do projeto para "consertar rápido": a cópia tem prioridade sobre o plugin e vira uma versão paralela que diverge da fábrica.
+- Nunca copie agentes ou skills do Forge para `.claude/agents/` ou `.claude/skills/` do projeto para "consertar rápido": a cópia tem prioridade sobre o plugin e diverge da fábrica.
 - Nunca edite o cache do plugin em `~/.claude/plugins/`.
-- Projeto que já tem cópias dos agentes do time: avise o usuário e proponha removê-las, para o projeto usar a fábrica.
-- O conserto vai ao Forge por PR (skill `contribuir-com-o-forge`) e chega ao projeto pela atualização do plugin.
+- Projeto que já tem cópias dos agentes do time: avise o usuário e proponha removê-las.
+- O conserto vai ao Forge por PR (skill `contribuir-com-o-forge`).
