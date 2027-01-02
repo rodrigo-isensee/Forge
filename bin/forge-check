@@ -9697,6 +9697,7 @@ def le_head_sem_sha(fonte, linha):
 
 FORMA_DA_PROVA_DE_ARQUIVO = "use `test -e|-f|-d|-s <caminho>`, um caminho por PQ (R-PROVA)"
 COMANDO_TEST = re.compile(r"(?<![\w.-])test\s+(?:!\s*)?-")  # na linha da prova; `pytest -q` não conta
+SO_CD = r"(?:\s*cd(?![^\s;&|])[^;&|]*(?:[;&|]+|$))+\s*"  # todo comando da linha é `cd`; texto, compilado só no uso
 PROVA_TIPADA = r"PQ-(\d+)[\s*_`]*\(([^),]*)"  # texto, compilado só no uso (os hooks carregam este módulo: custo do corpus)
 
 
@@ -9758,6 +9759,9 @@ def conferir_pq(linhas_pq, tipo_brief=None):
         if tipo == "cmd":
             comando = re.search(r"`([^`]+)`", resto)
             fonte = comando.group(1) if comando else ""
+            if re.fullmatch(SO_CD, fonte or resto.partition("·")[0].lstrip(" :")):  # v052 E900.1901: a prova sem crase também
+                saida.append((f"forma: PQ-{n} é só `cd`: passa sempre e não prova nada; junte o `cd` e o comando na mesma prova, "
+                              "`cd <pasta> && <comando>` (R-PROVA)", True))
             if grep_c_sem_arquivo(fonte):  # L10
                 saida.append((f"aviso: PQ-{n} `grep -c` sem arquivo (lê o terminal, não o que se quer contar); passe o arquivo", False))
             if tipo_brief in ("review", "qa") and le_head_sem_sha(fonte, linha):  # E3: só informa
