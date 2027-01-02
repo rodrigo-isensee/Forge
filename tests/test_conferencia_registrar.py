@@ -127,6 +127,7 @@ class Registrar(Raiz):
 
 class RegistrarA15(unittest.TestCase):  # A15 (v052 E900.2009)
     RECUSA = "docs/kanban aponta para fora da raiz do projeto; nada gravado: troque o link por uma pasta do projeto e repita"
+    SEM_PASTA = "docs/kanban não leva a uma pasta; nada gravado: troque docs ou docs/kanban por uma pasta do projeto e repita"
 
     def setUp(self):
         self._tmp = tempfile.TemporaryDirectory()
@@ -160,12 +161,12 @@ class RegistrarA15(unittest.TestCase):  # A15 (v052 E900.2009)
         self.assertNotIn("Traceback", r.stderr)
         return r.returncode, r.stdout + r.stderr
 
-    def confere_recusa(self, nome, no, alvo):
+    def confere_recusa(self, nome, no, alvo, motivo=RECUSA):
         no.parent.mkdir(exist_ok=True)
         no.symlink_to(alvo)
         antes = sorted(self.raiz.iterdir())
         try:
-            self.assertEqual(self.registrar(nome), (self.comandos[nome][1], f"{nome}: {self.RECUSA}\n"))
+            self.assertEqual(self.registrar(nome), (self.comandos[nome][1], f"{nome}: {motivo}\n"))
             self.assertEqual((sorted(self.raiz.iterdir()), list(self.outra.iterdir())), (antes, []))
         finally:
             no.unlink()
@@ -185,6 +186,17 @@ class RegistrarA15(unittest.TestCase):  # A15 (v052 E900.2009)
 
     def test_a15_medida(self):
         self.confere_recusas("medida")
+
+    def test_a19_recusas(self):  # A19 (v052 E900.2019)
+        self.comandos["movimento"] = (["movimento", "C1", "--de", "—", "--para", "Pronto para fazer", "--motivo", "m"], 1, "historico.md")
+        (self.raiz / "KANBAN.md").write_text("# Quadro\n\n## Pronto para fazer\n\n| Cartão | Obs. |\n|---|---|\n", encoding="utf-8")
+        for nome in self.comandos:
+            for no in (self.pasta.parent, self.pasta):
+                for alvo in (no, self.raiz / "ausente"):
+                    with self.subTest(nome=nome, no=no.name, alvo=alvo.name):
+                        self.confere_recusa(nome, no, alvo, self.SEM_PASTA)
+                if no == self.pasta:
+                    no.parent.rmdir()
 
     def test_a15_saida_de_quem_ja_recusa(self):
         self.pasta.parent.mkdir()
