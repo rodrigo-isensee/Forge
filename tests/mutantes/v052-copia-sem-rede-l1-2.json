@@ -96,8 +96,8 @@
       "id": "M26",
       "guarda": "o git do modo sem rede escreve pela pasta aberta, não pelo nome",
       "arquivo": "bin/forge-copia",
-      "de": "a.revisao or a.d2), pasta_aberta(criada.fd)",
-      "para": "a.revisao or a.d2), real + \"/.\"",
+      "de": "onde = pasta_aberta(criada.fd)",
+      "para": "onde = real + \"/.\"",
       "testes": [
         "tests.test_forge_copia_local.Conferencia.test_destino_que_vira_link_no_meio_nao_escreve_fora"
       ]

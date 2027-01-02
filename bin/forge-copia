@@ -3396,7 +3396,8 @@ def criar(a, real, criada):
         return 2
     url, falha, onde, lugar, de_onde = url_normal(origem), "", real, "no remoto", ""
     if git("clone", *SEM_GC, "--no-checkout", *(["--reference-if-able", base] if base else []), "--", origem, real):
-        motivo, onde = sem_a_base(real, criada, url, sem, a.revisao or a.d2), pasta_aberta(criada.fd)
+        motivo = sem_a_base(real, criada, url, sem, a.revisao or a.d2)
+        onde = pasta_aberta(criada.fd)
         if not motivo and (rc := git_fora("-C", onde, "clone", *SEM_GC, "--shared", "--no-checkout", "--", base, ".", protocolo="file")):
             motivo = f"o clone da base {base} falhou (rc {rc})"
         if motivo:  # o git que falha apaga o que criou: o que há na pasta pode ser de outro processo, e fica
