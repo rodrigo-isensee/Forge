@@ -65,6 +65,7 @@ import threading
 import time
 import traceback
 import unittest
+import warnings
 import weakref
 from pathlib import Path
 from unittest import mock
@@ -830,6 +831,10 @@ def _filho_do_hook(pedido, saida, erro, resposta):
         while quadro is not None:
             pilha, quadro = pilha + 1, quadro.f_back
         sys.setrecursionlimit(sys.getrecursionlimit() + pilha)  # o hook tem a profundidade de um processo novo
+        warnings.resetwarnings()  # os avisos de um interpretador novo: o `unittest` do pai os liga, e iriam ao stderr do hook
+        for categoria in (ResourceWarning, ImportWarning, PendingDeprecationWarning, DeprecationWarning):
+            warnings.simplefilter("ignore", categoria)
+        warnings.filterwarnings("default", category=DeprecationWarning, module=r"__main__\Z")
         runpy.run_path = lambda caminho, run_name: _rodar_hook_compilado(codigo, caminho)
         principal = sys.modules["__main__"] = type(sys)("__main__")
         exec(compile(comando[2], "<string>", "exec"), principal.__dict__)
