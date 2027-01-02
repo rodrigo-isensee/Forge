@@ -47,10 +47,30 @@
       "id": "ANM-M46",
       "guarda": "E900.1744: a linha não se junta ao resto de uma escrita pela metade",
       "arquivo": "hooks/_autoria.py",
-      "de": "    linha = (\"\\n\" + json.dumps(",
-      "para": "    linha = (\"\" + json.dumps(",
+      "de": "                    if fim and os.pread(",
+      "para": "                    if False and os.pread(",
       "testes": [
         "tests.test_autoria_maquina.Autoria.test_escrita_pela_metade_nao_vale_nem_estraga_a_seguinte"
+      ]
+    },
+    {
+      "id": "ANM-M53",
+      "guarda": "E900.1744: o arquivo ainda vazio recebe a primeira linha",
+      "arquivo": "hooks/_autoria.py",
+      "de": "                    if fim and os.pread(",
+      "para": "                    if True and os.pread(",
+      "testes": [
+        "tests.test_autoria_maquina.Autoria.test_grava_e_le_de_volta"
+      ]
+    },
+    {
+      "id": "ANM-M54",
+      "guarda": "E900.1744: a linha inteira não ganha quebra a mais",
+      "arquivo": "hooks/_autoria.py",
+      "de": "os.pread(f.fileno(), 1, fim - 1) != b\"\\n\":",
+      "para": "True:",
+      "testes": [
+        "tests.test_autoria_maquina.Autoria.test_a_gravacao_acrescenta"
       ]
     },
     {
@@ -67,8 +87,8 @@
       "id": "ANM-M47",
       "guarda": "E900.1744: sem a trava, a gravação acrescenta no fim do arquivo",
       "arquivo": "hooks/_autoria.py",
-      "de": "os.O_WRONLY | os.O_APPEND | os.O_CREAT), \"ab\", buffering=0)",
-      "para": "os.O_WRONLY | os.O_CREAT), \"wb\", buffering=0)",
+      "de": "os.O_RDWR | os.O_APPEND | os.O_CREAT), \"ab\", buffering=0)",
+      "para": "os.O_RDWR | os.O_CREAT), \"r+b\", buffering=0)",
       "testes": [
         "tests.test_autoria_maquina.Autoria.test_gravacoes_ao_mesmo_tempo_sem_a_trava_ficam_inteiras"
       ]

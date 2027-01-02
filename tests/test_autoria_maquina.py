@@ -78,6 +78,7 @@ class Autoria(unittest.TestCase):
         for papel in ("tech-lead", "qa-engineer"):
             self.assertTrue(_autoria.gravar(self.base, LINHA | {"papel": papel}))
         self.assertEqual([r["papel"] for r in _autoria.ler(self.base)], ["tech-lead", "qa-engineer"])
+        self.assertEqual(self.arquivo().read_bytes().count(b"\n"), 2, "uma linha por registro, sem linha vazia")
 
     def test_duas_bases_nao_se_misturam(self):
         outra = self.tmp / "outro"

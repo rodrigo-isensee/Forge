@@ -30,8 +30,7 @@ def gravar(base, registro):
         import _maquina
     except ImportError:
         return False
-    # a quebra do começo separa a linha do resto que uma escrita pela metade deixou; a linha vazia, o `ler` ignora
-    linha = ("\n" + json.dumps(registro | {"base": os.path.realpath(base)}) + "\n").encode()
+    linha = json.dumps(registro | {"base": os.path.realpath(base)}).encode() + b"\n"
     maquina = _maquina.caminho_da_pasta()
     niveis = NIVEIS if maquina.parts[-2:] == NIVEIS else (maquina.name,)
     try:
@@ -39,7 +38,10 @@ def gravar(base, registro):
             _maquina.pasta()  # confere também as pastas acima da casa
             with open(_abrir(".trava", pasta, os.O_WRONLY | os.O_CREAT), "w", encoding="utf-8") as trava:
                 _esperar(trava)
-                with open(_abrir(arquivo(base), pasta, os.O_WRONLY | os.O_APPEND | os.O_CREAT), "ab", buffering=0) as f:
+                with open(_abrir(arquivo(base), pasta, os.O_RDWR | os.O_APPEND | os.O_CREAT), "ab", buffering=0) as f:
+                    fim = f.seek(0, os.SEEK_END)
+                    if fim and os.pread(f.fileno(), 1, fim - 1) != b"\n":  # o resto de uma escrita pela metade não pega esta linha
+                        linha = b"\n" + linha
                     return f.write(linha) == len(linha)
     except OSError:
         return False
