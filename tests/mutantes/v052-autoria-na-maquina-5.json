@@ -83,6 +83,16 @@
       ]
     },
     {
+      "id": "ANM-M52",
+      "guarda": "E900.1744: sem prazo vencido, a recusa diz quantos pareceres ficaram sem valor",
+      "arquivo": "hooks/conformidade.py",
+      "de": "            prazo or f\"{len(sem_maquina)}",
+      "para": "            prazo or \"\" and f\"{len(sem_maquina)}",
+      "testes": [
+        "tests.test_autoria_na_maquina.AutoriaNaMaquina.test_dois_pareceres_com_a_trava_presa_nao_esperam_de_novo"
+      ]
+    },
+    {
       "id": "ANM-M49",
       "guarda": "E900.1744: o arquivo que não é parecer não gera registro",
       "arquivo": "hooks/conformidade.py",
