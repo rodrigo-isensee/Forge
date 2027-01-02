@@ -10577,18 +10577,18 @@ def cmd_proximo(raiz, pedido, item=None, etapa=None):
     cabeca = [f"proximo: pedido {caminho_impresso(pedido_id)}"] + (linhas_do_item(raiz, caminho, item) if item is not None else [])
     etapas = com_branch_mesclada(raiz, etapas_do_proximo(pedido_txt, historico, etapas_conferidas(raiz, caminho, historico)))
     listadas = [x for x in etapas if x[0] == etapa] if etapa is not None else [x for x in etapas if x[3] not in FECHADAS]
+    if etapa is not None and not listadas:
+        return cabeca + [f"proximo: etapa {etapa}: não existe no `## Etapas` do pedido"], 2
+    lista = [f"proximo: etapa {e} ({papel}) · {estado} · {texto_da_etapa(texto)}" for e, papel, texto, estado in listadas] \
+        or ([] if etapas else [f"proximo: etapas: {NAO_VERIFICAVEL} (o pedido não tem `## Etapas`)"])
+    if etapa is None and len(etapas) > len(listadas):
+        cabeca.append(f"proximo: etapas: {len(etapas) - len(listadas)} entregues ou com PR mesclado fora da lista (`--etapa <id>` mostra uma)")
     fechado, texto_dela = "todas as etapas têm registro de entrega; confira o critério de pronto", ""
     sem_branch, sem_parecer = "nenhum brief do pedido com `Branch:` único", "nenhum parecer do pedido em docs/"
     if etapa is not None:
-        if not listadas:
-            return cabeca + [f"proximo: etapa {etapa}: não existe no `## Etapas` do pedido"], 2
         etapas, (_, papel, texto_dela, estado) = listadas, listadas[0]
         fechado = f"{etapa} ({papel}) · {estado}; sem outro passo dela"
         sem_branch, sem_parecer = f"a etapa {etapa} não tem branch única no texto nem nos briefs dela", f"nenhum parecer da branch da etapa {etapa} em docs/"
-    lista = [f"proximo: etapa {e} ({papel}) · {estado} · {texto_da_etapa(texto)}" for e, papel, texto, estado in listadas] \
-        or ([] if etapas else [f"proximo: etapas: {NAO_VERIFICAVEL} (o pedido não tem `## Etapas`)"])
-    if len(etapas) > len(listadas):
-        cabeca.append(f"proximo: etapas: {len(etapas) - len(listadas)} entregues ou com PR mesclado fora da lista (`--etapa <id>` mostra uma)")
     linhas = []
     branch, head = branch_do_proximo(raiz, pedido_id, etapa, texto_dela)
     linhas.append(f"proximo: branch {branch}" + (f" · head {head}" if head else "") if branch else f"proximo: branch: {NAO_VERIFICAVEL} ({sem_branch})")

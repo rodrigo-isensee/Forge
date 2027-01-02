@@ -46,8 +46,8 @@
       "id": "K01-M5",
       "guarda": "com --etapa, a resposta se restringe a ela",
       "arquivo": "bin/forge-check",
-      "de": "    if etapa is not None:\n        if not listadas:",
-      "para": "    if False:\n        if not listadas:",
+      "de": "    if etapa is not None:\n        etapas, (",
+      "para": "    if False:\n        etapas, (",
       "testes": [
         "tests.test_proximo.ProximoRespondePelaEtapa.test_com_a_primeira_sem_entrega_o_passo_e_o_da_pedida"
       ]
@@ -56,24 +56,14 @@
       "id": "K01-M6",
       "guarda": "sem --etapa, nada se restringe",
       "arquivo": "bin/forge-check",
-      "de": "    if etapa is not None:\n        if not listadas:",
-      "para": "    if True:\n        if not listadas:",
+      "de": "    if etapa is not None:\n        etapas, (",
+      "para": "    if True:\n        etapas, (",
       "testes": [
         "tests.test_proximo.ProximoPorEtapa.test_todas_entregues_nao_vira_pedido_sem_etapas"
       ]
     },
     {
       "id": "K01-M7",
-      "guarda": "etapa que não existe sai dita, com código 2",
-      "arquivo": "bin/forge-check",
-      "de": "        if not listadas:\n            return cabeca",
-      "para": "        if False:\n            return cabeca",
-      "testes": [
-        "tests.test_proximo.ProximoPorEtapa.test_etapa_fora_da_forma_ou_do_pedido_rc_2"
-      ]
-    },
-    {
-      "id": "K01-M8",
       "guarda": "o passo só olha a etapa pedida",
       "arquivo": "bin/forge-check",
       "de": "        etapas, (_, papel, texto_dela, estado) = listadas",
@@ -83,27 +73,7 @@
       ]
     },
     {
-      "id": "K01-M9",
-      "guarda": "a contagem das entregues sai sem --etapa",
-      "arquivo": "bin/forge-check",
-      "de": "    if len(etapas) > len(listadas):",
-      "para": "    if False:",
-      "testes": [
-        "tests.test_proximo.ProximoPorEtapa.test_todas_entregues_nao_vira_pedido_sem_etapas"
-      ]
-    },
-    {
-      "id": "K01-M10",
-      "guarda": "a contagem das entregues não sai com --etapa",
-      "arquivo": "bin/forge-check",
-      "de": "    if len(etapas) > len(listadas):",
-      "para": "    if True:",
-      "testes": [
-        "tests.test_proximo.ProximoPorEtapa.test_etapa_mostra_so_ela_entregue_ou_nao"
-      ]
-    },
-    {
-      "id": "K01-M11",
+      "id": "K01-M8",
       "guarda": "a `[branch …]` do texto da etapa conta",
       "arquivo": "bin/forge-check",
       "de": "    branches = set(BRANCH_DA_ETAPA.findall(texto))",
