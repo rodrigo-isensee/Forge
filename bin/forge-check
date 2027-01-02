@@ -13718,7 +13718,7 @@ def conferir_provas(raiz, texto, branch, head, pasta, so_leitura=False):
             if prova is not None:  # S5 (0.44.2): o PQ cita a execução capturada; lida do run.json, não roda de novo (vale no --so-leitura)
                 saida.append((f"{rotulo}: {sem_controle(prova[0])}", prova[1]))
                 continue
-            if comando and re.match(r"\s*forge-check entrega\b", comando.group(1)):
+            if comando and re.match(r"\s*(?:bin/)?forge-check entrega\b", comando.group(1)):
                 saida.append((f"{rotulo}: ok (é esta conferência)", False))
                 continue
             if so_leitura:

@@ -1,0 +1,26 @@
+{
+  "pedido": "v052-fc-d24",
+  "executor": "unittest",
+  "mutantes": [
+    {
+      "id": "M1",
+      "guarda": "a prova da entrega com bin/ na frente é esta conferência",
+      "arquivo": "bin/forge-check",
+      "de": "re.match(r\"\\s*(?:bin/)?forge-check entrega\\b\"",
+      "para": "re.match(r\"\\s*forge-check entrega\\b\"",
+      "testes": [
+        "tests.test_entrega_comando_com_bin.ProvaDaEntregaComESemBin.test_e_esta_conferencia_com_e_sem_bin"
+      ]
+    },
+    {
+      "id": "M2",
+      "guarda": "só o prefixo bin/ literal vale: outra pasta não é esta conferência",
+      "arquivo": "bin/forge-check",
+      "de": "re.match(r\"\\s*(?:bin/)?forge-check entrega\\b\"",
+      "para": "re.match(r\"\\s*(?:.*bin/)?forge-check entrega\\b\"",
+      "testes": [
+        "tests.test_entrega_comando_com_bin.ProvaDaEntregaComESemBin.test_outro_comando_nao_e_esta_conferencia"
+      ]
+    }
+  ]
+}
