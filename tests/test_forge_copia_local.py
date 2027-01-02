@@ -14,6 +14,7 @@ sys.path.insert(0, str(Path(__file__).resolve().parent))
 import proc_legivel  # noqa: E402
 import test_forge_copia  # noqa: E402 - só o gh falso
 import test_forge_copia_base as apoio  # noqa: E402 - o módulo, não as classes: os testes dele não rodam aqui de novo
+from ambiente_git import remoto_sem_manutencao  # noqa: E402
 
 MOD, REAL, URL = apoio.MOD, apoio.REAL, apoio.URL
 
@@ -474,6 +475,7 @@ class Limpeza(SemRede):
         so_dela = self.commit(self.destino, "só aqui")
         outro = self.tmp / "outro"
         self.git(self.tmp, "clone", "-q", "--bare", str(self.destino), str(outro))
+        remoto_sem_manutencao(outro)
         self.git(outro, "cat-file", "-e", so_dela)
         with open(self.destino / ".git/objects/info/alternates", "a", encoding="utf-8") as f:
             f.write(f"{outro}/objects\n")
