@@ -36,8 +36,8 @@
       "id": "M4",
       "guarda": "a linha da cópia nova do parecer leva a frase",
       "arquivo": "bin/forge-check",
-      "de": "nunca git clone à mão); \"\n                         f\"{DEPS_DA_COPIA}; nunca a cópia de outro agente; {SAIDA_DA_COPIA}\")",
-      "para": "nunca git clone à mão); \"\n                         f\"{DEPS_DA_COPIA}; nunca a cópia de outro agente\")",
+      "de": "nunca git clone à mão){falta}; \"\n                         f\"{DEPS_DA_COPIA}; nunca a cópia de outro agente; {SAIDA_DA_COPIA}\")",
+      "para": "nunca git clone à mão){falta}; \"\n                         f\"{DEPS_DA_COPIA}; nunca a cópia de outro agente\")",
       "testes": [
         "tests.test_brief_copia_instala.BriefDizComoACopiaSai.test_copia_nova_do_parecer"
       ]
@@ -46,8 +46,8 @@
       "id": "M5",
       "guarda": "a linha da cópia nova do código leva a frase",
       "arquivo": "bin/forge-check",
-      "de": "worktree no lugar de clone); \"\n                         f\"{DEPS_DA_COPIA}; nunca a cópia de outro agente; {SAIDA_DA_COPIA}\")",
-      "para": "worktree no lugar de clone); \"\n                         f\"{DEPS_DA_COPIA}; nunca a cópia de outro agente\")",
+      "de": "--instalar`{falta}; \"\n                         f\"{DEPS_DA_COPIA}; nunca a cópia de outro agente; {SAIDA_DA_COPIA}\")",
+      "para": "--instalar`{falta}; \"\n                         f\"{DEPS_DA_COPIA}; nunca a cópia de outro agente\")",
       "testes": [
         "tests.test_brief_copia_instala.BriefDizComoACopiaSai.test_copia_nova_do_codigo"
       ]
