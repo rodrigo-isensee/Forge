@@ -360,12 +360,16 @@ ANEXO = {"review": 'escopo: ok (anexo do portão: parecer de tech-lead da própr
          "qa": 'escopo: ok (anexo do portão: parecer de qa da própria branch) "docs/qa/x.md"',
          "revisao-seguranca": 'escopo: ok (anexo do portão: parecer de seguranca da própria branch) "docs/security/x.md"'}
 FORA_QA = 'escopo: fora do declarado no brief "docs/qa/x.md"'
+CAUSA_DO_SELO = "causa: docs/qa/x.md não tem brief selado do portão"
+REDE = "confira a rede e rode de novo"
+REPUBLIQUE = "publique de novo o parecer deste commit com `forge-check parecer publicar`"
 
 
-# O `gh` só conhece a leitura dos statuses de um commit do dono/repo; `sem-rede` faz toda chamada falhar.
+# O `gh` só conhece a leitura dos statuses de um commit do dono/repo; `sem-rede` e `recusa` (o texto do erro) fazem toda chamada falhar.
 GH_DE_MENTIRA = r"""#!/bin/sh
 echo "$*" >> '{pasta}/chamadas.log'
 [ ! -e '{pasta}/sem-rede' ] || { printf 'error connecting to api.github.com \033[2K\n' >&2; exit 1; }
+[ ! -e '{pasta}/recusa' ] || { cat '{pasta}/recusa' >&2; exit 1; }
 case "$*" in "api --hostname github.com --paginate --slurp repos/dono/repo/commits/"*/statuses) ;; *) exit 1;; esac
 sha=${6%/statuses}; sha=${sha##*/}
 if [ -e "{pasta}/$sha.json" ]; then cat "{pasta}/$sha.json"; else echo '[[]]'; fi
@@ -774,6 +778,7 @@ class VoltaComPortaoRetomado(GithubDeMentira, PareceresDepoisDoCodigo):
         self.so_registrado()
         self.assert_qa_fora()
         self.assertNotIn("sem resposta do GitHub", self.conferir()[1])
+        self.assert_nao_confirmado("o GitHub respondeu e não tem o status dela", REPUBLIQUE)  # S1 do review (E900.2078)
 
     def test_status_de_outro_papel_ou_de_outro_commit_segue_fora(self):
         self.so_registrado()
@@ -789,6 +794,7 @@ class VoltaComPortaoRetomado(GithubDeMentira, PareceresDepoisDoCodigo):
         self.registrar("qa", self.texto_da_volta("reprovado"), self.x2, comentario=2)
         self.assertFalse(self.guarda())
         self.assert_qa_fora()
+        self.assert_nao_confirmado("o status mais novo no GitHub é o de outra publicação", REPUBLIQUE)  # S2 do review (E900.2078)
 
     def test_status_de_outra_conta_nao_vale_nem_tira_o_da_dona(self):
         self.so_registrado()
@@ -815,6 +821,46 @@ class VoltaComPortaoRetomado(GithubDeMentira, PareceresDepoisDoCodigo):
         self.assertIn("error connecting to api.github.com", saida)
         self.assertIn("Corrigir: confira a rede e rode de novo", saida)
         self.assertNotIn("\x1b", saida)
+        self.assert_nao_confirmado("sem resposta do GitHub (", REDE)  # S3 do review (E900.2078)
+
+    def test_numero_ou_aninhamento_sem_fim_recusa_com_a_mensagem(self):
+        """Segurança A2 (E900.2078): o comentário de milhares de dígitos e a resposta aninhada demais não saem com erro cru."""
+        self.volta("qa")
+        arq = self.github / f"{self.x2}.json"
+        gigante = arq.read_text(encoding="utf-8").replace("#issuecomment-1", "#issuecomment-" + "1" * 5000)
+        for caso, resposta in (("número", gigante), ("aninhada", "[" * 200000 + "]" * 200000)):
+            with self.subTest(caso):
+                arq.write_text(resposta, encoding="utf-8")
+                self.assert_nao_confirmado("sem resposta do GitHub que se leia (", "resolva o motivo entre parênteses e rode de novo")
+
+    def test_recusa_do_github_manda_conferir_a_conta(self):
+        """Review A2 e QA A1 (E900.2078): o GitHub respondeu; a causa não é a rede."""
+        self.volta("qa")
+        for erro in ("gh: Bad credentials (HTTP 401)", "gh: Not Found (HTTP 404)"):
+            with self.subTest(erro):
+                (self.github / "recusa").write_text(erro, encoding="utf-8")
+                self.assertIn(erro, self.assert_nao_confirmado("o GitHub recusou a leitura (", "confira a conta do `gh` (`gh auth status`)"))
+
+    def test_origin_ilegivel_manda_apontar_o_origin(self):
+        """S4 do review (E900.2078): nenhuma chamada do `gh`, e a correção é a do `origin`."""
+        self.volta("qa")
+        self.git("remote", "set-url", "origin", str(self.tmp / "origem.git"))
+        self.assert_nao_confirmado("o `origin` não se lê (", "aponte o `origin` da cópia para o repositório do PR")
+        self.assertEqual(self.chamadas(), [])
+
+    def test_registro_ilegivel_manda_conferir_o_registro(self):
+        self.volta("qa", publicar=False)
+        (self.controle / "pareceres-publicados.jsonl").mkdir()
+        self.assert_nao_confirmado("o registro local não se lê (", "confira o arquivo pareceres-publicados.jsonl")
+        self.assertEqual(self.chamadas(), [])
+
+    def test_sem_linha_no_registro_segue_com_a_causa_do_selo(self):
+        """E900.2078: o que nunca foi publicado não fala de confirmação; a causa é a da develop."""
+        self.volta("qa", publicar=False)
+        rc, saida = self.conferir()
+        self.assertEqual(rc, 1, saida)
+        self.assertIn(CAUSA_DO_SELO, saida)
+        self.assertNotIn("publicação não confirmada", saida)
 
     def test_resposta_fora_do_contrato_segue_fora(self):
         self.volta("qa")
@@ -825,6 +871,7 @@ class VoltaComPortaoRetomado(GithubDeMentira, PareceresDepoisDoCodigo):
                 with contextlib.redirect_stderr(io.StringIO()) as erro:
                     self.assertFalse(self.guarda())
                 self.assertIn("sem resposta do GitHub", erro.getvalue())
+                self.assertNotIn(REDE, erro.getvalue())
 
     def test_status_verdadeiro_vale_com_uma_leitura_por_parecer(self):
         self.tres_portoes()
@@ -841,6 +888,18 @@ class VoltaComPortaoRetomado(GithubDeMentira, PareceresDepoisDoCodigo):
         self.volta("qa", publicar=False)
         self.assert_qa_fora()
         self.assertEqual(self.chamadas(), [])
+
+    def assert_nao_confirmado(self, causa, correcao):
+        """A saída da entrega que recusa o parecer de QA com essa causa e essa correção, sem a do brief selado nem a da rede sem ser ela."""
+        rc, saida = self.conferir()
+        self.assertEqual(rc, 1, saida)
+        self.assertIn(FORA_QA, saida)
+        self.assertIn(f"parecer: parecer-qa de {self.x2[:7]}: publicação não confirmada, {causa}", saida)
+        self.assertIn(f"; Corrigir: {correcao}", saida)
+        self.assertNotIn(CAUSA_DO_SELO, saida)
+        if correcao != REDE:
+            self.assertNotIn(REDE, saida)
+        return saida
 
     def assert_qa_fora(self):
         rc, saida = self.conferir()

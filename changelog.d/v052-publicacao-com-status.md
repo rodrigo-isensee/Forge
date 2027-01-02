@@ -1,2 +1,2 @@
 ### Corrigido
-- na volta, o `forge-check entrega` só conta o parecer como publicado quando o GitHub confirma: a linha do registro local precisa ser a do status mais novo do papel naquele commit, da conta dona; sem resposta do GitHub, não conta, e a mensagem diz que faltou a rede (PUBLICADOS-GRAVAVEIS; v052 E900.1902)
+- na volta, o `forge-check entrega` só conta o parecer como publicado quando o GitHub confirma: a linha do registro local precisa ser a do status mais novo do papel naquele commit, da conta dona; sem resposta do GitHub, não conta. A recusa diz a causa (status que não bate, rede, `origin`, registro local ou leitura recusada pelo GitHub) com a correção dela, e não a falta do brief selado (PUBLICADOS-GRAVAVEIS; v052 E900.1902 e E900.2078)

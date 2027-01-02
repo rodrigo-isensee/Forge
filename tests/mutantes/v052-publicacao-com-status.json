@@ -6,7 +6,7 @@
       "id": "PS1",
       "guarda": "a linha do registro só vale com o status no GitHub",
       "arquivo": "bin/forge-check",
-      "de": "and pareceres.confirmado_no_github(raiz, selo)",
+      "de": "and (pareceres.confirmado_no_github(raiz, selo) or SEM_CONFIRMACAO)",
       "para": "and True",
       "testes": [
         "tests.test_forge_check_entrega.VoltaComPortaoRetomado.test_linha_sem_status_no_github_segue_fora"
@@ -36,8 +36,8 @@
       "id": "PS4",
       "guarda": "o mais novo é o do contexto do papel",
       "arquivo": "bin/forge_pareceres.py",
-      "de": "if s.get(\"context\") == selo[1] and login(s.get(\"creator\")) in contas]\n        return any",
-      "para": "if login(s.get(\"creator\")) in contas]\n        return any",
+      "de": "if s.get(\"context\") == selo[1] and login(s.get(\"creator\")) in contas]\n        if any",
+      "para": "if login(s.get(\"creator\")) in contas]\n        if any",
       "testes": [
         "tests.test_forge_check_entrega.VoltaComPortaoRetomado.test_status_verdadeiro_vale_com_uma_leitura_por_parecer"
       ]
@@ -46,8 +46,8 @@
       "id": "PS5",
       "guarda": "só o status da conta dona conta",
       "arquivo": "bin/forge_pareceres.py",
-      "de": "if s.get(\"context\") == selo[1] and login(s.get(\"creator\")) in contas]\n        return any",
-      "para": "if s.get(\"context\") == selo[1]]\n        return any",
+      "de": "if s.get(\"context\") == selo[1] and login(s.get(\"creator\")) in contas]\n        if any",
+      "para": "if s.get(\"context\") == selo[1]]\n        if any",
       "testes": [
         "tests.test_forge_check_entrega.VoltaComPortaoRetomado.test_status_de_outra_conta_nao_vale_nem_tira_o_da_dona"
       ]
@@ -66,8 +66,8 @@
       "id": "PS7",
       "guarda": "a resposta fora do contrato recusa sem quebrar",
       "arquivo": "bin/forge_pareceres.py",
-      "de": "except (Recusa, TypeError, AttributeError) as e:\n        motivo",
-      "para": "except Recusa as e:\n        motivo",
+      "de": "except (Recusa, TypeError, AttributeError, ValueError, RecursionError) as e:",
+      "para": "except (Recusa, ValueError, RecursionError) as e:",
       "testes": [
         "tests.test_forge_check_entrega.VoltaComPortaoRetomado.test_resposta_fora_do_contrato_segue_fora"
       ]
@@ -76,8 +76,8 @@
       "id": "PS8",
       "guarda": "sem resposta do GitHub, não vale",
       "arquivo": "bin/forge_pareceres.py",
-      "de": "rode de novo\", file=sys.stderr)\n        return False",
-      "para": "rode de novo\", file=sys.stderr)\n        return True",
+      "de": "Corrigir: {correcao}\", file=sys.stderr)\n    return False",
+      "para": "Corrigir: {correcao}\", file=sys.stderr)\n    return True",
       "testes": [
         "tests.test_forge_check_entrega.VoltaComPortaoRetomado.test_github_sem_resposta_segue_fora_e_diz_que_faltou_a_rede"
       ]
@@ -90,6 +90,76 @@
       "para": "c if True else \" \"",
       "testes": [
         "tests.test_forge_check_entrega.VoltaComPortaoRetomado.test_github_sem_resposta_segue_fora_e_diz_que_faltou_a_rede"
+      ]
+    },
+    {
+      "id": "PS10",
+      "guarda": "o número com milhares de dígitos recusa sem erro cru",
+      "arquivo": "bin/forge_pareceres.py",
+      "de": "except (Recusa, TypeError, AttributeError, ValueError, RecursionError) as e:",
+      "para": "except (Recusa, TypeError, AttributeError, RecursionError) as e:",
+      "testes": [
+        "tests.test_forge_check_entrega.VoltaComPortaoRetomado.test_numero_ou_aninhamento_sem_fim_recusa_com_a_mensagem"
+      ]
+    },
+    {
+      "id": "PS11",
+      "guarda": "a resposta aninhada demais recusa sem erro cru",
+      "arquivo": "bin/forge_pareceres.py",
+      "de": "except (Recusa, TypeError, AttributeError, ValueError, RecursionError) as e:",
+      "para": "except (Recusa, TypeError, AttributeError, ValueError) as e:",
+      "testes": [
+        "tests.test_forge_check_entrega.VoltaComPortaoRetomado.test_numero_ou_aninhamento_sem_fim_recusa_com_a_mensagem"
+      ]
+    },
+    {
+      "id": "PS12",
+      "guarda": "a causa do brief selado não sai para o recusado pela confirmação",
+      "arquivo": "bin/forge-check",
+      "de": "if ancorado != SEM_CONFIRMACAO:",
+      "para": "if True:",
+      "testes": [
+        "tests.test_forge_check_entrega.VoltaComPortaoRetomado.test_linha_sem_status_no_github_segue_fora"
+      ]
+    },
+    {
+      "id": "PS13",
+      "guarda": "a entrega sabe que só a confirmação faltou",
+      "arquivo": "bin/forge-check",
+      "de": "(pareceres.confirmado_no_github(raiz, selo) or SEM_CONFIRMACAO)",
+      "para": "(pareceres.confirmado_no_github(raiz, selo) or False)",
+      "testes": [
+        "tests.test_forge_check_entrega.VoltaComPortaoRetomado.test_reprovado_mais_novo_no_github_segue_fora"
+      ]
+    },
+    {
+      "id": "PS14",
+      "guarda": "o registro ilegível não ancora",
+      "arquivo": "bin/forge-check",
+      "de": "return pareceres.recusar_por_erro(selo, e) or SEM_CONFIRMACAO",
+      "para": "return True",
+      "testes": [
+        "tests.test_forge_check_entrega.VoltaComPortaoRetomado.test_registro_ilegivel_manda_conferir_o_registro"
+      ]
+    },
+    {
+      "id": "PS15",
+      "guarda": "sem status e status de outra publicação são causas diferentes",
+      "arquivo": "bin/forge_pareceres.py",
+      "de": "é o de outra publicação\" if dela else",
+      "para": "é o de outra publicação\" if True else",
+      "testes": [
+        "tests.test_forge_check_entrega.VoltaComPortaoRetomado.test_linha_sem_status_no_github_segue_fora"
+      ]
+    },
+    {
+      "id": "PS16",
+      "guarda": "a recusa do GitHub não vira falta de rede nem motivo sem causa",
+      "arquivo": "bin/forge_pareceres.py",
+      "de": "(r\"\\(HTTP 4[0-9][0-9]\\)|gh auth login\"",
+      "para": "(r\"gh auth login\"",
+      "testes": [
+        "tests.test_forge_check_entrega.VoltaComPortaoRetomado.test_recusa_do_github_manda_conferir_a_conta"
       ]
     }
   ]
