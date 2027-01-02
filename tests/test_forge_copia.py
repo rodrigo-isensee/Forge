@@ -1761,7 +1761,7 @@ class BriefCitaACopiaJaCriada(BriefComum, unittest.TestCase):
     def test_parecer_nao_reusa_a_copia_e_cria_o_clone_de_revisao(self):
         copia = self.worktree("x-dev-exemplo")
         ler = self.ler(etapa="review")
-        self.assertIn(f"`forge-copia clone {copia}-2 --branch melhoria/x --papel dev-exemplo --revisao --instalar`", ler)
+        self.assertIn(f"`forge-copia clone {copia}-2 --branch melhoria/x --papel dev-exemplo --origem {self.ORIGIN} --revisao --instalar`", ler)
         self.assertNotIn("já criada", ler)
 
 
