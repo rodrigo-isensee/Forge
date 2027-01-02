@@ -6305,6 +6305,22 @@ def sem_as_provas_retiradas(linhas):
     return [linha for linha in linhas if not PROVA_RETIRADA.fullmatch(linha)]
 
 
+def por_que_nao_grava(destino, arquivo, raiz, ramo):
+    """BRIEF-GERAR-PAPEL-CONTRA-O-HOOK (1): por que o papel `destino` não grava o `arquivo` de um achado e quem grava, pela resposta
+    do hook `conformidade` (`escrita_barrada`, a mesma da `conferir_escrita`); vazio se grava ou sem destino. Hook ilegível é motivo."""
+    if not destino:
+        return ""
+    sys.path.insert(0, str(PLUGIN / "hooks"))
+    try:
+        import conformidade
+        recusa = conformidade.escrita_barrada(destino, arquivo, raiz, ramo)
+    except Exception as erro:  # noqa: BLE001 - sem o hook, o achado fica à vista com o motivo
+        recusa = ("", f"hook ilegível: {type(erro).__name__}", "leve a quem conduz a sessão")
+    finally:
+        sys.path.remove(str(PLUGIN / "hooks"))
+    return sem_controle(f"{recusa[1]}; {recusa[2]}") if recusa else ""
+
+
 def gerar_volta(raiz, caminho_pedido, pedido_txt, a):
     """Brief da volta (M7): blocos do brief aprovado copiados byte a byte (o `Pronto quando`, sem as `PROVAS_RETIRADAS`), Entregar dos
     achados bloqueantes dos pareceres, decisões do dono do pedido e a prova `forge-check entrega --desde`. Devolve (texto ou None, rc, mensagens)."""
@@ -6407,20 +6423,31 @@ def gerar_volta(raiz, caminho_pedido, pedido_txt, a):
     if n >= VOLTA_EM_DUPLA:  # R-QA (17:07): sem teto; a volta sai, e o revisor que reprovou entra junto
         revisores = ", ".join(dict.fromkeys(p["tipo"] for p in pareceres))
         entregar.append(f"- Volta {n} (R-QA): {TRABALHO_EM_DUPLA} ({revisores}).\n")
+    de_outro = []
+
+    def do_autor(parecer, achado, marca=marca_do_achado, antes=" · "):
+        """Se o papel do destino grava o arquivo do achado; senão, o achado inteiro vai a `de_outro`, com a `marca` que a `conferir_volta`
+        cobra e, depois de `antes`, o motivo e quem grava: um trecho só, sem outro ` · ` (a `sem_texto_de_achado` só isenta um)."""
+        if motivo := por_que_nao_grava(destino, achado["arquivo"], raiz, branch):
+            de_outro.append(f"- {marca(parecer, achado)} {texto_do_achado(achado)}{antes}{motivo}\n")
+        return not motivo
+
     bloqueantes = recomendados = 0
     for p in pareceres:
         if not p["tem_bloco"]:
             entregar += [f"<!-- achados: não verificável em {caminho_impresso(p['rel'])} -->\n", f"- {PREENCHER}: achados de {caminho_impresso(p['rel'])} (sem bloco ## Achados; redija o Entregar desta parte)\n"]
         for achado in p["achados"]:
-            if achado["gravidade"] == "bloqueante":
+            if achado["gravidade"] == "bloqueante" and do_autor(p, achado):
                 bloqueantes += 1
-                entregar.append(f"- {marca_do_achado(p, achado)} {achado['texto']} [{caminho_impresso(achado['arquivo'])}:{achado['linha']}]\n")
+                entregar.append(f"- {marca_do_achado(p, achado)} {texto_do_achado(achado)}\n")
     for p in pareceres:  # PAR-P1: a sonda que provou o bloqueante vai ao corpus da branch (o `entrega --brief` confere)
         entregar += [f"- (sonda {p['tipo']} {ref[:7]} {s['id']}) grave no corpus da branch: {s['entrada']} · espera: {s['espera']}\n" for s in p["sondas"]]
     for parecer, achado in incluidas:  # a recomendação escolhida (O3 = B): literal, com a origem verificável na conferência
-        entregar.append(f"- {marca_da_inclusao(parecer, achado)} {texto_do_achado(achado)}\n")
-    if not bloqueantes and not incluidas and not any(not p["tem_bloco"] for p in pareceres):
-        entregar.append(f"- {PREENCHER}: nenhum achado bloqueante lido dos pareceres\n")
+        if do_autor(parecer, achado, marca_da_inclusao, "\n  motivo: "):  # noutra linha: o que segue a marca é comparado com o parecer
+            bloqueantes += 1  # a incluída vale como a bloqueante: há o que fazer nesta volta
+            entregar.append(f"- {marca_da_inclusao(parecer, achado)} {texto_do_achado(achado)}\n")
+    if not bloqueantes and not any(not p["tem_bloco"] for p in pareceres):
+        entregar.append(f"- {PREENCHER}: nenhum achado bloqueante lido dos pareceres{' que este papel possa gravar' if de_outro else ''}\n")
     seguro = interpolacao_segura(pedido=pedido_id, branch=branch, base=a.base, sha=sha_base)  # G-5: a Branch do anterior é `\S+`
     provas = provas_do_pq(pedido_id, branch, nome_do_papel(destino))
     pelo_ci = e_o_forge(Path(raiz))  # corte 1C (E900.755): no Forge a prova é o CI, sem os logs do autor, como no `montar_brief`
@@ -6430,11 +6457,14 @@ def gerar_volta(raiz, caminho_pedido, pedido_txt, a):
                                         COMO_GRAVAR_OS_LOGS + "\n"]
     for p in pareceres:
         for achado in p["achados"]:
-            if achado["gravidade"] == "recomendado" and (p["rel"], achado["id"]) not in incluidos:
+            if achado["gravidade"] == "recomendado" and (p["rel"], achado["id"]) not in incluidos and do_autor(
+                    p, achado, antes=f" · {PREENCHER}: quem grava corrige ou corta; motivo: "):
                 if not recomendados:
                     entregar.append("Recomendados (cada um entra no Entregar acima ou vira corte com a marca \"Retira do escopo original\" em Fora do escopo):\n")
                 recomendados += 1
                 entregar.append(f"- {marca_do_achado(p, achado)} {achado['texto']} [{caminho_impresso(achado['arquivo'])}:{achado['linha']}] · {PREENCHER}: entra ou corta\n")
+    if de_outro:
+        entregar += ["De outro papel (o hook não deixa este papel gravar o arquivo: não corrija aqui; quem conduz a sessão leva cada um a quem grava):\n", *de_outro]
     saida += entregar + ["\n"]
     # 0.43.1 (P4, C2): o Fora do escopo e as decisões saem do pedido, nunca do brief anterior; do anterior só ficam os cortes (marca)
     saida += fora_do_escopo_do_pedido(dados, cobre_anterior, ids_da_linha(anteriores), blocos.get("Fora do escopo", []))
