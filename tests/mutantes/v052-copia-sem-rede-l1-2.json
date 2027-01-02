@@ -3,7 +3,7 @@
   "executor": "unittest",
   "mutantes": [
     {
-      "id": "M1",
+      "id": "M17",
       "guarda": "a recusa tira a pasta vazia",
       "arquivo": "bin/forge-copia",
       "de": "        criada.desfazer(git_falhou=True)  # só a pasta vazia",
@@ -13,17 +13,37 @@
       ]
     },
     {
-      "id": "M2",
+      "id": "M18",
+      "guarda": "o motivo da recusa para antes do clone local",
+      "arquivo": "bin/forge-copia",
+      "de": "    if motivo:\n        criada.desfazer(git_falhou=True)",
+      "para": "    if False:\n        criada.desfazer(git_falhou=True)",
+      "testes": [
+        "tests.test_forge_copia_local.Recusa.test_revisao_e_d2_saem_1_sem_pasta"
+      ]
+    },
+    {
+      "id": "M19",
       "guarda": "a conferência que falha apaga a cópia",
       "arquivo": "bin/forge-copia",
-      "de": "        if motivo:\n            motivo += f\"; {criada.desfazer() or 'apaguei a cópia'}\"",
-      "para": "        if motivo:\n            motivo += \"; apaguei a cópia\"",
+      "de": "        if motivo:\n            motivo += ",
+      "para": "        if False:\n            motivo += ",
       "testes": [
         "tests.test_forge_copia_local.Conferencia.test_set_url_que_falha"
       ]
     },
     {
-      "id": "M3",
+      "id": "M20",
+      "guarda": "o desfazer roda antes de dizer que apagou",
+      "arquivo": "bin/forge-copia",
+      "de": "{criada.desfazer() or 'apaguei a cópia'}\"\n    return motivo",
+      "para": "{'apaguei a cópia' or criada.desfazer()}\"\n    return motivo",
+      "testes": [
+        "tests.test_forge_copia_local.Conferencia.test_set_url_que_falha"
+      ]
+    },
+    {
+      "id": "M21",
       "guarda": "a recusa não segue para a cópia",
       "arquivo": "bin/forge-copia",
       "de": "{motivo}\", file=sys.stderr)\n            return 1\n        de_onde",
@@ -33,7 +53,7 @@
       ]
     },
     {
-      "id": "M4",
+      "id": "M22",
       "guarda": "FETCH_HEAD vazio não dá data",
       "arquivo": "bin/forge-copia",
       "de": "        if dados.st_size:\n            return f\"atualizada",
@@ -43,17 +63,17 @@
       ]
     },
     {
-      "id": "M5",
+      "id": "M23",
       "guarda": "sem FETCH_HEAD, a data é a da criação",
       "arquivo": "bin/forge-copia",
-      "de": "os.stat(arq if os.path.lexists(arq) else os.path.join(base, \"config\"))",
-      "para": "os.stat(arq)",
+      "de": "os.stat(arq if os.path.lexists(arq) else",
+      "para": "os.stat(arq if True else",
       "testes": [
         "tests.test_forge_copia_local.Nasce.test_a_linha_do_criei_diz_a_data_das_refs"
       ]
     },
     {
-      "id": "M6",
+      "id": "M24",
       "guarda": "o origin da cópia é a URL, não a base",
       "arquivo": "bin/forge-copia",
       "de": "\"remote\", \"set-url\", \"origin\", url, protocolo=\"none\")",
@@ -63,7 +83,7 @@
       ]
     },
     {
-      "id": "M7",
+      "id": "M25",
       "guarda": "a cópia local nasce sem gc automático",
       "arquivo": "bin/forge-copia",
       "de": "git_fora(\"clone\", *SEM_GC, \"--shared\", \"--no-checkout\"",
@@ -73,7 +93,7 @@
       ]
     },
     {
-      "id": "M8",
+      "id": "M26",
       "guarda": "o protocolo file só no clone local",
       "arquivo": "bin/forge-copia",
       "de": "origin\", url, protocolo=\"none\")",
