@@ -1,0 +1,86 @@
+{
+  "pedido": "v052",
+  "executor": "unittest",
+  "mutantes": [
+    {
+      "id": "A18M1",
+      "guarda": "E900.2019 _acrescentar, conferência: A18",
+      "arquivo": "bin/forge_decisor.py",
+      "de": "fora := _vizinho(\"forge_check_quadro\").kanban_de_fora(raiz)",
+      "para": "(fora := _vizinho(\"forge_check_quadro\").kanban_de_fora(raiz)) and False",
+      "testes": [
+        "tests.test_decisor.RegistroA18.test_a18_registrar"
+      ]
+    },
+    {
+      "id": "A18M2",
+      "guarda": "E900.2019 _acrescentar, 1.º operando: A19",
+      "arquivo": "bin/forge_decisor.py",
+      "de": "if arq.is_symlink() or arq.parent.is_symlink():\n        return f",
+      "para": "if False or arq.parent.is_symlink():\n        return f",
+      "testes": [
+        "tests.test_decisor.RegistroA18.test_a19_arquivo"
+      ]
+    },
+    {
+      "id": "A18M3",
+      "guarda": "E900.2019 _acrescentar, 2.º operando: A19",
+      "arquivo": "bin/forge_decisor.py",
+      "de": "if arq.is_symlink() or arq.parent.is_symlink():\n        return f",
+      "para": "if arq.is_symlink() or False:\n        return f",
+      "testes": [
+        "tests.test_decisor.RegistroA18.test_a19_pasta"
+      ]
+    },
+    {
+      "id": "A18M4",
+      "guarda": "E900.2019 executar, reverter: A18",
+      "arquivo": "bin/forge_decisor.py",
+      "de": "if recusa := _acrescentar(raiz, {\"id\": a.id, \"hora\": agora, \"resultado\": \"revertida\", \"porque\": _campo(a.porque)}):",
+      "para": "if (recusa := _acrescentar(raiz, {\"id\": a.id, \"hora\": agora, \"resultado\": \"revertida\", \"porque\": _campo(a.porque)})) and False:",
+      "testes": [
+        "tests.test_decisor.RegistroA18.test_a18_reverter"
+      ]
+    },
+    {
+      "id": "A18M5",
+      "guarda": "E900.2019 executar, registrar: A18",
+      "arquivo": "bin/forge_decisor.py",
+      "de": "if recusa := _acrescentar(raiz, obj):",
+      "para": "if (recusa := _acrescentar(raiz, obj)) and False:",
+      "testes": [
+        "tests.test_decisor.RegistroA18.test_a18_registrar"
+      ]
+    },
+    {
+      "id": "A18M6",
+      "guarda": "E900.2019 kanban_de_fora, 1.º operando: A19",
+      "arquivo": "bin/forge_check_quadro.py",
+      "de": "os.path.lexists(p) and not",
+      "para": "not",
+      "testes": [
+        "tests.test_decisor.Decisor.test_as_quatro_condicoes_de_pe_decide_e_imprime_a_linha_do_commit"
+      ]
+    },
+    {
+      "id": "A18M7",
+      "guarda": "E900.2019 kanban_de_fora, 2.º operando: A19",
+      "arquivo": "bin/forge_check_quadro.py",
+      "de": "os.path.lexists(p) and not os.path.isdir(p)",
+      "para": "False",
+      "testes": [
+        "tests.test_conferencia_registrar.RegistrarA15.test_a19_recusas"
+      ]
+    },
+    {
+      "id": "A18M8",
+      "guarda": "E900.2019 kanban_de_fora, pastas: A19",
+      "arquivo": "bin/forge_check_quadro.py",
+      "de": "for p in (docs, kanban)",
+      "para": "for p in (kanban,)",
+      "testes": [
+        "tests.test_decisor.RegistroA18.test_a19_sem_pasta"
+      ]
+    }
+  ]
+}

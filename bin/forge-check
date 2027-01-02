@@ -6308,13 +6308,14 @@ def sem_as_provas_retiradas(linhas):
 
 def por_que_nao_grava(destino, arquivo, raiz, ramo):
     """BRIEF-GERAR-PAPEL-CONTRA-O-HOOK (1): por que o papel `destino` não grava o `arquivo` de um achado e quem grava, pela resposta
-    do hook `conformidade` (`escrita_barrada`, a mesma da `conferir_escrita`); vazio se grava ou sem destino. Hook ilegível é motivo."""
+    do hook `conformidade` (`escrita_barrada`, a mesma da `conferir_escrita`) e, se ele deixa, pelo limite do papel
+    (`codigo_a_quem_so_propoe`); vazio se grava ou sem destino. Hook ilegível é motivo."""
     if not destino:
         return ""
     sys.path.insert(0, str(PLUGIN / "hooks"))
     try:
         import conformidade
-        recusa = conformidade.escrita_barrada(destino, arquivo, raiz, ramo)
+        recusa = conformidade.escrita_barrada(destino, arquivo, raiz, ramo) or codigo_a_quem_so_propoe(destino, arquivo, raiz, "volta")
     except Exception as erro:  # noqa: BLE001 - sem o hook, o achado fica à vista com o motivo
         recusa = ("", f"hook ilegível: {type(erro).__name__}", "leve a quem conduz a sessão")
     finally:
@@ -9716,6 +9717,7 @@ def le_head_sem_sha(fonte, linha):
 
 FORMA_DA_PROVA_DE_ARQUIVO = "use `test -e|-f|-d|-s <caminho>`, um caminho por PQ (R-PROVA)"
 COMANDO_TEST = re.compile(r"(?<![\w.-])test\s+(?:!\s*)?-")  # na linha da prova; `pytest -q` não conta
+SO_CD = r"(?:\s*cd(?![^\s;&|])[^;&|]*(?:[;&|]+|$))+\s*"  # todo comando da linha é `cd`; texto, compilado só no uso
 PROVA_TIPADA = r"PQ-(\d+)[\s*_`]*\(([^),]*)"  # texto, compilado só no uso (os hooks carregam este módulo: custo do corpus)
 
 
@@ -9777,6 +9779,9 @@ def conferir_pq(linhas_pq, tipo_brief=None):
         if tipo == "cmd":
             comando = re.search(r"`([^`]+)`", resto)
             fonte = comando.group(1) if comando else ""
+            if re.fullmatch(SO_CD, fonte or resto.partition("·")[0].lstrip(" :")):  # v052 E900.1901: a prova sem crase também
+                saida.append((f"forma: PQ-{n} é só `cd`: passa sempre e não prova nada; junte o `cd` e o comando na mesma prova, "
+                              "`cd <pasta> && <comando>` (R-PROVA)", True))
             if grep_c_sem_arquivo(fonte):  # L10
                 saida.append((f"aviso: PQ-{n} `grep -c` sem arquivo (lê o terminal, não o que se quer contar); passe o arquivo", False))
             if tipo_brief in ("review", "qa") and le_head_sem_sha(fonte, linha):  # E3: só informa
@@ -11026,14 +11031,31 @@ def caminhos_do_entregar(secoes, sondas=frozenset()):
     return list(dict.fromkeys(crases + [t for t in declarados if "/" in t and PREENCHER not in t]))
 
 
+PAPEL_SO_PROPOE = "Não altera código de produção nem workflow"  # o limite do papel, como em agents/security-engineer.md
+
+
+def codigo_a_quem_so_propoe(destino, caminho, raiz, tipo):
+    """I-054 (v052 E900.1889): a recusa do `caminho` de código de produção ou workflow no brief de código ou de volta a quem o próprio
+    papel proíbe de alterá-lo (`PAPEL_SO_PROPOE`), que o hook não barra; None nos outros. O teste-oráculo e a documentação passam."""
+    agente = agente_no_plugin(destino) if tipo in ("codigo", "volta") else None
+    if agente is None or PAPEL_SO_PROPOE not in agente.read_text(encoding="utf-8", errors="replace"):
+        return None
+    nome = os.path.relpath(os.path.join(raiz, os.path.expanduser(caminho)), raiz)
+    if e_codigo(nome) or f"{nome}/".startswith((*PASTAS_DE_EXECUTAVEIS, ".github/workflows/")):
+        return ("R-BRIEF", f"{PAPEL_SO_PROPOE}: passe a quem implementa; workflow é do devops-engineer", "este papel só propõe")
+    return None
+
+
 def conferir_escrita(secoes, destino, raiz, ramo, sondas=frozenset()):
     """VV-3: uma linha `escrita: ok|barrada|não conferida|não verificável` por caminho do Entregar, pela resposta do hook
     `conformidade` (`escrita_barrada`, sem copiar regra) para o destino, na raiz do pedido e no `ramo`. `barrada` e `não conferida`
     reprovam (hook ilegível ou erro nunca vira `ok`); a linha nunca é `aviso:`. Caractere de `conformidade.INVISIVEIS` no caminho
     dá `barrada`; com `$ * ? [ <`, a pasta fixa antes da marca, se já barrada, dá `barrada`; os `não verificável` saem contados numa
     linha; acima de `TETO_DE_CAMINHOS`, o excedente não é conferido e reprova. O brief que manda escrever onde o hook do papel destino
-    barra sai reprovado antes do trabalho (o `brief selar` não sela)."""
+    barra sai reprovado antes do trabalho (o `brief selar` não sela). O que o hook deixa passa ainda pelo `codigo_a_quem_so_propoe`,
+    com o tipo do brief em `secoes["Tipo"]`, nos itens da linha `- arquivos:` ou, sem ela, nos citados (como o `escopo_declarado`)."""
     caminhos = caminhos_do_entregar(secoes, sondas)
+    declarados = caminhos_do_entregar({"Entregar": [t for t in secoes.get("Entregar", []) if LINHA_DE_ARQUIVOS.match(t)]}) or caminhos
     if not caminhos:
         return []
     sys.path.insert(0, str(PLUGIN / "hooks"))
@@ -11052,6 +11074,7 @@ def conferir_escrita(secoes, destino, raiz, ramo, sondas=frozenset()):
             else:  # com `$ * ? [ <`, a pasta fixa antes da primeira marca decide se o caminho já é barrado
                 fixo = c[:c.rfind("/", 0, marca.start()) + 1] if (marca := SEM_VERIFICACAO.search(c)) else c
                 recusa = conformidade.escrita_barrada(destino, fixo, raiz, ramo) if fixo else None
+                recusa = recusa or (codigo_a_quem_so_propoe(destino, c, raiz, secoes.get("Tipo")) if c in declarados else None)
         except Exception as erro:  # noqa: BLE001 - exceção nunca vira `ok` nem `não verificável`
             recusa = ("", f"erro interno ({type(erro).__name__})", "", conformidade.NAO_CONFERIDA)
         if marca and recusa is None:
@@ -11124,6 +11147,7 @@ def conferir_brief(texto, pedido_txt, destino=None, nome_do_arquivo="", pedido_i
     saida += conferir_cobre(texto, secoes, pedido, destino)
     saida += conferir_pedido_contraditorio(secoes, pedido)
     sondas = set(sondas) | linhas_citadas(pedido["etapas"])  # E14.726: a etapa e a K-252 citadas, como cópia fiel
+    secoes["Tipo"] = tipo_do_brief(texto)  # I-054: o do cabeçalho, para a `conferir_escrita`; não é seção do texto
     if destino:  # VV-3: o Entregar contra a fronteira de escrita do destino, no ramo do `Branch:` (sem ele, ramo vazio; nunca o do disco)
         saida += conferir_escrita(secoes, destino, raiz, grupo(CABECALHO_DE_BRIEF_CAMPOS["Branch"], cabecalho_do_brief(texto)) or "", sondas)
     if cobradas is not None:
@@ -12762,7 +12786,8 @@ def montar_brief(raiz, pedido, destino, branch, base, etapa=None, volta=None, co
                          f"{DEPS_DA_COPIA}; nunca a cópia de outro agente; {SAIDA_DA_COPIA}")
         if revalidacao:
             saida.append(revalidacao)
-        pasta = f"{sem_controle(pedido_id)}-{etapa}"  # issue 1514: o scratchpad da sessão é de todos os agentes em paralelo (o cov2.txt de outro)
+        propria = re.sub(r"[^A-Za-z0-9.]+|\.{2,}", "-", coberta or os.path.basename(copia or branch or ""))  # E900.1895: uma por delegação
+        pasta = f"{sem_controle(pedido_id)}-{etapa}-{propria}".replace("_", "-").rstrip("-")  # issue 1514: o scratchpad da sessão é de todos
         if etapa and (tipo == "codigo" or etapa in ETAPAS_DE_PARECER) and interpolacao_segura(pedido=pasta):  # G-5: só a forma fechada
             saida.append(f"- scratchpad: use só a pasta {pasta} dentro do scratchpad da sessão e pgrep só pelo seu caminho")
         if existe_achados:
