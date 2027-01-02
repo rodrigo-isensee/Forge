@@ -16,3 +16,4 @@
   {"id": "DQH-M29", "guarda": "FECHAR-REPETE-2B: PR que não está mais aberto para, e nenhum outro nasce", "arquivo": "bin/forge-fechar", "de": "    *) die \"parou no passo 3: o PR #$pr_n, da primeira rodada", "para": "    *) true \"parou no passo 3: o PR #$pr_n, da primeira rodada", "testes": ["tests.test_fechar_diz_o_que_houve.PrDaPrimeiraRodada.test_fechado_depois_do_envio_do_2b_nao_abre_outro"]},
   {"id": "DQH-M30", "guarda": "FECHAR-REPETE-2B: o número que segue é o do PR da primeira rodada", "arquivo": "bin/forge-fechar", "de": "\"${args[@]}\" --repetida \"$pr_n\"", "para": "\"${args[@]}\" --repetida 8", "testes": ["tests.test_fechar_diz_o_que_houve.PrDaPrimeiraRodada.test_outro_pr_aberto_no_lugar_nao_e_juntado"]}
 ]}
+

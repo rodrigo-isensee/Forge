@@ -16,3 +16,4 @@
   {"id": "DQH-M45", "guarda": "a releitura que falha não apaga a frase da parada", "arquivo": "bin/forge-fechar", "de": "--jq .state 2>/dev/null)\" || estado=\"\"\n    [ \"$estado\" != MERGED ]", "para": "--jq .state 2>/dev/null)\" || return 0\n    [ \"$estado\" != MERGED ]", "testes": ["tests.test_fechar_diz_o_que_houve.OutraSessaoNoPasso6.test_parada_sem_reler_o_pr_nao_afirma_sozinha"]},
   {"id": "DQH-M46", "guarda": "passo 6: o merge com erro e o estado que não se lê não viram só 'o merge falhou'", "arquivo": "bin/forge-fechar", "de": "$([ -n \"$pr_estado\" ] || echo \"; não reli", "para": "$(true || echo \"; não reli", "testes": ["tests.test_fechar_diz_o_que_houve.OutraSessaoNoPasso6.test_merge_com_erro_e_estado_que_nao_se_le"]}
 ]}
+
