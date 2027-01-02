@@ -1,12 +1,15 @@
 """Módulo do registro de autoria dos pareceres (`hooks/_autoria.py`): onde grava, o que devolve e o que recusa.
 
 A casa é sempre fictícia (a do `pwd` e a do ambiente): a pasta da máquina de quem roda a suíte não é lida nem gravada."""
+import contextlib
 import fcntl
 import hashlib
 import json
 import os
 import re
+import resource
 import shutil
+import signal
 import sys
 import tempfile
 import threading
@@ -210,6 +213,51 @@ class Autoria(unittest.TestCase):
         papeis = [r["papel"] for r in _autoria.ler(self.base)]
         self.assertEqual((len(papeis), papeis.count("a" * 500), papeis.count("b" * 500)), (50, 25, 25))
 
+    @contextlib.contextmanager
+    def trava_presa(self, espera):
+        """A trava presa por um descritor só de leitura, com a espera dela trocada."""
+        _autoria.gravar(self.base, LINHA)
+        with open(self.pasta / ".trava", "rb") as trava, mock.patch.object(_autoria, "ESPERA_DA_TRAVA_S", espera):
+            fcntl.flock(trava, fcntl.LOCK_EX)
+            yield
+
+    def test_trava_presa_nao_impede_o_registro(self):
+        with self.trava_presa(0.2):
+            self.assertTrue(self.no_prazo(_autoria.gravar, self.base, LINHA | {"papel": "qa-engineer"}))
+        self.assertEqual([r["papel"] for r in _autoria.ler(self.base)], ["tech-lead", "qa-engineer"])
+
+    def test_gravacoes_ao_mesmo_tempo_sem_a_trava_ficam_inteiras(self):
+        """Oito gravam juntos com a trava presa, com linhas maiores que o buffer: nenhuma se perde, se corta ou muda de ordem."""
+        def grava(papel):
+            for n in range(25):
+                _autoria.gravar(self.base, LINHA | {"papel": papel, "n": n, "texto": papel * 20_000})
+        with self.trava_presa(0):
+            linhas = [threading.Thread(target=grava, args=(papel,)) for papel in "abcdefgh"]
+            for linha in linhas:
+                linha.start()
+            for linha in linhas:
+                linha.join(60)
+        registros = _autoria.ler(self.base)[1:]
+        self.assertEqual(len(registros), 200)
+        for papel in "abcdefgh":
+            self.assertEqual([(r["n"], r["texto"]) for r in registros if r["papel"] == papel], [(n, papel * 20_000) for n in range(25)])
+
+    def test_escrita_pela_metade_nao_vale_nem_estraga_a_seguinte(self):
+        """O disco que enche no meio da linha: a gravação diz que falhou, e a seguinte não se junta ao resto."""
+        _autoria.gravar(self.base, LINHA)
+        tamanho, limite = self.arquivo().stat().st_size, resource.getrlimit(resource.RLIMIT_FSIZE)
+        anterior = signal.signal(signal.SIGXFSZ, signal.SIG_IGN)
+        resource.setrlimit(resource.RLIMIT_FSIZE, (tamanho + 20, limite[1]))
+        try:
+            gravou = _autoria.gravar(self.base, LINHA)
+        finally:
+            resource.setrlimit(resource.RLIMIT_FSIZE, limite)
+            signal.signal(signal.SIGXFSZ, anterior)
+        self.assertEqual((gravou, self.arquivo().stat().st_size), (False, tamanho + 20))
+        self.assertTrue(_autoria.gravar(self.base, LINHA | {"papel": "qa-engineer"}))
+        self.assertEqual([r["papel"] for r in _autoria.ler(self.base)], ["tech-lead", "qa-engineer"])
+
+    @mock.patch.object(_autoria, "ESPERA_DA_TRAVA_S", 30)
     def test_a_gravacao_espera_a_trava(self):
         _autoria.gravar(self.base, LINHA)
         with open(self.pasta / ".trava", "a", encoding="utf-8") as trava:

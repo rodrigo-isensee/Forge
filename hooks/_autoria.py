@@ -9,9 +9,11 @@ import hashlib
 import json
 import os
 import stat
+import time
 
 NIVEIS = (".forge", "maquina")  # a pasta de `_maquina.PASTA`, nível a nível, a partir da casa
 PASTA = "autoria"
+ESPERA_DA_TRAVA_S = 1.0  # cabe no prazo do hook, com folga para o resto
 
 
 def arquivo(base):
@@ -21,25 +23,39 @@ def arquivo(base):
 
 def gravar(base, registro):
     """Acrescenta o registro (dict) da base, criando as pastas que faltam; True se gravou. Link, dono ou modo recusado, erro
-    do sistema ou plataforma sem `fcntl`: False, sem exceção, para o hook seguir."""
+    do sistema, escrita pela metade ou plataforma sem `fcntl`: False, sem exceção, para o hook seguir. A linha sai numa escrita só,
+    com `O_APPEND`, que o sistema não intercala com outra: a trava presa além de `ESPERA_DA_TRAVA_S` não impede o registro."""
     try:
-        import fcntl  # só aqui, como `Hook.trava`: o Windows nativo não o tem
+        import fcntl  # noqa: F401 - só aqui e em `_esperar`, como `Hook.trava`: o Windows nativo não o tem
         import _maquina
     except ImportError:
         return False
-    linha = json.dumps(registro | {"base": os.path.realpath(base)}) + "\n"
+    # a quebra do começo separa a linha do resto que uma escrita pela metade deixou; a linha vazia, o `ler` ignora
+    linha = ("\n" + json.dumps(registro | {"base": os.path.realpath(base)}) + "\n").encode()
     maquina = _maquina.caminho_da_pasta()
     niveis = NIVEIS if maquina.parts[-2:] == NIVEIS else (maquina.name,)
     try:
         with _descer(maquina.parents[len(niveis) - 1], (*niveis, PASTA), criar=True) as pasta:
             _maquina.pasta()  # confere também as pastas acima da casa
             with open(_abrir(".trava", pasta, os.O_WRONLY | os.O_CREAT), "w", encoding="utf-8") as trava:
-                fcntl.flock(trava, fcntl.LOCK_EX)
-                with open(_abrir(arquivo(base), pasta, os.O_WRONLY | os.O_APPEND | os.O_CREAT), "a", encoding="utf-8") as f:
-                    f.write(linha)
+                _esperar(trava)
+                with open(_abrir(arquivo(base), pasta, os.O_WRONLY | os.O_APPEND | os.O_CREAT), "ab", buffering=0) as f:
+                    return f.write(linha) == len(linha)
     except OSError:
         return False
-    return True
+
+
+def _esperar(trava):
+    """Pega a trava, ou desiste dela depois de `ESPERA_DA_TRAVA_S`."""
+    import fcntl
+    fim = time.monotonic() + ESPERA_DA_TRAVA_S
+    while True:
+        try:
+            return fcntl.flock(trava, fcntl.LOCK_EX | fcntl.LOCK_NB)
+        except BlockingIOError:
+            if time.monotonic() >= fim:
+                return None
+            time.sleep(0.05)
 
 
 def ler(base):

@@ -164,6 +164,21 @@ class AutoriaNaMaquina(AutoriaDeClone):
         self.assertEqual((len(_autoria.ler(proj)), len(self.registros(proj / ".forge" / "run"))), (1, 2))
         self.volta_do_aprovado(proj, aprovado)
 
+    def test_trava_da_maquina_presa_nao_impede_o_registro(self):
+        """Com a trava da máquina presa, o hook grava os dois registros e sai com 0; o da máquina basta para o último parecer valer."""
+        aprovado = parecer(self.sha)
+        for nome, copia, base, _, sessao in self.lugares():
+            with self.subTest(nome):
+                self.hook(self.gravar(copia, aprovado), cwd=copia, sessao=sessao)
+                antigo = base / ".forge" / "run" / "autoria.jsonl"
+                so_o_aprovado = antigo.read_bytes()
+                with open(self.maquina / "autoria" / ".trava", "rb") as trava:
+                    fcntl.flock(trava, fcntl.LOCK_EX)
+                    self.hook(self.gravar(copia, parecer(self.sha, "reprovado")), cwd=copia, sessao=sessao)
+                self.assertEqual((len(_autoria.ler(base)), len(self.registros(antigo.parent))), (2, 2))
+                antigo.write_bytes(so_o_aprovado)
+                self.volta_do_aprovado(copia, aprovado)
+
     def test_prazo_vencido_antes_de_gravar_recusa_com_a_causa(self):
         """O hook num processo, com o prazo de produção e um `git` que passa dele ao achar a cópia principal: sai com 2 e diz a causa."""
         proj, lento = self.projeto(), self.tmp / "git-lento"
@@ -328,9 +343,11 @@ class AutoriaNaMaquina(AutoriaDeClone):
         self.addCleanup(sys.path.remove, str(RAIZ / "hooks"))
         return carregar("conformidade_autoria_na_maquina", RAIZ / "hooks" / "conformidade.py")
 
+    @contextlib.contextmanager
     def vigia(self):
-        """O vigia de prazo do hook, com 3 s: a espera vira `PrazoVencido`."""
-        return sys.modules["_comum"].vigia_de_prazo(3, signal.setitimer)
+        """O vigia de prazo do hook, com 3 s, menor que a espera da trava da máquina: a espera vira `PrazoVencido`."""
+        with mock.patch.object(_autoria, "ESPERA_DA_TRAVA_S", 30), sys.modules["_comum"].vigia_de_prazo(3, signal.setitimer):
+            yield
 
     def test_fifo_sem_leitor_nao_espera(self):
         """O FIFO no lugar do arquivo antigo ou da trava dele falha na hora, com o registro da máquina já gravado."""

@@ -1,0 +1,67 @@
+{
+  "pedido": "v052-autoria-na-maquina",
+  "executor": "unittest",
+  "mutantes": [
+    {
+      "id": "ANM-M42",
+      "guarda": "E900.1744: a trava presa além da espera não impede o registro",
+      "arquivo": "hooks/_autoria.py",
+      "de": "                return None\n            time.sleep(0.05)",
+      "para": "                raise\n            time.sleep(0.05)",
+      "testes": [
+        "tests.test_autoria_maquina.Autoria.test_trava_presa_nao_impede_o_registro",
+        "tests.test_autoria_na_maquina.AutoriaNaMaquina.test_trava_da_maquina_presa_nao_impede_o_registro"
+      ]
+    },
+    {
+      "id": "ANM-M43",
+      "guarda": "E900.1744: a espera da trava tem fim",
+      "arquivo": "hooks/_autoria.py",
+      "de": "            if time.monotonic() >= fim:",
+      "para": "            if False:",
+      "testes": [
+        "tests.test_autoria_maquina.Autoria.test_trava_presa_nao_impede_o_registro"
+      ]
+    },
+    {
+      "id": "ANM-M44",
+      "guarda": "E900.1744: a trava solta a tempo é esperada",
+      "arquivo": "hooks/_autoria.py",
+      "de": "            if time.monotonic() >= fim:",
+      "para": "            if True:",
+      "testes": [
+        "tests.test_autoria_maquina.Autoria.test_a_gravacao_espera_a_trava"
+      ]
+    },
+    {
+      "id": "ANM-M45",
+      "guarda": "E900.1744: a escrita pela metade não conta como gravada",
+      "arquivo": "hooks/_autoria.py",
+      "de": "                    return f.write(linha) == len(linha)",
+      "para": "                    return f.write(linha) > 0",
+      "testes": [
+        "tests.test_autoria_maquina.Autoria.test_escrita_pela_metade_nao_vale_nem_estraga_a_seguinte"
+      ]
+    },
+    {
+      "id": "ANM-M46",
+      "guarda": "E900.1744: a linha não se junta ao resto de uma escrita pela metade",
+      "arquivo": "hooks/_autoria.py",
+      "de": "    linha = (\"\\n\" + json.dumps(",
+      "para": "    linha = (\"\" + json.dumps(",
+      "testes": [
+        "tests.test_autoria_maquina.Autoria.test_escrita_pela_metade_nao_vale_nem_estraga_a_seguinte"
+      ]
+    },
+    {
+      "id": "ANM-M47",
+      "guarda": "E900.1744: sem a trava, a gravação acrescenta no fim do arquivo",
+      "arquivo": "hooks/_autoria.py",
+      "de": "os.O_WRONLY | os.O_APPEND | os.O_CREAT), \"ab\", buffering=0)",
+      "para": "os.O_WRONLY | os.O_CREAT), \"wb\", buffering=0)",
+      "testes": [
+        "tests.test_autoria_maquina.Autoria.test_gravacoes_ao_mesmo_tempo_sem_a_trava_ficam_inteiras"
+      ]
+    }
+  ]
+}
