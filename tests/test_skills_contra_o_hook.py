@@ -3,7 +3,9 @@
 Ordem clara, na mesma frase: o papel (em skills/, o citado antes do verbo; em agents/, o dono do arquivo, sem outro papel
 na frase), o verbo de gravação e o caminho entre crases logo depois dele ou de `em`. Quem decide é
 `conformidade.escrita_barrada`, sem cópia da regra aqui. Todo outro caminho em frase que fala de gravar sai em `não
-conferido` (stderr), nunca como aprovado. Limite: a frase sem palavra de gravação ou partida em duas linhas não é lida."""
+conferido` (stderr), nunca como aprovado: com ou sem crases, e também o nome que o padrão não reconhece. Limites: a frase
+sem palavra de gravação ou partida em duas linhas não é lida; o nome sem barra, ponto, `file` nem maiúsculas só é visto
+entre crases e logo depois do verbo ou de `em`."""
 import re
 import sys
 import tempfile
@@ -15,16 +17,27 @@ sys.path.insert(0, str(RAIZ / "hooks"))
 import conformidade  # noqa: E402
 
 COBRE = ("hooks/conformidade.json",)
-AGENTES, SKILLS =("agents/*.md", "stacks/*/agents/*.md"), ("skills/**/*.md", "stacks/*/skills/**/*.md")
+AGENTES, SKILLS = ("agents/*.md", "stacks/*/agents/*.md"), ("skills/**/*.md", "stacks/*/skills/**/*.md")
 FALA_DE_GRAVAR = re.compile(r"(?i)\b(?:(?:escrev|grav|registr|edit|commit|descrev|acrescent|salv|entreg)\w*"
                             r"|cri(?:a|e|ar|em)|parecer|defeito|retrospectiva)\b")
 CAMINHO = re.compile(r"`((?:~/|\.)?[\w<][\w<>.*-]*(?:/[\w<>.*-]*)+|[\w.-]+\.(?:md|json|py|ya?ml))`")
 VERBO = r"\b(?:escrev|grav|registr|edit|commit|descrev|acrescent|salv|entregu|cri)[ae]r?\b(?:-[oa]s?\b)?"
 NOME = r"(?:^[\W\d]*|\b(?:dá|tem) (?:o )?)(?:parecer|defeito|retrospectiva)\b"  # "**Parecer** em `x`", sem verbo
 DIRETO = r"(?: livremente)?(?: [oa]s?(?: [\w-]+)?)?:? "  # "edite o arquivo `x`"
-ORDEM = re.compile(rf"(?i)(?:{VERBO}{DIRETO}|(?:{VERBO}|{NOME})[^`();:]{{0,80}}? (?:em|no|na) ){CAMINHO.pattern}")
+ATE_O_ALVO = rf"(?i)(?:{VERBO}{DIRETO}|(?:{VERBO}|{NOME})[^`();:]{{0,80}}? (?:em|no|na) )"
+TRECHO = re.compile(r"`([^`]+)`")
+ORDEM, ALVO = re.compile(ATE_O_ALVO + CAMINHO.pattern), re.compile(ATE_O_ALVO + TRECHO.pattern)
+CARA_DE_ARQUIVO = re.compile(r"/|\.\w|file\b|^[A-Z]{5,}$")  # `.gitignore`, `docs/{a,b}.md`, `Makefile`, `LICENSE`
+SEM_CRASES = re.compile(r"(?<![\w`/.~<>-])([\w.~<>-]+(?:/[\w.~<>-]+)*(?:\.(?:md|json|py|ya?ml|toml|sh)\b|/(?![\w/])))")
 NEGADA = re.compile(r"(?i)\b(?:não|nunca|nem|sem)\b(?: \w+)? ?$")
 DE_OUTRO = re.compile(r"(?i)\b(?:autor|usuário|dono|hook)\b")
+
+
+def caminhos(frase):
+    """{posição: texto} de tudo que parece caminho na frase, reconhecido ou não, mais o que está no lugar do alvo."""
+    achados = [*CAMINHO.finditer(frase), *ALVO.finditer(frase), *(t for t in TRECHO.finditer(frase) if CARA_DE_ARQUIVO.search(t[1])),
+               *SEM_CRASES.finditer(TRECHO.sub(lambda t: "`" * len(t[0]), frase))]
+    return {a.start(1): a[1] for a in sorted(achados, key=lambda a: a.start(1))}
 
 
 def ordens(raiz):
@@ -44,7 +57,7 @@ def ordens(raiz):
                     if len(citados) == 1 and not NEGADA.search(antes) and not DE_OUTRO.search(antes):
                         claras.append((onde, citados.pop(), ordem[1]))
                         lidos.add(ordem.start(1))
-                duvidas += [(onde, c[1], frase.strip()) for c in CAMINHO.finditer(frase) if c.start(1) not in lidos]
+                duvidas += [(onde, c, frase.strip()) for pos, c in caminhos(frase).items() if pos not in lidos]
     return claras, duvidas
 
 
@@ -103,6 +116,16 @@ class SkillsContraOHook(unittest.TestCase):
                       "O QA escreve os testes do plano (`docs/reviews/x.md`)."):
             with self.subTest(frase=frase):
                 self.assertEqual(self.ler(frase), ([], [("skills/mentira/SKILL.md:1", "docs/reviews/x.md", frase)]))
+
+    def test_caminho_que_o_padrao_nao_reconhece_sai_como_nao_conferido(self):
+        for caminho in (".gitignore", "Makefile", "LICENSE", "x.toml", "docs/{a,b}.md", "docs/um nome.md", "resumo"):
+            with self.subTest(caminho=caminho):
+                frase = f"O QA grava o resumo em `{caminho}`."
+                self.assertEqual(self.ler(frase), ([], [("skills/mentira/SKILL.md:1", caminho, frase)]))
+        for frase, caminho in (("O QA confere o `.gitignore` e grava.", ".gitignore"), ("O QA grava em docs/reviews/x.md.", "docs/reviews/x.md"),
+                               ("O QA grava em docs/reviews/ hoje.", "docs/reviews/")):  # fora do lugar do alvo e sem crases
+            with self.subTest(frase=frase):
+                self.assertEqual(self.ler(frase), ([], [("skills/mentira/SKILL.md:1", caminho, frase)]))
 
 
 if __name__ == "__main__":
