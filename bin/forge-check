@@ -53,7 +53,8 @@ Uso: forge-check [--raiz DIR] [--raiz-pedidos DIR] docs [ARQUIVO...] | kanban [-
 SENSIVEIS de tests/catraca.py, CONTROLES_DO_FORGE, MD_DE_CONTROLE, pipeline e infraestrutura, .claude/, .mcp.json ou teste de controle), `T` se é só documentação comum, só testes ou até 20
 linhas (sem binário, link, remoção, gatilho de segurança nem arquivo novo em pasta que a base não tem), `N` no resto; git que falha dá `C`.
 Os pareceres, a pasta do quadro e a de UX (LIVRES) não contam. Saída: `classe:`, `motivo:` e as linhas `portoes:` (T: autor + review + CI; N: autor +
-review ∥ qa + CI; C: autor + review ∥ seguranca ∥ qa + CI; devops entra com pipeline ou infraestrutura) e `pareceres:`; o `pr` exige os pareceres da
+review ∥ qa + CI; C: autor + review ∥ seguranca ∥ qa + CI; devops entra com pipeline ou infraestrutura; no Forge, fora
+da promoção, os três em toda classe) e `pareceres:`, sempre com os mesmos pareceres; o `pr` exige os pareceres da
 classe somados aos gatilhos de hoje (R-SEGURANCA e devops), nunca menos.
 `fila` (P9; só leitura, sem rede, rc 0) lista, em até 15 linhas, o que pode começar agora: cartões de "Pronto para fazer" do
 KANBAN.md sem `Depende de:` pendente (cabeçalho do pedido; satisfeita com o cartão em "Pronto") nem ciclo, até as vagas de R-TETO
@@ -1374,7 +1375,8 @@ def tres_da_catraca(raiz, base):
 
 
 def portoes_da_classe(classe, infra):
-    """A linha dos portões: autor, os paralelos (mesmo head) e o CI; devops entra entre os paralelos com pipeline ou infraestrutura."""
+    """Os portões que a classe pede sozinha (o `cmd_classe` põe os dos pareceres exigidos): autor, os paralelos (mesmo head) e o CI;
+    devops entra entre os paralelos com pipeline ou infraestrutura."""
     paralelos = PARALELOS_DA_CLASSE[classe] + (("devops",) if infra else ())
     return ["autor", list(paralelos), "CI"]
 
@@ -1428,6 +1430,8 @@ def cmd_classe(raiz, base=None, head=None, como_json=False):
     tres, gatilho_dos_tres = tres_da_catraca(raiz, base)
     gatilhos_de_seguranca = gatilhos_de_seguranca or gatilho_dos_tres
     portoes, pareceres = portoes_da_classe(classe, infra), pareceres_exigidos(classe, infra, gatilhos_de_seguranca, tres)
+    # K03 (v052 E900.2018): os paralelos saem dos pareceres exigidos (o que o `pr` cobra), na ordem da classe C com devops
+    portoes[1] = sorted((t.removeprefix("revisao-") for t in pareceres), key=portoes_da_classe("C", True)[1].index)
     item = arquivos_do_item(nomes or [])
     rc = 1 if len(item) > TETO_DE_ARQUIVOS else 0  # META85-ITEM-ATE-10-ARQUIVOS
     if como_json:

@@ -1,0 +1,26 @@
+{
+  "pedido": "v052-fc-k03",
+  "executor": "unittest",
+  "mutantes": [
+    {
+      "id": "M1",
+      "guarda": "K03 (v052 E900.2018): os portões do classe saem dos pareceres exigidos, não só da classe",
+      "arquivo": "bin/forge-check",
+      "de": "    portoes[1] = sorted((t.removeprefix(\"revisao-\") for t in pareceres), key=portoes_da_classe(\"C\", True)[1].index)",
+      "para": "    portoes[1] = portoes[1]",
+      "testes": [
+        "tests.test_classe_tres_pareceres.TresNoForge.test_portoes_e_pareceres_dizem_os_mesmos_nas_tres_classes"
+      ]
+    },
+    {
+      "id": "M2",
+      "guarda": "K03 (v052 E900.2018): a ordem dos portões inclui o devops",
+      "arquivo": "bin/forge-check",
+      "de": "    portoes[1] = sorted((t.removeprefix(\"revisao-\") for t in pareceres), key=portoes_da_classe(\"C\", True)[1].index)",
+      "para": "    portoes[1] = sorted((t.removeprefix(\"revisao-\") for t in pareceres), key=portoes_da_classe(\"C\", False)[1].index)",
+      "testes": [
+        "tests.test_classe_tres_pareceres.TresNoForge.test_portoes_com_devops_e_na_promocao_seguem_os_pareceres"
+      ]
+    }
+  ]
+}

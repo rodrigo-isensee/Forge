@@ -37,10 +37,19 @@ class ForgeRepo(Repo):
         git("merge", "-q", "--ff-only", "develop", cwd=self.tmp)
 
     def classe(self, base):
-        r = subprocess.run([sys.executable, "-I", str(FORGE_CHECK), "--raiz", str(self.tmp), "classe", "--base", base, "--json"],
+        return json.loads(self.rodar(base, "--json"))
+
+    def linhas(self, base):
+        """Os nomes da linha `portoes:` e os da `pareceres:` da saída em texto."""
+        saida = dict(x.split(": ", 1) for x in self.rodar(base).splitlines())
+        portoes = saida["portoes"].removeprefix("autor + ").removesuffix(" (mesmo head) + CI").split(" ∥ ")
+        return portoes, [t.removeprefix("revisao-") for t in saida["pareceres"].split(" (gatilho: ")[0].split(", ")]
+
+    def rodar(self, base, *extra):
+        r = subprocess.run([sys.executable, "-I", str(FORGE_CHECK), "--raiz", str(self.tmp), "classe", "--base", base, *extra],
                            capture_output=True, text=True, timeout=60, env=ambiente_limpo(self.tmp / "home"))
         self.assertEqual(r.returncode, 0, r.stdout + r.stderr)
-        return json.loads(r.stdout)
+        return r.stdout
 
 
 class TresNoForge(ForgeRepo):
@@ -65,6 +74,23 @@ class TresNoForge(ForgeRepo):
         self.commitar({"src/app.py": "v2\n"}, "entrega")
         self.assertEqual(self.classe("main")["pareceres"], ["review"])
         self.assertEqual(fc.exigidos_do_pr(self.tmp, "p1", None, "origin/main")[0], ["review"])
+
+    def test_portoes_e_pareceres_dizem_os_mesmos_nas_tres_classes(self):  # K03 (v052 E900.2018): antes, T dizia só `review`
+        grande = "".join(f"v{i}\n" for i in range(30))
+        for classe, nome, texto in (("T", "docs/x.md", "# x\n"), ("N", "src/app.py", grande), ("C", "docs/regras/R-X.md", "# x\n")):
+            with self.subTest(classe=classe):
+                self.commitar({nome: texto}, classe)
+                portoes, pareceres = self.linhas("develop")
+                self.assertEqual(portoes, ["review", "seguranca", "qa"])
+                self.assertEqual(sorted(portoes), sorted(pareceres))
+                saida = self.classe("develop")
+                self.assertEqual((saida["classe"], saida["portoes"]), (classe, ["autor", portoes, "CI"]))
+
+    def test_portoes_com_devops_e_na_promocao_seguem_os_pareceres(self):
+        self.commitar({"docs/x.md": "# x\n"}, "doc")
+        self.assertEqual(self.linhas("main"), (["review"], ["review"]))
+        self.commitar({".github/workflows/ci.yml": "on: push\n"}, "ci")
+        self.assertEqual(self.linhas("develop")[0], ["review", "seguranca", "qa", "devops"])
 
 
 class ProjetoSegueAClasse(Repo):
