@@ -174,7 +174,13 @@ conferida (clone --shared, com ambiente positivo e o protocolo file só nessa ch
 as refs são as da última atualização da base, e a linha do `criei` diz isso e a data. O origin da cópia volta a ser a URL, conferida.
 Sai 1, sem cópia: sem base conferida; com o origin fora do GitHub (as refs da base dele vêm do principal); no --revisao e no --d2 (a base pode
 estar atrás do commit a revisar); com o destino ocupado, também no meio do clone local (o que está nele fica); e com qualquer falha no clone local ou na conferência dele.
-O git do modo sem rede escreve pela pasta aberta, nunca pelo nome: o destino que vira link no meio não leva nada para fora, e sai 1.
+O git do modo sem rede escreve pela pasta aberta, não pelo nome; o destino trocado por link no meio faz o comando sair 1. O clone nasce ao
+lado do destino, numa pasta <destino>.<sorteio>, e só o .git dela vai ao destino: trocar o destino no meio do clone não leva nada para fora.
+Resta um caso (v052 E900.1807): com a pasta sorteada trocada por outro processo durante o clone, o git pode gravar em qualquer parte do outro
+repositório, inclusive HEAD e branches, e deixar arquivo `.lock`; o comando sai 1 só se a troca ainda está lá no fim do clone.
+O destino que já é link só vale com a rede. Na recusa (com ou sem rede), se a pasta tem arquivo que não é, byte a byte, do
+commit da cópia, ela fica com tudo, e sai só o .git (v052 E900.1789). O filtro ou a conversão de fim de linha do próprio git também muda os
+bytes: a cópia recusada com eles fica sem o .git, para você apagar.
 COPIA-UNE-ARVORE (clone, v049 E1.4189): depois do `criei`, os arquivos iguais aos do repositório principal (a raiz do projeto ou, no
 Forge, o topo git da pasta corrente, fora da pasta das cópias; nunca o --origem) dividem os blocos com eles, só pelo FIDEDUPERANGE, que
 compara antes de unir: nenhum byte da cópia muda, e escrever num arquivo separa o bloco. Sem seguir link; fora .git, .env* e .lixo; até
@@ -445,6 +451,7 @@ class Criacao:
     def __init__(self, real):
         self.real, self.fd, self.trava, self.nova, self.branch, self.registro = real, None, None, False, None, ""
         self.do_registro, self.de_cima = None, []  # o fd do registro: aberto, o número da pasta não se repete; as pastas de cima, criadas aqui
+        self.so_git = False  # da pasta, apagar só o .git: o resto não provo ser desta chamada
 
     def abrir(self):
         """Cria a pasta, ou abre a vazia que já existia. Devolve 2 se é de outro processo; o que não abre fica para o git dizer: None."""
@@ -467,12 +474,14 @@ class Criacao:
             raise OSError(f"{self.real} não é mais a pasta que criei, e não apaguei nada dela")
         for _ in range(20):  # quem ainda morre pode gravar no meio
             if com_conteudo:
-                shutil.rmtree(".", ignore_errors=True, dir_fd=self.fd)  # só o conteúdo: o `.` o sistema não apaga
+                shutil.rmtree(".git" if self.so_git else ".", ignore_errors=True, dir_fd=self.fd)  # só o conteúdo: o `.` o sistema não apaga
             with contextlib.suppress(OSError):  # com algo dentro, o rmdir recusa
                 if self.nova:
                     os.rmdir(self.real)
             if not com_conteudo or not os.listdir(self.fd):
                 return
+            if self.so_git and ".git" not in os.listdir(self.fd):
+                raise OSError(f"{self.real} fica, sem o .git e com o que não provo ser desta chamada")
             time.sleep(0.05)
         raise OSError(f"não consegui apagar tudo de {self.real}; apague o que sobrou antes de repetir")
 
@@ -3068,12 +3077,13 @@ def base_de_objetos(desligar):
     try:
         if desligar and (presas := dependentes(topo, comum, base)):
             como = "segue no lugar" if os.path.lexists(base) else "já não existe"
-            return recusa(f"a base {base} {como}; dependem dela ({len(presas)}):", "\n  " + "\n  ".join(presas) + "\n" + SOLTAR)
+            return recusa(f"a base {base} {como}; dependem dela ({len(presas)}), e sem ela param de funcionar:", "\n  " + "\n  ".join(presas) + "\n" + SOLTAR)
         return atualizar_base(g, url, topo if modo == "local" else None, comum, base, desligar)
     finally:
         os.close(trava)
 
 
+SEM_A_BASE = "a cópia local viva que lia dela e ficou fora da procura (ver --help) para de funcionar: nem o git status roda nela"
 SOLTAR = """O que fazer, em cada cópia e sem agente nela, antes de rodar o --desligar de novo:
 (rode os `git -C <cópia>` abaixo dentro do sandbox, nunca no terminal de fora: a config da cópia pode mandar o git rodar um programa)
 - o item acabou: forge-copia limpar <cópia>
@@ -3194,15 +3204,41 @@ def sem_a_base(real, criada, url, sem, do_sha):
         return f"{sem}; abra a sessão pelo atalho (jarvis-forge ou jarvis) para criar a base"
     if modo_da_base(url) != "rede":
         return "as refs da base de um origin fora do GitHub vêm do repositório principal"
+    if os.path.islink(real):
+        return f"{real} é link, e sem rede o destino tem de ser a própria pasta"
     if not mesma(real, ".", criada.fd) or os.listdir(criada.fd):
         return f"{real} não é mais a pasta vazia que criei"
     return ""
 
 
 def pasta_aberta(fd):
-    """COPIA-SEM-REDE: o caminho da pasta do fd para os git desta chamada: o nome do destino pode virar link no meio, e por aqui nada é
-    escrito fora da pasta que ela criou. Sem /proc, o caminho não existe, e o git falha."""
+    """COPIA-SEM-REDE: o caminho da pasta do fd para os git desta chamada: o nome do destino pode virar link no meio, e por aqui a
+    escrita vai à pasta que ela criou (a exceção, a troca da pasta sorteada durante o clone, está no topo). Sem /proc, o git falha."""
     return os.path.join(os.path.realpath("/proc/self"), "fd", str(fd))
+
+
+def clonar_ao_lado(base, real, criada):
+    """COPIA-SEM-REDE: clona a `base` numa pasta de nome sorteado ao lado do destino e, com ele ainda vazio, leva só o .git à pasta dele, pelos
+    fds. No meio do clone o git passa a usar o nome da pasta em que está, e o do destino, conhecido, pode ter virado link. Devolve por que
+    não deu, ou ""."""
+    ao_lado = Criacao(f"{real}.{secrets.token_hex(8)}")
+    try:
+        ao_lado.abrir()
+        if rc := git_fora("-C", pasta_aberta(ao_lado.fd), "clone", *SEM_GC, "--shared", "--no-checkout", "--", base, ".", protocolo="file"):
+            return f"o clone da base {base} falhou (rc {rc})"
+        if not mesma(ao_lado.real, ".", ao_lado.fd):
+            return f"{ao_lado.real}, a pasta do clone, mudou de lugar no meio dele"
+        if os.listdir(criada.fd):
+            return f"{real} não é mais a pasta vazia que criei"
+        os.rename(".git", ".git", src_dir_fd=ao_lado.fd, dst_dir_fd=criada.fd)
+        return ""
+    except OSError as erro:
+        return f"não consegui levar o .git ao destino ({erro})"
+    finally:
+        if sobra := ao_lado.desfazer():
+            print(f"forge-copia: aviso: {sobra}", file=sys.stderr)
+        if ao_lado.trava is not None:
+            os.close(ao_lado.trava)
 
 
 def conferir_local(base, onde, url):
@@ -3220,6 +3256,44 @@ def conferir_local(base, onde, url):
         return f"não consegui gravar {url} como origin da cópia" if rc or lida != f"{url}\n" else ""
     except Exception as erro:  # qualquer uma: a cópia sem conferência, com o origin na base, nunca fica
         return f"não consegui conferir a cópia ({type(erro).__name__}: {erro})"
+
+
+def igual_ao_blob(nome, pasta, modo, oid):
+    """Se `nome`, na pasta do fd, tem os bytes crus do blob `oid` do git; o que não é do tipo do `modo` (link, FIFO, pasta) sobe OSError."""
+    h = hashlib.new("sha1" if len(oid) == 40 else "sha256")
+    if modo == "120000":
+        alvo = os.fsencode(os.readlink(nome, dir_fd=pasta))
+        h.update(b"blob %d\0" % len(alvo) + alvo)
+    else:
+        with os.fdopen(abrir_regular(nome, pasta), "rb") as f:
+            h.update(b"blob %d\0" % os.fstat(f.fileno()).st_size)
+            for bloco in iter(lambda: f.read(1 << 20), b""):
+                h.update(bloco)
+    return h.hexdigest() == oid
+
+
+def tem_alheio(fd, ponto):
+    """Se a pasta da cópia recusada tem, fora do .git, algo que não é, byte a byte, do `ponto` (o switch que falha no meio já gravou alguns),
+    ou se não deu para saber. Lista o que há em disco e do git só lê a árvore: config, atributo, filtro e índice não mudam a resposta, e a
+    comparação não escreve em repositório nenhum. Sem `ponto`, o switch nem rodou."""
+    # sem `ponto`, ou se o git não o lê, nada ali é dele; o --git-dir: sem o .git, nunca o repositório em volta
+    linhas = ler(["git", *BLINDADO, "-C", pasta_aberta(fd), "--git-dir=.git", "ls-tree", "-r", "-z", "--full-tree", ponto])[1] if ponto else ""
+    blobs = {nome: dados.split(" ") for dados, _, nome in (x.partition("\t") for x in linhas.split("\0"))}  # caminho: [modo, tipo, oid]
+
+    def sobe(erro):
+        raise erro
+    try:
+        for pasta, subs, arqs, aberta in os.fwalk(".", onerror=sobe, dir_fd=fd):
+            for nome in [*subs, *arqs]:
+                rel = os.path.normpath(os.path.join(pasta, nome))
+                if stat.S_ISDIR(os.stat(nome, dir_fd=aberta, follow_symlinks=False).st_mode):
+                    if rel == ".git":
+                        subs.remove(nome)
+                elif rel not in blobs or not igual_ao_blob(nome, aberta, *blobs[rel][::2]):
+                    return True
+    except OSError:  # o que não se lê ou mudou no meio
+        return True
+    return False
 
 
 def data_da_base(base):
@@ -3262,7 +3336,7 @@ def atualizar_base(g, url, local, comum, base, desligar):
     shutil.rmtree(novo, ignore_errors=True)  # a sobra de uma criação interrompida; a base só existe depois do rename
     if desligar:
         shutil.rmtree(base, ignore_errors=True)
-        print(f"forge-copia: base de objetos de {url} desligada ({base} apagada)", file=sys.stderr)
+        print(f"forge-copia: base de objetos de {url} desligada ({base} apagada); {SEM_A_BASE}", file=sys.stderr)
         return 0
     if cheio := disco_cheio(os.path.dirname(base)):
         print(f"forge-copia: aviso: {cheio}; a base {base} não foi criada nem atualizada", file=sys.stderr)
@@ -3398,8 +3472,7 @@ def criar(a, real, criada):
     if git("clone", *SEM_GC, "--no-checkout", *(["--reference-if-able", base] if base else []), "--", origem, real):
         motivo = sem_a_base(real, criada, url, sem, a.revisao or a.d2)
         onde = pasta_aberta(criada.fd)
-        if not motivo and (rc := git_fora("-C", onde, "clone", *SEM_GC, "--shared", "--no-checkout", "--", base, ".", protocolo="file")):
-            motivo = f"o clone da base {base} falhou (rc {rc})"
+        motivo = motivo or clonar_ao_lado(base, real, criada)
         if motivo:  # o git que falha apaga o que criou: o que há na pasta pode ser de outro processo, e fica
             fica = criada.desfazer(git_falhou=True) or (f"{real} fica, com o que há nela" if os.path.lexists(real) else "a pasta não ficou")
             print(f"forge-copia: o clone pela rede falhou, e a cópia não nasce sem ela: {motivo}; {fica}", file=sys.stderr)
@@ -3415,6 +3488,7 @@ def criar(a, real, criada):
     if onde != real and not mesma(real, ".", criada.fd):
         falha = f"{real} mudou de lugar no meio da criação"
     if falha:
+        criada.so_git = tem_alheio(criada.fd, ponto)
         print(f"forge-copia: não criei {a.branch or 'o clone D2'}: {falha}; {criada.desfazer() or 'apaguei a cópia'}", file=sys.stderr)
         return 1
     sha = ler(["git", "-C", onde, "rev-parse", "HEAD"])[1].strip()  # COPIA-SHA: o commit de fato em que a branch nasceu

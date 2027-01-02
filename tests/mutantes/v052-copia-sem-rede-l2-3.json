@@ -1,0 +1,76 @@
+{
+  "pedido": "v052-copia-sem-rede-l2-3",
+  "executor": "unittest",
+  "mutantes": [
+    {
+      "id": "M28",
+      "guarda": "o clone não nasce no destino",
+      "arquivo": "bin/forge-copia",
+      "de": "pasta_aberta(ao_lado.fd), \"clone\"",
+      "para": "pasta_aberta(criada.fd), \"clone\"",
+      "testes": [
+        "tests.test_forge_copia_local.Conferencia.test_o_git_do_clone_nunca_ve_o_nome_do_destino"
+      ]
+    },
+    {
+      "id": "M29",
+      "guarda": "a pasta do clone trocada no meio não vale",
+      "arquivo": "bin/forge-copia",
+      "de": "if not mesma(ao_lado.real, \".\", ao_lado.fd):",
+      "para": "if False:",
+      "testes": [
+        "tests.test_forge_copia_local.Conferencia.test_pasta_do_clone_que_vira_link_nao_vale_e_a_saida_diz_o_que_ficou"
+      ]
+    },
+    {
+      "id": "M30",
+      "guarda": "o destino ocupado no meio do clone não recebe o .git",
+      "arquivo": "bin/forge-copia",
+      "de": "        if os.listdir(criada.fd):\n            return",
+      "para": "        if False:\n            return",
+      "testes": [
+        "tests.test_forge_copia_local.Conferencia.test_arquivo_alheio_que_entra_no_meio_do_clone_local_fica"
+      ]
+    },
+    {
+      "id": "M31",
+      "guarda": "o .git que não vai ao destino é falha",
+      "arquivo": "bin/forge-copia",
+      "de": "    except OSError as erro:\n        return f\"não consegui levar o .git",
+      "para": "    except ZeroDivisionError as erro:\n        return f\"não consegui levar o .git",
+      "testes": [
+        "tests.test_forge_copia_local.Conferencia.test_git_que_some_antes_de_ir_ao_destino_nao_deixa_pasta"
+      ]
+    },
+    {
+      "id": "M32",
+      "guarda": "a pasta do clone que não sai é dita",
+      "arquivo": "bin/forge-copia",
+      "de": "if sobra := ao_lado.desfazer():",
+      "para": "if (sobra := ao_lado.desfazer()) and False:",
+      "testes": [
+        "tests.test_forge_copia_local.Conferencia.test_pasta_do_clone_que_vira_link_nao_vale_e_a_saida_diz_o_que_ficou"
+      ]
+    },
+    {
+      "id": "M33",
+      "guarda": "a pasta do clone sai no fim",
+      "arquivo": "bin/forge-copia",
+      "de": "if sobra := ao_lado.desfazer():",
+      "para": "if sobra := \"\":",
+      "testes": [
+        "tests.test_forge_copia_local.Conferencia.test_o_git_do_clone_nunca_ve_o_nome_do_destino"
+      ]
+    },
+    {
+      "id": "M34",
+      "guarda": "a trava da pasta do clone é solta",
+      "arquivo": "bin/forge-copia",
+      "de": "        if ao_lado.trava is not None:\n            os.close(ao_lado.trava)",
+      "para": "        if ao_lado.trava is None:\n            os.close(ao_lado.trava)",
+      "testes": [
+        "tests.test_forge_copia_local.Conferencia.test_pasta_do_clone_nao_deixa_descritor_aberto"
+      ]
+    }
+  ]
+}

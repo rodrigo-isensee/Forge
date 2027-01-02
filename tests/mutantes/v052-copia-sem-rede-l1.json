@@ -6,8 +6,8 @@
       "id": "M1",
       "guarda": "a saída do clone local que falha",
       "arquivo": "bin/forge-copia",
-      "de": "if not motivo and (rc := git_fora(\"-C\", onde, \"clone\", *SEM_GC, \"--shared\", \"--no-checkout\", \"--\", base, \".\", protocolo=\"file\")):",
-      "para": "if not motivo and ((rc := git_fora(\"-C\", onde, \"clone\", *SEM_GC, \"--shared\", \"--no-checkout\", \"--\", base, \".\", protocolo=\"file\")) and False):",
+      "de": "if rc := git_fora(\"-C\", pasta_aberta(ao_lado.fd), \"clone\", *SEM_GC, \"--shared\", \"--no-checkout\", \"--\", base, \".\", protocolo=\"file\"):",
+      "para": "if (rc := git_fora(\"-C\", pasta_aberta(ao_lado.fd), \"clone\", *SEM_GC, \"--shared\", \"--no-checkout\", \"--\", base, \".\", protocolo=\"file\")) and False:",
       "testes": [
         "tests.test_forge_copia_local.Recusa.test_clone_local_que_falha_nao_deixa_pasta"
       ]
@@ -156,8 +156,8 @@
       "id": "M16",
       "guarda": "o motivo para antes do clone local",
       "arquivo": "bin/forge-copia",
-      "de": "if not motivo and (rc := git_fora(\"-C\", onde, \"clone\", *SEM_GC, \"--shared\", \"--no-checkout\", \"--\", base, \".\", protocolo=\"file\")):",
-      "para": "if (rc := git_fora(\"-C\", onde, \"clone\", *SEM_GC, \"--shared\", \"--no-checkout\", \"--\", base, \".\", protocolo=\"file\")):",
+      "de": "motivo = motivo or clonar_ao_lado(",
+      "para": "motivo = clonar_ao_lado(",
       "testes": [
         "tests.test_forge_copia_local.Recusa.test_revisao_e_d2_saem_1_sem_pasta"
       ]

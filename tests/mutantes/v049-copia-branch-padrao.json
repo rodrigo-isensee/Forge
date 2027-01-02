@@ -66,8 +66,8 @@
       "id": "M7",
       "guarda": "a falha do clone apaga a cópia e sai 1",
       "arquivo": "bin/forge-copia",
-      "de": "    if falha:\n        print(f\"forge-copia: não criei {a.branch",
-      "para": "    if False:\n        print(f\"forge-copia: não criei {a.branch",
+      "de": "    if falha:\n        criada.so_git = tem_alheio(",
+      "para": "    if False:\n        criada.so_git = tem_alheio(",
       "testes": [
         "tests.test_forge_copia.Cria.test_clone_com_base_que_nao_existe_falha_com_1"
       ]
