@@ -1,0 +1,106 @@
+{
+  "pedido": "v052-brief-sem-comando-sem-bash",
+  "executor": "unittest",
+  "mutantes": [
+    {
+      "id": "SC-M1",
+      "guarda": "BRIEF-GERAR-PAPEL-CONTRA-O-HOOK (E900.1883): a volta a papel sem Bash tira as provas de comando e avisa",
+      "arquivo": "bin/forge-check",
+      "de": "    if destino_sem_bash(destino):  # BRIEF-GERAR-PAPEL",
+      "para": "    if False:  # BRIEF-GERAR-PAPEL",
+      "testes": [
+        "tests.test_brief_gerar_sem_bash.VoltaSemComando.test_volta_a_papel_sem_bash_no_forge"
+      ]
+    },
+    {
+      "id": "SC-M2",
+      "guarda": "BRIEF-GERAR-PAPEL-CONTRA-O-HOOK (E900.1883): a volta a papel com Bash segue igual",
+      "arquivo": "bin/forge-check",
+      "de": "    if destino_sem_bash(destino):  # BRIEF-GERAR-PAPEL",
+      "para": "    if True:  # BRIEF-GERAR-PAPEL",
+      "testes": [
+        "tests.test_brief_gerar_sem_bash.VoltaSemComando.test_volta_a_papel_com_bash_segue_igual"
+      ]
+    },
+    {
+      "id": "SC-M3",
+      "guarda": "BRIEF-GERAR-PAPEL-CONTRA-O-HOOK (E900.1883): o brief comum a papel sem Bash não manda rodar comando",
+      "arquivo": "bin/forge-check",
+      "de": "return sem_ordem_de_comando(texto) if sem_bash else texto, 0, []",
+      "para": "return sem_ordem_de_comando(texto) if False else texto, 0, []",
+      "testes": [
+        "tests.test_brief_gerar_sem_bash.BriefComumSemComando.test_nao_manda_rodar_comando_e_diz_de_quem_e_a_prova"
+      ]
+    },
+    {
+      "id": "SC-M4",
+      "guarda": "BRIEF-GERAR-PAPEL-CONTRA-O-HOOK (E900.1883): o brief comum a papel com Bash segue com os comandos",
+      "arquivo": "bin/forge-check",
+      "de": "return sem_ordem_de_comando(texto) if sem_bash else texto, 0, []",
+      "para": "return sem_ordem_de_comando(texto) if True else texto, 0, []",
+      "testes": [
+        "tests.test_brief_gerar_sem_bash.BriefComumSemComando.test_com_bash_o_brief_segue_com_os_comandos"
+      ]
+    },
+    {
+      "id": "SC-M5",
+      "guarda": "BRIEF-GERAR-PAPEL-CONTRA-O-HOOK (E900.1883): a prova de quem conduz sai sem as ordens ao autor",
+      "arquivo": "bin/forge-check",
+      "de": "*(p for p in resto if p.startswith(\"espera:\"))",
+      "para": "*(p for p in resto if True)",
+      "testes": [
+        "tests.test_brief_gerar_sem_bash.BriefComumSemComando.test_no_forge_a_prova_do_ci_fica_sem_a_ordem_ao_autor"
+      ]
+    },
+    {
+      "id": "SC-M6",
+      "guarda": "BRIEF-GERAR-PAPEL-CONTRA-O-HOOK (E900.1883): a prova de quem conduz guarda a espera",
+      "arquivo": "bin/forge-check",
+      "de": "*(p for p in resto if p.startswith(\"espera:\"))",
+      "para": "*(p for p in resto if False)",
+      "testes": [
+        "tests.test_brief_gerar_sem_bash.VoltaSemComando.test_volta_a_papel_sem_bash_no_forge"
+      ]
+    },
+    {
+      "id": "SC-M7",
+      "guarda": "BRIEF-GERAR-PAPEL-CONTRA-O-HOOK (E900.1883): nenhuma prova do brief comum some sem aviso",
+      "arquivo": "bin/forge-check",
+      "de": "provas = sem_ordem_de_comando(\"\\n\".join(saida[inicio_das_provas:])).split(\"\\n\")",
+      "para": "provas = saida[inicio_das_provas:]",
+      "testes": [
+        "tests.test_brief_gerar_sem_bash.BriefComumSemComando.test_nao_manda_rodar_comando_e_diz_de_quem_e_a_prova"
+      ]
+    },
+    {
+      "id": "SC-M8",
+      "guarda": "BRIEF-GERAR-PAPEL-CONTRA-O-HOOK (E900.1883): a prova de arquivo fica com o papel",
+      "arquivo": "bin/forge-check",
+      "de": "(?!arquivo\\b)(?!.*`<comando>`)",
+      "para": "(?!.*`<comando>`)",
+      "testes": [
+        "tests.test_brief_gerar_sem_bash.VoltaSemComando.test_o_aviso_e_a_prova_de_arquivo_do_anterior_nao_se_repetem"
+      ]
+    },
+    {
+      "id": "SC-M9",
+      "guarda": "BRIEF-GERAR-PAPEL-CONTRA-O-HOOK (E900.1883): o modelo de prova a preencher não vira prova de quem conduz",
+      "arquivo": "bin/forge-check",
+      "de": "(?!arquivo\\b)(?!.*`<comando>`)",
+      "para": "(?!arquivo\\b)",
+      "testes": [
+        "tests.test_brief_gerar_sem_bash.BriefComumSemComando.test_nao_manda_rodar_comando_e_diz_de_quem_e_a_prova"
+      ]
+    },
+    {
+      "id": "SC-M10",
+      "guarda": "BRIEF-GERAR-PAPEL-CONTRA-O-HOOK (E900.1883): o aviso do brief anterior não se repete na volta",
+      "arquivo": "bin/forge-check",
+      "de": ".replace(LINHA_SEM_BASH + \"\\n\", \"\"), \"\\n\" + copiado(\"Ler\")[0]",
+      "para": ", \"\\n\" + copiado(\"Ler\")[0]",
+      "testes": [
+        "tests.test_brief_gerar_sem_bash.VoltaSemComando.test_o_aviso_e_a_prova_de_arquivo_do_anterior_nao_se_repetem"
+      ]
+    }
+  ]
+}
