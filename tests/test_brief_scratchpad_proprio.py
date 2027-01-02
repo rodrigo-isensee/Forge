@@ -22,6 +22,7 @@ from test_brief_volta_do_autor import _SemTestesHerdados  # noqa: E402
 from test_selo_e_entrega import PEDIDO, fc  # noqa: E402
 
 LINHA = "- scratchpad: use só a pasta {} dentro do scratchpad da sessão e pgrep só pelo seu caminho"
+PAPEL = {"codigo": "node-backend", "review": "tech-lead", "seguranca": "security-engineer", "qa": "qa-engineer"}  # quem dá o parecer de cada etapa
 
 
 class ScratchpadProprio(unittest.TestCase):
@@ -58,10 +59,11 @@ class ScratchpadProprio(unittest.TestCase):
         return achadas[0]
 
     def test_duas_etapas_em_paralelo_tem_pastas_diferentes(self):
-        self.pedido(PEDIDO.replace("- E1.2 (tech-lead)", "- E1.3b (node-backend): outra parte.\n- E1.2 (tech-lead)"))
+        pedido = PEDIDO.replace("- E1.2 (tech-lead)", "- E1.3b (node-backend): outra parte.\n- E1.2 (tech-lead)")
         for etapa in ("codigo", *fc.ETAPAS_DE_PARECER):
             with self.subTest(etapa=etapa):
-                self.assertEqual([self.pasta(etapa, cobre=cobre) for cobre in ("E1.1", "E1.3b")],
+                self.pedido(pedido.replace("(node-backend)", f"({PAPEL[etapa]})"))
+                self.assertEqual([self.pasta(etapa, f"forge:{PAPEL[etapa]}", cobre=cobre) for cobre in ("E1.1", "E1.3b")],
                                  [f"exemplo-{etapa}-E1.1", f"exemplo-{etapa}-E1.3b"])
 
     def test_sem_etapa_coberta_vale_o_nome_da_copia(self):
