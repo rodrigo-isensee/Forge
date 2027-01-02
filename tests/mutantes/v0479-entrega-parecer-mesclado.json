@@ -5,9 +5,9 @@
     {
       "id": "M1",
       "guarda": "a regra só vale na volta (Desde de conferida ou Revisar-sha), nunca na 1.a entrega",
-      "arquivo": "bin/forge-check",
-      "de": "and valido and tipo and not com_controle(nome) and parecer_mesclado_na_volta(  # E50.1\n                raiz, base_sha, valido,",
-      "para": "and tipo and not com_controle(nome) and parecer_mesclado_na_volta(  # E50.1\n                raiz, base_sha, valido or base_sha,",
+      "arquivo": "bin/forge_check_entrega.py",
+      "de": "and valido and tipo and not fc.com_controle(nome) and fc.parecer_mesclado_na_volta(  # E50.1\n                raiz, base_sha, valido,",
+      "para": "and tipo and not fc.com_controle(nome) and fc.parecer_mesclado_na_volta(  # E50.1\n                raiz, base_sha, valido or base_sha,",
       "testes": [
         "tests.test_selo_e_entrega.ParecerMescladoNaVolta.test_sem_conferida_a_regra_nao_vale",
         "tests.test_selo_e_entrega.ParecerMescladoNaVolta.test_sem_conferida_o_parecer_com_commit_no_base_sha_segue_fora"

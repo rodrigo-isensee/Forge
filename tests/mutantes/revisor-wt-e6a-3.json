@@ -125,7 +125,7 @@
     {
       "id": "M14",
       "guarda": "M2 sem linha no pedido (T10: como hoje)",
-      "arquivo": "bin/forge-check",
+      "arquivo": "bin/forge_check_entrega.py",
       "de": "        if shas and tipo not in (None, \"qa\") and not isento and (nome not in ultimos",
       "para": "        if tipo not in (None, \"qa\") and not isento and (nome not in ultimos",
       "testes": [
@@ -135,7 +135,7 @@
     {
       "id": "M15",
       "guarda": "o parecer do próprio QA vira parecer alheio",
-      "arquivo": "bin/forge-check",
+      "arquivo": "bin/forge_check_entrega.py",
       "de": "        if shas and tipo not in (None, \"qa\") and not isento and (nome not in ultimos",
       "para": "        if shas and tipo not in (None,) and not isento and (nome not in ultimos",
       "testes": [
@@ -145,8 +145,8 @@
     {
       "id": "M16",
       "guarda": "parecer superado no head passa (M2)",
-      "arquivo": "bin/forge-check",
-      "de": "or blob_de(raiz, head, nome) != blob_de(raiz, ultimos[nome], nome)):  # M2",
+      "arquivo": "bin/forge_check_entrega.py",
+      "de": "or fc.blob_de(raiz, head, nome) != fc.blob_de(raiz, ultimos[nome], nome)):  # M2",
       "para": "or False):  # M2",
       "testes": [
         "tests.test_revisor_wt.EntregaConfereOMerge.test_ultimo_conferido_passa_e_o_superado_reprova"

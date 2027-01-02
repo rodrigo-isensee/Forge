@@ -55,9 +55,9 @@
     {
       "id": "M14",
       "guarda": "o anexo vale só nas etapas de código",
-      "arquivo": "bin/forge-check",
-      "de": "elif etapa in ETAPAS_DE_CODIGO and tipo and not com_controle(nome) and parecer_mandado_pelo_portao(",
-      "para": "elif tipo and not com_controle(nome) and parecer_mandado_pelo_portao(",
+      "arquivo": "bin/forge_check_entrega.py",
+      "de": "elif etapa in fc.ETAPAS_DE_CODIGO and tipo and not fc.com_controle(nome) and fc.parecer_mandado_pelo_portao(",
+      "para": "elif tipo and not fc.com_controle(nome) and fc.parecer_mandado_pelo_portao(",
       "testes": [
         "tests.test_conferencia_dois_pedidos.ParecerMandadoPeloPortao.test_fora_da_etapa_de_codigo_nao_e_anexo"
       ]

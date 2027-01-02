@@ -5,8 +5,8 @@
     {
       "id": "MA-M1",
       "guarda": "ENTREGA-MODELO-DE-AMEACAS-COMO-PARECER (E900.891): o M2 não cobra o modelo de ameaças declarado",
-      "arquivo": "bin/forge-check",
-      "de": "        if modelo_de_ameacas_declarado(raiz, head, nome, declarado, ultimos):",
+      "arquivo": "bin/forge_check_entrega.py",
+      "de": "        if fc.modelo_de_ameacas_declarado(raiz, head, nome, declarado, ultimos):",
       "para": "        if False:",
       "testes": [
         "tests.test_conferencia_dois_pedidos.ModeloDeAmeacasNaoEParecer.test_modelo_declarado_nao_e_cobrado_como_parecer"

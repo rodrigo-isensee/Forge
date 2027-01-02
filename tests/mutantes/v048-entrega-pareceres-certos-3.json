@@ -36,9 +36,9 @@
     {
       "id": "EPC-M20",
       "guarda": "volta 1 (segurança A2): o parecer ancorado sai do M2 só com o registro de autoria do papel",
-      "arquivo": "bin/forge-check",
-      "de": "isento = (ancorado or sem_peso) and autoria_do_parecer(",
-      "para": "isento = (ancorado or sem_peso) or autoria_do_parecer(",
+      "arquivo": "bin/forge_check_entrega.py",
+      "de": "isento = (ancorado or sem_peso) and fc.autoria_do_parecer(",
+      "para": "isento = (ancorado or sem_peso) or fc.autoria_do_parecer(",
       "testes": [
         "tests.test_conferencia_dois_pedidos.VoltaParecerSuperado.test_parecer_ancorado_sem_autoria_do_papel_segue_superado"
       ]
@@ -46,7 +46,7 @@
     {
       "id": "EPC-M21",
       "guarda": "o parecer isento não é o trazido do M2",
-      "arquivo": "bin/forge-check",
+      "arquivo": "bin/forge_check_entrega.py",
       "de": "and not isento and (nome not in ultimos",
       "para": "and (nome not in ultimos",
       "testes": [

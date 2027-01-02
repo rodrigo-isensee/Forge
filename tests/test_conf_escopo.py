@@ -10,6 +10,7 @@ from test_selo_e_entrega import Repositorio as ProjetoSelado, fc  # noqa: E402
 from guarda_git import setUpModule, tearDownModule  # noqa: E402,F401
 from trocar_texto import trocar  # noqa: E402
 
+COBRE = ("bin/forge_check_entrega.py",)
 PARECER = "---\ntipo: {t}\ncontrato: 1\npedido: x\nbranch: melhoria/x\ncommit: {c}\nparecer: {p}\n{extra}data: 2026-10-29\n---\n# {t}\n{achados}"
 ACHADO = "\n## Achados\n- A1 (bloqueante) notas.md:1 · corrige\n"
 OK_INTEGRACAO = 'escopo: ok (merge-integracao: branch com os pareceres aprovados no head) "notas.md"'

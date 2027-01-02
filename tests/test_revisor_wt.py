@@ -17,6 +17,7 @@ from test_volta_por_delta import Repositorio, SHA_FALSO  # noqa: E402
 import test_volta_por_delta as volta  # noqa: E402 (o módulo: os testes de lá não rodam de novo)
 from guarda_git import setUpModule, tearDownModule  # noqa: E402,F401
 
+COBRE = ("bin/forge_check_entrega.py",)
 PARECER = ("---\ntipo: review\ncontrato: 1\npedido: x\nbranch: {branch}\ncommit: {commit}\nparecer: {parecer}\n"
            "revisor: forge:tech-lead\ndata: {data}\n---\n\n## Achados\n")
 MARCAS = ("parecer conferido", "último parecer conferido", "vigente não é")

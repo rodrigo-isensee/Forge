@@ -40,6 +40,7 @@ Os arquivos versionados de `bin/`, `hooks/` e `scripts/` e o que cada um faz (a 
 | `forge_apoio_testes.py` | o que `bin/forge-testes` e `bin/forge-mutante` têm em comum: a linha de contexto do log (MAQ-A7), com as outras |
 | `forge_autorizacao.py` | as autorizações do dono gravadas (ADR 0018, G1.1: formato, integridade e estado; G1.2: gravar). Só biblioteca padrão. |
 | `forge_check_brief_cache.py` | o cache do `brief gerar` só dentro do processo (N1) e a conferência de frescor antes de gravar (v049 E1.1561). |
+| `forge_check_entrega.py` | o escopo da `entrega` (v052 E900.1998, DIVIDIR-FORGE-CHECK-EM-MODULOS): `linhas_dos_arquivos`, chamada pela `linhas_de_entrega` do `forge-check`. |
 | `forge_check_provas.py` | o leitor do pedido com as provas arquivadas e o `arquivar-historico` (v052 E900.907 e E900.1473, ARQUIVAR-REGISTRO-PEDIDO-GRANDE). |
 | `forge_check_quadro.py` | o `movimento` do quadro (v052 E900.1852 e E900.1860, DIVIDIR-FORGE-CHECK-EM-MODULOS): `cmd_movimento` e `linha_movida`, chamados pelo `forge-check`. |
 | `forge_check_transcript.py` | o leitor de cada linha da transcrição para o `forge-check transcricao custo` (v052 E900.1238), fora do script pelo teto de condições. |

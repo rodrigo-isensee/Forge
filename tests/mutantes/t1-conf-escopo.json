@@ -128,7 +128,7 @@
     {
       "id": "M15",
       "guarda": "com os pareceres aprovados a branch inteira sai ok; sem eles segue confira",
-      "arquivo": "bin/forge-check",
+      "arquivo": "bin/forge_check_entrega.py",
       "de": "revisados and not violacoes",
       "para": "revisados and violacoes",
       "testes": ["tests.test_conf_escopo.MergeIntegracao.test_sem_parecer_ou_com_parecer_reprovado_continua_reprovando",
@@ -137,9 +137,9 @@
     {
       "id": "M16",
       "guarda": "o anexo implicito so vale quando a funcao o reconhece",
-      "arquivo": "bin/forge-check",
-      "de": "elif rotulo := anexo_implicito(raiz, de, head, slug, nome, tipo, removidas, registros):",
-      "para": "elif not (rotulo := anexo_implicito(raiz, de, head, slug, nome, tipo, removidas, registros)):",
+      "arquivo": "bin/forge_check_entrega.py",
+      "de": "elif rotulo := fc.anexo_implicito(raiz, de, head, slug, nome, tipo, removidas, registros):",
+      "para": "elif not (rotulo := fc.anexo_implicito(raiz, de, head, slug, nome, tipo, removidas, registros)):",
       "testes": ["tests.test_conf_escopo.AnexosImplicitos.test_fragmento_do_changelog_da_propria_branch"]
     }
   ]

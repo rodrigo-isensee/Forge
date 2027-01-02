@@ -5,8 +5,8 @@
     {
       "id": "PLU1",
       "guarda": "o registro de autoria não faz parecer do que o `e_parecer` recusa",
-      "arquivo": "bin/forge-check",
-      "de": "        elif registrado and modulo_do_bin(\"forge_pareceres\").e_parecer(nome):",
+      "arquivo": "bin/forge_check_entrega.py",
+      "de": "        elif registrado and fc.modulo_do_bin(\"forge_pareceres\").e_parecer(nome):",
       "para": "        elif registrado:",
       "testes": [
         "tests.test_conferencia_dois_pedidos.ModeloDeAmeacasNaoEParecer.test_modelo_fora_do_brief_com_registro_nao_sai_como_parecer",
@@ -16,9 +16,9 @@
     {
       "id": "PLU8",
       "guarda": "o arquivo na pasta de parecer sem registro de autoria não sai como parecer do papel",
-      "arquivo": "bin/forge-check",
-      "de": "        elif registrado and modulo_do_bin(\"forge_pareceres\").e_parecer(nome):",
-      "para": "        elif tipo and modulo_do_bin(\"forge_pareceres\").e_parecer(nome):",
+      "arquivo": "bin/forge_check_entrega.py",
+      "de": "        elif registrado and fc.modulo_do_bin(\"forge_pareceres\").e_parecer(nome):",
+      "para": "        elif tipo and fc.modulo_do_bin(\"forge_pareceres\").e_parecer(nome):",
       "testes": [
         "tests.test_conferencia_dois_pedidos.VereditoPorEtapa.test_veredito_de_cada_caso_em_cada_etapa"
       ]
@@ -26,9 +26,9 @@
     {
       "id": "PLU9",
       "guarda": "a remoção registrada é lida pelo escopo antes do ramo da merge-integracao",
-      "arquivo": "bin/forge-check",
-      "de": "        elif registrado and removidas != \"0\" and not reescrito_por_portao(",
-      "para": "        elif registrado and modulo_do_bin(\"forge_pareceres\").e_parecer(nome) and removidas != \"0\" and not reescrito_por_portao(",
+      "arquivo": "bin/forge_check_entrega.py",
+      "de": "        elif registrado and removidas != \"0\" and not fc.reescrito_por_portao(",
+      "para": "        elif registrado and fc.modulo_do_bin(\"forge_pareceres\").e_parecer(nome) and removidas != \"0\" and not fc.reescrito_por_portao(",
       "testes": [
         "tests.test_conferencia_dois_pedidos.VereditoPorEtapa.test_veredito_de_cada_caso_em_cada_etapa"
       ]
@@ -36,9 +36,9 @@
     {
       "id": "PLU10",
       "guarda": "a remoção sem registro de autoria segue fora do ramo da remoção do parecer",
-      "arquivo": "bin/forge-check",
-      "de": "        elif registrado and removidas != \"0\" and not reescrito_por_portao(",
-      "para": "        elif tipo and removidas != \"0\" and not reescrito_por_portao(",
+      "arquivo": "bin/forge_check_entrega.py",
+      "de": "        elif registrado and removidas != \"0\" and not fc.reescrito_por_portao(",
+      "para": "        elif tipo and removidas != \"0\" and not fc.reescrito_por_portao(",
       "testes": [
         "tests.test_conferencia_dois_pedidos.VereditoPorEtapa.test_veredito_de_cada_caso_em_cada_etapa"
       ]
@@ -46,9 +46,9 @@
     {
       "id": "PLU11",
       "guarda": "só a remoção entra no ramo da remoção: o parecer por acréscimo segue aceito",
-      "arquivo": "bin/forge-check",
-      "de": "        elif registrado and removidas != \"0\" and not reescrito_por_portao(",
-      "para": "        elif registrado and not reescrito_por_portao(",
+      "arquivo": "bin/forge_check_entrega.py",
+      "de": "        elif registrado and removidas != \"0\" and not fc.reescrito_por_portao(",
+      "para": "        elif registrado and not fc.reescrito_por_portao(",
       "testes": [
         "tests.test_conferencia_dois_pedidos.VereditoPorEtapa.test_veredito_de_cada_caso_em_cada_etapa"
       ]
@@ -56,8 +56,8 @@
     {
       "id": "PLU12",
       "guarda": "o parecer reescrito pelo portão do -REV segue aceito",
-      "arquivo": "bin/forge-check",
-      "de": "        elif registrado and removidas != \"0\" and not reescrito_por_portao(raiz, pedido_id, branch, head, nome, tipo):",
+      "arquivo": "bin/forge_check_entrega.py",
+      "de": "        elif registrado and removidas != \"0\" and not fc.reescrito_por_portao(raiz, pedido_id, branch, head, nome, tipo):",
       "para": "        elif registrado and removidas != \"0\":",
       "testes": [
         "tests.test_forge.EntregasParalelas.test_parecer_reescrito_pelo_portao_do_rev_casa_pelo_commit_e_pelo_papel"
@@ -66,9 +66,9 @@
     {
       "id": "PLU13",
       "guarda": "o parecer conferido sem registro de autoria não sai como trazido",
-      "arquivo": "bin/forge-check",
-      "de": "        elif (registrado := tipo and not com_controle(nome) and autoria_do_parecer(raiz, registros, head, nome, tipo)) \\\n                and (p :=",
-      "para": "        elif ((registrado := tipo and not com_controle(nome) and autoria_do_parecer(raiz, registros, head, nome, tipo)) or True) \\\n                and (p :=",
+      "arquivo": "bin/forge_check_entrega.py",
+      "de": "        elif (registrado := tipo and not fc.com_controle(nome) and fc.autoria_do_parecer(raiz, registros, head, nome, tipo)) \\\n                and (p :=",
+      "para": "        elif ((registrado := tipo and not fc.com_controle(nome) and fc.autoria_do_parecer(raiz, registros, head, nome, tipo)) or True) \\\n                and (p :=",
       "testes": [
         "tests.test_revisor_wt.ParecerTrazido.test_o_ultimo_p_trazido_com_remocao_e_ok_em_qualquer_etapa"
       ]
@@ -76,9 +76,9 @@
     {
       "id": "PLU14",
       "guarda": "sem o registro de autoria na conta, o arquivo não registrado passaria por parecer",
-      "arquivo": "bin/forge-check",
-      "de": "(registrado := tipo and not com_controle(nome) and autoria_do_parecer(raiz, registros, head, nome, tipo))",
-      "para": "(registrado := tipo and not com_controle(nome))",
+      "arquivo": "bin/forge_check_entrega.py",
+      "de": "(registrado := tipo and not fc.com_controle(nome) and fc.autoria_do_parecer(raiz, registros, head, nome, tipo))",
+      "para": "(registrado := tipo and not fc.com_controle(nome))",
       "testes": [
         "tests.test_conferencia_dois_pedidos.VereditoPorEtapa.test_veredito_de_cada_caso_em_cada_etapa"
       ]

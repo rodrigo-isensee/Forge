@@ -45,7 +45,7 @@
     {
       "id": "M5",
       "guarda": "a conferência passa ao mandado os autores lidos da volta",
-      "arquivo": "bin/forge-check",
+      "arquivo": "bin/forge_check_entrega.py",
       "de": "raiz, base_sha, head, nome, tipo, branch, pedido_id, autores(), ultimos):",
       "para": "raiz, base_sha, head, nome, tipo, branch, pedido_id, {\"node-backend\"}, ultimos):",
       "testes": [
@@ -55,7 +55,7 @@
     {
       "id": "M6",
       "guarda": "a conferência passa ao mandado os pareceres conferidos do Histórico",
-      "arquivo": "bin/forge-check",
+      "arquivo": "bin/forge_check_entrega.py",
       "de": "raiz, base_sha, head, nome, tipo, branch, pedido_id, autores(), ultimos):",
       "para": "raiz, base_sha, head, nome, tipo, branch, pedido_id, autores(), {}):",
       "testes": [

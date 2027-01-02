@@ -16,7 +16,7 @@
     {
       "id": "M10",
       "guarda": "E23.36 (d): só o parecer de portão que passa as condições é anexo do portão na etapa codigo",
-      "arquivo": "bin/forge-check",
+      "arquivo": "bin/forge_check_entrega.py",
       "de": "        elif ancorado:\n",
       "para": "        elif de_portao:\n",
       "testes": [

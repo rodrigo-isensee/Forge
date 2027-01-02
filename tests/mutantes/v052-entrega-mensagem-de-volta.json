@@ -125,7 +125,7 @@
     {
       "id": "M13",
       "guarda": "causa da entrega: a conferência chama a regra",
-      "arquivo": "bin/forge-check",
+      "arquivo": "bin/forge_check_entrega.py",
       "de": "linhas += volta.causa_do_parecer_recusado(",
       "para": "volta.causa_do_parecer_recusado(",
       "testes": [
