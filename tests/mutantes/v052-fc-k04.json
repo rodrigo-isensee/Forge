@@ -1,0 +1,126 @@
+{
+  "pedido": "v052-fc-k04",
+  "executor": "unittest",
+  "mutantes": [
+    {
+      "id": "M1",
+      "guarda": "K04: o head já conferido com a branch ausente do origin não sai cumpriu",
+      "arquivo": "bin/forge-check",
+      "de": "        if etapa != \"merge-integracao\" and (fora := conferida_fora_do_origin(raiz, branch, base, head)):  # K04",
+      "para": "        if etapa != \"merge-integracao\" and (fora := None):  # K04",
+      "testes": [
+        "tests.test_forge_check_entrega.ConferidaForaDoOrigin.test_branch_ausente_do_origin_nao_cumpre_nem_grava"
+      ]
+    },
+    {
+      "id": "M2",
+      "guarda": "K04: a merge-integracao não passa pela conferência nova",
+      "arquivo": "bin/forge-check",
+      "de": "        if etapa != \"merge-integracao\" and (fora := conferida_fora_do_origin(raiz, branch, base, head)):  # K04",
+      "para": "        if True and (fora := conferida_fora_do_origin(raiz, branch, base, head)):  # K04",
+      "testes": [
+        "tests.test_forge_check_entrega.ConferidaForaDoOrigin.test_merge_integracao_segue_cumprindo"
+      ]
+    },
+    {
+      "id": "M3",
+      "guarda": "K04: ls-remote que falha não prova a ausência",
+      "arquivo": "bin/forge-check",
+      "de": "        if cod or f\"refs/heads/{branch}\" in pontas or not sha_do_commit(raiz, f\"refs/heads/{branch}\"):",
+      "para": "        if False or f\"refs/heads/{branch}\" in pontas or not sha_do_commit(raiz, f\"refs/heads/{branch}\"):",
+      "testes": [
+        "tests.test_forge_check_entrega.ConferidaForaDoOrigin.test_ls_remote_que_falha_nao_acusa"
+      ]
+    },
+    {
+      "id": "M4",
+      "guarda": "K04: a branch que está no origin não é acusada",
+      "arquivo": "bin/forge-check",
+      "de": "        if cod or f\"refs/heads/{branch}\" in pontas or not sha_do_commit(raiz, f\"refs/heads/{branch}\"):",
+      "para": "        if cod or False or not sha_do_commit(raiz, f\"refs/heads/{branch}\"):",
+      "testes": [
+        "tests.test_forge_check_entrega.ConferidaForaDoOrigin.test_branch_no_origin_com_outra_ponta_segue_cumprindo"
+      ]
+    },
+    {
+      "id": "M5",
+      "guarda": "K04: a entrega por sha (sem branch local) não é acusada",
+      "arquivo": "bin/forge-check",
+      "de": "        if cod or f\"refs/heads/{branch}\" in pontas or not sha_do_commit(raiz, f\"refs/heads/{branch}\"):",
+      "para": "        if cod or f\"refs/heads/{branch}\" in pontas or False:",
+      "testes": [
+        "tests.test_forge_check_entrega.ConferidaForaDoOrigin.test_entrega_por_sha_segue_cumprindo"
+      ]
+    },
+    {
+      "id": "M6",
+      "guarda": "K04: sem buscar a ponta da base, a base velha não acusa a branch juntada",
+      "arquivo": "bin/forge-check",
+      "de": "        if git(raiz, \"fetch\", \"-q\", \"--no-tags\", \"--no-write-fetch-head\", \"--refmap=\", \"origin\", f\"refs/heads/{base}\")[0]:",
+      "para": "        if False:",
+      "testes": [
+        "tests.test_forge_check_entrega.ConferidaForaDoOrigin.test_base_que_nao_se_busca_nao_acusa"
+      ]
+    },
+    {
+      "id": "M7",
+      "guarda": "K04: a base é buscada antes de decidir, sem usar a origin/<base> velha",
+      "arquivo": "bin/forge-check",
+      "de": "        if git(raiz, \"fetch\", \"-q\", \"--no-tags\", \"--no-write-fetch-head\", \"--refmap=\", \"origin\", f\"refs/heads/{base}\")[0]:",
+      "para": "        if git(raiz, \"rev-parse\", \"HEAD\")[0]:",
+      "testes": [
+        "tests.test_forge_check_entrega.ConferidaForaDoOrigin.test_juntada_e_apagada_cumpre_com_a_base_velha_nesta_copia"
+      ]
+    },
+    {
+      "id": "M8",
+      "guarda": "K04: o head alcançado pelo origin não é acusado",
+      "arquivo": "bin/forge-check",
+      "de": "        if fora and git(raiz, \"rev-parse\", \"--is-shallow-repository\")[1] == \"false\":",
+      "para": "        if True and git(raiz, \"rev-parse\", \"--is-shallow-repository\")[1] == \"false\":",
+      "testes": [
+        "tests.test_forge_check_entrega.ConferidaForaDoOrigin.test_juntada_e_apagada_cumpre_com_a_base_velha_nesta_copia"
+      ]
+    },
+    {
+      "id": "M9",
+      "guarda": "K04: a cópia rasa não prova a ausência",
+      "arquivo": "bin/forge-check",
+      "de": "        if fora and git(raiz, \"rev-parse\", \"--is-shallow-repository\")[1] == \"false\":",
+      "para": "        if fora and True:",
+      "testes": [
+        "tests.test_forge_check_entrega.ConferidaForaDoOrigin.test_copia_rasa_nao_acusa"
+      ]
+    },
+    {
+      "id": "M10",
+      "guarda": "K04: o head do PR cobre a junção por squash",
+      "arquivo": "bin/forge-check",
+      "de": ", \"refs/pull/*/head\")\n        pontas",
+      "para": ")\n        pontas",
+      "testes": [
+        "tests.test_forge_check_entrega.ConferidaForaDoOrigin.test_juntada_por_squash_cumpre_pelo_head_do_pr"
+      ]
+    },
+    {
+      "id": "M11",
+      "guarda": "K04: o head de PR que não está nesta cópia não derruba a leitura",
+      "arquivo": "bin/forge-check",
+      "de": "\"--max-count=1\", \"--ignore-missing\", \"--stdin\"",
+      "para": "\"--max-count=1\", \"--stdin\"",
+      "testes": [
+        "tests.test_forge_check_entrega.ConferidaForaDoOrigin.test_branch_ausente_com_head_de_pr_de_fora_nao_cumpre"
+      ]
+    },
+    {
+      "id": "M12",
+      "guarda": "K04: o prazo vencido da rede não acusa nem derruba a conferência",
+      "arquivo": "bin/forge-check",
+      "de": "    with contextlib.suppress(subprocess.TimeoutExpired):\n        cod, saida = git(raiz, \"ls-remote\"",
+      "para": "    with contextlib.suppress(KeyError):\n        cod, saida = git(raiz, \"ls-remote\"",
+      "testes": [
+        "tests.test_forge_check_entrega.ConferidaForaDoOrigin.test_prazo_vencido_da_rede_nao_acusa"
+      ]
+    }
+  ]
+}

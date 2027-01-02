@@ -13819,7 +13819,27 @@ def recusa_da_gravacao(raiz, branch, head):
     return None
 
 
-def cmd_entrega_conferir(raiz, pedido, branch, etapa, worktree=None, gravar=True, so_leitura=False):
+def conferida_fora_do_origin(raiz, branch, base, head):
+    """K04 (v052 E900.2041): por que o `head` já conferido não está pronto para virar PR, ou None: o `origin` não tem a `branch`, e o
+    `head` não se alcança pela ponta da `base` de agora (branch juntada e apagada) nem por um head de PR (`refs/pull/<n>/head`, que fica
+    depois do squash). Sem prova, None: `branch` que não é branch local (entrega por sha), sem rede, sem `origin` ou `base` nele, cópia
+    rasa. A base é buscada sem gravar ref nem FETCH_HEAD: a `origin/<base>` velha acusaria a branch já juntada."""
+    with contextlib.suppress(subprocess.TimeoutExpired):
+        cod, saida = git(raiz, "ls-remote", "origin", f"refs/heads/{branch}", f"refs/heads/{base}", "refs/pull/*/head")
+        pontas = {ref: sha for sha, _, ref in (linha.partition("\t") for linha in saida.splitlines())}
+        if cod or f"refs/heads/{branch}" in pontas or not sha_do_commit(raiz, f"refs/heads/{branch}"):
+            return None
+        if git(raiz, "fetch", "-q", "--no-tags", "--no-write-fetch-head", "--refmap=", "origin", f"refs/heads/{base}")[0]:
+            return None
+        do_origin = "\n".join([head, *(f"^{sha}" for sha in pontas.values())])
+        fora = git(raiz, "rev-list", "--max-count=1", "--ignore-missing", "--stdin", entrada=do_origin)[1]  # vazio: alcançado, ou git que falhou
+        if fora and git(raiz, "rev-parse", "--is-shallow-repository")[1] == "false":
+            return (f"origin: o head {head[:12]} já foi conferido, mas a branch {nome_seguro(branch)} não existe no origin (git ls-remote) nem "
+                    f"entrou na {nome_seguro(base)}; nada gravado, envie a branch: `git push origin {nome_seguro(branch)}`")
+    return None
+
+
+def cmd_entrega_conferir(raiz, pedido,branch, etapa, worktree=None, gravar=True, so_leitura=False):
     """P2 (0.43.1): a conferência de entrega por ferramenta. Acha o brief selado da branch e da etapa, calcula Base, Base-sha e Desde
     (nada digitado), roda o escopo do `entrega` com o escopo declarado no brief, as provas e a contagem de commits; sem reprovação e com
     o head na ponta da branch no `origin` (`recusa_da_gravacao`), que tem de ser o do projeto (`desvio_do_origin`), grava
@@ -13854,6 +13874,10 @@ def cmd_entrega_conferir(raiz, pedido, branch, etapa, worktree=None, gravar=True
         print("resultado: não cumpriu")
         return 1
     if head in entregas_conferidas(texto):  # já conferido e gravado: o Desde seria o próprio head (intervalo vazio)
+        if etapa != "merge-integracao" and (fora := conferida_fora_do_origin(raiz, branch, base, head)):  # K04
+            print(fora)
+            print("resultado: não cumpriu")
+            return 1
         print(f"resultado: cumpriu (o head {head} já tem a linha entrega conferida)")
         print(f"gravado: já existia a linha entrega conferida {head}")
         return 0

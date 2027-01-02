@@ -10,6 +10,7 @@ import subprocess
 import sys
 import unittest
 from pathlib import Path
+from unittest import mock
 
 sys.path.insert(0, str(Path(__file__).resolve().parent))
 from test_selo_e_entrega import FORGE_CHECK, Repositorio, fc  # noqa: E402
@@ -256,9 +257,9 @@ class EntregaDiziACausa(Repositorio):
     """ENTREGA-RECUSA-WORKTREE (v049 E1.1033): a recusa da conferência diz qual das três coisas falhou (Base ou Base-sha ausente no
     brief selado, a branch que não resolve, com nome e pasta, ou a base que não resolve); rc e `resultado: não cumpriu` iguais."""
 
-    def conferir(self, raiz=None, branch="melhoria/x"):
+    def conferir(self, raiz=None, branch="melhoria/x", etapa="codigo"):
         r = subprocess.run([sys.executable, str(FORGE_CHECK), "--raiz", str(raiz or self.proj), "entrega", "--pedido", "exemplo",
-                            "--branch", branch, "--etapa", "codigo", "--sem-gravar"], capture_output=True, text=True, env=self.env,
+                            "--branch", branch, "--etapa", etapa, "--sem-gravar"], capture_output=True, text=True, env=self.env,
                            timeout=300)
         return r.returncode, r.stdout + r.stderr
 
@@ -348,6 +349,127 @@ class EntregaDiziACausa(Repositorio):
             shutil.copyfile(self.proj / rel, wt / rel)
         rc, saida = self.conferir(wt)
         self.assertEqual(rc, 0, saida)
+
+
+class ConferidaForaDoOrigin(Repositorio):
+    """K04 (v052 E900.2041): o head já com `entrega conferida` e a branch ausente do `origin` não sai `cumpriu`; a branch já juntada e
+    apagada, a entrega por sha, a `merge-integracao`, sem rede e sem `origin` seguem com o resultado de antes."""
+
+    conferir, selado = EntregaDiziACausa.conferir, EntregaDiziACausa.selado
+
+    def setUp(self):
+        super().setUp()
+        self.selado()
+        self.head = self.git("rev-parse", "HEAD")
+        pedido = self.proj / "docs/pedidos/exemplo.md"
+        pedido.write_text(self.pedido() + f"- 2026-01-02 10:00: entrega conferida {self.head}\n", encoding="utf-8")
+
+    def por_outra_copia(self, *merge):
+        """A junção feita noutra cópia, com a branch apagada do `origin` depois: esta cópia não tem a ponta nova da develop."""
+        self.enviar()
+        outra = self.tmp / "outra"
+        self.git_em(self.tmp, "clone", "-q", "-b", "develop", "origem.git", "outra")
+        self.git_em(outra, "-c", "user.email=a@b", "-c", "user.name=a", "merge", "-q", *merge, "origin/melhoria/x")
+        if "--squash" in merge:
+            self.git_em(outra, "-c", "user.email=a@b", "-c", "user.name=a", "commit", "-q", "-m", "squash (#7)")
+        self.git_em(outra, "push", "-q", "origin", "develop", ":melhoria/x")
+
+    def causa(self, raiz=None, branch="melhoria/x"):
+        return fc.conferida_fora_do_origin(raiz or self.proj, branch, "develop", self.head)
+
+    def git_que_falha(self, comando):
+        real = fc.git
+        return mock.patch.object(fc, "git", lambda raiz, *a, **kw: (128, "") if a[0] == comando else real(raiz, *a, **kw))
+
+    def assertCumpriu(self, *args, **kw):
+        rc, saida = self.conferir(*args, **kw)
+        self.assertEqual(rc, 0, saida)
+        self.assertIn(f"resultado: cumpriu (o head {self.head} já tem a linha entrega conferida)", saida)
+
+    def test_branch_ausente_do_origin_nao_cumpre_nem_grava(self):
+        antes = self.pedido()
+        rc, saida = self.conferir()
+        self.assertEqual(rc, 1, saida)
+        self.assertIn(f'origin: o head {self.head[:12]} já foi conferido, mas a branch "melhoria/x" não existe no origin (git ls-remote) nem '
+                      'entrou na "develop"; nada gravado, envie a branch: `git push origin "melhoria/x"`\nresultado: não cumpriu\n', saida)
+        self.assertNotIn("resultado: cumpriu", saida)
+        self.assertNotIn("gravado:", saida)
+        self.assertEqual(self.pedido(), antes)
+        self.enviar()  # o comando que a mensagem dá resolve
+        self.assertCumpriu()
+
+    def test_branch_no_origin_com_outra_ponta_segue_cumprindo(self):
+        self.git("push", "-q", "origin", "develop:refs/heads/melhoria/x")
+        self.assertCumpriu()
+
+    def test_juntada_e_apagada_cumpre_com_a_base_velha_nesta_copia(self):
+        self.por_outra_copia("--no-ff", "-m", "merge")
+        self.assertCumpriu()
+        self.assertEqual(self.git("rev-parse", "origin/develop"), self.base)  # a busca não grava ref
+        self.assertEqual(self.conferir()[0], 0)
+
+    def test_juntada_por_squash_cumpre_pelo_head_do_pr(self):
+        self.git("push", "-q", "origin", "melhoria/x:refs/pull/7/head")
+        self.por_outra_copia("--squash")
+        self.assertCumpriu()
+
+    def test_branch_ausente_com_head_de_pr_de_fora_nao_cumpre(self):
+        """O head de PR que esta cópia não tem não derruba a leitura: a branch ausente segue acusada."""
+        outra = self.tmp / "outra"
+        self.git_em(self.tmp, "clone", "-q", "-b", "develop", "origem.git", "outra")
+        self.git_em(outra, "-c", "user.email=a@b", "-c", "user.name=a", "commit", "-q", "--allow-empty", "-m", "de outro PR")
+        self.git_em(outra, "push", "-q", "origin", "HEAD:refs/pull/8/head")
+        rc, saida = self.conferir()
+        self.assertEqual(rc, 1, saida)
+        self.assertIn("não existe no origin", saida)
+
+    def test_base_que_nao_se_busca_nao_acusa(self):
+        self.por_outra_copia("--no-ff", "-m", "merge")
+        with self.git_que_falha("fetch"):
+            self.assertIsNone(self.causa())
+
+    def test_ls_remote_que_falha_nao_acusa(self):
+        self.assertIn("não existe no origin", self.causa())
+        with self.git_que_falha("ls-remote"):
+            self.assertIsNone(self.causa())
+
+    def test_sem_rede_e_sem_origin_seguem_cumprindo(self):
+        self.git("remote", "set-url", "origin", str(self.tmp / "sumiu.git"))
+        self.assertCumpriu()
+        self.git("remote", "remove", "origin")
+        self.assertCumpriu()
+
+    def test_prazo_vencido_da_rede_nao_acusa(self):
+        with mock.patch.object(fc, "git", side_effect=subprocess.TimeoutExpired(["git"], 5)):
+            self.assertIsNone(self.causa())
+
+    def resselar(self, de, para):
+        """O brief já selado com `de` trocado por `para` e o selo do `## Histórico` refeito, como em `selado`."""
+        arq = self.proj / "docs/briefs/exemplo-node-backend-1.md"
+        antes, texto = hashlib.sha256(arq.read_bytes()).hexdigest(), arq.read_text(encoding="utf-8")
+        self.assertIn(de, fc.cabecalho_do_brief(texto))
+        arq.write_text(texto.replace(de, para, 1), encoding="utf-8")
+        pedido = self.proj / "docs/pedidos/exemplo.md"
+        pedido.write_text(self.pedido().replace(antes, hashlib.sha256(arq.read_bytes()).hexdigest()), encoding="utf-8")
+
+    def test_entrega_por_sha_segue_cumprindo(self):
+        self.resselar("Branch: melhoria/x", f"Branch: {self.head}")
+        self.assertCumpriu(branch=self.head)
+
+    def test_merge_integracao_segue_cumprindo(self):
+        self.resselar("Etapa: codigo", "Etapa: merge-integracao")
+        self.assertCumpriu(etapa="merge-integracao")
+
+    def test_copia_rasa_nao_acusa(self):
+        """Na cópia rasa a história cortada esconde que a develop já traz o head."""
+        self.enviar()
+        rasa = self.tmp / "rasa"
+        self.git_em(self.tmp, "clone", "-q", "--depth", "1", "-b", "melhoria/x", f"file://{self.tmp}/origem.git", "rasa")
+        self.por_outra_copia("--no-ff", "-m", "merge")
+        self.git_em(self.tmp / "outra", "-c", "user.email=a@b", "-c", "user.name=a", "commit", "-q", "--allow-empty", "-m", "depois")
+        self.git_em(self.tmp / "outra", "push", "-q", "origin", "develop")
+        self.git_em(rasa, "fetch", "-q", "--depth", "1", "origin", "develop")
+        self.assertIsNone(self.causa(rasa))
 
 
 PASTA_DO_TIPO = {"review": "docs/reviews", "qa": "docs/qa", "revisao-seguranca": "docs/security"}
