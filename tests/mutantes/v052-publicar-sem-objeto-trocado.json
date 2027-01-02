@@ -1,5 +1,5 @@
 {
-  "pedido": "v052-publicar-historico-original",
+  "pedido": "v052-publicar-sem-objeto-trocado",
   "executor": "unittest",
   "mutantes": [
     {
