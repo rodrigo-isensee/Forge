@@ -6,7 +6,7 @@
       "id": "M17",
       "guarda": "E900.1998 escopo da entrega: a remoção do parecer fora do declarado reprova",
       "arquivo": "bin/forge_check_entrega.py",
-      "de": "            linhas.append(fc.escopo_resolvido(declarado, nome, mostrado) or\n",
+      "de": "            linhas.append(escopo_resolvido(declarado, nome, mostrado) or\n",
       "para": "            linhas.append(False or\n",
       "testes": [
         "tests.test_entrega_modulo_escopo.Ramos.test_uma_linha_por_ramo"
@@ -36,8 +36,8 @@
       "id": "M20",
       "guarda": "E900.1998 escopo da entrega: só o parecer é mandado pelo portão",
       "arquivo": "bin/forge_check_entrega.py",
-      "de": "elif etapa in fc.ETAPAS_DE_CODIGO and tipo and not fc.com_controle(nome) and fc.parecer_mandado_pelo_portao(",
-      "para": "elif etapa in fc.ETAPAS_DE_CODIGO and not fc.com_controle(nome) and fc.parecer_mandado_pelo_portao(",
+      "de": "elif etapa in ETAPAS_DE_CODIGO and tipo and not com_controle(nome) and parecer_mandado_pelo_portao(",
+      "para": "elif etapa in ETAPAS_DE_CODIGO and not com_controle(nome) and parecer_mandado_pelo_portao(",
       "testes": [
         "tests.test_entrega_modulo_escopo.Ramos.test_arquivo_comum_nao_roda_as_leituras_adiadas"
       ]
@@ -46,8 +46,8 @@
       "id": "M21",
       "guarda": "E900.1998 escopo da entrega: o nome com controle não é parecer mandado",
       "arquivo": "bin/forge_check_entrega.py",
-      "de": "elif etapa in fc.ETAPAS_DE_CODIGO and tipo and not fc.com_controle(nome) and fc.parecer_mandado_pelo_portao(",
-      "para": "elif etapa in fc.ETAPAS_DE_CODIGO and tipo and fc.parecer_mandado_pelo_portao(",
+      "de": "elif etapa in ETAPAS_DE_CODIGO and tipo and not com_controle(nome) and parecer_mandado_pelo_portao(",
+      "para": "elif etapa in ETAPAS_DE_CODIGO and tipo and parecer_mandado_pelo_portao(",
       "testes": [
         "tests.test_entrega_modulo_escopo.Ramos.test_nome_com_controle_nunca_e_anexo_do_portao"
       ]
@@ -56,8 +56,8 @@
       "id": "M22",
       "guarda": "E900.1998 escopo da entrega: o parecer mesclado só vale nas etapas de código",
       "arquivo": "bin/forge_check_entrega.py",
-      "de": "elif etapa in fc.ETAPAS_DE_CODIGO and valido and tipo and not fc.com_controle(nome) and fc.parecer_mesclado_na_volta(",
-      "para": "elif valido and tipo and not fc.com_controle(nome) and fc.parecer_mesclado_na_volta(",
+      "de": "elif etapa in ETAPAS_DE_CODIGO and valido and tipo and not com_controle(nome) and parecer_mesclado_na_volta(",
+      "para": "elif valido and tipo and not com_controle(nome) and parecer_mesclado_na_volta(",
       "testes": [
         "tests.test_entrega_modulo_escopo.Ramos.test_fora_das_etapas_de_codigo_nao_ha_anexo_do_portao"
       ]
@@ -66,8 +66,8 @@
       "id": "M23",
       "guarda": "E900.1998 escopo da entrega: o parecer mesclado só vale na volta",
       "arquivo": "bin/forge_check_entrega.py",
-      "de": "elif etapa in fc.ETAPAS_DE_CODIGO and valido and tipo and not fc.com_controle(nome) and fc.parecer_mesclado_na_volta(",
-      "para": "elif etapa in fc.ETAPAS_DE_CODIGO and tipo and not fc.com_controle(nome) and fc.parecer_mesclado_na_volta(",
+      "de": "elif etapa in ETAPAS_DE_CODIGO and valido and tipo and not com_controle(nome) and parecer_mesclado_na_volta(",
+      "para": "elif etapa in ETAPAS_DE_CODIGO and tipo and not com_controle(nome) and parecer_mesclado_na_volta(",
       "testes": [
         "tests.test_entrega_modulo_escopo.Ramos.test_a_regra_da_volta_e_a_de_sem_conferida_nao_se_trocam"
       ]
@@ -76,8 +76,8 @@
       "id": "M24",
       "guarda": "E900.1998 escopo da entrega: só o parecer é mesclado na volta",
       "arquivo": "bin/forge_check_entrega.py",
-      "de": "elif etapa in fc.ETAPAS_DE_CODIGO and valido and tipo and not fc.com_controle(nome) and fc.parecer_mesclado_na_volta(",
-      "para": "elif etapa in fc.ETAPAS_DE_CODIGO and valido and not fc.com_controle(nome) and fc.parecer_mesclado_na_volta(",
+      "de": "elif etapa in ETAPAS_DE_CODIGO and valido and tipo and not com_controle(nome) and parecer_mesclado_na_volta(",
+      "para": "elif etapa in ETAPAS_DE_CODIGO and valido and not com_controle(nome) and parecer_mesclado_na_volta(",
       "testes": [
         "tests.test_entrega_modulo_escopo.Ramos.test_arquivo_comum_nao_roda_as_leituras_adiadas"
       ]

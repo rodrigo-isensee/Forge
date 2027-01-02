@@ -16,8 +16,8 @@
       "id": "M18",
       "guarda": "a conferência passa os autores da volta lidos dos briefs selados (E50.6, A4)",
       "arquivo": "bin/forge_check_entrega.py",
-      "de": "fc.parecer_mesclado_na_volta(  # E50.1\n                raiz, base_sha, valido, head, nome, tipo, branch, pedido_id, slug, fc.autores_da_volta(raiz, caminho, texto, branch, pedido_id), ultimos):\n",
-      "para": "fc.parecer_mesclado_na_volta(  # E50.1\n                raiz, base_sha, valido, head, nome, tipo, branch, pedido_id, slug, {\"node-backend\"}, ultimos):\n",
+      "de": "parecer_mesclado_na_volta(  # E50.1\n                raiz, base_sha, valido, head, nome, tipo, branch, pedido_id, slug, autores_da_volta(raiz, caminho, texto, branch, pedido_id), ultimos):\n",
+      "para": "parecer_mesclado_na_volta(  # E50.1\n                raiz, base_sha, valido, head, nome, tipo, branch, pedido_id, slug, {\"node-backend\"}, ultimos):\n",
       "testes": [
         "tests.test_selo_e_entrega.ParecerDoMesmoPapelDoAutor.test_mesmo_papel_sem_linha_do_jarvis_segue_fora"
       ]

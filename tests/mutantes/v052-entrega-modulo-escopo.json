@@ -16,7 +16,7 @@
       "id": "M2",
       "guarda": "E900.1998 escopo da entrega: o aceite do usuário nunca é parecer",
       "arquivo": "bin/forge_check_entrega.py",
-      "de": "        if nome.startswith(fc.ACEITES_DO_USUARIO):  # M5.1",
+      "de": "        if nome.startswith(ACEITES_DO_USUARIO):  # M5.1",
       "para": "        if False:  # M5.1",
       "testes": [
         "tests.test_entrega_modulo_escopo.Ramos.test_pasta_parecida_aceite_e_modelo_nao_sao_parecer"
@@ -26,8 +26,8 @@
       "id": "M3",
       "guarda": "E900.1998 escopo da entrega: o arquivo fora das pastas de parecer não é de portão",
       "arquivo": "bin/forge_check_entrega.py",
-      "de": "de_portao = etapa in fc.ETAPAS_DE_CODIGO and tipo and not fc.com_controle(nome)",
-      "para": "de_portao = etapa in fc.ETAPAS_DE_CODIGO and not fc.com_controle(nome)",
+      "de": "de_portao = etapa in ETAPAS_DE_CODIGO and tipo and not com_controle(nome)",
+      "para": "de_portao = etapa in ETAPAS_DE_CODIGO and not com_controle(nome)",
       "testes": [
         "tests.test_entrega_modulo_escopo.Ramos.test_arquivo_comum_nao_roda_as_leituras_adiadas"
       ]
@@ -36,8 +36,8 @@
       "id": "M4",
       "guarda": "E900.1998 escopo da entrega: o nome com controle não é de portão",
       "arquivo": "bin/forge_check_entrega.py",
-      "de": "de_portao = etapa in fc.ETAPAS_DE_CODIGO and tipo and not fc.com_controle(nome)",
-      "para": "de_portao = etapa in fc.ETAPAS_DE_CODIGO and tipo",
+      "de": "de_portao = etapa in ETAPAS_DE_CODIGO and tipo and not com_controle(nome)",
+      "para": "de_portao = etapa in ETAPAS_DE_CODIGO and tipo",
       "testes": [
         "tests.test_entrega_modulo_escopo.Ramos.test_nome_com_controle_nunca_e_anexo_do_portao"
       ]
@@ -46,8 +46,8 @@
       "id": "M5",
       "guarda": "E900.1998 escopo da entrega: o parecer ancorado não pergunta pelo peso",
       "arquivo": "bin/forge_check_entrega.py",
-      "de": "de_portao and not ancorado and fc.parecer_sem_peso(",
-      "para": "de_portao and fc.parecer_sem_peso(",
+      "de": "de_portao and not ancorado and parecer_sem_peso(",
+      "para": "de_portao and parecer_sem_peso(",
       "testes": [
         "tests.test_entrega_modulo_escopo.Ramos.test_parecer_ancorado_nao_pergunta_pelo_peso"
       ]
@@ -56,7 +56,7 @@
       "id": "M6",
       "guarda": "E900.1998 escopo da entrega: sem peso só o que a classe não exige",
       "arquivo": "bin/forge_check_entrega.py",
-      "de": "de_portao and not ancorado and fc.parecer_sem_peso(raiz, base_sha, head, nome, tipo, branch, slug, reconhecidos(), exigidos)",
+      "de": "de_portao and not ancorado and parecer_sem_peso(raiz, base_sha, head, nome, tipo, branch, slug, reconhecidos(), exigidos)",
       "para": "de_portao and not ancorado",
       "testes": [
         "tests.test_entrega_modulo_escopo.Ramos.test_a_regra_da_volta_e_a_de_sem_conferida_nao_se_trocam"
@@ -66,8 +66,8 @@
       "id": "M7",
       "guarda": "E900.1998 escopo da entrega: sobre o código só o parecer ancorado",
       "arquivo": "bin/forge_check_entrega.py",
-      "de": "sobre_o_codigo = ancorado and fc.parecer_sobre",
-      "para": "sobre_o_codigo = True and fc.parecer_sobre",
+      "de": "sobre_o_codigo = ancorado and parecer_sobre",
+      "para": "sobre_o_codigo = True and parecer_sobre",
       "testes": [
         "tests.test_entrega_modulo_escopo.Ramos.test_parecer_superado_so_sai_isento_com_autoria_ou_sobre_o_codigo"
       ]
@@ -76,7 +76,7 @@
       "id": "M8",
       "guarda": "E900.1998 escopo da entrega: o ancorado só é sobre o código quando a regra o diz",
       "arquivo": "bin/forge_check_entrega.py",
-      "de": "sobre_o_codigo = ancorado and fc.parecer_sobre_o_codigo(raiz, base_sha, head, nome, fc.PASTA_E_REGRA[tipo][0])",
+      "de": "sobre_o_codigo = ancorado and parecer_sobre_o_codigo(raiz, base_sha, head, nome, PASTA_E_REGRA[tipo][0])",
       "para": "sobre_o_codigo = ancorado and True",
       "testes": [
         "tests.test_entrega_modulo_escopo.Ramos.test_parecer_superado_so_sai_isento_com_autoria_ou_sobre_o_codigo"

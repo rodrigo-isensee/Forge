@@ -146,7 +146,7 @@
       "id": "M16",
       "guarda": "parecer superado no head passa (M2)",
       "arquivo": "bin/forge_check_entrega.py",
-      "de": "or fc.blob_de(raiz, head, nome) != fc.blob_de(raiz, ultimos[nome], nome)):  # M2",
+      "de": "or blob_de(raiz, head, nome) != blob_de(raiz, ultimos[nome], nome)):  # M2",
       "para": "or False):  # M2",
       "testes": [
         "tests.test_revisor_wt.EntregaConfereOMerge.test_ultimo_conferido_passa_e_o_superado_reprova"

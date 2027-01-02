@@ -6,8 +6,8 @@
       "id": "EPC-M9",
       "guarda": "o parecer de portão só sai do escopo nas etapas de código (MP1311)",
       "arquivo": "bin/forge_check_entrega.py",
-      "de": "        de_portao = etapa in fc.ETAPAS_DE_CODIGO and tipo and not fc.com_controle(nome)",
-      "para": "        de_portao = tipo and not fc.com_controle(nome)",
+      "de": "        de_portao = etapa in ETAPAS_DE_CODIGO and tipo and not com_controle(nome)",
+      "para": "        de_portao = tipo and not com_controle(nome)",
       "testes": [
         "tests.test_conferencia_dois_pedidos.VoltaParecerSuperado.test_fora_da_etapa_de_codigo_nem_ancorado_nem_sem_peso"
       ]
@@ -37,8 +37,8 @@
       "id": "EPC-M12",
       "guarda": "o parecer ancorado só é anexo nas etapas de código",
       "arquivo": "bin/forge_check_entrega.py",
-      "de": "        ancorado = de_portao and fc.parecer_ancorado(",
-      "para": "        ancorado = bool(tipo) and fc.parecer_ancorado(",
+      "de": "        ancorado = de_portao and parecer_ancorado(",
+      "para": "        ancorado = bool(tipo) and parecer_ancorado(",
       "testes": [
         "tests.test_conferencia_dois_pedidos.VoltaParecerSuperado.test_fora_da_etapa_de_codigo_nem_ancorado_nem_sem_peso"
       ]
@@ -47,8 +47,8 @@
       "id": "EPC-M13",
       "guarda": "o parecer sem peso na classe só sai do escopo nas etapas de código",
       "arquivo": "bin/forge_check_entrega.py",
-      "de": "        sem_peso = de_portao and not ancorado and fc.parecer_sem_peso(",
-      "para": "        sem_peso = bool(tipo) and not ancorado and fc.parecer_sem_peso(",
+      "de": "        sem_peso = de_portao and not ancorado and parecer_sem_peso(",
+      "para": "        sem_peso = bool(tipo) and not ancorado and parecer_sem_peso(",
       "testes": [
         "tests.test_conferencia_dois_pedidos.VoltaParecerSuperado.test_fora_da_etapa_de_codigo_nem_ancorado_nem_sem_peso"
       ]

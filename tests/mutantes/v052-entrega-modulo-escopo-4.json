@@ -6,8 +6,8 @@
       "id": "M25",
       "guarda": "E900.1998 escopo da entrega: o nome com controle não é parecer mesclado",
       "arquivo": "bin/forge_check_entrega.py",
-      "de": "elif etapa in fc.ETAPAS_DE_CODIGO and valido and tipo and not fc.com_controle(nome) and fc.parecer_mesclado_na_volta(",
-      "para": "elif etapa in fc.ETAPAS_DE_CODIGO and valido and tipo and fc.parecer_mesclado_na_volta(",
+      "de": "elif etapa in ETAPAS_DE_CODIGO and valido and tipo and not com_controle(nome) and parecer_mesclado_na_volta(",
+      "para": "elif etapa in ETAPAS_DE_CODIGO and valido and tipo and parecer_mesclado_na_volta(",
       "testes": [
         "tests.test_entrega_modulo_escopo.Ramos.test_nome_com_controle_nunca_e_anexo_do_portao"
       ]
@@ -16,8 +16,8 @@
       "id": "M26",
       "guarda": "E900.1998 escopo da entrega: o registro de bug na volta só vale nas etapas de código",
       "arquivo": "bin/forge_check_entrega.py",
-      "de": "elif etapa in fc.ETAPAS_DE_CODIGO and valido and nome.startswith(fc.BUGS_DO_QA) and not fc.com_controle(nome) and fc.bug_do_qa_na_volta(",
-      "para": "elif valido and nome.startswith(fc.BUGS_DO_QA) and not fc.com_controle(nome) and fc.bug_do_qa_na_volta(",
+      "de": "elif etapa in ETAPAS_DE_CODIGO and valido and nome.startswith(BUGS_DO_QA) and not com_controle(nome) and bug_do_qa_na_volta(",
+      "para": "elif valido and nome.startswith(BUGS_DO_QA) and not com_controle(nome) and bug_do_qa_na_volta(",
       "testes": [
         "tests.test_entrega_modulo_escopo.Ramos.test_fora_das_etapas_de_codigo_nao_ha_anexo_do_portao"
       ]
@@ -26,8 +26,8 @@
       "id": "M27",
       "guarda": "E900.1998 escopo da entrega: o registro de bug na volta pede a conferida",
       "arquivo": "bin/forge_check_entrega.py",
-      "de": "elif etapa in fc.ETAPAS_DE_CODIGO and valido and nome.startswith(fc.BUGS_DO_QA) and not fc.com_controle(nome) and fc.bug_do_qa_na_volta(",
-      "para": "elif etapa in fc.ETAPAS_DE_CODIGO and nome.startswith(fc.BUGS_DO_QA) and not fc.com_controle(nome) and fc.bug_do_qa_na_volta(",
+      "de": "elif etapa in ETAPAS_DE_CODIGO and valido and nome.startswith(BUGS_DO_QA) and not com_controle(nome) and bug_do_qa_na_volta(",
+      "para": "elif etapa in ETAPAS_DE_CODIGO and nome.startswith(BUGS_DO_QA) and not com_controle(nome) and bug_do_qa_na_volta(",
       "testes": [
         "tests.test_entrega_modulo_escopo.Ramos.test_a_regra_da_volta_e_a_de_sem_conferida_nao_se_trocam"
       ]
@@ -36,8 +36,8 @@
       "id": "M28",
       "guarda": "E900.1998 escopo da entrega: o registro de bug na volta só vale na pasta dele",
       "arquivo": "bin/forge_check_entrega.py",
-      "de": "elif etapa in fc.ETAPAS_DE_CODIGO and valido and nome.startswith(fc.BUGS_DO_QA) and not fc.com_controle(nome) and fc.bug_do_qa_na_volta(",
-      "para": "elif etapa in fc.ETAPAS_DE_CODIGO and valido and not fc.com_controle(nome) and fc.bug_do_qa_na_volta(",
+      "de": "elif etapa in ETAPAS_DE_CODIGO and valido and nome.startswith(BUGS_DO_QA) and not com_controle(nome) and bug_do_qa_na_volta(",
+      "para": "elif etapa in ETAPAS_DE_CODIGO and valido and not com_controle(nome) and bug_do_qa_na_volta(",
       "testes": [
         "tests.test_entrega_modulo_escopo.Ramos.test_a_regra_da_volta_e_a_de_sem_conferida_nao_se_trocam"
       ]
@@ -46,8 +46,8 @@
       "id": "M29",
       "guarda": "E900.1998 escopo da entrega: o nome com controle não é registro de bug",
       "arquivo": "bin/forge_check_entrega.py",
-      "de": "elif etapa in fc.ETAPAS_DE_CODIGO and valido and nome.startswith(fc.BUGS_DO_QA) and not fc.com_controle(nome) and fc.bug_do_qa_na_volta(",
-      "para": "elif etapa in fc.ETAPAS_DE_CODIGO and valido and nome.startswith(fc.BUGS_DO_QA) and fc.bug_do_qa_na_volta(",
+      "de": "elif etapa in ETAPAS_DE_CODIGO and valido and nome.startswith(BUGS_DO_QA) and not com_controle(nome) and bug_do_qa_na_volta(",
+      "para": "elif etapa in ETAPAS_DE_CODIGO and valido and nome.startswith(BUGS_DO_QA) and bug_do_qa_na_volta(",
       "testes": [
         "tests.test_entrega_modulo_escopo.Ramos.test_nome_com_controle_nunca_e_anexo_do_portao"
       ]
@@ -66,7 +66,7 @@
       "id": "M31",
       "guarda": "E900.1998 escopo da entrega: o arquivo comum fora do declarado reprova",
       "arquivo": "bin/forge_check_entrega.py",
-      "de": "linhas.append(isencao or fc.escopo_resolvido(declarado, nome, mostrado) or",
+      "de": "linhas.append(isencao or escopo_resolvido(declarado, nome, mostrado) or",
       "para": "linhas.append(isencao or",
       "testes": [
         "tests.test_entrega_modulo_escopo.Ramos.test_uma_linha_por_ramo"
@@ -76,8 +76,8 @@
       "id": "M32",
       "guarda": "E900.1998 escopo da entrega: sem brief declarado o arquivo sai como confira",
       "arquivo": "bin/forge_check_entrega.py",
-      "de": "isencao or fc.escopo_resolvido(declarado, nome, mostrado) or (f\"escopo: confira {mostrado} +{acrescidas} -{removidas}\", False))",
-      "para": "isencao or fc.escopo_resolvido(declarado, nome, mostrado))",
+      "de": "isencao or escopo_resolvido(declarado, nome, mostrado) or (f\"escopo: confira {mostrado} +{acrescidas} -{removidas}\", False))",
+      "para": "isencao or escopo_resolvido(declarado, nome, mostrado))",
       "testes": [
         "tests.test_entrega_modulo_escopo.Ramos.test_uma_linha_por_ramo"
       ]

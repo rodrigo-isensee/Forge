@@ -6,7 +6,7 @@
       "id": "EV1",
       "guarda": "o parecer publicado da volta ancora (sem a chamada, tudo da pasta ancoraria)",
       "arquivo": "bin/forge_check_entrega.py",
-      "de": "        ancorado = ancorado or de_portao and fc.parecer_publicado_na_volta(raiz, base_sha, head, nome, tipo, branch, (pedido_id, slug), autores(), ultimos)",
+      "de": "        ancorado = ancorado or de_portao and parecer_publicado_na_volta(raiz, base_sha, head, nome, tipo, branch, (pedido_id, slug), autores(), ultimos)",
       "para": "        ancorado = ancorado or de_portao",
       "testes": [
         "tests.test_forge_check_entrega.VoltaComPortaoRetomado.test_sem_publicacao_segue_fora"
@@ -16,8 +16,8 @@
       "id": "EV2",
       "guarda": "o ancorado pelo brief selado segue valendo",
       "arquivo": "bin/forge_check_entrega.py",
-      "de": "        ancorado = ancorado or de_portao and fc.parecer_publicado_na_volta(raiz, base_sha, head, nome, tipo, branch, (pedido_id, slug), autores(), ultimos)",
-      "para": "        ancorado = False or de_portao and fc.parecer_publicado_na_volta(raiz, base_sha, head, nome, tipo, branch, (pedido_id, slug), autores(), ultimos)",
+      "de": "        ancorado = ancorado or de_portao and parecer_publicado_na_volta(raiz, base_sha, head, nome, tipo, branch, (pedido_id, slug), autores(), ultimos)",
+      "para": "        ancorado = False or de_portao and parecer_publicado_na_volta(raiz, base_sha, head, nome, tipo, branch, (pedido_id, slug), autores(), ultimos)",
       "testes": [
         "tests.test_entrega_ancestral_pareceres.EntregaDoCodigo.test_so_pareceres_depois_de_x_grava_a_conferida"
       ]

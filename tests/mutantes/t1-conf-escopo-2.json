@@ -21,7 +21,7 @@
       "id": "M18",
       "guarda": "o aceite do usuario nunca e ok na merge-integracao",
       "arquivo": "bin/forge_check_entrega.py",
-      "de": "revisados and not violacoes and not nome.startswith(fc.ACEITES_DO_USUARIO)",
+      "de": "revisados and not violacoes and not nome.startswith(ACEITES_DO_USUARIO)",
       "para": "revisados and not violacoes",
       "testes": ["tests.test_conf_escopo.MergeIntegracao.test_aceite_e_config_nunca_sao_anexo_nem_com_pareceres_aprovados"]
     },
