@@ -6425,10 +6425,11 @@ def gerar_volta(raiz, caminho_pedido, pedido_txt, a):
         entregar.append(f"- Volta {n} (R-QA): {TRABALHO_EM_DUPLA} ({revisores}).\n")
     de_outro = []
 
-    def do_autor(parecer, achado):
-        """Se o papel do destino grava o arquivo do achado; senão, o achado inteiro vai a `de_outro`, com o motivo e quem grava."""
+    def do_autor(parecer, achado, marca=marca_do_achado, antes=" · "):
+        """Se o papel do destino grava o arquivo do achado; senão, o achado inteiro vai a `de_outro`, com a `marca` que a `conferir_volta`
+        cobra e, depois de `antes`, o motivo e quem grava: um trecho só, sem outro ` · ` (a `sem_texto_de_achado` só isenta um)."""
         if motivo := por_que_nao_grava(destino, achado["arquivo"], raiz, branch):
-            de_outro.append(f"- {marca_do_achado(parecer, achado)} {texto_do_achado(achado)} · {motivo}\n")
+            de_outro.append(f"- {marca(parecer, achado)} {texto_do_achado(achado)}{antes}{motivo}\n")
         return not motivo
 
     bloqueantes = recomendados = 0
@@ -6442,7 +6443,7 @@ def gerar_volta(raiz, caminho_pedido, pedido_txt, a):
     for p in pareceres:  # PAR-P1: a sonda que provou o bloqueante vai ao corpus da branch (o `entrega --brief` confere)
         entregar += [f"- (sonda {p['tipo']} {ref[:7]} {s['id']}) grave no corpus da branch: {s['entrada']} · espera: {s['espera']}\n" for s in p["sondas"]]
     for parecer, achado in incluidas:  # a recomendação escolhida (O3 = B): literal, com a origem verificável na conferência
-        if do_autor(parecer, achado):
+        if do_autor(parecer, achado, marca_da_inclusao, "\n  motivo: "):  # noutra linha: o que segue a marca é comparado com o parecer
             bloqueantes += 1  # a incluída vale como a bloqueante: há o que fazer nesta volta
             entregar.append(f"- {marca_da_inclusao(parecer, achado)} {texto_do_achado(achado)}\n")
     if not bloqueantes and not any(not p["tem_bloco"] for p in pareceres):
@@ -6456,7 +6457,8 @@ def gerar_volta(raiz, caminho_pedido, pedido_txt, a):
                                         COMO_GRAVAR_OS_LOGS + "\n"]
     for p in pareceres:
         for achado in p["achados"]:
-            if achado["gravidade"] == "recomendado" and (p["rel"], achado["id"]) not in incluidos and do_autor(p, achado):
+            if achado["gravidade"] == "recomendado" and (p["rel"], achado["id"]) not in incluidos and do_autor(
+                    p, achado, antes=f" · {PREENCHER}: quem grava corrige ou corta; motivo: "):
                 if not recomendados:
                     entregar.append("Recomendados (cada um entra no Entregar acima ou vira corte com a marca \"Retira do escopo original\" em Fora do escopo):\n")
                 recomendados += 1
