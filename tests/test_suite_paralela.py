@@ -6,6 +6,7 @@ não disparar a suíte do Forge de dentro dela. Casos de abuso AB-1 a AB-5 e AB-
 """
 import collections
 import contextlib
+import fcntl
 import importlib.util
 import io
 import json
@@ -1143,24 +1144,39 @@ class T(unittest.TestCase):
         self.assertTrue(saida.strip().splitlines()[-1].startswith("FAILED"))
 
     def test_orquestrador_morto_encerra_o_processo_orfao(self):  # v052 E900.1854: o vigia segue valendo
-        p = self.sobe_com_b_bloqueado()
-        self.addCleanup((self.marcas / "liberar").write_text, "")  # se o vigia falhar, o test_b não fica rodando
+        # Cada filho prende a trava (compartilhada) antes da marca e só a solta ao morrer: vale sem ler /proc, que no
+        # sandbox é de outro espaço de processos (E900.1879).
+        trava, liberar = Path(self._tmp.name) / "trava", self.marcas / "liberar"
+        corpo = (f"fcntl.flock(TRAVA, fcntl.LOCK_SH)\n        marca('preso')\n        fim = time.monotonic() + 60\n"
+                 f"        while time.monotonic() < fim and not os.path.exists({str(liberar)!r}):\n            time.sleep(0.1)")
+        for nome in ("a", "b", "c"):
+            self.modulo(nome, modulo_de_teste(nome, corpo, f"import fcntl, time\nTRAVA = open({str(trava)!r}, 'a')\n"))
+
+        def todos_sairam(prazo):
+            fim = time.monotonic() + prazo
+            with open(trava, "a") as f:
+                while True:
+                    try:
+                        fcntl.flock(f, fcntl.LOCK_EX | fcntl.LOCK_NB)
+                        return True
+                    except BlockingIOError:
+                        if time.monotonic() >= fim:
+                            return False
+                        time.sleep(0.1)
+
+        p = subprocess.Popen([sys.executable, str(self.repo / "scripts" / "suite-paralela.py")], cwd=self.repo,
+                             env=self.env, stdout=subprocess.PIPE, stderr=subprocess.PIPE, text=True)
+        self.addCleanup(todos_sairam, 30)  # roda depois do `liberar` e do kill, e antes de a pasta ser apagada
+        self.addCleanup(lambda: p.poll() is None and p.kill())
+        self.addCleanup(liberar.write_text, "")  # se o vigia falhar, os filhos não ficam rodando
         fim = time.monotonic() + 30
-        while time.monotonic() < fim and not any(n.name.startswith("b-") for n in self.marcas.iterdir()):
+        while time.monotonic() < fim and len(list(self.marcas.glob("preso-*"))) < 3:
             time.sleep(0.05)
-        (marca,) = [n for n in self.marcas.iterdir() if n.name.startswith("b-")]
-        estado = Path("/proc") / marca.name.rsplit("-", 1)[1] / "stat"
+        self.assertEqual(len(list(self.marcas.glob("preso-*"))), 3, "os três filhos tinham de estar presos")
+        self.assertFalse(todos_sairam(0), "a trava tinha de estar presa com os filhos vivos")
         p.kill()
         self.termina(p)
-        fim = time.monotonic() + 15
-        while time.monotonic() < fim:
-            try:
-                if estado.read_text().rsplit(")", 1)[1].split()[0] == "Z":  # morto, à espera de quem o colha
-                    return
-            except (FileNotFoundError, ProcessLookupError):
-                return
-            time.sleep(0.1)
-        self.fail("o processo órfão seguiu vivo 15 s depois de o orquestrador morrer")
+        self.assertTrue(todos_sairam(15), "um processo órfão seguiu vivo 15 s depois de o orquestrador morrer")
 
 
 class TetoDePulados(unittest.TestCase):
