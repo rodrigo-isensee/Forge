@@ -980,7 +980,7 @@ def secao(titulo, *cartoes):
     return f"## {titulo}\n| {' | '.join(fc.COLUNAS)} |\n|---|---|---|---|---|---|---|\n" + "".join(f"| {c} |\n" for c in cartoes)
 
 
-fc = carregar("forge_check_quadro", FERRAMENTA)
+fc = carregar("forge_check_do_quadro", FERRAMENTA)  # nome livre: forge_check_quadro é o do módulo de bin/ (v052 E900.1860)
 NOTA = "# Quadro\n\n> nota do agile-coach: fica byte a byte\n\n"
 QUADRO = NOTA + secao("Em andamento (WIP 1 por agente)", "K-1 | Da ponte | p-1 | forge:dev | 2026-09-01 | x | y",
                       "K-9 | Sem movimento | p-1 | forge:qa | 2026-09-01 | x | y", "K-3 | Ponte ruim | p-1 | forge:X Y | 2026-09-01 | x | y") + \
