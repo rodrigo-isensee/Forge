@@ -173,7 +173,8 @@ COPIA-SEM-REDE (clone, v052 E900.1719): a rede vem sempre primeiro. Se o clone p
 conferida (clone --shared, com ambiente positivo e o protocolo file só nessa chamada), nunca do principal, de outra cópia nem de argumento;
 as refs são as da última atualização da base, e a linha do `criei` diz isso e a data. O origin da cópia volta a ser a URL, conferida.
 Sai 1, sem cópia: sem base conferida; com o origin fora do GitHub (as refs da base dele vêm do principal); no --revisao e no --d2 (a base pode
-estar atrás do commit a revisar); com o destino ocupado (o que está nele fica); e com qualquer falha no clone local ou na conferência dele.
+estar atrás do commit a revisar); com o destino ocupado, também no meio do clone local (o que está nele fica); e com qualquer falha no clone local ou na conferência dele.
+O git do modo sem rede escreve pela pasta aberta, nunca pelo nome: o destino que vira link no meio não leva nada para fora, e sai 1.
 COPIA-UNE-ARVORE (clone, v049 E1.4189): depois do `criei`, os arquivos iguais aos do repositório principal (a raiz do projeto ou, no
 Forge, o topo git da pasta corrente, fora da pasta das cópias; nunca o --origem) dividem os blocos com eles, só pelo FIDEDUPERANGE, que
 compara antes de unir: nenhum byte da cópia muda, e escrever num arquivo separa o bloco. Sem seguir link; fora .git, .env* e .lixo; até
@@ -528,12 +529,12 @@ def candidatas(base):
     return (base,) if base.startswith("origin/") else (base, f"origin/{base}")
 
 
-def ponto_de_partida(copia, branch, base, revisao=False):
+def ponto_de_partida(copia, branch, base, revisao=False, lugar="no remoto"):
     """COPIA-BASE: de onde a branch nasce no clone. A branch que já está no remoto parte do head remoto dela; senão, da base,
     que vale como dada ou como origin/<base> (`--base develop` no clone que nasce na main). None se nenhuma existe.
-    COPIA-REVISAO: no clone de revisão, só a branch do remoto vale; sem ela, None."""
+    COPIA-REVISAO: no clone de revisão, só a branch do remoto vale; sem ela, None. `lugar`: de onde vieram as refs, para o aviso."""
     if branch and existe(copia, f"refs/remotes/origin/{branch}"):
-        print(f"forge-copia: a branch {branch} já existe no remoto; parto do head dela (origin/{branch}), não de {base}", file=sys.stderr)
+        print(f"forge-copia: a branch {branch} já existe {lugar}; parto do head dela (origin/{branch}), não de {base}", file=sys.stderr)
         return f"refs/remotes/origin/{branch}"
     if revisao:
         return None
@@ -563,21 +564,21 @@ def seguir_a_branch(copia, branch, ponto):
     return ""
 
 
-def ligar_hooks(copia, revisao):
+def ligar_hooks(copia, revisao, aberta):
     """COPIA-LIGA-HOOKS: grava o GANCHOS_DO_FORGE no .git/config do clone novo, pelo caminho do arquivo (nunca a config global nem a do
-    principal), se a pasta existe no commit copiado. Não falha: o que impede vira aviso, com o comando para ligar à mão."""
+    principal), se a pasta existe no commit copiado. `aberta`: por onde o git chega à cópia (pasta_aberta). Não falha: o que impede vira aviso, com o comando para ligar à mão."""
     if revisao:  # os hooks da branch rodariam no commit e no envio de quem revisa
         print("forge-copia: cópia de revisão: não liguei os hooks, que são código da branch revisada", file=sys.stderr)
         return
-    do_usuario = ler(["git", "-C", copia, "config", "--get", "core.hooksPath"])[1].strip()
-    if ler(["git", "-C", copia, "cat-file", "-t", f"HEAD:{GANCHOS_DO_FORGE}"])[1].strip() != "tree":
+    do_usuario = ler(["git", "-C", aberta, "config", "--get", "core.hooksPath"])[1].strip()
+    if ler(["git", "-C", aberta, "cat-file", "-t", f"HEAD:{GANCHOS_DO_FORGE}"])[1].strip() != "tree":
         motivo = f"o commit copiado não tem a pasta {GANCHOS_DO_FORGE}; quando tiver"  # repositório sem hooks é normal: sem `aviso:`
     elif os.path.normpath(do_usuario) == GANCHOS_DO_FORGE:
         print(f"forge-copia: os hooks do repositório já rodam nesta cópia: a sua config já tem core.hooksPath={do_usuario}", file=sys.stderr)
         return
     elif do_usuario:  # como no forge-init: o do usuário não se troca
         motivo = "aviso: core.hooksPath já vem da sua config e fica como está; para usar os do repositório"
-    elif git("config", "--file", os.path.join(copia, ".git", "config"), "core.hooksPath", GANCHOS_DO_FORGE):
+    elif git("config", "--file", os.path.join(aberta, ".git", "config"), "core.hooksPath", GANCHOS_DO_FORGE):
         motivo = "aviso: o git não gravou a config da cópia; para tentar de novo"
     else:
         print(f"forge-copia: liguei os hooks do repositório nesta cópia (core.hooksPath={GANCHOS_DO_FORGE})", file=sys.stderr)
@@ -3193,26 +3194,28 @@ def sem_a_base(real, criada, url, sem, do_sha):
         return f"{sem}; abra a sessão pelo atalho (jarvis-forge ou jarvis) para criar a base"
     if modo_da_base(url) != "rede":
         return "as refs da base de um origin fora do GitHub vêm do repositório principal"
-    if not mesma(criada.real, ".", criada.fd) or os.listdir(criada.fd):
+    if not mesma(real, ".", criada.fd) or os.listdir(criada.fd):
         return f"{real} não é mais a pasta vazia que criei"
     return ""
 
 
-def clone_local(base, real, url, conferido):
-    """COPIA-SEM-REDE: clona da `base` conferida em `real`, confere a cópia e devolve o origin dela à `url`. `conferido`: o caminho real do
-    destino, do destino_dentro. Devolve por que a cópia não vale, e quem chama a apaga, ou ""."""
+def pasta_aberta(fd):
+    """COPIA-SEM-REDE: o caminho da pasta do fd para os git desta chamada: o nome do destino pode virar link no meio, e por aqui nada é
+    escrito fora da pasta que ela criou. Sem /proc, o caminho não existe, e o git falha."""
+    return os.path.join(os.path.realpath("/proc/self"), "fd", str(fd))
+
+
+def conferir_local(base, onde, url):
+    """COPIA-SEM-REDE: confere a cópia que nasceu da `base` na pasta aberta `onde` e devolve o origin dela à `url`. Devolve por que ela
+    não vale, e quem chama a apaga, ou ""."""
     objetos = os.path.join(base, "objects")
     try:
-        if rc := git_fora("clone", *SEM_GC, "--shared", "--no-checkout", "--", base, real, protocolo="file"):
-            return f"o clone da base {base} falhou (rc {rc})"
         if any(os.path.realpath(p) != p for p in (objetos, os.path.join(base, "HEAD"))):
             return f"a base {base} virou link no meio do clone"
-        if os.path.realpath(real) != conferido:
-            return f"{real} mudou de lugar no meio do clone"
-        if Path(real, ".git", "objects", "info", "alternates").read_bytes() != os.fsencode(f"{objetos}\n"):
+        if Path(onde, ".git", "objects", "info", "alternates").read_bytes() != os.fsencode(f"{objetos}\n"):
             return "a cópia não lê os objetos só da base"
-        rc = git_fora("-C", real, "remote", "set-url", "origin", url, protocolo="none")
-        lida = ler(["/usr/bin/env", "-i", *AMBIENTE, "HOME=/dev/null", "git", "config", "--file", os.path.join(real, ".git", "config"),
+        rc = git_fora("-C", onde, "remote", "set-url", "origin", url, protocolo="none")
+        lida = ler(["/usr/bin/env", "-i", *AMBIENTE, "HOME=/dev/null", "git", "config", "--file", os.path.join(onde, ".git", "config"),
                     "--get-all", "remote.origin.url"])[1]
         return f"não consegui gravar {url} como origin da cópia" if rc or lida != f"{url}\n" else ""
     except Exception as erro:  # qualquer uma: a cópia sem conferência, com o origin na base, nunca fica
@@ -3391,26 +3394,31 @@ def criar(a, real, criada):
         print(f"forge-copia: aviso: clono sem a base de objetos ({sem}); o histórico vem todo do origin", file=sys.stderr)
     if criada.abrir():
         return 2
-    url, falha, de_onde = url_normal(origem), "", ""
+    url, falha, onde, lugar, de_onde = url_normal(origem), "", real, "no remoto", ""
     if git("clone", *SEM_GC, "--no-checkout", *(["--reference-if-able", base] if base else []), "--", origem, real):
-        if motivo := sem_a_base(real, criada, url, sem, a.revisao or a.d2):
-            print(f"forge-copia: o clone pela rede falhou, e não criei a cópia sem ela: {motivo}", file=sys.stderr)
-            criada.desfazer(git_falhou=True)
+        motivo, onde = sem_a_base(real, criada, url, sem, a.revisao or a.d2), pasta_aberta(criada.fd)
+        if not motivo and (rc := git_fora("-C", onde, "clone", *SEM_GC, "--shared", "--no-checkout", "--", base, ".", protocolo="file")):
+            motivo = f"o clone da base {base} falhou (rc {rc})"
+        if motivo:  # o git que falha apaga o que criou: o que há na pasta pode ser de outro processo, e fica
+            fica = criada.desfazer(git_falhou=True) or (f"{real} fica, com o que há nela" if os.path.lexists(real) else "a pasta não ficou")
+            print(f"forge-copia: o clone pela rede falhou, e a cópia não nasce sem ela: {motivo}; {fica}", file=sys.stderr)
             return 1
-        falha = clone_local(base, real, url, criada.real)
-        de_onde = f" (sem rede: da base de objetos, {data_da_base(base)})"
-    ponto = None if falha else ponto_de_partida(real, a.branch, a.base, a.revisao)
+        falha = conferir_local(base, onde, url)
+        lugar, de_onde = "na base de objetos (sem rede, não consultei o remoto)", f" (sem rede: da base de objetos, {data_da_base(base)})"
+    ponto = None if falha else ponto_de_partida(onde, a.branch, a.base, a.revisao, lugar)
     alvo = ["--detach"] if a.d2 else ["--no-track", "-c", a.branch]
-    if ponto and a.branch and existe(real, f"refs/heads/{a.branch}"):
-        falha = seguir_a_branch(real, a.branch, ponto)
+    if ponto and a.branch and existe(onde, f"refs/heads/{a.branch}"):
+        falha = seguir_a_branch(onde, a.branch, ponto)
     elif not falha:
-        falha = "" if ponto and not git("switch", *alvo, ponto, cwd=real) else falha_do_ponto(a.branch, a.base, ponto, a.revisao)
+        falha = "" if ponto and not git("switch", *alvo, ponto, cwd=onde) else falha_do_ponto(a.branch, a.base, ponto, a.revisao)
+    if onde != real and not mesma(real, ".", criada.fd):
+        falha = f"{real} mudou de lugar no meio da criação"
     if falha:
         print(f"forge-copia: não criei {a.branch or 'o clone D2'}: {falha}; {criada.desfazer() or 'apaguei a cópia'}", file=sys.stderr)
         return 1
-    sha = ler(["git", "-C", real, "rev-parse", "HEAD"])[1].strip()  # COPIA-SHA: o commit de fato em que a branch nasceu
+    sha = ler(["git", "-C", onde, "rev-parse", "HEAD"])[1].strip()  # COPIA-SHA: o commit de fato em que a branch nasceu
     print(f"forge-copia: criei {a.branch or 'o clone D2 destacado'} em {sha} (de {ponto.removeprefix('refs/remotes/')}) em {real}{de_onde}", file=sys.stderr)
-    ligar_hooks(real, a.revisao)
+    ligar_hooks(real, a.revisao, onde)
     unir(real, ".", base_da_uniao(topo, real) + principal_da_uniao(topo))  # COPIA-UNE-ARVORE: morta no meio, a cópia já está completa
     return instalar(real) if a.instalar else 0
 

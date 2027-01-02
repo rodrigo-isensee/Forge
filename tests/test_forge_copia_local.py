@@ -22,10 +22,16 @@ class SemRede(apoio.Base):
         self.git(self.trabalho, "add", "f.txt")
         self.c2 = self.commit(self.trabalho, "c2")  # só no remoto e na base: o principal ficou no c1
         self.git(self.trabalho, "push", "-q", str(self.remoto), "develop")
-        self.rede, self.depois = True, {}
+        self.rede, self.depois, self.antes = True, {}, {}
         self.destino = self.home / ".forge-contrib" / "copia"
 
+    def atacar_antes(self, cmd):
+        """`antes` é o ataque, uma vez só, logo antes do primeiro comando que tem a palavra."""
+        for palavra in [p for p in self.antes if p in cmd]:
+            self.antes.pop(palavra)()
+
     def falso(self, cmd, *a, **kw):
+        self.atacar_antes(cmd)
         if not self.rede and "clone" in cmd and self.urls & set(cmd):
             self.todos.append(list(cmd))
             r = REAL([f"file://{self.tmp}/nao-existe" if x in self.urls else x for x in cmd], *a, **kw)
@@ -35,6 +41,7 @@ class SemRede(apoio.Base):
 
     def no_grupo(self, cmd, teto):
         """O git do modo sem rede, de verdade; `depois` é o ataque logo após o comando que tem a palavra."""
+        self.atacar_antes(cmd)
         rc = super().no_grupo(cmd, teto)
         for palavra, ataque in self.depois.items():
             if palavra in cmd:
@@ -105,6 +112,14 @@ class Nasce(SemRede):
         self.assertEqual(com_file, self.locais(), "o protocolo file só no clone local")
         self.assertEqual(com_file[0][:2], ["/usr/bin/env", "-i"])
 
+    def test_sem_rede_a_branch_que_ja_existe_e_dita_da_base_nao_do_remoto(self):
+        self.git(self.trabalho, "push", "-q", str(self.remoto), "develop:refs/heads/melhoria/x")
+        self.com_base()
+        rc, err = self.clonar()
+        self.assertEqual(rc, 0, err)
+        self.assertIn("a branch melhoria/x já existe na base de objetos (sem rede, não consultei o remoto)", err)
+        self.assertNotIn("já existe no remoto", err)
+
     def test_com_a_rede_o_clone_e_o_de_hoje(self):
         self.com_base()
         self.rede = True
@@ -154,7 +169,29 @@ class Recusa(SemRede):
 
     def test_clone_local_que_falha_nao_deixa_pasta(self):
         self.com_base()
-        self.assertSemCopia(*self.clonar(falha="--shared"), "falhou (rc 128); apaguei a cópia", 1)
+        self.assertSemCopia(*self.clonar(falha="--shared"), "falhou (rc 128); a pasta não ficou", 1)
+
+    def test_arquivo_alheio_que_entra_antes_do_clone_local_fica(self):
+        self.com_base()
+        self.antes = {"--shared": lambda: (self.destino / "alheio").write_text("x")}
+        rc, err = self.clonar()
+        self.assertEqual(rc, 1, err)
+        self.assertEqual([p.name for p in self.destino.iterdir()], ["alheio"])
+        self.assertIn(f"{self.destino} fica, com o que há nela", err)
+        self.assertNotIn("apaguei", err)
+
+    def test_destino_que_ja_era_link_vale_com_a_rede_e_nao_sem_ela(self):
+        pasta = self.destino.with_name("pasta")
+        pasta.mkdir()
+        self.destino.symlink_to(pasta)
+        self.com_base()
+        rc, err = self.clonar()
+        self.assertEqual(rc, 1, err)
+        self.assertIn("não é mais a pasta vazia que criei", err)
+        self.assertEqual(self.locais(), [])
+        self.rede = True
+        rc, err = self.clonar()
+        self.assertEqual(rc, 0, err)
 
 
 class Conferencia(SemRede):
@@ -190,6 +227,56 @@ class Conferencia(SemRede):
         self.assertIn("mudou de lugar", err)
         self.assertIn("não é mais a pasta que criei", err)
 
+    def outro_repo(self, nome):
+        outro = self.tmp / f"outro-{nome.strip('-')}"
+        self.git(self.tmp, "clone", "-q", str(self.remoto), str(outro))
+        return outro
+
+    def trocar_por(self, fora, nome):
+        self.destino.rename(self.tmp / f"minha-{nome.strip('-')}")
+        self.destino.symlink_to(fora)
+
+    def retrato(self, pasta):
+        return {str(p.relative_to(pasta)): p.read_bytes() for p in pasta.rglob("*") if p.is_file()}
+
+    def test_destino_que_vira_link_no_meio_nao_escreve_fora(self):
+        for momento in ("--shared", "set-url", "switch"):
+            with self.subTest(antes_de=momento):
+                outro = self.outro_repo(momento)
+                retrato = self.retrato(outro)
+                self.antes = {momento: lambda outro=outro, momento=momento: self.trocar_por(outro, momento)}
+                rc, err = self.clonar()
+                self.assertEqual(self.antes, {}, "o ataque rodou")
+                self.assertEqual(rc, 1, err)
+                self.assertIn("mudou de lugar", err)
+                self.assertEqual(self.retrato(outro), retrato, "nada escrito nem apagado fora")
+                self.destino.unlink()
+
+    def test_destino_que_vira_link_para_pasta_vazia_nao_recebe_o_clone(self):
+        fora = self.tmp / "vazia"
+        fora.mkdir()
+        self.antes = {"--shared": lambda: self.trocar_por(fora, "vazia")}
+        rc, err = self.clonar()
+        self.assertEqual(rc, 1, err)
+        self.assertEqual(list(fora.iterdir()), [])
+
+    def test_destino_que_vira_link_antes_dos_hooks_nao_liga_os_de_fora(self):
+        ganchos = self.trabalho / MOD.GANCHOS_DO_FORGE
+        ganchos.mkdir()
+        (ganchos / "pre-push").write_text("")
+        self.git(self.trabalho, "add", ".")
+        self.commit(self.trabalho, "ganchos")
+        self.git(self.trabalho, "push", "-q", str(self.remoto), "develop")
+        self.rede = True
+        self.com_base()
+        outro = self.outro_repo("hooks")
+        retrato = self.retrato(outro)
+        self.antes = {"cat-file": lambda: self.trocar_por(outro, "hooks")}
+        rc, err = self.clonar()
+        self.assertEqual(self.antes, {}, "o ataque rodou")
+        self.assertIn("liguei os hooks", err)
+        self.assertEqual(self.retrato(outro), retrato)
+
     def test_alternates_com_outra_pasta(self):
         def acrescenta():
             with open(self.lista, "a", encoding="utf-8") as f:
@@ -221,7 +308,7 @@ class Conferencia(SemRede):
     def test_excecao_no_meio_apaga_a_copia(self):
         def explode():
             raise RuntimeError("no meio")
-        self.atacar(explode, "não consegui conferir a cópia (RuntimeError: no meio)")
+        self.atacar(explode, "não consegui conferir a cópia (RuntimeError: no meio)", "set-url")
 
 
 if __name__ == "__main__":
