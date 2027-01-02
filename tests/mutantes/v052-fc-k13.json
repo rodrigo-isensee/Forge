@@ -1,0 +1,76 @@
+{
+  "pedido": "v052-fc-k13",
+  "executor": "unittest",
+  "mutantes": [
+    {
+      "id": "M1",
+      "guarda": "K13: a branch presente na raiz segue lida nela",
+      "arquivo": "bin/forge-check",
+      "de": "    if not head and worktree:  # K13",
+      "para": "    if worktree:  # K13",
+      "testes": [
+        "tests.test_forge_check_entrega.BranchSoNaCopia.test_as_duas_com_heads_diferentes_le_a_raiz"
+      ]
+    },
+    {
+      "id": "M2",
+      "guarda": "K13: sem --worktree não há cópia para ler",
+      "arquivo": "bin/forge-check",
+      "de": "    if not head and worktree:  # K13",
+      "para": "    if not head:  # K13",
+      "testes": [
+        "tests.test_forge_check_entrega.BranchSoNaCopia.test_sem_worktree_recusa_sem_traceback"
+      ]
+    },
+    {
+      "id": "M3",
+      "guarda": "K13: só vale o head que é a ponta da branch no origin do projeto",
+      "arquivo": "bin/forge-check",
+      "de": "    if remoto_da_branch(raiz, branch) != (head, True):",
+      "para": "    if False:",
+      "testes": [
+        "tests.test_forge_check_entrega.BranchSoNaCopia.test_copia_atras_ou_adiante_do_origin_recusa"
+      ]
+    },
+    {
+      "id": "M4",
+      "guarda": "K13: a ref de rastreio, sem rede, não prova a ponta",
+      "arquivo": "bin/forge-check",
+      "de": "    if remoto_da_branch(raiz, branch) != (head, True):",
+      "para": "    if remoto_da_branch(raiz, branch)[0] != head:",
+      "testes": [
+        "tests.test_forge_check_entrega.BranchSoNaCopia.test_ref_de_rastreio_sem_rede_nao_prova_a_ponta"
+      ]
+    },
+    {
+      "id": "M5",
+      "guarda": "K13: a tag com o nome da branch não é a branch da cópia",
+      "arquivo": "bin/forge-check",
+      "de": "    head = sha_do_commit(copia, f\"refs/heads/{branch}\")",
+      "para": "    head = sha_do_commit(copia, branch)",
+      "testes": [
+        "tests.test_forge_check_entrega.BranchSoNaCopia.test_copia_sem_a_branch_local_recusa"
+      ]
+    },
+    {
+      "id": "M6",
+      "guarda": "K13: sem o objeto na raiz, a branch não resolve",
+      "arquivo": "bin/forge-check",
+      "de": "    return sha_do_commit(raiz, head)\n",
+      "para": "    return head\n",
+      "testes": [
+        "tests.test_forge_check_entrega.BranchSoNaCopia.test_objeto_que_nao_chega_recusa"
+      ]
+    },
+    {
+      "id": "M7",
+      "guarda": "K13: o escopo é lido no head da cópia",
+      "arquivo": "bin/forge-check",
+      "de": "resolver=lambda *_: head)",
+      "para": "resolver=sha_do_commit)",
+      "testes": [
+        "tests.test_forge_check_entrega.BranchSoNaCopia.test_branch_so_na_copia_cumpre_grava_e_nao_cria_ref"
+      ]
+    }
+  ]
+}

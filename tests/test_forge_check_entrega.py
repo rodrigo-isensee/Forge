@@ -472,6 +472,157 @@ class ConferidaForaDoOrigin(Repositorio):
         self.assertIsNone(self.causa(rasa))
 
 
+class BranchSoNaCopia(Repositorio):
+    """K13 (v052 E900.2061): a branch que só a cópia do `--worktree` tem é lida nela, e só vale o head que é a ponta da branch no
+    `origin` do projeto; a branch presente na raiz segue lida nela e, na dúvida, fica a recusa de antes."""
+
+    selado = EntregaDiziACausa.selado
+
+    def setUp(self):
+        super().setUp()
+        self.selado()
+        self.enviar()
+        self.na_raiz = self.git("rev-parse", "HEAD")
+        self.copia = self.clonar("copia")
+        self.head = self.commitar_em(self.copia)  # commit que a raiz não tem, nem como objeto solto
+        self.git_em(self.copia, "push", "-q", "origin", "melhoria/x")
+        self.git("switch", "-q", "develop")
+        self.git("branch", "-q", "-D", "melhoria/x")
+
+    def clonar(self, nome, branch="melhoria/x"):
+        self.git_em(self.tmp, "clone", "-q", "-b", branch, str(self.tmp / "origem.git"), nome)
+        return self.tmp / nome
+
+    def commitar_em(self, pasta, arquivo="docs/notas/b.md"):
+        (pasta / arquivo).parent.mkdir(parents=True, exist_ok=True)
+        (pasta / arquivo).write_text("nota\n", encoding="utf-8")
+        self.git_em(pasta, "add", arquivo)
+        self.git_em(pasta, "-c", "user.email=a@b", "-c", "user.name=a", "commit", "-q", "-m", "docs: nota")
+        return self.git_em(pasta, "rev-parse", "HEAD")
+
+    def conferir(self, worktree=None, *mais):
+        copia = ["--worktree", worktree] if worktree else []
+        return self.rodar("entrega", "--pedido", "exemplo", "--branch", "melhoria/x", "--etapa", "codigo", *copia, *mais)
+
+    def conferida(self, sha):
+        pedido = self.proj / "docs/pedidos/exemplo.md"
+        pedido.write_text(self.pedido() + f"- 2026-01-02 10:00: entrega conferida {sha}\n", encoding="utf-8")
+
+    def assertRecusa(self, worktree=None, *mais):
+        """A recusa com a causa de antes, sem gravar; devolve a saída."""
+        antes = self.pedido()
+        rc, saida = self.conferir(worktree, *mais)
+        self.assertEqual(rc, 1, saida)
+        self.assertIn(f'entrega: a branch "melhoria/x" não resolve a um commit em {self.proj}\nresultado: não cumpriu\n', saida)
+        self.assertNotIn("resultado: cumpriu", saida)
+        self.assertEqual(self.pedido(), antes)
+        return saida
+
+    def test_branch_so_na_copia_cumpre_grava_e_nao_cria_ref(self):
+        refs = self.git("for-each-ref")
+        rc, saida = self.conferir(self.copia)
+        self.assertEqual(rc, 0, saida)
+        self.assertIn(f"worktree: {self.copia} no head {self.head[:12]}, limpa", saida)
+        self.assertIn("docs/notas/b.md", saida)
+        self.assertIn(f"entrega conferida {self.head}\n", self.pedido())
+        self.assertEqual(self.git("for-each-ref"), refs)
+        rc, saida = self.conferir(self.copia)  # o head já gravado
+        self.assertEqual(rc, 0, saida)
+        self.assertIn(f"resultado: cumpriu (o head {self.head} já tem a linha entrega conferida)", saida)
+
+    def test_escopo_da_copia_e_conferido(self):
+        self.commitar_em(self.copia, "fora.txt")
+        self.git_em(self.copia, "push", "-q", "origin", "melhoria/x")
+        rc, saida = self.conferir(self.copia)
+        self.assertEqual(rc, 1, saida)
+        self.assertIn('escopo: fora do declarado no brief "fora.txt"', saida)
+
+    def test_as_duas_com_heads_diferentes_le_a_raiz(self):
+        self.git("branch", "-q", "--no-track", "melhoria/x", self.na_raiz)
+        rc, saida = self.conferir(self.copia)
+        self.assertEqual(rc, 1, saida)
+        self.assertIn(f"worktree: {self.copia} não está no head {self.na_raiz[:12]} da branch", saida)
+        self.assertNotIn("resultado: cumpriu", saida)
+
+    def test_copia_atras_ou_adiante_do_origin_recusa(self):
+        """Nem a cópia velha nem o commit não enviado são a branch pedida, mesmo já conferidos ou sem gravar."""
+        self.git_em(self.copia, "reset", "-q", "--hard", "HEAD~1")
+        self.conferida(self.na_raiz)
+        self.assertIn(f'entrega: a branch "melhoria/x" da cópia {self.copia} não é a ponta dela no origin do projeto, ou o origin não '
+                      "respondeu; envie ou traga a branch\n", self.assertRecusa(self.copia))
+        self.git_em(self.copia, "reset", "-q", "--hard", self.head)
+        self.conferida(self.commitar_em(self.copia, "docs/notas/c.md"))
+        self.assertRecusa(self.copia)
+        self.assertRecusa(self.copia, "--sem-gravar")
+
+    def test_copia_de_outro_repositorio_recusa(self):
+        """O que decide é o `origin` da raiz: o outro repositório com uma `melhoria/x` sua, na ponta do `origin` dele, não vale."""
+        self.git_em(self.tmp, "clone", "-q", "--bare", "origem.git", "alheio.git")
+        self.git_em(self.copia, "remote", "set-url", "origin", str(self.tmp / "alheio.git"))
+        rc, saida = self.conferir(self.copia)  # mesmo head, outro endereço
+        self.assertEqual(rc, 1, saida)
+        self.assertIn(f"origin: {self.copia}: o endereço desta cópia não é o do projeto", saida)
+        self.conferida(self.commitar_em(self.copia, "docs/notas/c.md"))
+        self.git_em(self.copia, "push", "-q", "origin", "melhoria/x")
+        self.assertRecusa(self.copia)
+
+    def test_branch_fora_do_origin_recusa_mesmo_conferida(self):
+        """K04 pela cópia: o head já conferido cuja branch o `origin` não tem não sai cumpriu."""
+        self.conferida(self.head)
+        self.git("push", "-q", "origin", ":melhoria/x")
+        self.assertRecusa(self.copia)
+
+    def test_ref_de_rastreio_sem_rede_nao_prova_a_ponta(self):
+        self.git("fetch", "-q", "origin")
+        self.assertEqual(self.git("rev-parse", "origin/melhoria/x"), self.head)
+        self.git("remote", "set-url", "origin", str(self.tmp / "sumiu.git"))
+        self.conferida(self.head)
+        self.assertRecusa(self.copia)
+
+    def test_copia_sem_a_branch_local_recusa(self):
+        """Só no `origin`, ou uma tag com o nome dela na cópia: a branch da cópia é a de `refs/heads/`."""
+        outra = self.clonar("outra", "develop")
+        self.assertRecusa(outra)
+        self.git_em(outra, "tag", "melhoria/x", "origin/melhoria/x")
+        self.assertRecusa(outra)
+
+    def test_branch_em_lugar_nenhum_recusa(self):
+        self.git("push", "-q", "origin", ":melhoria/x")
+        self.assertRecusa(self.clonar("outra", "develop"))
+
+    def test_sem_worktree_recusa_sem_traceback(self):
+        self.assertNotIn("Traceback", self.assertRecusa())
+
+    def test_copia_inexistente_ou_relativa_e_entrada_ilegivel(self):
+        for pasta in (self.tmp / "nada", "copia"):
+            with self.subTest(pasta=pasta):
+                rc, saida = self.conferir(pasta)
+                self.assertEqual(rc, 2, saida)
+                self.assertIn("--worktree precisa ser uma pasta absoluta existente", saida)
+
+    def test_link_simbolico_vale_o_destino(self):
+        link = self.tmp / "link"
+        link.symlink_to(self.copia, target_is_directory=True)
+        rc, saida = self.conferir(link, "--sem-gravar")
+        self.assertEqual(rc, 0, saida)
+        link.unlink()
+        link.symlink_to(self.proj, target_is_directory=True)
+        self.assertRecusa(link)
+
+    def test_objeto_que_nao_chega_recusa(self):
+        real = fc.git
+        with mock.patch.object(fc, "git", lambda raiz, *a, **kw: (128, "") if a[0] == "fetch" else real(raiz, *a, **kw)):
+            self.assertIsNone(fc.head_da_copia(self.proj, "melhoria/x", self.copia))
+
+        def vence(raiz, *a, **kw):
+            if a[0] == "fetch":
+                raise subprocess.TimeoutExpired(["git"], 5)
+            return real(raiz, *a, **kw)
+        with mock.patch.object(fc, "git", vence):
+            self.assertIsNone(fc.head_da_copia(self.proj, "melhoria/x", self.copia))
+        self.assertEqual(fc.head_da_copia(self.proj, "melhoria/x", self.copia), self.head)
+
+
 PASTA_DO_TIPO = {"review": "docs/reviews", "qa": "docs/qa", "revisao-seguranca": "docs/security"}
 CONTEXTO_DO_TIPO = {"review": "parecer-review", "qa": "parecer-qa", "revisao-seguranca": "parecer-seguranca"}
 ANEXO = {"review": 'escopo: ok (anexo do portão: parecer de tech-lead da própria branch) "docs/reviews/x.md"',

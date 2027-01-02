@@ -4697,9 +4697,10 @@ def modelo_de_ameacas(raiz, head, nome, ultimos):
     return (modo, busca) == ("100644", 1)
 
 
-def linhas_de_entrega(raiz, pedido, branch, base, base_sha, etapa, desde, briefs=(), declarado=None, ancoras=None, provas=None):
-    """(rc, [(linha, reprova)]) do `cmd_entrega`, sem imprimir. Com `declarado` (0.43.1, P2: função nome -> rótulo ou None, o escopo
-    declarado no brief selado), cada `escopo: confira` vira `ok (declarado no brief)` ou `fora do declarado no brief` (reprova).
+def linhas_de_entrega(raiz, pedido, branch, base, base_sha, etapa, desde, briefs=(), declarado=None, ancoras=None, provas=None,
+                      resolver=sha_do_commit):
+    """(rc, [(linha, reprova)]) do `cmd_entrega`, sem imprimir. `resolver(raiz, branch)` dá o head (K13: a conferência passa o que já leu).
+    Com `declarado` (0.43.1, P2: função nome -> rótulo ou None, o escopo declarado no brief selado), cada `escopo: confira` vira `ok (declarado no brief)` ou `fora do declarado no brief` (reprova).
     `ancoras` (E2.302, só a conferência): os Base-sha selados que deixam a junção limpa da base passar sem commit novo; com eles, os
     filtros L08, G2 e E2 só tiram do escopo o commit da base ancorado neles ou no Base-sha (FILTROS-L08-G2-ORIGIN-LOCAL)."""
     caminho = caminho_do_pedido(raiz, pedido)
@@ -4714,7 +4715,7 @@ def linhas_de_entrega(raiz, pedido, branch, base, base_sha, etapa, desde, briefs
         linhas += [("escopo: --desde não vale na etapa ato-github (sem branch)", True)] if desde else []
         saida += [("intervalo: — (ato-github: sem branch de trabalho; a prova é o estado no GitHub)", False)] + linhas
         return (1 if any(r for _, r in linhas) else 0), saida
-    head, inicio = sha_do_commit(raiz, branch), sha_do_commit(raiz, base_sha)
+    head, inicio = resolver(raiz, branch), sha_do_commit(raiz, base_sha)
     if not head or inicio != base_sha:
         return 2, saida + [(f"entrega: ref ilegível (--branch {nome_seguro(branch)} e --base-sha precisam ser commits; o Base-sha, sha40)", True)]
     linhas = []  # (linha, reprova)
@@ -13839,6 +13840,20 @@ def conferida_fora_do_origin(raiz, branch, base, head):
     return None
 
 
+def head_da_copia(raiz, branch, copia):
+    """K13 (v052 E900.2061): o sha da `branch` que só a `copia` (o `--worktree`) tem, ou None. Só vale a ponta da branch lida agora no
+    `origin` da `raiz` (`remoto_da_branch`): a cópia velha, a adiante do envio, a de outro repositório e a leitura sem rede recusam.
+    Os objetos vêm desse `origin`, sem gravar ref nem FETCH_HEAD; sem eles na `raiz` (falha ou prazo vencido), None."""
+    head = sha_do_commit(copia, f"refs/heads/{branch}")
+    if remoto_da_branch(raiz, branch) != (head, True):
+        print(f"entrega: a branch {nome_seguro(branch)} da cópia {caminho_impresso(copia)} não é a ponta dela no origin do projeto, "
+              "ou o origin não respondeu; envie ou traga a branch")
+        return None
+    with contextlib.suppress(subprocess.TimeoutExpired):
+        git(raiz, "fetch", "-q", "--no-write-fetch-head", "--refmap=", "--no-tags", "origin", f"refs/heads/{branch}")
+    return sha_do_commit(raiz, head)
+
+
 def cmd_entrega_conferir(raiz, pedido,branch, etapa, worktree=None, gravar=True, so_leitura=False):
     """P2 (0.43.1): a conferência de entrega por ferramenta. Acha o brief selado da branch e da etapa, calcula Base, Base-sha e Desde
     (nada digitado), roda o escopo do `entrega` com o escopo declarado no brief, as provas e a contagem de commits; sem reprovação e com
@@ -13867,6 +13882,8 @@ def cmd_entrega_conferir(raiz, pedido,branch, etapa, worktree=None, gravar=True,
     cabecalho = cabecalho_do_brief(brief)
     base, base_sha = grupo(CABECALHO_DE_BRIEF_CAMPOS["Base"], cabecalho), grupo(CABECALHO_DE_BRIEF_CAMPOS["Base-sha"], cabecalho)
     head = sha_do_commit(raiz, branch)
+    if not head and worktree:  # K13
+        head = head_da_copia(raiz, branch, worktree)
     print(f"brief: {caminho_impresso(arquivo)} sha256 {sha_brief} (selado)")
     print(f"etapa: {etapa} (a do brief selado)")
     if not (base and base_sha and head):
@@ -13895,7 +13912,8 @@ def cmd_entrega_conferir(raiz, pedido,branch, etapa, worktree=None, gravar=True,
     anteriores, declarado = declarado_da_entrega(raiz, caminho, texto, branch, etapa, achado, head, base_sha)
     for anterior in anteriores:  # E23.17 (b): a volta na mesma branch herda o escopo dos briefs de codigo anteriores do pedido
         print(f"brief: {caminho_impresso(anterior)} (selado, anterior da mesma branch: escopo unido)")
-    rc, linhas = linhas_de_entrega(raiz, pedido, branch, base, base_sha, etapa, desde, declarado=declarado, ancoras=ancoras)
+    rc, linhas = linhas_de_entrega(raiz, pedido, branch, base, base_sha, etapa, desde, declarado=declarado, ancoras=ancoras,
+                                   resolver=lambda *_: head)
     if rc == 2:
         for linha, _ in linhas:
             print(linha)
