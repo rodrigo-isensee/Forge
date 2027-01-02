@@ -1,0 +1,57 @@
+{
+  "pedido": "v052",
+  "executor": "unittest",
+  "mutantes": [
+    {
+      "id": "M1884A",
+      "guarda": "E900.1884 o modelo de parecer não é parecer",
+      "arquivo": "hooks/conformidade.py",
+      "de": "                if not self.modelo_de_parecer(alvo):",
+      "para": "                if True:",
+      "testes": [
+        "tests.test_hook_modelo_de_parecer.ModeloDeParecer.test_modelo_das_quatro_pastas_passa"
+      ]
+    },
+    {
+      "id": "M1884B",
+      "guarda": "E900.1884 só o `_modelo.md` é modelo",
+      "arquivo": "hooks/conformidade.py",
+      "de": "caminho.name == \"_modelo.md\" and caminho.parts[-5:-2]",
+      "para": "caminho.parts[-5:-2]",
+      "testes": [
+        "tests.test_hook_modelo_de_parecer.ModeloDeParecer.test_outro_arquivo_na_pasta_do_modelo_recusa"
+      ]
+    },
+    {
+      "id": "M1884C",
+      "guarda": "E900.1884 o modelo fica em templates/projeto/docs",
+      "arquivo": "hooks/conformidade.py",
+      "de": "caminho.parts[-5:-2] == (\"templates\", \"projeto\", \"docs\")",
+      "para": "len(caminho.parts) > 5",
+      "testes": [
+        "tests.test_hook_modelo_de_parecer.ModeloDeParecer.test_parecer_e_nome_igual_fora_do_modelo_recusam",
+        "tests.test_hook_modelo_de_parecer.ModeloDeParecer.test_maiuscula_recusa"
+      ]
+    },
+    {
+      "id": "M1884D",
+      "guarda": "E900.1884 só as pastas de parecer de item têm modelo",
+      "arquivo": "hooks/conformidade.py",
+      "de": "                and caminho.parts[-2] in PASTAS_DE_ITEM and self.raiz_git",
+      "para": "                and self.raiz_git",
+      "testes": [
+        "tests.test_hook_modelo_de_parecer.ModeloDeParecer.test_outro_arquivo_na_pasta_do_modelo_recusa"
+      ]
+    },
+    {
+      "id": "M1884E",
+      "guarda": "E900.1884 templates/projeto só na raiz da cópia",
+      "arquivo": "hooks/conformidade.py",
+      "de": " and self.raiz_git(caminho.parent) == caminho.parents[4])",
+      "para": ")",
+      "testes": [
+        "tests.test_hook_modelo_de_parecer.ModeloDeParecer.test_parecer_e_nome_igual_fora_do_modelo_recusam"
+      ]
+    }
+  ]
+}

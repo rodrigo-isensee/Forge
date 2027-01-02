@@ -2722,7 +2722,8 @@ class Guarda:
         self.destino_opaco(caminho, pasta)  # A9: depois das regras do caminho, que falam primeiro
         for alvo in alvos:  # o Bash recusa no fim da linha (`parecer_pelo_bash`), depois das regras específicas dela
             if parecer_conta and e_parecer(alvo):
-                self.parecer_pelo_bash = alvo
+                if not self.modelo_de_parecer(alvo):
+                    self.parecer_pelo_bash = alvo
 
     def registro_abaixo(self, caminho, pasta):
         """M9.2 (A1 do d034443): o destino que recebe pasta (`cp -r`, `rsync`, `tar -C`) com o registro de autoria abaixo dele
@@ -3772,6 +3773,12 @@ class Guarda:
             return None
         return ("R-REVIEW", f"parecer de item em docs/{caminho.parts[-2]}/ depois da virada (lista fechada na develop)",
                 "grave em `.forge/pareceres/<pedido>/<tipo>.md` e rode `forge-check parecer publicar`", None, TRAVA)
+
+    def modelo_de_parecer(self, caminho):
+        """v052 E900.1884: o `_modelo.md` de `templates/projeto/docs/<pasta>/` na raiz de uma cópia não é parecer: o caminho
+        resolvido, as pastas e a raiz que o `parecer_de_item` lê no Write."""
+        return (caminho.name == "_modelo.md" and caminho.parts[-5:-2] == ("templates", "projeto", "docs")
+                and caminho.parts[-2] in PASTAS_DE_ITEM and self.raiz_git(caminho.parent) == caminho.parents[4])
 
     def lista_fechada(self, topo):
         """A lista existe na `origin/develop` local da cópia ou no `HEAD` (a branch aberta depois da virada a traz). Só refs
