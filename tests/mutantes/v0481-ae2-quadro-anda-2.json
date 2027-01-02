@@ -35,7 +35,7 @@
     {
       "id": "AE12",
       "guarda": "AE2 (v0481 E10.1): o · do título vira - (aceito)",
-      "arquivo": "bin/forge-check",
+      "arquivo": "bin/forge_check_quadro.py",
       "de": "if k == \"titulo\" else v)",
       "para": "if k == \"titulo_\" else v)",
       "testes": [

@@ -15,7 +15,7 @@
     {
       "id": "M2",
       "guarda": "o --topo chega ao quadro: sem ele a linha vai ao fim",
-      "arquivo": "bin/forge-check",
+      "arquivo": "bin/forge_check_quadro.py",
       "de": "posicao if topo else None)",
       "para": "posicao if False else None)",
       "testes": [
@@ -36,7 +36,7 @@
     {
       "id": "M5",
       "guarda": "vários cartões com --topo: cada um na sua posição, na ordem dada",
-      "arquivo": "bin/forge-check",
+      "arquivo": "bin/forge_check_quadro.py",
       "de": "                                posicao if topo else None)",
       "para": "                                0 if topo else None)",
       "testes": [

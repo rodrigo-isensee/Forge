@@ -65,7 +65,7 @@
     {
       "id": "M18",
       "guarda": "motivo vazio com marca leva o travessao",
-      "arquivo": "bin/forge-check",
+      "arquivo": "bin/forge_check_quadro.py",
       "de": "if t) or \"—\") + (",
       "para": "if t) or \"\") + (",
       "testes": [
@@ -75,7 +75,7 @@
     {
       "id": "M19",
       "guarda": "sem atributos nao grava a marca",
-      "arquivo": "bin/forge-check",
+      "arquivo": "bin/forge_check_quadro.py",
       "de": "for k, v in atributos.items()) if atributos else \"\")",
       "para": "for k, v in atributos.items()) if True else \"\")",
       "testes": [
@@ -85,7 +85,7 @@
     {
       "id": "M20",
       "guarda": "opcao ausente nao entra nos atributos",
-      "arquivo": "bin/forge-check",
+      "arquivo": "bin/forge_check_quadro.py",
       "de": "atributos.items() if v is not None}",
       "para": "atributos.items() if v is not False}",
       "testes": [
@@ -95,9 +95,9 @@
     {
       "id": "M21",
       "guarda": "a recusa dos atributos interrompe o movimento",
-      "arquivo": "bin/forge-check",
-      "de": "    if erro := erro_dos_atributos(motivo, atributos):",
-      "para": "    if (erro := erro_dos_atributos(motivo, atributos)) and False:",
+      "arquivo": "bin/forge_check_quadro.py",
+      "de": "    if erro := fc.erro_dos_atributos(motivo, atributos):",
+      "para": "    if (erro := fc.erro_dos_atributos(motivo, atributos)) and False:",
       "testes": [
         "tests.test_sobreposicao_quadro.MovimentoGeraQuadro.test_valor_fora_da_forma_ou_acima_do_teto_recusa"
       ]
