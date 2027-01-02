@@ -1,18 +1,20 @@
 # Os 20 testes mais lentos da suíte
 
-Placar de 02/01/2027 (cartão TESTES-20-MAIS-LENTOS): **9 feitas, 7 paradas, 1 em PR, 3 a fazer**.
+Placar de 02/01/2027 (cartão TESTES-20-MAIS-LENTOS): **10 feitas, 10 paradas, 0 em PR, 0 a fazer**.
 
 ## A métrica do cartão
 
 Duração dos 10 jobs `suíte (python 3.12, parte N/10)`, do início ao fim do job (com o preparo).
 
-| Medida | 31/12 (52959679379 e 52972915577) | Hoje (53273218932, 53274964008 e 53274446757) | Mediana |
-| --- | --- | --- | --- |
-| Parte mais lenta, s | 659 e 634 | 560, 564 e 477 | 647 para 560 (13% a menos) |
-| Soma das 10 partes, s | 4590 e 4731 | 4224, 3969 e 3819 | 4661 para 3969 (15% a menos) |
-| Faixa das partes, s | 292 a 659 e 329 a 634 | 330 a 560, 318 a 564 e 297 a 477 | |
+| Medida | 31/12 (52959679379 e 52972915577) | Hoje (53273218932, 53274964008 e 53274446757) | Mediana | Com o PR 2117 (53281394659) |
+| --- | --- | --- | --- | --- |
+| Parte mais lenta, s | 659 e 634 | 560, 564 e 477 | 647 para 560 (13% a menos) | 489 |
+| Soma das 10 partes, s | 4590 e 4731 | 4224, 3969 e 3819 | 4661 para 3969 (15% a menos) | 3793 |
+| Faixa das partes, s | 292 a 659 e 329 a 634 | 330 a 560, 318 a 564 e 297 a 477 | | 292 a 489 |
 
 **A máquina do CI varia e o ganho não se isola.** Os 596 módulos fora da tabela, presentes nas cinco rodadas da tabela, somam 9176 e 9421 s em 31/12 e 8940, 8203 e 7782 s hoje (mediana 12% menor); numa sexta rodada (53271775263) somam 7157 s. Parte deles também ganhou com os cortes (apoios em comum), então a queda de 15% na soma não se atribui toda ao trabalho nem toda à máquina. A suíte também cresceu (de 665 e 669 para 725 e 726 unidades).
+
+A rodada 53281394659 é o push na `develop` (bc1dc22b) já com o PR 2117. É uma rodada só: não entra nas medianas, e a diferença para as de antes não se atribui ao PR.
 
 ## Placar por unidade
 
@@ -29,25 +31,24 @@ Medianas em segundos das anotações `forge-tempos` (onde o GitHub não as tinha
 | 7 | `test_forge_copia_varrer` | 197 | 250 | feita | PR 2060 (corte 3); **ganho não confirmado no CI** (136 s na rodada do PR, 250 s hoje) |
 | 8 | `test_sempre_atual` | 192 | 268 | parada | E900.1674: 3,2% |
 | 9 | `test_forge_copia_deps` | 187 | 70 | feita | PR 2060 (corte 3): de 187 s para 172 s na rodada do PR; 70 s hoje, sem a causa toda isolada |
-| 10 | `test_hooks...test_donos_dos_heredocs_iguais_aos_da_base` | 186 | 208 | em PR | PR 2117, rascunho: 82% (87 para 15 s); hoje no CI ainda sem a mudança |
-| 11 | `test_hooks...test_fixtures_fatia_1` | 173 | 180 | a fazer | etapa própria não achada |
+| 10 | `test_hooks...test_donos_dos_heredocs_iguais_aos_da_base` | 186 | 208 | feita | PR 2117: 82% (87,61 para 15,58 s de CPU, nas mesmas 4431 linhas); 21,5 s na rodada 53281394659 da `develop` (a coluna "Hoje" é de antes da junção) |
+| 11 | `test_hooks...test_fixtures_fatia_1` | 173 | 180 | parada | o code review do PR 2113 pediu que as fatias sigam no subprocesso real, que é quem acusa import esquecido; acelerar tiraria prova |
 | 12 | `test_promover_homolog` | 172 | 133 | parada | E900.1682: ganho previsto perto do piso de 15%; a medição foi recusada (R-VERIFY) e não foi refeita |
 | 13 | `test_fechar` | 170 | 177 | feita | PR 2064: perto de 15% no CI pela conta do review; as medianas de hoje não o mostram |
 | 14 | `test_conformidade_verde` | 158 | 135 | feita | PR 2099: 34% a 37% (42% no relógio) |
-| 15 | `test_hooks...test_fixtures_fatia_4` | 156 | 190 | a fazer | etapa própria não achada |
+| 15 | `test_hooks...test_fixtures_fatia_4` | 156 | 190 | parada | o code review do PR 2113 pediu que as fatias sigam no subprocesso real, que é quem acusa import esquecido; acelerar tiraria prova |
 | 16 | `test_fechar_base_andou` | 155 | 71 | feita | PR 2100: 16,8% (22% no relógio) |
 | 17 | `test_hooks_volta_propriedades` | 223 (153) | 238 (136) | parada | E900.1805: 10,1%; cerca de 80% do tempo são testes de orçamento, que gastam CPU de propósito |
 | 18 | `test_fechar_diz_o_que_houve` | 151 | 94 | feita | PR 2091: 15% a 22% |
 | 19 | `test_fechar_limpar_clone` | 148 | 78 | parada | E900.1696: 10,3%; a queda no CI não teve a causa isolada |
-| 20 | `test_hooks...test_fixtures_fatia_2` | 139 | 110 | a fazer | etapa própria não achada |
+| 20 | `test_hooks...test_fixtures_fatia_2` | 139 | 110 | parada | o code review do PR 2113 pediu que as fatias sigam no subprocesso real, que é quem acusa import esquecido; acelerar tiraria prova |
 
-## O que falta para fechar o cartão
+## Fecho do cartão
 
-- **Unidade 10:** revisões e junção do PR 2117.
-- **Unidades 11, 15 e 20:** decidir. Recomendação: parar sem cortar. O PR 2113 deixou as fatias em pool no subprocesso real, e é ele que acusa import esquecido no lançador por `fork`.
-- **Unidades 1, 4, 6, 8, 12, 17 e 19:** recomendação: ficam paradas, sem etapa nova.
-- **Unidades 7 e 13:** recomendação: ficam como feitas, com a ressalva de que as medianas do CI não mostram o ganho.
-- **Métrica do cartão:** a parte mais lenta ainda passa muito da média das partes (cerca de 400 s). Recomendação: depois da junção do PR 2117, regerar `tests/pesos-d4.json` com `scripts/pesos-do-ci.py` e medir de novo.
+- **Conta final:** dos 20, 10 feitas e 10 paradas; nenhuma em PR nem a fazer.
+- **Ressalva da unidade 7:** fica como feita, mas o ganho não está confirmado no CI (136 s na rodada do PR 2060, 250 s na mediana de 02/01).
+- **Ressalva da unidade 13:** fica como feita (perto de 15% no CI pela conta do review do PR 2064), mas as medianas de 02/01 não mostram o ganho.
+- **Passo seguinte, opcional:** quando houver rodadas bastantes da `develop` com o PR 2117, refazer os pesos das partes (`tests/pesos-d4.json`, com `scripts/pesos-do-ci.py`) e medir de novo.
 
 ## Causa e medida de 31/12
 
