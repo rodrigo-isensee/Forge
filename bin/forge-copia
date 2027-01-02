@@ -1863,16 +1863,16 @@ CACHES_DAS_DEPS = (".vite", ".cache")  # D1: os dois que a decisão do dono nome
 
 def sem_as_do_modelo(real, entradas):
     """COPIA-LIMPA-DEPS: (as entradas do status que seguem segurando a cópia, o que dizer no motivo). A pasta do modelo só é conferida se
-    nada mais segura; uma só vale: a segunda, mesmo com marca, fica na sobra. O nome da pasta vem do instalar.json da stack."""
+    nada mais segura; uma só vale: a segunda, mesmo com marca, segura. O nome da pasta vem do instalar.json da stack."""
     marcas = [e for e in entradas if e.endswith(f"/{MARCA_DAS_DEPS}")]
     nomes = {spec["modelo"]["pasta"] for _, spec in stacks() if spec and "modelo" in spec} if marcas else ()
     pastas = [os.path.dirname(e[3:]) for e in marcas]
     pasta = next((p for p in pastas if os.path.basename(p) in nomes and p.count("/") < 2), None)
     if pasta is None:
         return entradas, ""
-    sobra = [e for e in entradas if not e.startswith(f"!! {pasta}/")]
-    if sobra:
-        return sobra, f": {sobra[0][3:]!r}"
+    fora = [e for e in entradas if not e.startswith(f"!! {pasta}/")]
+    if fora:
+        return fora, f": {fora[0][3:]!r}"
     motivo = fora_da_ancora(real, pasta)
     return (entradas, f": {motivo}") if motivo else ([], "")
 
@@ -1992,7 +1992,8 @@ def sujeira(g, real, worktree, branch, rede=None, pr_mesclado=True, sombra=False
                 return (f"a cópia {real} tem aviso do `git status`, que pode não ter lido tudo: {aviso.splitlines()[0]!r}; ela fica (corrija o "
                         "que o aviso aponta, como a permissão da pasta ou o padrão no .gitattributes, e repita a limpeza)")
             saida = "\0".join(e for e in saida.split("\0") if e and not gerado(e))
-            entradas, dito = sem_as_do_modelo(real, [e for e in saida.split("\0") if e and not publicado(g, real, e)])
+            saida = "\0".join(e for e in saida.split("\0") if not publicado(g, real, e))
+            entradas, dito = sem_as_do_modelo(real, saida.split("\0"))
             saida, motivo = "\0".join(entradas), motivo + dito
         if not rc and saida.strip() and cmd[0] == "rev-list":
             pr = head_do_pr_mesclado(lido, real, branch, rede or lido) if branch and pr_mesclado else None  # o --detach não tem PR: vale a origem

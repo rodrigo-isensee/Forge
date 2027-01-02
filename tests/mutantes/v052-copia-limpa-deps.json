@@ -26,8 +26,8 @@
       "id": "LD3",
       "guarda": "a entrada fora da pasta conferida segue segurando",
       "arquivo": "bin/forge-copia",
-      "de": "    if sobra:\n        return sobra, f",
-      "para": "    if False:\n        return sobra, f",
+      "de": "    if fora:\n        return fora, f",
+      "para": "    if False:\n        return fora, f",
       "testes": [
         "tests.test_copia_limpa_deps.Segura.test_outro_trabalho_ao_lado_segura_e_e_dito"
       ]

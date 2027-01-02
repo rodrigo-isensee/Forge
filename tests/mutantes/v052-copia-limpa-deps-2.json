@@ -81,6 +81,76 @@
       "testes": [
         "tests.test_copia_limpa_deps.Solta.test_os_dois_caches_de_ferramenta_nao_seguram"
       ]
+    },
+    {
+      "id": "LD25",
+      "guarda": "sem a marca, nenhuma pasta é a do modelo",
+      "arquivo": "bin/forge-copia",
+      "de": "if e.endswith(f\"/{MARCA_DAS_DEPS}\")]",
+      "para": "if False]",
+      "testes": [
+        "tests.test_copia_limpa_deps.Solta.test_limpar_solta_a_copia_com_as_dependencias_do_modelo"
+      ]
+    },
+    {
+      "id": "LD26",
+      "guarda": "a stack inválida não derruba",
+      "arquivo": "bin/forge-copia",
+      "de": "if spec and \"modelo\" in spec} if marcas",
+      "para": "if \"modelo\" in spec} if marcas",
+      "testes": [
+        "tests.test_copia_limpa_deps.Segura.test_stack_invalida_ou_sem_modelo_nao_derruba_a_conferencia"
+      ]
+    },
+    {
+      "id": "LD27",
+      "guarda": "a stack sem modelo não derruba",
+      "arquivo": "bin/forge-copia",
+      "de": "if spec and \"modelo\" in spec} if marcas",
+      "para": "if spec} if marcas",
+      "testes": [
+        "tests.test_copia_limpa_deps.Segura.test_stack_invalida_ou_sem_modelo_nao_derruba_a_conferencia"
+      ]
+    },
+    {
+      "id": "LD28",
+      "guarda": "sem marca, as stacks não são lidas",
+      "arquivo": "bin/forge-copia",
+      "de": "\"modelo\" in spec} if marcas else ()",
+      "para": "\"modelo\" in spec} if True else ()",
+      "testes": [
+        "tests.test_copia_limpa_deps.Segura.test_stack_invalida_ou_sem_modelo_nao_derruba_a_conferencia"
+      ]
+    },
+    {
+      "id": "LD29",
+      "guarda": "sem pasta do modelo, as entradas seguem segurando",
+      "arquivo": "bin/forge-copia",
+      "de": "    if pasta is None:\n        return entradas",
+      "para": "    if False:\n        return entradas",
+      "testes": [
+        "tests.test_copia_limpa_deps.Segura.test_pasta_com_outro_nome_segura"
+      ]
+    },
+    {
+      "id": "LD30",
+      "guarda": "o sha256 da âncora não entra na conta do arquivo",
+      "arquivo": "bin/forge-copia",
+      "de": "\"\" if i[1] == \"f\" else i[5]",
+      "para": "\"\" if False else i[5]",
+      "testes": [
+        "tests.test_copia_limpa_deps.Solta.test_limpar_solta_a_copia_com_as_dependencias_do_modelo"
+      ]
+    },
+    {
+      "id": "LD31",
+      "guarda": "o motivo diz se o item mudou ou falta",
+      "arquivo": "bin/forge-copia",
+      "de": "'mudou' if rel in tem else 'falta'",
+      "para": "'mudou' if True else 'falta'",
+      "testes": [
+        "tests.test_copia_limpa_deps.Segura.test_arquivo_a_mais_mudado_ou_a_menos"
+      ]
     }
   ]
 }

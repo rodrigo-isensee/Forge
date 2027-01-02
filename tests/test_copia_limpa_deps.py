@@ -250,6 +250,16 @@ class Segura(BaseDeps):
                       "ignorado": (ignorado, "'.env'"),
                       "nome que começa igual": (lambda nm: ignorado(nm, "node_modules2/a.txt"), "'node_modules2/a.txt'")})
 
+    def test_stack_invalida_ou_sem_modelo_nao_derruba_a_conferencia(self):
+        d, _ = self.com_deps("c1")
+        entradas = [f"!! {NM}/.forge-deps"]
+        pares = [("invalida", None), ("sem-modelo", {}), ("boa", {"modelo": {"pasta": NM}})]
+        with mock.patch.dict(os.environ, self.env), mock.patch.object(MOD, "casa_das_deps", return_value=[str(self.casa)]):
+            with mock.patch.object(MOD, "stacks", return_value=pares):
+                self.assertEqual(MOD.sem_as_do_modelo(str(d), entradas), ([], ""))
+            with mock.patch.object(MOD, "stacks", side_effect=AssertionError("sem marca, nem lê as stacks")):
+                self.assertEqual(MOD.sem_as_do_modelo(str(d), ["?? a.txt"]), (["?? a.txt"], ""))
+
     def test_falha_de_leitura_segura(self):
         """A subpasta que não abre nunca passa por vazia, nem dentro do cache; e a conferência não lê conteúdo nenhum (D1: só o stat)."""
         d, nm = self.com_deps("c1")
