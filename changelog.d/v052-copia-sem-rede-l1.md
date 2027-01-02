@@ -1,0 +1,2 @@
+### Adicionado
+- sem rede, o `forge-copia clone` cria a cópia de trabalho a partir da base de objetos conferida, nunca do repositório principal: se o clone pela rede falha, as refs são as da última atualização da base, e a linha do `criei` diz isso e a data. O clone com `--revisao` ou `--d2`, o origin fora do GitHub e a falta da base seguem saindo com 1, sem deixar cópia, agora com o motivo (corte L1 do COPIA-SEM-REDE-NO-SANDBOX; v052 E900.1719)

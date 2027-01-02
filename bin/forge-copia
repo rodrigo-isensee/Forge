@@ -169,6 +169,11 @@ COPIA-CLONE-BASE (clone, v049 E1.2170): o clone lê os objetos da base de objeto
 ela é a de estado() para o origin (nenhum argumento escolhe o caminho), o origin está na lista positiva, nem ela nem objetos/ é link
 e ela tem forge.conferida; senão clona como antes e avisa o motivo. A base corrompida não barra: o git busca no origin o que falta.
 A sombra do varrer --apagar lista a mesma base antes dos objetos da cópia: o alternates reescrito na cópia não muda o veredito.
+COPIA-SEM-REDE (clone, v052 E900.1719): a rede vem sempre primeiro. Se o clone por ela falha, a cópia de trabalho nasce da base de objetos
+conferida (clone --shared, com ambiente positivo e o protocolo file só nessa chamada), nunca do principal, de outra cópia nem de argumento;
+as refs são as da última atualização da base, e a linha do `criei` diz isso e a data. O origin da cópia volta a ser a URL, conferida.
+Sai 1, sem cópia: sem base conferida; com o origin fora do GitHub (as refs da base dele vêm do principal); no --revisao e no --d2 (a base pode
+estar atrás do commit a revisar); com o destino ocupado (o que está nele fica); e com qualquer falha no clone local ou na conferência dele.
 COPIA-UNE-ARVORE (clone, v049 E1.4189): depois do `criei`, os arquivos iguais aos do repositório principal (a raiz do projeto ou, no
 Forge, o topo git da pasta corrente, fora da pasta das cópias; nunca o --origem) dividem os blocos com eles, só pelo FIDEDUPERANGE, que
 compara antes de unir: nenhum byte da cópia muda, e escrever num arquivo separa o bloco. Sem seguir link; fora .git, .env* e .lixo; até
@@ -2993,7 +2998,7 @@ def com_teto(cmd, teto):
 
 
 def git_fora(*args, protocolo="https"):
-    """COPIA-BASE-OBJETOS: o git da base, fora do sandbox: ambiente positivo, um só protocolo, sem hook, fsmonitor nem ext:: (AR-3)."""
+    """COPIA-BASE-OBJETOS: o git da base, fora do sandbox, e o do COPIA-SEM-REDE, dentro dele: ambiente positivo, um só protocolo, sem hook, fsmonitor nem ext:: (AR-3)."""
     return com_teto(["/usr/bin/env", "-i", *AMBIENTE, "HOME=/dev/null", f"GIT_ALLOW_PROTOCOL={protocolo}", "git", *BLINDADO,
                      *SEM_GC, *args], TETO_BASE_S)
 
@@ -3178,6 +3183,56 @@ def base_conferida(url, *topos):
     return base, None
 
 
+def clone_local(base, real, url, conferido):
+    """COPIA-SEM-REDE: clona da `base` conferida em `real`, confere a cópia e devolve o origin dela à `url`. `conferido`: o caminho real do
+    destino, do destino_dentro. Devolve por que não vale, ou "". Quem chama apaga a cópia que não vale."""
+    if rc := git_fora("clone", *SEM_GC, "--shared", "--no-checkout", "--", base, real, protocolo="file"):
+        return f"o clone da base {base} falhou (rc {rc})"
+    objetos = os.path.join(base, "objects")
+    if any(os.path.realpath(p) != p for p in (objetos, os.path.join(base, "HEAD"))):
+        return f"a base {base} virou link no meio do clone"
+    if os.path.realpath(real) != conferido:
+        return f"{real} mudou de lugar no meio do clone"
+    if Path(real, ".git", "objects", "info", "alternates").read_bytes() != os.fsencode(f"{objetos}\n"):
+        return "a cópia não lê os objetos só da base"
+    rc = git_fora("-C", real, "remote", "set-url", "origin", url, protocolo="none")
+    lida = ler(["/usr/bin/env", "-i", *AMBIENTE, "HOME=/dev/null", "git", "config", "--file", os.path.join(real, ".git", "config"),
+                "--get-all", "remote.origin.url"])[1]
+    return f"não consegui gravar {url} como origin da cópia" if rc or lida != f"{url}\n" else ""
+
+
+def sem_rede(real, criada, url, base, sem, do_sha):
+    """COPIA-SEM-REDE: o clone pela rede falhou; cria a cópia pela base conferida, na pasta que esta chamada criou e travou. `do_sha`: o
+    --revisao e o --d2. Devolve "" ou por que não há cópia, já sem ela."""
+    motivo = ("a cópia de revisão e a D2 pedem o commit do brief, e a base pode estar atrás dele" if do_sha
+              else f"{sem}; abra a sessão pelo atalho (jarvis-forge ou jarvis) para criar a base" if sem
+              else "as refs da base de um origin fora do GitHub vêm do repositório principal" if modo_da_base(url) != "rede"
+              else f"{real} não é mais a pasta vazia que criei" if not mesma(criada.real, ".", criada.fd) or os.listdir(criada.fd)
+              else "")
+    if motivo:
+        criada.desfazer(git_falhou=True)  # só a pasta vazia: o que há nela não é desta chamada
+        return motivo
+    motivo = "parei no meio"
+    try:
+        motivo = clone_local(base, real, url, criada.real)
+    except OSError as erro:
+        motivo = f"não consegui conferir a cópia ({erro})"
+    finally:  # também na exceção que sobe
+        if motivo:
+            motivo += f"; {criada.desfazer() or 'apaguei a cópia'}"
+    return motivo
+
+
+def data_da_base(base):
+    """COPIA-SEM-REDE: quando as refs da base vieram do origin. O fetch que falha deixa o FETCH_HEAD vazio; sem ele, vale a criação."""
+    arq = os.path.join(base, "FETCH_HEAD")
+    with contextlib.suppress(OSError):  # a cópia já nasceu: a data que não se lê não a derruba
+        dados = os.stat(arq if os.path.lexists(arq) else os.path.join(base, "config"))
+        if dados.st_size:
+            return f"atualizada em {datetime.datetime.fromtimestamp(dados.st_mtime, datetime.timezone.utc):%Y-%m-%d %H:%M} UTC"
+    return "atualizada em data desconhecida"
+
+
 def conferir(g, repo):
     """COPIA-BASE-OBJETOS (E1.2154, A1): o objeto que veio do principal pelo --reference é conferido pelo hash antes de a base
     valer: sem alternates e fsck --full; passou, grava forge.conferida e não roda de novo (o fetch confere pelo index-pack)."""
@@ -3340,9 +3395,12 @@ def criar(a, real, criada):
         print(f"forge-copia: aviso: clono sem a base de objetos ({sem}); o histórico vem todo do origin", file=sys.stderr)
     if criada.abrir():
         return 2
+    de_onde = ""
     if git("clone", *SEM_GC, "--no-checkout", *(["--reference-if-able", base] if base else []), "--", origem, real):
-        criada.desfazer(git_falhou=True)
-        return 1
+        if motivo := sem_rede(real, criada, url_normal(origem), base, sem, a.revisao or a.d2):
+            print(f"forge-copia: o clone pela rede falhou, e não criei a cópia sem ela: {motivo}", file=sys.stderr)
+            return 1
+        de_onde = f" (sem rede: da base de objetos, {data_da_base(base)})"
     ponto = ponto_de_partida(real, a.branch, a.base, a.revisao)
     alvo = ["--detach"] if a.d2 else ["--no-track", "-c", a.branch]
     if ponto and a.branch and existe(real, f"refs/heads/{a.branch}"):
@@ -3353,7 +3411,7 @@ def criar(a, real, criada):
         print(f"forge-copia: não criei {a.branch or 'o clone D2'}: {falha}; {criada.desfazer() or 'apaguei a cópia'}", file=sys.stderr)
         return 1
     sha = ler(["git", "-C", real, "rev-parse", "HEAD"])[1].strip()  # COPIA-SHA: o commit de fato em que a branch nasceu
-    print(f"forge-copia: criei {a.branch or 'o clone D2 destacado'} em {sha} (de {ponto.removeprefix('refs/remotes/')}) em {real}", file=sys.stderr)
+    print(f"forge-copia: criei {a.branch or 'o clone D2 destacado'} em {sha} (de {ponto.removeprefix('refs/remotes/')}) em {real}{de_onde}", file=sys.stderr)
     ligar_hooks(real, a.revisao)
     unir(real, ".", base_da_uniao(topo, real) + principal_da_uniao(topo))  # COPIA-UNE-ARVORE: morta no meio, a cópia já está completa
     return instalar(real) if a.instalar else 0
