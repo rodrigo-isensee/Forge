@@ -86,7 +86,8 @@ class ModelosLinhaDoCI(unittest.TestCase):
 
 class ModelosLinhaDoAfrouxamento(unittest.TestCase):
     """E900.1838 (D4 do dono de 16/12): os três modelos trazem a linha que a R-CONTRIB pede para o rótulo."""
-    MODELOS = ("templates/projeto/docs/reviews/_modelo.md", "templates/projeto/docs/qa/_modelo.md")
+    MODELOS = ("templates/projeto/docs/reviews/_modelo.md", "templates/projeto/docs/qa/_modelo.md",
+               "templates/projeto/docs/security/_modelo.md")
     LINHA = re.compile(r"^afrouxamento real: <sim\|não>\. <motivo>$", re.M)
 
     def test_linha_uma_vez_e_fora_dos_blocos_lidos_por_maquina(self):
